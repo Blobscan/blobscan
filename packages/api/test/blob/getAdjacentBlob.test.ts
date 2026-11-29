@@ -213,4 +213,28 @@ describe("getAdjacentBlob", () => {
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
   });
+
+  describe("when the versioned hash of the blob at the position is given", () => {
+    it("should return the adjacent blob when the position has that blob", async () => {
+      const result = await blobCaller.getAdjacentBlob({
+        txHash: "txHash001",
+        index: 0,
+        direction: "next",
+        versionedHash: "blobHash001",
+      });
+
+      expect(result).toMatchObject({ txHash: "txHash001", index: 1 });
+    });
+
+    it("should throw a not found error when the position has another blob", async () => {
+      await expect(
+        blobCaller.getAdjacentBlob({
+          txHash: "txHash001",
+          index: 1,
+          direction: "next",
+          versionedHash: "blobHash001",
+        })
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+  });
 });

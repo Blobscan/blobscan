@@ -33,11 +33,14 @@ export function toBlobPageQueryInput(id: string) {
 // fills, so an arrow becomes disabled when its result is `null`.
 const CACHE_ONLY_OPTIONS = { enabled: false, staleTime: Infinity } as const;
 
+// The input has the versioned hash of the blob at the position, so that the
+// API rejects a position (for example, from the URL) that has another blob.
 function toAdjacentBlobInput(
   { txHash, index }: BlobPosition,
+  versionedHash: string,
   direction: Direction
 ): GetAdjacentBlobInput {
-  return { txHash, index, direction };
+  return { txHash, index, versionedHash, direction };
 }
 
 /**
@@ -57,11 +60,15 @@ export function useAdjacentBlobNavigation({
   const utils = api.useUtils();
   const queryClient = useQueryClient();
   const { data: prevBlob } = api.blob.getAdjacentBlob.useQuery(
-    position ? toAdjacentBlobInput(position, "prev") : skipToken,
+    blob && position
+      ? toAdjacentBlobInput(position, blob.versionedHash, "prev")
+      : skipToken,
     CACHE_ONLY_OPTIONS
   );
   const { data: nextBlob } = api.blob.getAdjacentBlob.useQuery(
-    position ? toAdjacentBlobInput(position, "next") : skipToken,
+    blob && position
+      ? toAdjacentBlobInput(position, blob.versionedHash, "next")
+      : skipToken,
     CACHE_ONLY_OPTIONS
   );
   const [loading, setLoading] = useState(false);
@@ -77,7 +84,11 @@ export function useAdjacentBlobNavigation({
       setError(undefined);
 
       try {
-        const adjacentInput = toAdjacentBlobInput(position, direction);
+        const adjacentInput = toAdjacentBlobInput(
+          position,
+          blob.versionedHash,
+          direction
+        );
         // `fetch` sends a request if the cached result is older than
         // `BLOB_STALE_TIME`. Do not use `ensureData`: it always returns the
         // cached result, also when it is old.
@@ -109,6 +120,7 @@ export function useAdjacentBlobNavigation({
           utils.blob.getAdjacentBlob.setData(
             toAdjacentBlobInput(
               adjacent,
+              adjacent.blob.versionedHash,
               direction === "next" ? "prev" : "next"
             ),
             { ...position, blob },

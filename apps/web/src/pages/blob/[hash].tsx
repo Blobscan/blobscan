@@ -92,21 +92,23 @@ const Blob: NextPage = function () {
     refetchOnWindowFocus: false,
   });
   // The transactions of the blob, BLOB_TRANSACTIONS_PAGE_SIZE at a time, newest
-  // first. `blob.transactionCount` has the total. The endpoint takes the same
-  // id as the blob (versioned hash or KZG commitment), so both requests start
-  // together.
+  // first, also those in reorged blocks (`type: "all"`, as
+  // `blob.transactionCount` counts them). The endpoint takes the same id as the
+  // blob (versioned hash or KZG commitment), so both requests start together.
   const {
     data: transactionPages,
     error: transactionsError,
     fetchNextPage: fetchMoreTransactions,
     hasNextPage: hasMoreTransactions,
     isFetchingNextPage: moreTransactionsLoading,
+    status: transactionsStatus,
   } = api.blob.getTransactionsByBlobId.useInfiniteQuery(
     router?.isReady
       ? {
           id,
           expand: BLOB_EXPAND,
           ps: BLOB_TRANSACTIONS_PAGE_SIZE,
+          type: "all",
         }
       : skipToken,
     {
@@ -124,6 +126,12 @@ const Blob: NextPage = function () {
       ),
     [transactionPages]
   );
+  // The query state, not `blob.transactionCount`, says if the list is loaded:
+  // the blob and the list are two requests, so the count and the rows can be
+  // different (for example, after a reorg between the requests).
+  const transactionsLoading = transactionsStatus === "pending";
+  const allTransactionsLoaded =
+    transactionsStatus === "success" && !hasMoreTransactions;
 
   // A blob can be in more than one transaction, and more than one time in the
   // same transaction. Thus the navigation uses the position in the URL. If the
@@ -136,12 +144,13 @@ const Blob: NextPage = function () {
 
     // The URL position can be in a transaction that is not loaded yet, so it
     // is used unless the whole list is loaded and does not have it.
-    // `getAdjacentBlob` fails if the position does not exist.
+    // `getAdjacentBlob` gets the versioned hash of the blob too, and fails if
+    // the position does not have this blob.
     if (
       positionTxHash &&
       positionIndex !== undefined &&
       Number.isInteger(positionIndex) &&
-      (transactions.length < blob.transactionCount ||
+      (!allTransactionsLoaded ||
         transactions.some(
           ({ txHash, index }) =>
             txHash === positionTxHash && index === positionIndex
@@ -155,7 +164,13 @@ const Blob: NextPage = function () {
     return typeof newest?.index === "number"
       ? { txHash: newest.txHash, index: newest.index }
       : undefined;
-  }, [blob, transactions, positionTxHash, positionIndex]);
+  }, [
+    blob,
+    transactions,
+    allTransactionsLoaded,
+    positionTxHash,
+    positionIndex,
+  ]);
   const {
     prevBlob,
     nextBlob,
@@ -256,10 +271,8 @@ const Blob: NextPage = function () {
 
   if (blob) {
     const isUnique = blob.transactionCount === 1;
-    // The blob and its transactions are two requests: the fields that come
-    // from the transactions keep their skeletons until the list arrives.
-    const transactionsLoading =
-      !transactions.length && !transactionsError && blob.transactionCount > 0;
+    // The fields that come from the transactions keep their skeletons until
+    // the list arrives.
     const textSkeleton = <Skeleton width="50%" height={15} />;
 
     detailsFields.push({
@@ -387,6 +400,7 @@ const Blob: NextPage = function () {
     }
 
     if (!isUnique) {
+      const remainingTransactions = blob.transactionCount - transactions.length;
       const rollupTxsExist = transactions.find((tx) => !!tx.rollup);
 
       detailsFields.push({
@@ -443,10 +457,9 @@ const Blob: NextPage = function () {
                 </div>
               )
             )}
-            {(transactions.length < blob.transactionCount ||
-              transactionsError) && (
+            {(hasMoreTransactions || transactionsError) && (
               <div className="flex flex-wrap items-center gap-3">
-                {transactions.length > 0 && (
+                {hasMoreTransactions && transactions.length > 0 && (
                   <span className="text-contentSecondary-light dark:text-surfaceContentSecondary-dark">
                     Showing {transactions.length.toLocaleString()} of{" "}
                     {blob.transactionCount.toLocaleString()}
@@ -461,10 +474,12 @@ const Blob: NextPage = function () {
                   >
                     {moreTransactionsLoading
                       ? "Loading..."
-                      : `Show ${Math.min(
+                      : remainingTransactions > 0
+                      ? `Show ${Math.min(
                           BLOB_TRANSACTIONS_PAGE_SIZE,
-                          blob.transactionCount - transactions.length
-                        ).toLocaleString()} more`}
+                          remainingTransactions
+                        ).toLocaleString()} more`
+                      : "Show more"}
                   </Button>
                 )}
                 {transactionsError && (

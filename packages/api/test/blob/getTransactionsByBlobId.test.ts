@@ -67,26 +67,56 @@ describe("getTransactionsByBlobId", () => {
     );
   });
 
-  it("should return the transactions in the format of getByBlobId", async () => {
-    const byPosition = (a: { txHash: string }, b: { txHash: string }) =>
-      position(a).localeCompare(position(b));
+  it("should return the transactions of getByBlobId, in the same order", async () => {
     const { transactions } = await blobCaller.getTransactionsByBlobId({
-      id: "blobHash001",
+      id: "blobHash004",
       ps: 100,
       expand: "transaction",
-      type: "canonical",
     });
     const legacy = await blobCaller.getByBlobId({
-      id: "blobHash001",
+      id: "blobHash004",
       expand: "transaction",
     });
-    const canonical = new Set(transactions.map(position));
 
-    expect([...transactions].sort(byPosition)).toEqual(
-      legacy.transactions
-        .filter((transaction) => canonical.has(position(transaction)))
-        .sort(byPosition)
-    );
+    expect(transactions).toEqual(legacy.transactions);
+  });
+
+  describe("when the blob is only in a reorged block", () => {
+    const REORGED_BLOB =
+      "0x01d5cc28986f58db309e0fae63b60ade81a01667721e190ec142051240b5d436";
+
+    it("should list the reorged transaction by default", async () => {
+      const { transactions, totalTransactions } =
+        await blobCaller.getTransactionsByBlobId({
+          id: REORGED_BLOB,
+          count: true,
+        });
+
+      expect(transactions).toHaveLength(1);
+      expect(totalTransactions).toBe(1);
+    });
+
+    it("should filter the transactions by block type", async () => {
+      const canonical = await blobCaller.getTransactionsByBlobId({
+        id: REORGED_BLOB,
+        type: "canonical",
+      });
+      const reorged = await blobCaller.getTransactionsByBlobId({
+        id: REORGED_BLOB,
+        type: "reorged",
+      });
+
+      expect(canonical.transactions).toHaveLength(0);
+      expect(reorged.transactions).toHaveLength(1);
+    });
+
+    it("should count the transaction in getByBlobIdV2 and getByBlobId", async () => {
+      const v2 = await blobCaller.getByBlobIdV2({ id: REORGED_BLOB });
+      const legacy = await blobCaller.getByBlobId({ id: REORGED_BLOB });
+
+      expect(v2.transactionCount).toBe(1);
+      expect(legacy.transactionCount).toBe(1);
+    });
   });
 
   it("should fail when the blob does not exist", async () => {

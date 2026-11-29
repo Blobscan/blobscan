@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 
+import { Prisma } from "@blobscan/db";
 import { z } from "@blobscan/zod";
 
 import { withBlobSignedUrls } from "../../middlewares/withBlobSignedUrls";
@@ -19,6 +20,10 @@ const blobPositionSchema = z.object({
 
 const inputSchema = blobPositionSchema.extend({
   direction: adjacentDirectionSchema,
+  // The blob at the position. If it is given and the position has another
+  // blob, the request fails, so that a wrong position (for example, from a
+  // URL) does not give the neighbour of a different blob.
+  versionedHash: z.string().optional(),
 });
 
 const outputSchema = blobPositionSchema
@@ -61,10 +66,17 @@ export const getAdjacentBlob = publicProcedure
   .input(inputSchema)
   .output(outputSchema)
   .use(withBlobSignedUrls)
-  .query(async ({ ctx: { prisma }, input: { txHash, index, direction } }) => {
-    const { operator, order } = adjacentSqlParts(direction);
+  .query(
+    async ({
+      ctx: { prisma },
+      input: { txHash, index, direction, versionedHash },
+    }) => {
+      const { operator, order } = adjacentSqlParts(direction);
+      const blobCondition = versionedHash
+        ? Prisma.sql`AND bot.blob_hash = ${versionedHash}`
+        : Prisma.empty;
 
-    const [adjacent] = await prisma.$queryRaw<AdjacentBlobRow[]>`
+      const [adjacent] = await prisma.$queryRaw<AdjacentBlobRow[]>`
         SELECT
           COALESCE(in_tx.tx_hash, in_sender_tx.tx_hash) AS "txHash",
           COALESCE(in_tx.index, in_sender_tx.index) AS "index",
@@ -74,7 +86,7 @@ export const getAdjacentBlob = publicProcedure
           SELECT bot.tx_hash, bot.index, t.from_id, t.block_timestamp, t.index AS tx_index
           FROM blobs_on_transactions bot
           JOIN transaction t ON t.hash = bot.tx_hash
-          WHERE bot.tx_hash = ${txHash} AND bot.index = ${index}
+          WHERE bot.tx_hash = ${txHash} AND bot.index = ${index} ${blobCondition}
         ) cur
         LEFT JOIN LATERAL (
           SELECT bot.tx_hash, bot.index, bot.blob_hash
@@ -101,29 +113,32 @@ export const getAdjacentBlob = publicProcedure
         ) in_sender_tx ON true
       `;
 
-    if (!adjacent) {
-      throw new TRPCError({
-        code: "NOT_FOUND",
-        message: `No blob at index ${index} of transaction '${txHash}'.`,
-      });
+      if (!adjacent) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: versionedHash
+            ? `No blob '${versionedHash}' at index ${index} of transaction '${txHash}'.`
+            : `No blob at index ${index} of transaction '${txHash}'.`,
+        });
+      }
+
+      if (
+        adjacent.txHash === null ||
+        adjacent.index === null ||
+        adjacent.versionedHash === null
+      ) {
+        return null;
+      }
+
+      const blob = await findResponseBlobV2(prisma, adjacent.versionedHash);
+
+      if (!blob) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: `No blob with versioned hash '${adjacent.versionedHash}'.`,
+        });
+      }
+
+      return { txHash: adjacent.txHash, index: adjacent.index, blob };
     }
-
-    if (
-      adjacent.txHash === null ||
-      adjacent.index === null ||
-      adjacent.versionedHash === null
-    ) {
-      return null;
-    }
-
-    const blob = await findResponseBlobV2(prisma, adjacent.versionedHash);
-
-    if (!blob) {
-      throw new TRPCError({
-        code: "NOT_FOUND",
-        message: `No blob with versioned hash '${adjacent.versionedHash}'.`,
-      });
-    }
-
-    return { txHash: adjacent.txHash, index: adjacent.index, blob };
-  });
+  );

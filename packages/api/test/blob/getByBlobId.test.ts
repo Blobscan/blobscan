@@ -62,7 +62,7 @@ describe("getByBlobId", () => {
       );
     });
 
-    it("should order the positions of one transaction by blob index", async () => {
+    it("should order the positions of one transaction by blob index, newest first", async () => {
       // blobHash004 is three times in txHash015.
       const { transactions } = await blobCaller.getByBlobId({
         id: "blobHash004",
@@ -70,7 +70,7 @@ describe("getByBlobId", () => {
       });
 
       expect(transactions.map(position)).toEqual([
-        "txHash015:0",
+        "txHash015:2",
         "txHash015:1",
       ]);
     });

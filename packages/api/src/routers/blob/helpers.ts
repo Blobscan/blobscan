@@ -167,6 +167,20 @@ export function createBlobTransactionSelect(expands: Expands) {
   } satisfies Prisma.BlobsOnTransactionsSelect;
 }
 
+/**
+ * The order of the transactions of a blob, newest first: `getByBlobId`'s
+ * `transactions` and `getTransactionsByBlobId` (with `sort=desc`) use it, as
+ * `GET /v2/blobs` does. All the keys are in the same direction, and together
+ * they make the order total, so that the same transactions are returned every
+ * time.
+ */
+export const BLOB_TRANSACTIONS_ORDER_FIELDS = [
+  "blockTimestamp",
+  "txIndex",
+  "index",
+  "txHash",
+] as const;
+
 export function createBlobSelect(
   expands: Expands,
   transactionsLimit: number = DEFAULT_BLOB_TRANSACTIONS_LIMIT
@@ -176,14 +190,9 @@ export function createBlobSelect(
     dataStorageReferences: extendedBlobDataStorageReferenceArgs,
     transactions: {
       select: createBlobTransactionSelect(expands),
-      // Newest first. The other keys make the order total, so that the same
-      // transactions are returned every time.
-      orderBy: [
-        { blockNumber: "desc" },
-        { txIndex: "asc" },
-        { index: "asc" },
-        { txHash: "asc" },
-      ],
+      orderBy: BLOB_TRANSACTIONS_ORDER_FIELDS.map((name) => ({
+        [name]: "desc" as const,
+      })),
       take: transactionsLimit,
     },
     _count: {
@@ -260,7 +269,8 @@ export const responseBlobTransactionSchema = responseBlobOnTxSchema
   });
 
 export const responseBlobSchema = baseBlobSchema.extend({
-  // All the transactions of the blob, also those not in `transactions`.
+  // All the transactions of the blob, also those in reorged blocks and those
+  // not in `transactions`.
   transactionCount: z.number().int().nonnegative(),
   transactions: z.array(responseBlobTransactionSchema),
 });
@@ -483,8 +493,9 @@ export async function findResponseBlob(
  * depend on the blob.
  */
 export const responseBlobV2Schema = baseBlobSchema.extend({
-  // Transactions in canonical blocks, as `GET /v2/blobs/{id}/transactions`
-  // lists by default (`type=canonical`).
+  // All the transactions of the blob, also those in reorged blocks, as
+  // `GET /v2/blobs/{id}/transactions` lists by default (`type=all`) and as
+  // `transactionCount` of `GET /blobs/{id}`.
   transactionCount: z.number().int().nonnegative(),
 });
 
@@ -503,11 +514,7 @@ export async function findResponseBlobV2(
       ...baseBlobSelect,
       dataStorageReferences: extendedBlobDataStorageReferenceArgs,
       _count: {
-        select: {
-          transactions: {
-            where: { block: { transactionForks: { none: {} } } },
-          },
-        },
+        select: { transactions: true },
       },
     },
     where: {
@@ -534,11 +541,8 @@ export async function findResponseBlobV2(
  * The ETH/USD price of each transaction, at the minute of its block, in the
  * order of `transactions`; `undefined` where there is no price for that minute.
  *
- * Only the prices of the transactions returned are read. The former query
- * (`prisma.blob.findEthUsdPrices`) read the prices of all the transactions of
- * the blob and matched them by position, so a transaction without a price
- * moved the price of every later transaction to its neighbour, and it never
- * found a price for a blob looked up by KZG commitment.
+ * Only the prices of the transactions returned are read, and each price is
+ * matched to its transaction by minute, not by position.
  */
 export async function findTransactionsEthUsdPrices(
   prisma: BlobscanPrismaClient,
