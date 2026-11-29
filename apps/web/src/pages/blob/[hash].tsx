@@ -91,10 +91,10 @@ const Blob: NextPage = function () {
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   });
-  // The transactions of the blob, BLOB_TRANSACTIONS_PAGE_SIZE at a time, newest
-  // first, also those in reorged blocks (`type: "all"`, as
-  // `blob.transactionCount` counts them). The endpoint takes the same id as the
-  // blob (versioned hash or KZG commitment), so both requests start together.
+  // The transactions of the blob in canonical blocks,
+  // BLOB_TRANSACTIONS_PAGE_SIZE at a time, newest first. `blob.transactionCount`
+  // has the total. The endpoint takes the same id as the blob (versioned hash
+  // or KZG commitment), so both requests start together.
   const {
     data: transactionPages,
     error: transactionsError,
@@ -108,7 +108,6 @@ const Blob: NextPage = function () {
           id,
           expand: BLOB_EXPAND,
           ps: BLOB_TRANSACTIONS_PAGE_SIZE,
-          type: "all",
         }
       : skipToken,
     {

@@ -60,6 +60,6 @@ The `/v2` endpoints are grouped under the **beta** tag in the Swagger UI. They c
 
 A blob is normally in one transaction, but the same blob can be posted again: some blobs are in tens of thousands of transactions.
 
-- `GET /v2/blobs/{id}` returns the blob (by versioned hash or KZG commitment) and `transactionCount`, the number of all its transactions, also those in reorged blocks. It does not list them, so its size does not depend on the blob.
-- `GET /v2/blobs/{id}/transactions` lists them with cursor pagination, newest first. It accepts `ps`, `cursor`, `count`, `sort`, `type` (`all` by default, `canonical` or `reorged`) and `expand` (`transaction`, `block`). The rows do not repeat the blob.
-- `GET /blobs/{id}` returns at most `transactionsLimit` transactions (default 100, maximum 1000), newest first, and `transactionCount` with the total. Use `GET /v2/blobs/{id}/transactions` for the others.
+- `GET /v2/blobs/{id}` returns the blob (by versioned hash or KZG commitment) and `transactionCount`, the number of its transactions in canonical blocks. It does not list them, so its size does not depend on the blob.
+- `GET /v2/blobs/{id}/transactions` lists them with cursor pagination, newest first. It accepts `ps`, `cursor`, `count`, `sort`, `type` (`canonical` by default, or `reorged`) and `expand` (`transaction`, `block`). The rows do not repeat the blob.
+- `GET /blobs/{id}` returns at most `transactionsLimit` transactions (default 100, maximum 1000), newest first, and `transactionCount`, the number of its transactions in canonical blocks. Use `GET /v2/blobs/{id}/transactions` for the others.

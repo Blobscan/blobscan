@@ -85,37 +85,32 @@ describe("getTransactionsByBlobId", () => {
     const REORGED_BLOB =
       "0x01d5cc28986f58db309e0fae63b60ade81a01667721e190ec142051240b5d436";
 
-    it("should list the reorged transaction by default", async () => {
+    it("should list only canonical transactions by default", async () => {
       const { transactions, totalTransactions } =
         await blobCaller.getTransactionsByBlobId({
           id: REORGED_BLOB,
           count: true,
         });
 
-      expect(transactions).toHaveLength(1);
-      expect(totalTransactions).toBe(1);
+      expect(transactions).toHaveLength(0);
+      expect(totalTransactions).toBe(0);
     });
 
-    it("should filter the transactions by block type", async () => {
-      const canonical = await blobCaller.getTransactionsByBlobId({
-        id: REORGED_BLOB,
-        type: "canonical",
-      });
-      const reorged = await blobCaller.getTransactionsByBlobId({
+    it("should list the reorged transaction when the type is reorged", async () => {
+      const { transactions } = await blobCaller.getTransactionsByBlobId({
         id: REORGED_BLOB,
         type: "reorged",
       });
 
-      expect(canonical.transactions).toHaveLength(0);
-      expect(reorged.transactions).toHaveLength(1);
+      expect(transactions).toHaveLength(1);
     });
 
-    it("should count the transaction in getByBlobIdV2 and getByBlobId", async () => {
+    it("should count only canonical transactions in getByBlobIdV2 and getByBlobId", async () => {
       const v2 = await blobCaller.getByBlobIdV2({ id: REORGED_BLOB });
       const legacy = await blobCaller.getByBlobId({ id: REORGED_BLOB });
 
-      expect(v2.transactionCount).toBe(1);
-      expect(legacy.transactionCount).toBe(1);
+      expect(v2.transactionCount).toBe(0);
+      expect(legacy.transactionCount).toBe(0);
     });
   });
 

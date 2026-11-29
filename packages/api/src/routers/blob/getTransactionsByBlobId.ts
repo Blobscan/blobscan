@@ -11,7 +11,11 @@ import {
   createExpandsSchema,
   withExpands,
 } from "../../middlewares/withExpands";
-import { withSortFilterSchema } from "../../middlewares/withFilters";
+import {
+  withFilters,
+  withSortFilterSchema,
+  withTypeFilterSchema,
+} from "../../middlewares/withFilters";
 import { paginate, paginationResponseSchema } from "../../pagination";
 import { publicProcedure } from "../../procedures";
 import { normalize } from "../../utils";
@@ -23,22 +27,6 @@ import {
   responseBlobTransactionSchema,
   toResponseBlobTransaction,
 } from "./helpers";
-
-// `all` (the default) lists the transactions in canonical and in reorged
-// blocks, as `GET /blobs/{id}` does and as `transactionCount` of
-// `GET /v2/blobs/{id}` counts them.
-const blobTransactionsTypeSchema = z.object({
-  type: z.enum(["all", "canonical", "reorged"]).default("all"),
-});
-
-const BLOCK_TYPE_FILTERS = {
-  all: undefined,
-  canonical: { none: {} },
-  reorged: { some: {} },
-} as const satisfies Record<
-  z.output<typeof blobTransactionsTypeSchema>["type"],
-  Prisma.TransactionForkListRelationFilter | undefined
->;
 
 const FIELD_TYPES = {
   blockTimestamp: "date",
@@ -75,14 +63,15 @@ export const getTransactionsByBlobId = publicProcedure
   .input(z.object({ id: z.string() }))
   .input(withCursorPaginationSchema)
   .use(withCursorPagination)
-  .input(withSortFilterSchema.merge(blobTransactionsTypeSchema))
+  .input(withSortFilterSchema.merge(withTypeFilterSchema))
+  .use(withFilters)
   .input(createExpandsSchema(["transaction", "block"]))
   .use(withExpands)
   .output(outputSchema)
   .query(
     async ({
-      ctx: { count, expands, pagination, prisma },
-      input: { id, sort, type },
+      ctx: { count, expands, filters, pagination, prisma },
+      input: { id },
     }) => {
       const blob = await prisma.blob.findFirst({
         select: { versionedHash: true },
@@ -98,15 +87,13 @@ export const getTransactionsByBlobId = publicProcedure
 
       const baseWhere: Prisma.BlobsOnTransactionsWhereInput = {
         blobHash: blob.versionedHash,
-        ...(BLOCK_TYPE_FILTERS[type]
-          ? { block: { transactionForks: BLOCK_TYPE_FILTERS[type] } }
-          : {}),
+        block: { transactionForks: filters.blockType },
       };
 
       const [{ items, pagination: pageInfo }, totalTransactions] =
         await Promise.all([
           paginate({
-            sort,
+            sort: filters.sort,
             ...pagination,
             // The order of `GET /blobs/{id}` and `GET /v2/blobs`, which is total.
             fields: BLOB_TRANSACTIONS_ORDER_FIELDS.map((name) => ({

@@ -168,6 +168,14 @@ export function createBlobTransactionSelect(expands: Expands) {
 }
 
 /**
+ * `transactionCount` counts only the transactions of the blob in canonical
+ * blocks, as `GET /v2/blobs/{id}/transactions` lists them by default.
+ */
+const CANONICAL_BLOB_TRANSACTIONS_COUNT = {
+  where: { block: { transactionForks: { none: {} } } },
+} satisfies Prisma.BlobCountOutputTypeCountTransactionsArgs;
+
+/**
  * The order of the transactions of a blob, newest first: `getByBlobId`'s
  * `transactions` and `getTransactionsByBlobId` (with `sort=desc`) use it, as
  * `GET /v2/blobs` does. All the keys are in the same direction, and together
@@ -196,7 +204,7 @@ export function createBlobSelect(
       take: transactionsLimit,
     },
     _count: {
-      select: { transactions: true },
+      select: { transactions: CANONICAL_BLOB_TRANSACTIONS_COUNT },
     },
   } satisfies Prisma.BlobSelect;
 }
@@ -269,8 +277,8 @@ export const responseBlobTransactionSchema = responseBlobOnTxSchema
   });
 
 export const responseBlobSchema = baseBlobSchema.extend({
-  // All the transactions of the blob, also those in reorged blocks and those
-  // not in `transactions`.
+  // The transactions of the blob in canonical blocks, also those not in
+  // `transactions`.
   transactionCount: z.number().int().nonnegative(),
   transactions: z.array(responseBlobTransactionSchema),
 });
@@ -493,9 +501,8 @@ export async function findResponseBlob(
  * depend on the blob.
  */
 export const responseBlobV2Schema = baseBlobSchema.extend({
-  // All the transactions of the blob, also those in reorged blocks, as
-  // `GET /v2/blobs/{id}/transactions` lists by default (`type=all`) and as
-  // `transactionCount` of `GET /blobs/{id}`.
+  // The transactions of the blob in canonical blocks, as
+  // `GET /v2/blobs/{id}/transactions` lists by default (`type=canonical`).
   transactionCount: z.number().int().nonnegative(),
 });
 
@@ -514,7 +521,7 @@ export async function findResponseBlobV2(
       ...baseBlobSelect,
       dataStorageReferences: extendedBlobDataStorageReferenceArgs,
       _count: {
-        select: { transactions: true },
+        select: { transactions: CANONICAL_BLOB_TRANSACTIONS_COUNT },
       },
     },
     where: {
