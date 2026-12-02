@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { GetServerSideProps, NextPage } from "next";
+import type { NextPage } from "next";
 import { useRouter } from "next/compat/router";
 
 import { DetailsValueSkeleton } from "~/components/DetailsValueSkeleton";
@@ -32,7 +32,6 @@ import { Listbox } from "~/components/Selects";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { api } from "~/api-client";
 import { getBlobCanonicalUrl } from "~/canonical";
-import { env } from "~/env";
 import { BLOBSCAN_EXPLORERS } from "~/explorers";
 import {
   BLOB_EXPAND,
@@ -40,6 +39,7 @@ import {
   useAdjacentBlobNavigation,
 } from "~/hooks/useAdjacentBlobNavigation";
 import { useBreakpoint } from "~/hooks/useBreakpoint";
+import { useEnv } from "~/providers/Env";
 import { routes } from "~/routes";
 import { versionedHashSchema } from "~/schemas/utils";
 import {
@@ -69,30 +69,10 @@ const FIELD_HELP = {
   Storages: "The storage services that provide a copy of this blob data.",
 };
 
-type BlobPageProps = {
-  canonicalUrl: string | null;
-};
-
-// The server makes the canonical URL from the route id, so the URL is in the
-// HTML before the blob loads. For a blob in many transactions the load can
-// take more time than a crawler waits.
-export const getServerSideProps: GetServerSideProps<BlobPageProps> =
-  async function ({ params }) {
-    const id = typeof params?.hash === "string" ? params.hash : undefined;
-    const origin = BLOBSCAN_EXPLORERS.find(
-      ({ id: network }) => network === env.PUBLIC_NETWORK_NAME
-    )?.url;
-
-    return {
-      props: {
-        canonicalUrl: getBlobCanonicalUrl(id, origin) ?? null,
-      },
-    };
-  };
-
-const Blob: NextPage<BlobPageProps> = function ({ canonicalUrl }) {
+const Blob: NextPage = function () {
   const router = useRouter();
   const breakpoint = useBreakpoint();
+  const { env } = useEnv();
   const id = (router?.query.hash as string | undefined) ?? "0";
   const positionTxHash = router?.query.tx as string | undefined;
   const positionIndex =
@@ -407,6 +387,17 @@ const Blob: NextPage<BlobPageProps> = function ({ canonicalUrl }) {
     }
   }
 
+  // The canonical URL comes from the route id, so it does not wait for the
+  // blob. For a blob in many transactions the load can take more time than a
+  // crawler waits. If the id is a KZG commitment, the URL uses the versioned
+  // hash of the loaded blob.
+  const canonicalOrigin = BLOBSCAN_EXPLORERS.find(
+    ({ id: network }) => network === env?.PUBLIC_NETWORK_NAME
+  )?.url;
+  const canonicalUrl =
+    getBlobCanonicalUrl(id, canonicalOrigin) ??
+    getBlobCanonicalUrl(blob?.versionedHash, canonicalOrigin);
+
   return (
     <>
       <SeoMetaTags
@@ -414,7 +405,7 @@ const Blob: NextPage<BlobPageProps> = function ({ canonicalUrl }) {
         description={`Explore blob details${
           blob ? ` for ${blob.versionedHash}` : ""
         } on Blobscan.`}
-        canonicalUrl={canonicalUrl ?? undefined}
+        canonicalUrl={canonicalUrl}
       />
       <DetailsLayout
         header={

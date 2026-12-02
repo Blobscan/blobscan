@@ -16,11 +16,9 @@ vi.mock("next/head", () => ({
 const ORIGIN = "https://blobscan.com";
 const VERSIONED_HASH = `0x01${"cd".repeat(31)}`;
 const COMMITMENT = `0x${"ab".repeat(48)}`;
-const COMMITMENT_VERSIONED_HASH =
-  "0x015194b12b01058a369ef70fdb8b9b3e1fbadf6d08b23c1d602d7b567163cffc";
 
 describe("Blob canonical URL", () => {
-  describe("when the id is a versioned hash", () => {
+  describe("when the value is a versioned hash", () => {
     it("should return the absolute blob URL without a position", () => {
       expect(getBlobCanonicalUrl(VERSIONED_HASH, ORIGIN)).toBe(
         `${ORIGIN}/blob/${VERSIONED_HASH}`
@@ -28,21 +26,16 @@ describe("Blob canonical URL", () => {
     });
   });
 
-  describe("when the id is a KZG commitment", () => {
-    it("should return the blob URL of the versioned hash", () => {
-      expect(getBlobCanonicalUrl(COMMITMENT, ORIGIN)).toBe(
-        `${ORIGIN}/blob/${COMMITMENT_VERSIONED_HASH}`
-      );
+  describe("when the value is not a versioned hash", () => {
+    it.each([
+      "0",
+      "0x02" + "cd".repeat(31),
+      COMMITMENT,
+      "not-a-hash",
+      undefined,
+    ])("should return undefined for %s", (id) => {
+      expect(getBlobCanonicalUrl(id, ORIGIN)).toBeUndefined();
     });
-  });
-
-  describe("when the id is not valid", () => {
-    it.each(["0", "0x02" + "cd".repeat(31), "not-a-hash", undefined])(
-      "should return undefined for %s",
-      (id) => {
-        expect(getBlobCanonicalUrl(id, ORIGIN)).toBeUndefined();
-      }
-    );
   });
 
   describe("when there is no origin", () => {
