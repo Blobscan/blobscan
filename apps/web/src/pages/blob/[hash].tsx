@@ -32,14 +32,12 @@ import { Listbox } from "~/components/Selects";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { api } from "~/api-client";
 import { getBlobCanonicalUrl } from "~/canonical";
-import { BLOBSCAN_EXPLORERS } from "~/explorers";
 import {
   BLOB_EXPAND,
   BLOB_STALE_TIME,
   useAdjacentBlobNavigation,
 } from "~/hooks/useAdjacentBlobNavigation";
 import { useBreakpoint } from "~/hooks/useBreakpoint";
-import { useEnv } from "~/providers/Env";
 import { routes } from "~/routes";
 import { versionedHashSchema } from "~/schemas/utils";
 import {
@@ -72,7 +70,13 @@ const FIELD_HELP = {
 const Blob: NextPage = function () {
   const router = useRouter();
   const breakpoint = useBreakpoint();
-  const { env } = useEnv();
+  const [origin, setOrigin] = useState<string>();
+
+  // The canonical URL uses the origin of the site that serves the page. The
+  // page is made at build time, so the origin is known only in the browser.
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
   const id = (router?.query.hash as string | undefined) ?? "0";
   const positionTxHash = router?.query.tx as string | undefined;
   const positionIndex =
@@ -387,16 +391,14 @@ const Blob: NextPage = function () {
     }
   }
 
-  // The canonical URL comes from the route id, so it does not wait for the
-  // blob. For a blob in many transactions the load can take more time than a
-  // crawler waits. If the id is a KZG commitment, the URL uses the versioned
-  // hash of the loaded blob.
-  const canonicalOrigin = BLOBSCAN_EXPLORERS.find(
-    ({ id: network }) => network === env?.PUBLIC_NETWORK_NAME
-  )?.url;
-  const canonicalUrl =
-    getBlobCanonicalUrl(id, canonicalOrigin) ??
-    getBlobCanonicalUrl(blob?.versionedHash, canonicalOrigin);
+  // The canonical URL does not wait for the blob if the route id is a
+  // versioned hash. For a blob in many transactions, the load can take more
+  // time than a crawler waits.
+  const canonicalUrl = getBlobCanonicalUrl({
+    blobId: id,
+    loadedVersionedHash: blob?.versionedHash,
+    origin,
+  });
 
   return (
     <>

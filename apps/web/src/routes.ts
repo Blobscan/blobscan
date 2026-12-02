@@ -7,12 +7,9 @@ export const routes = {
   stats: "/stats",
 
   address: (address: string) => `/address/${address}`,
-  // The position (`?tx=&index=`) only tells the previous/next arrows where
-  // they are; the page is the same for every position. Thus robots.txt blocks
-  // blob URLs with a query, links that carry a position use `rel="nofollow"`
-  // (BLOB_POSITION_LINK_REL), and the blob page declares
-  // `/blob/<versioned hash>` canonical: a blob posted in 38,624 transactions
-  // had 38,624 crawlable URLs, each loading every transaction.
+  // The position (`?tx=&index=`) tells the previous and next arrows where
+  // they are. The page content is the same for each position. Crawlers must
+  // not request position URLs. Refer to `BlobLink` and `public/robots.txt`.
   blob: (id: string, position?: BlobPosition) =>
     position
       ? `/blob/${id}?tx=${position.txHash}&index=${position.index}`
@@ -21,5 +18,3 @@ export const routes = {
   tx: (hash: string) => `/tx/${hash}`,
   stat: (name: string) => `/stat/${name}`,
 };
-
-export const BLOB_POSITION_LINK_REL = "nofollow";

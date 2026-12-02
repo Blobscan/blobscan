@@ -6,6 +6,7 @@ import dayjs from "@blobscan/dayjs";
 import { CountBadge } from "~/components/Badges/CountBadge";
 import { RollupBadge } from "~/components/Badges/RollupBadge";
 import { StorageBadge } from "~/components/Badges/StorageBadge";
+import { BlobLink } from "~/components/BlobLink";
 import { ListControlBar } from "~/components/ControlBars/ListControlBar";
 import { Copyable } from "~/components/Copyable";
 import { BlobUsageDisplay } from "~/components/Displays/BlobUsageDisplay";
@@ -18,7 +19,7 @@ import type { TimestampFormat } from "~/components/Toggles";
 import { api } from "~/api-client";
 import { useListPageParams } from "~/hooks/useListPageParams";
 import ErrorPage from "~/pages/_error";
-import { BLOB_POSITION_LINK_REL, routes } from "~/routes";
+import { routes } from "~/routes";
 import type { BlobWithExpandedTransaction, Pagination } from "~/types";
 import type { ByteUnit } from "~/utils";
 import { formatTimestamp, shortenHash } from "~/utils";
@@ -115,12 +116,12 @@ const Blobs: NextPage = function () {
                       value={versionedHash}
                       tooltipText="Copy versioned hash"
                     >
-                      <Link
-                        href={routes.blob(versionedHash, { txHash, index })}
-                        rel={BLOB_POSITION_LINK_REL}
+                      <BlobLink
+                        versionedHash={versionedHash}
+                        position={{ txHash, index }}
                       >
                         {shortenHash(versionedHash, 8)}
-                      </Link>
+                      </BlobLink>
                     </Copyable>
                   ),
                 },

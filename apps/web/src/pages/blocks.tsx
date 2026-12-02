@@ -7,6 +7,7 @@ import { CountBadge } from "~/components/Badges/CountBadge";
 import { RollupBadge } from "~/components/Badges/RollupBadge";
 import { RollupBadgeGroup } from "~/components/Badges/RollupBadgeGroup";
 import { StorageBadge } from "~/components/Badges/StorageBadge";
+import { BlobLink } from "~/components/BlobLink";
 import { ListControlBar } from "~/components/ControlBars/ListControlBar";
 import { Copyable } from "~/components/Copyable";
 import { BlobGasUsageDisplay } from "~/components/Displays/BlobGasUsageDisplay";
@@ -23,7 +24,7 @@ import { api } from "~/api-client";
 import { useChain } from "~/hooks/useChain";
 import { useListPageParams } from "~/hooks/useListPageParams";
 import ErrorPage from "~/pages/_error";
-import { BLOB_POSITION_LINK_REL, routes } from "~/routes";
+import { routes } from "~/routes";
 import type {
   BlockWithExpandedBlobsAndTransactions,
   Pagination,
@@ -310,15 +311,15 @@ const Blocks: NextPage = function () {
                           value={blobVersionedHash}
                           tooltipText="Copy blob versioned hash"
                         >
-                          <Link
-                            href={routes.blob(blobVersionedHash, {
+                          <BlobLink
+                            versionedHash={blobVersionedHash}
+                            position={{
                               txHash: transactionHash,
                               index: blobIndex,
-                            })}
-                            rel={BLOB_POSITION_LINK_REL}
+                            }}
                           >
                             {shortenHash(blobVersionedHash, 27)}
-                          </Link>
+                          </BlobLink>
                         </Copyable>
                       ),
                     },

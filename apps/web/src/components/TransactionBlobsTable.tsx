@@ -1,10 +1,9 @@
 import type { FC } from "react";
 
 import { StorageBadge } from "~/components/Badges/StorageBadge";
+import { BlobLink } from "~/components/BlobLink";
 import { Copyable } from "~/components/Copyable";
-import { Link } from "~/components/Link";
 import { Table } from "~/components/Table";
-import { BLOB_POSITION_LINK_REL, routes } from "~/routes";
 import type { Blob } from "~/types";
 import { calculatePercentage, formatBytes } from "~/utils";
 
@@ -79,15 +78,10 @@ export const TransactionBlobsTable: FC<TransactionBlobsTableProps> = function ({
                             : "Copy blob versioned hash"
                         }
                       >
-                        <Link
-                          href={routes.blob(
-                            versionedHash,
-                            txHash ? { txHash, index: i } : undefined
-                          )}
-                          rel={txHash ? BLOB_POSITION_LINK_REL : undefined}
-                        >
-                          {versionedHash}
-                        </Link>
+                        <BlobLink
+                          versionedHash={versionedHash}
+                          position={txHash ? { txHash, index: i } : undefined}
+                        />
                       </Copyable>
                     ),
                   },
