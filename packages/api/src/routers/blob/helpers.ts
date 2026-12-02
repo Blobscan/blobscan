@@ -168,11 +168,16 @@ export function createBlobTransactionSelect(expands: Expands) {
 }
 
 /**
- * `transactionCount` counts only the transactions of the blob in canonical
- * blocks, as `GET /v2/blobs/{id}/transactions` lists them by default.
+ * The transactions of a blob in canonical blocks. `GET /blobs/{id}` lists and
+ * counts only these, and `transactionCount` of `GET /v2/blobs/{id}` counts
+ * them, as `GET /v2/blobs/{id}/transactions` lists them by default.
  */
+const canonicalBlobTransactionsWhere = {
+  block: { transactionForks: { none: {} } },
+} satisfies Prisma.BlobsOnTransactionsWhereInput;
+
 const CANONICAL_BLOB_TRANSACTIONS_COUNT = {
-  where: { block: { transactionForks: { none: {} } } },
+  where: canonicalBlobTransactionsWhere,
 } satisfies Prisma.BlobCountOutputTypeCountTransactionsArgs;
 
 /**
@@ -198,6 +203,7 @@ export function createBlobSelect(
     dataStorageReferences: extendedBlobDataStorageReferenceArgs,
     transactions: {
       select: createBlobTransactionSelect(expands),
+      where: canonicalBlobTransactionsWhere,
       orderBy: BLOB_TRANSACTIONS_ORDER_FIELDS.map((name) => ({
         [name]: "desc" as const,
       })),

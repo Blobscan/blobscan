@@ -62,4 +62,4 @@ A blob is normally in one transaction, but the same blob can be posted again: so
 
 - `GET /v2/blobs/{id}` returns the blob (by versioned hash or KZG commitment) and `transactionCount`, the number of its transactions in canonical blocks. It does not list them, so its size does not depend on the blob.
 - `GET /v2/blobs/{id}/transactions` lists them with cursor pagination, newest first. It accepts `ps`, `cursor`, `count`, `sort`, `type` (`canonical` by default, or `reorged`) and `expand` (`transaction`, `block`). The rows do not repeat the blob.
-- `GET /blobs/{id}` returns at most `transactionsLimit` transactions (default 100, maximum 1000), newest first, and `transactionCount`, the number of its transactions in canonical blocks. Use `GET /v2/blobs/{id}/transactions` for the others.
+- `GET /blobs/{id}` returns only the transactions in canonical blocks, at most `transactionsLimit` of them (default 100, maximum 1000), newest first, and `transactionCount`, the number of its transactions in canonical blocks. Use `GET /v2/blobs/{id}/transactions` for the others, and `type=reorged` for the transactions in reorged blocks.

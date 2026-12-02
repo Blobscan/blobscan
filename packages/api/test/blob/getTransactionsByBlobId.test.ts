@@ -112,6 +112,15 @@ describe("getTransactionsByBlobId", () => {
       expect(v2.transactionCount).toBe(0);
       expect(legacy.transactionCount).toBe(0);
     });
+
+    it("should not list the reorged transaction in getByBlobId", async () => {
+      const { transactions } = await blobCaller.getByBlobId({
+        id: REORGED_BLOB,
+        expand: "transaction",
+      });
+
+      expect(transactions).toEqual([]);
+    });
   });
 
   it("should fail when the blob does not exist", async () => {
