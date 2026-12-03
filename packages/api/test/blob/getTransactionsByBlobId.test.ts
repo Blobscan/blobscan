@@ -105,8 +105,8 @@ describe("getTransactionsByBlobId", () => {
       expect(transactions).toHaveLength(1);
     });
 
-    it("should count only canonical transactions in getSummaryByBlobId and getByBlobId", async () => {
-      const v2 = await blobCaller.getSummaryByBlobId({ id: REORGED_BLOB });
+    it("should count only canonical transactions in getByBlobIdV2 and getByBlobId", async () => {
+      const v2 = await blobCaller.getByBlobIdV2({ id: REORGED_BLOB });
       const legacy = await blobCaller.getByBlobId({ id: REORGED_BLOB });
 
       expect(v2.transactionCount).toBe(0);

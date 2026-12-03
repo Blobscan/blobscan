@@ -7,8 +7,8 @@ import { getAll } from "./getAll";
 import { getAllByCursor } from "./getAllByCursor";
 import { createBlobDataByBlobIdProcedure } from "./getBlobDataByBlobId";
 import { getByBlobId } from "./getByBlobId";
+import { getByBlobIdV2 } from "./getByBlobIdV2";
 import { getCount } from "./getCount";
-import { getSummaryByBlobId } from "./getSummaryByBlobId";
 import { getTransactionsByBlobId } from "./getTransactionsByBlobId";
 
 export type BlobRouterConfig = {
@@ -23,7 +23,7 @@ export function createBlobRouter(config?: BlobRouterConfig) {
     getAll,
     getAllByCursor,
     getByBlobId,
-    getSummaryByBlobId,
+    getByBlobIdV2,
     getCount,
     getTransactionsByBlobId,
     getBlobDataByBlobId: createBlobDataByBlobIdProcedure(

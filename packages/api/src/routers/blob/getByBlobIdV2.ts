@@ -15,7 +15,7 @@ const inputSchema = z.object({
 
 const outputSchema = responseBlobSummarySchema.transform(normalize);
 
-export const getSummaryByBlobId = publicProcedure
+export const getByBlobIdV2 = publicProcedure
   .meta(
     betaOpenApiMeta(
       "/blobs/{id}",
