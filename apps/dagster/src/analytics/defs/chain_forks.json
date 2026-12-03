@@ -1,0 +1,124 @@
+{
+  "1": {
+    "name": "mainnet",
+    "secondsPerSlot": 12,
+    "forks": [
+      {
+        "fork": "dencun",
+        "activationSlot": 8626176,
+        "activationDate": "2024-03-13T13:55:35Z",
+        "maxBlobsPerBlock": 6,
+        "targetBlobsPerBlock": 3
+      },
+      {
+        "fork": "pectra",
+        "activationSlot": 11649024,
+        "activationDate": "2025-05-07T10:05:11Z",
+        "maxBlobsPerBlock": 9,
+        "targetBlobsPerBlock": 6
+      },
+      {
+        "fork": "bpo1",
+        "activationSlot": 13205504,
+        "activationDate": "2025-12-09T14:21:11Z",
+        "maxBlobsPerBlock": 15,
+        "targetBlobsPerBlock": 10
+      },
+      {
+        "fork": "bpo2",
+        "activationSlot": 13410304,
+        "activationDate": "2026-01-07T01:01:11Z",
+        "maxBlobsPerBlock": 21,
+        "targetBlobsPerBlock": 14
+      }
+    ]
+  },
+  "100": {
+    "name": "gnosis",
+    "secondsPerSlot": 5,
+    "forks": [
+      {
+        "fork": "dencun",
+        "activationSlot": 14237696,
+        "activationDate": "2024-03-11T18:30:20Z",
+        "maxBlobsPerBlock": 6,
+        "targetBlobsPerBlock": 3
+      },
+      {
+        "fork": "pectra",
+        "activationSlot": 21405696,
+        "activationDate": "2025-04-30T14:03:40Z",
+        "maxBlobsPerBlock": 9,
+        "targetBlobsPerBlock": 6
+      }
+    ]
+  },
+  "560048": {
+    "name": "hoodi",
+    "secondsPerSlot": 12,
+    "forks": [
+      {
+        "fork": "dencun",
+        "activationSlot": 0,
+        "activationDate": "2025-03-17T12:10:00Z",
+        "maxBlobsPerBlock": 6,
+        "targetBlobsPerBlock": 3
+      },
+      {
+        "fork": "pectra",
+        "activationSlot": 65536,
+        "activationDate": "2025-03-26T14:37:12Z",
+        "maxBlobsPerBlock": 9,
+        "targetBlobsPerBlock": 6
+      },
+      {
+        "fork": "bpo1",
+        "activationSlot": 1679360,
+        "activationDate": "2025-11-05T18:02:00Z",
+        "maxBlobsPerBlock": 15,
+        "targetBlobsPerBlock": 10
+      },
+      {
+        "fork": "bpo2",
+        "activationSlot": 1728512,
+        "activationDate": "2025-11-12T13:52:24Z",
+        "maxBlobsPerBlock": 21,
+        "targetBlobsPerBlock": 14
+      }
+    ]
+  },
+  "11155111": {
+    "name": "sepolia",
+    "secondsPerSlot": 12,
+    "forks": [
+      {
+        "fork": "dencun",
+        "activationSlot": 4243456,
+        "activationDate": "2024-01-30T22:51:12Z",
+        "maxBlobsPerBlock": 6,
+        "targetBlobsPerBlock": 3
+      },
+      {
+        "fork": "pectra",
+        "activationSlot": 7118848,
+        "activationDate": "2025-03-05T07:29:36Z",
+        "maxBlobsPerBlock": 9,
+        "targetBlobsPerBlock": 6
+      },
+      {
+        "fork": "bpo1",
+        "activationSlot": 8773632,
+        "activationDate": "2025-10-21T03:26:24Z",
+        "maxBlobsPerBlock": 15,
+        "targetBlobsPerBlock": 10
+      },
+      {
+        "fork": "bpo2",
+        "activationSlot": 8822784,
+        "activationDate": "2025-10-27T23:16:48Z",
+        "maxBlobsPerBlock": 21,
+        "targetBlobsPerBlock": 14
+      }
+    ]
+  }
+}

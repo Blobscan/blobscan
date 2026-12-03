@@ -4,9 +4,9 @@
 -- total_blob_gas_limit and total_blob_gas_target are global-only metrics: only
 -- the row without a category and a rollup has values, the same as
 -- total_blocks. Each one is the blob gas limit (or target) of each slot of the
--- period, added together. Dagster calculates them from the blob schedule of
--- the chain (see apps/dagster). They are NULL when Dagster does not know the
--- blob schedule of the chain.
+-- period, added together. Dagster calculates them from the forks of the chain
+-- (see apps/dagster). They are NULL when Dagster does not know the forks of
+-- the chain.
 --
 -- blob_space_utilization and blob_space_target_utilization are stored
 -- generated columns: the blob gas used divided by the limit (or the target).

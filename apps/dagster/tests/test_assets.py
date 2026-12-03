@@ -25,7 +25,7 @@ from analytics.defs.assets import (
     weekly_metrics,
     yearly_metrics,
 )
-from analytics.defs.helpers import BLOB_SCHEDULES
+from analytics.defs.helpers import CHAIN_FORKS, GAS_PER_BLOB
 from analytics.defs.resources.postgres import PostgresResource
 
 # ---------------------------------------------------------------------------
@@ -268,18 +268,18 @@ def _hour_blob_capacity(hour: datetime) -> tuple[int, int]:
     The function goes through each slot of the hour, so it does not use the
     same calculation as the SQL.
     """
-    schedule = BLOB_SCHEDULES[1]
-    genesis = schedule.genesis
-    sps = schedule.seconds_per_slot
+    chain = CHAIN_FORKS[1]
+    genesis = chain.genesis
+    seconds_per_slot = chain.seconds_per_slot
     hour = hour.replace(tzinfo=UTC)
     end = hour + timedelta(hours=1)
-    slot = -(-int((hour - genesis).total_seconds()) // sps)
+    slot = -(-int((hour - genesis).total_seconds()) // seconds_per_slot)
     limit = target = 0
-    while (slot_start := genesis + timedelta(seconds=slot * sps)) < end:
-        active = [e for e in schedule.entries if e.activation_date <= slot_start]
+    while (slot_start := genesis + timedelta(seconds=slot * seconds_per_slot)) < end:
+        active = [f for f in chain.forks if f.activation_date <= slot_start]
         if active:
-            limit += active[-1].max_blobs_per_block * 131_072
-            target += active[-1].target_blobs_per_block * 131_072
+            limit += active[-1].max_blobs_per_block * GAS_PER_BLOB
+            target += active[-1].target_blobs_per_block * GAS_PER_BLOB
         slot += 1
     return limit, target
 

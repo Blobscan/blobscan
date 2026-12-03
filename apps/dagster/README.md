@@ -89,9 +89,11 @@ rolls it up into `daily_metrics`, `weekly_metrics`, `monthly_metrics`,
   the network: the blob gas limit (or target) of each slot of the period,
   added together. A missed slot is counted too. The in-progress hour counts
   only its past slots. Dagster gets the blob limits of each fork from
-  `BLOB_SCHEDULES` in `helpers.py`, for the chain of `CHAIN_ID`. Keep it the
-  same as `packages/chains`. For a chain that is not in `BLOB_SCHEDULES`, the
-  values are `NULL`. Only the global row has values. `blob_space_utilization`
+  `chain_forks.json`, for the chain of `CHAIN_ID`. `packages/chains` makes
+  this file: do not edit it. After a change to `packages/chains`, run
+  `pnpm --filter @blobscan/chains export:chain-forks`. A test in
+  `packages/chains` fails when the file is not up to date. For a chain that is
+  not in `chain_forks.json`, the values are `NULL`. Only the global row has values. `blob_space_utilization`
   and `blob_space_target_utilization` are generated columns: the blob gas used
   divided by these values.
 - The `total_blobs_usage_*` columns are the blob usage size distribution: the

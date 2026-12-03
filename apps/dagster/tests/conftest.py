@@ -17,7 +17,7 @@ DATABASE_URL = f"postgresql://{DB_USERNAME}:{DB_PASSWORD}@localhost:9999/{DB_NAM
 # Must be set before any module import that calls get_partition_start_date()
 # at module level.
 os.environ.setdefault("DAGSTER_METRICS_START_DATE", "2024-03-13T13:55")
-# The blob space metrics use the blob schedule of the chain (mainnet).
+# The blob space metrics use the forks of the chain (mainnet).
 os.environ.setdefault("CHAIN_ID", "1")
 os.environ.setdefault("DATABASE_URL", DATABASE_URL)
 os.environ.setdefault("DIRECT_URL", DATABASE_URL)

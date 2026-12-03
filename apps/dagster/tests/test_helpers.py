@@ -6,12 +6,12 @@ from sqlalchemy import text
 from sqlalchemy.sql.elements import TextClause
 
 from analytics.defs.helpers import (
-    BLOB_SCHEDULES,
-    DENCUN_ACTIVATION,
+    CHAIN_FORKS,
     GAS_PER_BLOB,
+    METRICS_PARTITION_START,
     build_address_rollup_sql,
     build_aggregate_sql,
-    build_blob_schedule_sql,
+    build_chain_forks_sql,
     build_tx_hourly_sql,
     execute_full_refresh,
     execute_sql_window,
@@ -123,7 +123,7 @@ class TestGetPartitionStartDate:
             (100, datetime(2024, 3, 11, 18, 30, tzinfo=UTC)),
         ],
     )
-    def test_known_chain_id_returns_dencun_activation_date(
+    def test_known_chain_id_returns_metrics_partition_start(
         self,
         monkeypatch,
         chain_id,
@@ -159,8 +159,15 @@ class TestGetPartitionStartDate:
         with pytest.raises(ValueError, match="Invalid CHAIN_ID"):
             get_partition_start_date()
 
-    def test_dencun_activation_covers_all_known_chains(self):
-        assert set(DENCUN_ACTIVATION.keys()) == {1, 11155111, 560048, 100}
+    def test_metrics_partition_start_covers_the_chains_of_chain_forks(self):
+        assert set(METRICS_PARTITION_START) == set(CHAIN_FORKS)
+
+    @pytest.mark.parametrize("chain_id", list(METRICS_PARTITION_START))
+    def test_metrics_partition_start_is_not_after_the_first_fork(self, chain_id):
+        partition_start = datetime.strptime(
+            METRICS_PARTITION_START[chain_id], "%Y-%m-%dT%H:%M",
+        ).replace(tzinfo=UTC)
+        assert partition_start <= CHAIN_FORKS[chain_id].forks[0].activation_date
 
 
 def make_postgres_mock(rowcount: int):
@@ -330,37 +337,37 @@ class TestStartOfWeek:
                 assert start_of_week(dt) == db_week, dt
 
 
-class TestBlobSchedule:
+class TestChainForks:
     def test_mainnet_genesis_is_the_beacon_chain_genesis(self):
-        assert BLOB_SCHEDULES[1].genesis == datetime(2020, 12, 1, 12, 0, 23, tzinfo=UTC)
+        assert CHAIN_FORKS[1].genesis == datetime(2020, 12, 1, 12, 0, 23, tzinfo=UTC)
 
-    @pytest.mark.parametrize("chain_id", list(BLOB_SCHEDULES))
-    def test_entries_are_in_activation_order(self, chain_id):
-        entries = BLOB_SCHEDULES[chain_id].entries
-        assert [e.activation_slot for e in entries] == sorted(
-            e.activation_slot for e in entries
+    @pytest.mark.parametrize("chain_id", list(CHAIN_FORKS))
+    def test_forks_are_in_activation_order(self, chain_id):
+        forks = CHAIN_FORKS[chain_id].forks
+        assert [f.activation_slot for f in forks] == sorted(
+            f.activation_slot for f in forks
         )
 
-    @pytest.mark.parametrize("chain_id", list(BLOB_SCHEDULES))
+    @pytest.mark.parametrize("chain_id", list(CHAIN_FORKS))
     def test_activation_dates_agree_with_the_slot_clock(self, chain_id):
-        schedule = BLOB_SCHEDULES[chain_id]
-        for entry in schedule.entries:
-            expected = schedule.genesis + timedelta(
-                seconds=entry.activation_slot * schedule.seconds_per_slot,
+        chain = CHAIN_FORKS[chain_id]
+        for fork in chain.forks:
+            expected = chain.genesis + timedelta(
+                seconds=fork.activation_slot * chain.seconds_per_slot,
             )
-            assert entry.activation_date == expected, entry.fork
+            assert fork.activation_date == expected, fork.fork
 
     def test_gives_one_row_for_each_fork(self, postgres):
         with postgres.get_connection() as conn:
-            rows = conn.execute(text(build_blob_schedule_sql(1))).mappings().all()
+            rows = conn.execute(text(build_chain_forks_sql(1))).mappings().all()
 
-        entries = BLOB_SCHEDULES[1].entries
-        assert len(rows) == len(entries)
-        for row, entry in zip(rows, entries, strict=True):
-            assert row["starts_at"] == entry.activation_date.replace(tzinfo=None)
-            assert row["blob_gas_limit"] == entry.max_blobs_per_block * GAS_PER_BLOB
+        forks = CHAIN_FORKS[1].forks
+        assert len(rows) == len(forks)
+        for row, fork in zip(rows, forks, strict=True):
+            assert row["starts_at"] == fork.activation_date.replace(tzinfo=None)
+            assert row["blob_gas_limit"] == fork.max_blobs_per_block * GAS_PER_BLOB
             assert row["blob_gas_target"] == (
-                entry.target_blobs_per_block * GAS_PER_BLOB
+                fork.target_blobs_per_block * GAS_PER_BLOB
             )
         assert [row["ends_at"] for row in rows[:-1]] == [
             row["starts_at"] for row in rows[1:]
@@ -370,7 +377,7 @@ class TestBlobSchedule:
     @pytest.mark.parametrize("chain_id", [None, 9999])
     def test_gives_no_rows_for_an_unknown_chain(self, postgres, chain_id):
         with postgres.get_connection() as conn:
-            rows = conn.execute(text(build_blob_schedule_sql(chain_id))).all()
+            rows = conn.execute(text(build_chain_forks_sql(chain_id))).all()
 
         assert rows == []
 

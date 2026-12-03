@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import time
 from dataclasses import dataclass
@@ -22,7 +23,11 @@ SQL_DIR = Path(__file__).parent / "sql"
 
 SQL_TEMPLATE = (SQL_DIR / "aggregate.sql").read_text()
 
-DENCUN_ACTIVATION = {
+# The start of the metrics partitions of each chain, when
+# DAGSTER_METRICS_START_DATE is not set. It is at or before the first fork of
+# the chain in chain_forks.json. Do not change a value: the partition keys
+# start from it.
+METRICS_PARTITION_START = {
     1: "2024-03-13T13:55",
     11155111: "2024-01-30T22:51",
     560048: "2025-03-17T12:00",
@@ -32,10 +37,14 @@ DENCUN_ACTIVATION = {
 # The blob gas of one blob. It is the same in all the forks.
 GAS_PER_BLOB = 131_072
 
+# The forks of each chain. packages/chains makes this file. Do not edit it.
+# To update it, run `pnpm --filter @blobscan/chains export:chain-forks`.
+CHAIN_FORKS_PATH = Path(__file__).parent / "chain_forks.json"
+
 
 @dataclass(frozen=True)
-class BlobScheduleEntry:
-    """The blob limits of a fork, from its activation slot."""
+class ChainFork:
+    """The activation and the blob limits of a fork of a chain."""
 
     fork: str
     activation_slot: int
@@ -45,9 +54,12 @@ class BlobScheduleEntry:
 
 
 @dataclass(frozen=True)
-class ChainBlobSchedule:
+class ChainForks:
+    """The forks of a chain, in activation order."""
+
+    name: str
     seconds_per_slot: int
-    entries: tuple[BlobScheduleEntry, ...]
+    forks: tuple[ChainFork, ...]
 
     @property
     def genesis(self) -> datetime:
@@ -56,62 +68,35 @@ class ChainBlobSchedule:
         The latest fork is the time anchor, as in the Chain class of
         @blobscan/chains.
         """
-        anchor = self.entries[-1]
+        anchor = self.forks[-1]
         return anchor.activation_date - timedelta(
             seconds=anchor.activation_slot * self.seconds_per_slot,
         )
 
 
-def _entry(
-    fork: str, slot: int, date: str, max_blobs: int, target_blobs: int,
-) -> BlobScheduleEntry:
-    return BlobScheduleEntry(
-        fork=fork,
-        activation_slot=slot,
-        activation_date=datetime.fromisoformat(date).replace(tzinfo=UTC),
-        max_blobs_per_block=max_blobs,
-        target_blobs_per_block=target_blobs,
-    )
+def load_chain_forks(path: Path = CHAIN_FORKS_PATH) -> dict[int, ChainForks]:
+    """Read the chain forks file. The keys of the result are chain ids."""
+    data = json.loads(path.read_text())
+    return {
+        int(chain_id): ChainForks(
+            name=chain["name"],
+            seconds_per_slot=chain["secondsPerSlot"],
+            forks=tuple(
+                ChainFork(
+                    fork=fork["fork"],
+                    activation_slot=fork["activationSlot"],
+                    activation_date=datetime.fromisoformat(fork["activationDate"]),
+                    max_blobs_per_block=fork["maxBlobsPerBlock"],
+                    target_blobs_per_block=fork["targetBlobsPerBlock"],
+                )
+                for fork in chain["forks"]
+            ),
+        )
+        for chain_id, chain in data.items()
+    }
 
 
-# The blob schedule of each chain. Keep it the same as packages/chains/src
-# (chains/*.ts for the activations and forks.ts for the blob limits).
-BLOB_SCHEDULES: dict[int, ChainBlobSchedule] = {
-    1: ChainBlobSchedule(
-        seconds_per_slot=12,
-        entries=(
-            _entry("dencun", 8_626_176, "2024-03-13T13:55:35", 6, 3),
-            _entry("pectra", 11_649_024, "2025-05-07T10:05:11", 9, 6),
-            _entry("bpo1", 13_205_504, "2025-12-09T14:21:11", 15, 10),
-            _entry("bpo2", 13_410_304, "2026-01-07T01:01:11", 21, 14),
-        ),
-    ),
-    11155111: ChainBlobSchedule(
-        seconds_per_slot=12,
-        entries=(
-            _entry("dencun", 4_243_456, "2024-01-30T22:51:12", 6, 3),
-            _entry("pectra", 7_118_848, "2025-03-05T07:29:36", 9, 6),
-            _entry("bpo1", 8_773_632, "2025-10-21T03:26:24", 15, 10),
-            _entry("bpo2", 8_822_784, "2025-10-27T23:16:48", 21, 14),
-        ),
-    ),
-    560048: ChainBlobSchedule(
-        seconds_per_slot=12,
-        entries=(
-            _entry("dencun", 0, "2025-03-17T12:10:00", 6, 3),
-            _entry("pectra", 65_536, "2025-03-26T14:37:12", 9, 6),
-            _entry("bpo1", 1_679_360, "2025-11-05T18:02:00", 15, 10),
-            _entry("bpo2", 1_728_512, "2025-11-12T13:52:24", 21, 14),
-        ),
-    ),
-    100: ChainBlobSchedule(
-        seconds_per_slot=5,
-        entries=(
-            _entry("dencun", 14_237_696, "2024-03-11T18:30:20", 6, 3),
-            _entry("pectra", 21_405_696, "2025-04-30T14:03:40", 9, 6),
-        ),
-    ),
-}
+CHAIN_FORKS: dict[int, ChainForks] = load_chain_forks()
 
 
 def get_chain_id() -> int | None:
@@ -122,12 +107,12 @@ def get_chain_id() -> int | None:
         return None
 
 
-def build_blob_schedule_sql(chain_id: int | None) -> str:
-    """Return a SELECT statement that gives the blob schedule of the chain.
+def build_chain_forks_sql(chain_id: int | None) -> str:
+    """Return a SELECT statement that gives the forks of the chain.
 
     Each row is a fork: starts_at, ends_at (NULL for the latest fork), the
     start time of slot 0, the slot length in seconds, and the blob gas limit
-    and target of a block. When the chain has no blob schedule, the statement
+    and target of a block. When Dagster does not know the chain, the statement
     gives no rows. Then the blob space metrics are NULL.
     """
     columns = (
@@ -135,24 +120,27 @@ def build_blob_schedule_sql(chain_id: int | None) -> str:
         "NULL::TIMESTAMP AS genesis, NULL::INT AS seconds_per_slot, "
         "NULL::NUMERIC AS blob_gas_limit, NULL::NUMERIC AS blob_gas_target"
     )
-    schedule = BLOB_SCHEDULES.get(chain_id) if chain_id is not None else None
-    if schedule is None:
+    chain = CHAIN_FORKS.get(chain_id) if chain_id is not None else None
+    if chain is None:
         return f"SELECT {columns} WHERE FALSE"
 
-    def ts(value: datetime | None) -> str:
+    def sql_timestamp(value: datetime | None) -> str:
         if value is None:
             return "NULL::TIMESTAMP"
         return f"TIMESTAMP '{value.astimezone(UTC):%Y-%m-%d %H:%M:%S}'"
 
-    entries = schedule.entries
+    forks = chain.forks
+    # Each fork ends when the next fork starts. The latest fork has no end.
+    ends: list[datetime | None] = [fork.activation_date for fork in forks[1:]]
+    ends.append(None)
     rows = [
-        f"SELECT {ts(entry.activation_date)}, "
-        f"{ts(entries[i + 1].activation_date if i + 1 < len(entries) else None)}, "
-        f"{ts(schedule.genesis)}, "
-        f"{schedule.seconds_per_slot}, "
-        f"{entry.max_blobs_per_block * GAS_PER_BLOB}::NUMERIC, "
-        f"{entry.target_blobs_per_block * GAS_PER_BLOB}::NUMERIC"
-        for i, entry in enumerate(entries)
+        f"SELECT {sql_timestamp(fork.activation_date)}, "
+        f"{sql_timestamp(ends_at)}, "
+        f"{sql_timestamp(chain.genesis)}, "
+        f"{chain.seconds_per_slot}, "
+        f"{fork.max_blobs_per_block * GAS_PER_BLOB}::NUMERIC, "
+        f"{fork.target_blobs_per_block * GAS_PER_BLOB}::NUMERIC"
+        for fork, ends_at in zip(forks, ends, strict=True)
     ]
     return f"SELECT {columns} WHERE FALSE\nUNION ALL\n" + "\nUNION ALL\n".join(rows)
 
@@ -182,9 +170,9 @@ TX_HOURLY_SQL_TEMPLATE = (SQL_DIR / "aggregate_tx_hourly.sql").read_text()
 
 
 def build_tx_hourly_sql(chain_id: int | None) -> TextClause:
-    """Return the transaction SQL of hourly_metrics for the blob schedule of a chain."""
+    """Return the transaction SQL of hourly_metrics for the forks of a chain."""
     sql = TX_HOURLY_SQL_TEMPLATE.replace(
-        "{{blob_schedule}}", build_blob_schedule_sql(chain_id),
+        "{{chain_forks}}", build_chain_forks_sql(chain_id),
     )
     if "{{" in sql or "}}" in sql:
         msg = "Unresolved placeholder in transaction hourly SQL template"
@@ -399,9 +387,9 @@ def get_partition_start_date() -> datetime:
         raise ValueError(msg) from None
 
     try:
-        activation_date = DENCUN_ACTIVATION[chain_id]
+        partition_start = METRICS_PARTITION_START[chain_id]
 
-        return datetime.strptime(activation_date, "%Y-%m-%dT%H:%M").replace(
+        return datetime.strptime(partition_start, "%Y-%m-%dT%H:%M").replace(
             tzinfo=UTC,
         )
 
@@ -409,9 +397,9 @@ def get_partition_start_date() -> datetime:
         msg = (
             f"Partition start date could not be determined.\n"
             f"- DAGSTER_METRICS_START_DATE not set\n"
-            f"- No Dencun activation date configured for CHAIN_ID={chain_id}\n\n"
+            f"- No metrics partition start configured for CHAIN_ID={chain_id}\n\n"
             "Fix:\n"
             "• set DAGSTER_METRICS_START_DATE env var, or\n"
-            "• add the chain to DENCUN_ACTIVATION."
+            "• add the chain to METRICS_PARTITION_START."
         )
         raise ValueError(msg) from None

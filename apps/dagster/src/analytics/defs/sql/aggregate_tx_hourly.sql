@@ -56,11 +56,11 @@ block_metric AS (
   ) deduped_blocks
   GROUP BY period_start
 ),
--- The blob schedule of the chain. Dagster puts it here (see
--- build_blob_schedule_sql in helpers.py). It has no rows when Dagster does not
+-- The forks of the chain. Dagster puts them here (see
+-- build_chain_forks_sql in helpers.py). It has no rows when Dagster does not
 -- know the chain.
-blob_schedule AS (
-{{blob_schedule}}
+chain_forks AS (
+{{chain_forks}}
 ),
 -- The blob gas limit and target of each hour: the limit (or the target) of
 -- each slot that starts in the hour, added together. A slot with no block (a
@@ -73,7 +73,7 @@ blob_capacity AS (
     SUM(s.slots * f.blob_gas_limit) AS total_blob_gas_limit,
     SUM(s.slots * f.blob_gas_target) AS total_blob_gas_target
   FROM (SELECT DISTINCT period_start FROM base) p
-  CROSS JOIN blob_schedule f
+  CROSS JOIN chain_forks f
   CROSS JOIN LATERAL (
     SELECT
       GREATEST(p.period_start, f.starts_at) AS window_start,

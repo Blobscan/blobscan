@@ -100,7 +100,8 @@ SELECT
     THEN ANY_VALUE(min_blob_gas_price)
   END,
   -- A simple blob gas limit and target for the tests: 6 and 3 blobs for each
-  -- block. Dagster uses the blob schedule and all the slots of the period.
+  -- block. Dagster uses the forks of the chain and all the slots of the
+  -- period.
   CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
     THEN COALESCE(ANY_VALUE(total_blocks), 0) * 6 * 131072
   END,

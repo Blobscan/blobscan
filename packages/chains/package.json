@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "lint:fix": "pnpm lint --fix",
     "type-check": "tsc --noEmit",
+    "export:chain-forks": "tsx scripts/write-chain-forks.ts",
     "test": "pnpm with-env:test vitest",
     "test:ui": "pnpm with-env:test vitest --ui",
     "with-env:test": "dotenv -e ../../.env.test --"

@@ -54,8 +54,8 @@ model AllTimeMetrics {
   minEthPrice     Float?   @map("min_eth_price")
 
   // Blob space. The sum of the blob gas limit (or target) of each slot of
-  // the period. NULL when Dagster does not know the blob schedule of the
-  // chain. The utilizations are the blob gas used divided by these values.
+  // the period. NULL when Dagster does not know the forks of the chain. The
+  // utilizations are the blob gas used divided by these values.
 
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
@@ -210,8 +210,8 @@ model HourlyMetrics {
   minEthPrice     Float?   @map("min_eth_price")
 
   // Blob space. The sum of the blob gas limit (or target) of each slot of
-  // the period. NULL when Dagster does not know the blob schedule of the
-  // chain. The utilizations are the blob gas used divided by these values.
+  // the period. NULL when Dagster does not know the forks of the chain. The
+  // utilizations are the blob gas used divided by these values.
 
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
@@ -362,8 +362,8 @@ model DailyMetrics {
   minEthPrice     Float?   @map("min_eth_price")
 
   // Blob space. The sum of the blob gas limit (or target) of each slot of
-  // the period. NULL when Dagster does not know the blob schedule of the
-  // chain. The utilizations are the blob gas used divided by these values.
+  // the period. NULL when Dagster does not know the forks of the chain. The
+  // utilizations are the blob gas used divided by these values.
 
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
@@ -517,8 +517,8 @@ model WeeklyMetrics {
   minEthPrice     Float?   @map("min_eth_price")
 
   // Blob space. The sum of the blob gas limit (or target) of each slot of
-  // the period. NULL when Dagster does not know the blob schedule of the
-  // chain. The utilizations are the blob gas used divided by these values.
+  // the period. NULL when Dagster does not know the forks of the chain. The
+  // utilizations are the blob gas used divided by these values.
 
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
@@ -673,8 +673,8 @@ model MonthlyMetrics {
   minEthPrice     Float?   @map("min_eth_price")
 
   // Blob space. The sum of the blob gas limit (or target) of each slot of
-  // the period. NULL when Dagster does not know the blob schedule of the
-  // chain. The utilizations are the blob gas used divided by these values.
+  // the period. NULL when Dagster does not know the forks of the chain. The
+  // utilizations are the blob gas used divided by these values.
 
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
@@ -829,8 +829,8 @@ model YearlyMetrics {
   minEthPrice     Float?   @map("min_eth_price")
 
   // Blob space. The sum of the blob gas limit (or target) of each slot of
-  // the period. NULL when Dagster does not know the blob schedule of the
-  // chain. The utilizations are the blob gas used divided by these values.
+  // the period. NULL when Dagster does not know the forks of the chain. The
+  // utilizations are the blob gas used divided by these values.
 
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
