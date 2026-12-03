@@ -218,7 +218,7 @@ describe("cursor pagination", () => {
     }
   });
 
-  describe("REST contract", () => {
+  describe("when calling the REST routes", () => {
     let server: Server;
     let baseUrl: string;
 
@@ -247,14 +247,19 @@ describe("cursor pagination", () => {
       );
     });
 
-    it("documents cursors and bounded page sizes", () => {
+    it("should document cursors and bounded page sizes", () => {
       const document = generateOpenApiDocument(router, {
         title: "Pagination test",
         version: "1.0.0",
         baseUrl,
         options: { override: openApiOverride },
       });
-      for (const path of ["/v2/blocks", "/v2/transactions", "/v2/blobs"]) {
+      for (const path of [
+        "/v2/blocks",
+        "/v2/transactions",
+        "/v2/blobs",
+        "/v2/blobs/{id}/transactions",
+      ]) {
         const parameters = document.paths![path]!.get!.parameters;
         expect(parameters).toEqual(
           expect.arrayContaining([
@@ -271,7 +276,7 @@ describe("cursor pagination", () => {
       }
     });
 
-    it("documents the legacy page-number routes", () => {
+    it("should document the legacy page-number routes", () => {
       const document = generateOpenApiDocument(router, {
         title: "Legacy pagination test",
         version: "1.0.0",
@@ -293,7 +298,7 @@ describe("cursor pagination", () => {
     });
 
     it.each(["blocks", "transactions", "blobs"])(
-      "keeps the /%s page-number contract",
+      "should keep the /%s page-number contract",
       async (resource) => {
         await aggregateMetrics(ctx.prisma);
         const request = async (query = "") => {
@@ -321,8 +326,13 @@ describe("cursor pagination", () => {
       }
     );
 
-    it.each(["blocks", "transactions", "blobs"])(
-      "rejects cursor positions above the database range for /v2/%s",
+    it.each([
+      "blocks",
+      "transactions",
+      "blobs",
+      "blobs/blobHash001/transactions",
+    ])(
+      "should reject cursor positions above the database range for /v2/%s",
       async (resource) => {
         const response = await fetch(`${baseUrl}/v2/${resource}?ps=1`);
         expect(response.status).toBe(200);
@@ -358,7 +368,7 @@ describe("cursor pagination", () => {
     );
 
     it.each(["blocks", "transactions", "blobs"])(
-      "keeps filters consistent between /%s and its v1 route",
+      "should keep filters consistent between /%s and its /v2 route",
       async (resource) => {
         const filterCases: Record<string, string>[] = [
           { sort: "asc", startBlock: "1002", endBlock: "1007" },
@@ -385,9 +395,14 @@ describe("cursor pagination", () => {
       }
     );
 
-    it.each(["blocks", "transactions", "blobs"])(
-      "paginates /%s and rejects page numbers",
-      async (resource) => {
+    it.each([
+      ["blocks", "blocks"],
+      ["transactions", "transactions"],
+      ["blobs", "blobs"],
+      ["blobs/blobHash001/transactions", "transactions"],
+    ])(
+      "should paginate /v2/%s and reject page numbers",
+      async (resource, key) => {
         const response = await fetch(`${baseUrl}/v2/${resource}?ps=1`);
         expect(response.status).toBe(200);
         const first = await response.json();
@@ -398,11 +413,11 @@ describe("cursor pagination", () => {
         );
         expect(next.status).toBe(200);
         const second = await next.json();
-        expect(second[resource]).not.toEqual(first[resource]);
+        expect(second[key]).not.toEqual(first[key]);
         const previous = await fetch(
           `${baseUrl}/v2/${resource}?ps=1&cursor=${second.pagination.previousCursor}`
         );
-        expect((await previous.json())[resource]).toEqual(first[resource]);
+        expect((await previous.json())[key]).toEqual(first[key]);
         const legacy = await fetch(`${baseUrl}/v2/${resource}?p=1`);
         expect(legacy.status).toBe(400);
         expect((await legacy.json()).message).toContain("p parameter");
