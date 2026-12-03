@@ -411,6 +411,13 @@ const Blob: NextPage = function () {
         ),
         value: (
           <div className="flex flex-col gap-6 md:gap-3">
+            {/* A blob is always in a transaction. If no transaction is in a
+                canonical block, the blob is only in reorged blocks. */}
+            {blob.transactionCount === 0 && (
+              <span className="text-contentSecondary-light dark:text-surfaceContentSecondary-dark">
+                This blob is only in reorged blocks.
+              </span>
+            )}
             {transactions.map(
               ({ txHash, blockNumber, blockTimestamp, rollup }) => (
                 <div
