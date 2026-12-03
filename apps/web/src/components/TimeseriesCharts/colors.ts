@@ -8,14 +8,3 @@ export const GLOBAL_SECONDARY_SERIES_COLOR = {
   light: "#C8AEFA",
   dark: "#5D25D4",
 };
-
-// A sequential scale for the blob usage size ranges, from the smallest range
-// (low intensity) to the largest range (high intensity). The values come from
-// `baseColors.primary` (350, 400, 600 and 700 in light mode; 700, 600, 400
-// and 300 in dark mode).
-export const BLOB_USAGE_RANGE_COLORS = [
-  { light: "#C8AEFA", dark: "#5D25D4" },
-  { light: "#AE8CF5", dark: "#896EE1" },
-  { light: "#896EE1", dark: "#AE8CF5" },
-  { light: "#5D25D4", dark: "#E2CFFF" },
-] as const;

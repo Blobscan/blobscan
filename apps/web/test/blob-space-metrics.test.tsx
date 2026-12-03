@@ -52,10 +52,10 @@ describe("addDerivedColumns", () => {
   describe("when a chart shows the blob space target", () => {
     it("should give the target as a part of the limit", () => {
       const { source } = addDerivedColumns(dataset, [
-        "blobSpaceTargetRatio",
+        "blobSpaceUtilizationAtTarget",
       ]) as unknown as { source: Record<string, unknown[]> };
 
-      expect(source.blobSpaceTargetRatio).toEqual([2 / 3, null]);
+      expect(source.blobSpaceUtilizationAtTarget).toEqual([2 / 3, null]);
     });
   });
 });

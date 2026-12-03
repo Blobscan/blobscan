@@ -156,9 +156,10 @@ export const DERIVED_METRICS = {
     numerator: "totalBlobBaseFeeUsd",
     denominator: "totalUsdPricedTransactions",
   },
-  // The blob gas target as a part of the blob gas limit. It changes only when
-  // a fork changes the blob limits.
-  blobSpaceTargetRatio: {
+  // The blob space utilization when the blob gas used is equal to the target:
+  // the blob gas target divided by the blob gas limit. It changes only when a
+  // fork changes the blob limits.
+  blobSpaceUtilizationAtTarget: {
     numerator: "totalBlobGasTarget",
     denominator: "totalBlobGasLimit",
   },

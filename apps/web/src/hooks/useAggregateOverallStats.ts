@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 
+import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
 import type { OverallStats, Rollup } from "~/types";
 import { performDiv } from "~/utils";
 
@@ -34,10 +35,7 @@ const NUMBER_TOTALS = [
   "totalBlobAsCalldataFeeUsd",
   "totalBlobBaseFeeUsd",
   "totalBlobMaxFeeUsd",
-  "totalBlobsUsage0To25",
-  "totalBlobsUsage25To50",
-  "totalBlobsUsage50To75",
-  "totalBlobsUsage75To100",
+  ...BLOB_USAGE_TOTAL_METRICS,
 ] as const satisfies readonly NumberMetricName[];
 
 const BIGINT_TOTALS = [

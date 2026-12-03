@@ -24,7 +24,7 @@ export const BlobSpaceUtilizationChart = createTimeseriesChart({
       {
         name: "Target",
         type: "line",
-        metric: "blobSpaceTargetRatio",
+        metric: "blobSpaceUtilizationAtTarget",
         color: GLOBAL_SECONDARY_SERIES_COLOR,
         showArea: false,
         lineStyle: { type: "dashed", width: 2 },

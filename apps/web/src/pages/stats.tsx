@@ -42,6 +42,7 @@ import { TotalBlobsChart } from "~/components/TimeseriesCharts/TotalBlobsChart";
 import { TotalBlocksChart } from "~/components/TimeseriesCharts/TotalBlocksChart";
 import { TotalTransactionsChart } from "~/components/TimeseriesCharts/TotalTransactionsChart";
 import { TotalUniqueAddressesChart } from "~/components/TimeseriesCharts/TotalUniqueAddressesChart";
+import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
 import type { FeeUnit } from "~/components/Toggles";
 import { api } from "~/api-client";
 import { useAggregateOverallStats } from "~/hooks/useAggregateOverallStats";
@@ -142,10 +143,7 @@ const Stats: NextPage = function () {
       "totalBlobGasLimit",
       "totalBlobGasTarget",
       "totalBlobs",
-      "totalBlobsUsage0To25",
-      "totalBlobsUsage25To50",
-      "totalBlobsUsage50To75",
-      "totalBlobsUsage75To100",
+      ...BLOB_USAGE_TOTAL_METRICS,
     ],
     timeFrame: "15d",
   });
@@ -263,18 +261,24 @@ const Stats: NextPage = function () {
             metric: {
               primary: {
                 value:
-                  aggregatedMetrics?.blobSpaceUtilization !== undefined
-                    ? aggregatedMetrics.blobSpaceUtilization * 100
+                  aggregatedMetrics?.totalBlobGasUsed !== undefined &&
+                  aggregatedMetrics.totalBlobGasLimit
+                    ? calculatePercentage(
+                        aggregatedMetrics.totalBlobGasUsed,
+                        aggregatedMetrics.totalBlobGasLimit,
+                        { decimals: 2 }
+                      )
                     : undefined,
                 type: "percentage",
               },
               secondary:
-                aggregatedMetrics?.blobSpaceTargetUtilization !== undefined
+                aggregatedMetrics?.totalBlobGasUsed !== undefined &&
+                aggregatedMetrics.totalBlobGasTarget
                   ? {
-                      value: Number(
-                        (
-                          aggregatedMetrics.blobSpaceTargetUtilization * 100
-                        ).toFixed(2)
+                      value: calculatePercentage(
+                        aggregatedMetrics.totalBlobGasUsed,
+                        aggregatedMetrics.totalBlobGasTarget,
+                        { decimals: 2 }
                       ),
                       type: "percentage",
                     }

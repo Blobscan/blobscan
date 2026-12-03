@@ -1,8 +1,23 @@
-import { BLOB_USAGE_RANGE_COLORS } from "./colors";
+import {
+  BLOB_USAGE_RANGES,
+  BLOB_USAGE_TOTAL_METRICS,
+} from "./blob-usage-ranges";
 import { createTimeseriesChart } from "./factories";
 
-const [range0To25, range25To50, range50To75, range75To100] =
-  BLOB_USAGE_RANGE_COLORS;
+type BlobUsageRange = (typeof BLOB_USAGE_RANGES)[number];
+
+function toBarSeries({ label, shareMetric, color }: BlobUsageRange) {
+  return {
+    name: label,
+    type: "bar",
+    metric: shareMetric,
+    stack: "total",
+    color,
+  } as const;
+}
+
+// The chart needs at least one series, so the first range is separate.
+const [firstRange, ...otherRanges] = BLOB_USAGE_RANGES;
 
 export const BlobUsageSizeDistributionChart = createTimeseriesChart({
   baseProps: {
@@ -13,51 +28,16 @@ export const BlobUsageSizeDistributionChart = createTimeseriesChart({
       type: "average",
       unitType: "percentage",
     },
-    timeseries: [
-      {
-        name: "0-25%",
-        type: "bar",
-        metric: "blobsUsage0To25Share",
-        stack: "total",
-        color: range0To25,
-      },
-      {
-        name: "25-50%",
-        type: "bar",
-        metric: "blobsUsage25To50Share",
-        stack: "total",
-        color: range25To50,
-      },
-      {
-        name: "50-75%",
-        type: "bar",
-        metric: "blobsUsage50To75Share",
-        stack: "total",
-        color: range50To75,
-      },
-      {
-        name: "75-100%",
-        type: "bar",
-        metric: "blobsUsage75To100Share",
-        stack: "total",
-        color: range75To100,
-      },
-    ],
+    timeseries: [toBarSeries(firstRange), ...otherRanges.map(toBarSeries)],
     skeletonOpts: {
       chart: {
         variant: "bar",
       },
       legend: {
-        itemCount: 4,
+        itemCount: BLOB_USAGE_RANGES.length,
       },
     },
   },
-  requiredMetrics: [
-    "totalBlobs",
-    "totalBlobsUsage0To25",
-    "totalBlobsUsage25To50",
-    "totalBlobsUsage50To75",
-    "totalBlobsUsage75To100",
-  ],
+  requiredMetrics: ["totalBlobs", ...BLOB_USAGE_TOTAL_METRICS],
   componentName: "BlobUsageSizeDistributionChart",
 });
