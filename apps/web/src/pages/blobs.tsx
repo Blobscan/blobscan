@@ -6,6 +6,7 @@ import dayjs from "@blobscan/dayjs";
 import { CountBadge } from "~/components/Badges/CountBadge";
 import { RollupBadge } from "~/components/Badges/RollupBadge";
 import { StorageBadge } from "~/components/Badges/StorageBadge";
+import { BlobLink } from "~/components/BlobLink";
 import { ListControlBar } from "~/components/ControlBars/ListControlBar";
 import { Copyable } from "~/components/Copyable";
 import { BlobUsageDisplay } from "~/components/Displays/BlobUsageDisplay";
@@ -115,11 +116,12 @@ const Blobs: NextPage = function () {
                       value={versionedHash}
                       tooltipText="Copy versioned hash"
                     >
-                      <Link
-                        href={routes.blob(versionedHash, { txHash, index })}
+                      <BlobLink
+                        versionedHash={versionedHash}
+                        position={{ txHash, index }}
                       >
                         {shortenHash(versionedHash, 8)}
-                      </Link>
+                      </BlobLink>
                     </Copyable>
                   ),
                 },

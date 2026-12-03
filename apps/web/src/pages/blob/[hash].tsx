@@ -31,6 +31,7 @@ import type { SelectOption } from "~/components/Selects";
 import { Listbox } from "~/components/Selects";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { api } from "~/api-client";
+import { getBlobCanonicalUrl } from "~/canonical";
 import {
   BLOB_EXPAND,
   BLOB_STALE_TIME,
@@ -69,6 +70,13 @@ const FIELD_HELP = {
 const Blob: NextPage = function () {
   const router = useRouter();
   const breakpoint = useBreakpoint();
+  const [origin, setOrigin] = useState<string>();
+
+  // The canonical URL uses the origin of the site that serves the page. The
+  // page is made at build time, so the origin is known only in the browser.
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
   const id = (router?.query.hash as string | undefined) ?? "0";
   const positionTxHash = router?.query.tx as string | undefined;
   const positionIndex =
@@ -383,6 +391,15 @@ const Blob: NextPage = function () {
     }
   }
 
+  // The canonical URL does not wait for the blob if the route id is a
+  // versioned hash. For a blob in many transactions, the load can take more
+  // time than a crawler waits.
+  const canonicalUrl = getBlobCanonicalUrl({
+    blobId: id,
+    loadedVersionedHash: blob?.versionedHash,
+    origin,
+  });
+
   return (
     <>
       <SeoMetaTags
@@ -390,6 +407,7 @@ const Blob: NextPage = function () {
         description={`Explore blob details${
           blob ? ` for ${blob.versionedHash}` : ""
         } on Blobscan.`}
+        canonicalUrl={canonicalUrl}
       />
       <DetailsLayout
         header={
