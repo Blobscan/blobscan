@@ -62,6 +62,56 @@ block_metric AS (
 chain_forks AS (
 {{chain_forks}}
 ),
+-- The slots that the indexer synced, from blockchain_sync_state. It has no
+-- rows when the indexer has no sync state or Dagster does not know the chain.
+synced_slots AS (
+  SELECT
+    s.last_lower_synced_slot AS first_slot,
+    s.last_upper_synced_slot AS last_slot,
+    f.genesis,
+    f.seconds_per_slot
+  FROM (
+    SELECT last_lower_synced_slot, last_upper_synced_slot
+    FROM blockchain_sync_state
+    ORDER BY id
+    LIMIT 1
+  ) s
+  CROSS JOIN (SELECT genesis, seconds_per_slot FROM chain_forks LIMIT 1) f
+  WHERE s.last_lower_synced_slot IS NOT NULL
+    AND s.last_upper_synced_slot IS NOT NULL
+),
+-- The hours of the window that get metrics rows: each hour with blob
+-- transactions, and each hour whose slots the indexer synced completely. An
+-- hour without blob transactions gets a global row too, so its blob space is
+-- in the totals. An hour that the indexer did not sync gets no row, because
+-- its transactions can be missing.
+hours AS (
+  SELECT DISTINCT period_start FROM base
+  UNION
+  SELECT h.period_start
+  FROM synced_slots s
+  CROSS JOIN (
+    SELECT
+      CAST(:from AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS window_start,
+      CAST(:to AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS window_end
+  ) w
+  CROSS JOIN LATERAL generate_series(
+    DATE_TRUNC('hour', w.window_start),
+    w.window_end,
+    INTERVAL '1 hour'
+  ) AS h(period_start)
+  WHERE h.period_start >= w.window_start
+    AND h.period_start + INTERVAL '1 hour' <= w.window_end
+    -- The first slot that starts in the hour is synced.
+    AND CEIL(
+      EXTRACT(EPOCH FROM (h.period_start - s.genesis)) / s.seconds_per_slot
+    ) >= s.first_slot
+    -- The last slot that starts in the hour is synced.
+    AND CEIL(
+      EXTRACT(EPOCH FROM (h.period_start + INTERVAL '1 hour' - s.genesis))
+      / s.seconds_per_slot
+    ) - 1 <= s.last_slot
+),
 -- The blob gas limit and target of each hour: the limit (or the target) of
 -- each slot that starts in the hour, added together. A slot with no block (a
 -- missed slot) is counted too, because its blob space was available. A slot
@@ -72,7 +122,7 @@ blob_capacity AS (
     p.period_start,
     SUM(s.slots * f.blob_gas_limit) AS total_blob_gas_limit,
     SUM(s.slots * f.blob_gas_target) AS total_blob_gas_target
-  FROM (SELECT DISTINCT period_start FROM base) p
+  FROM hours p
   CROSS JOIN chain_forks f
   CROSS JOIN LATERAL (
     SELECT
@@ -135,7 +185,7 @@ INSERT INTO hourly_metrics (
   updated_at
 )
 SELECT
-  base.period_start,
+  hours.period_start,
   category,
   rollup,
 
@@ -202,17 +252,24 @@ SELECT
   MAX(block_timestamp) AS last_block_timestamp,
 
   now()
-FROM base
-  JOIN block_metric ON base.period_start = block_metric.period_start
-  LEFT JOIN blob_capacity ON base.period_start = blob_capacity.period_start
+-- An hour without blob transactions has no base rows. It gets only the
+-- global row, with zero usage and the blob space of its slots.
+FROM hours
+  LEFT JOIN base ON base.period_start = hours.period_start
+  LEFT JOIN block_metric ON block_metric.period_start = hours.period_start
+  LEFT JOIN blob_capacity ON blob_capacity.period_start = hours.period_start
 GROUP BY GROUPING SETS (
-  (base.period_start, category),
-  (base.period_start, rollup),
-  (base.period_start)
+  (hours.period_start, category),
+  (hours.period_start, rollup),
+  (hours.period_start)
 )
 HAVING NOT (
   GROUPING(rollup) = 0 AND
   rollup IS NULL
+)
+AND NOT (
+  GROUPING(category) = 0 AND
+  category IS NULL
 )
 ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   total_blob_gas_price = EXCLUDED.total_blob_gas_price,

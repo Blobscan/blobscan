@@ -93,8 +93,12 @@ rolls it up into `daily_metrics`, `weekly_metrics`, `monthly_metrics`,
   this file: do not edit it. After a change to `packages/chains`, run
   `pnpm --filter @blobscan/chains export:chain-forks`. A test in
   `packages/chains` fails when the file is not up to date. For a chain that is
-  not in `chain_forks.json`, the values are `NULL`. Only the global row has values. `blob_space_utilization`
-  and `blob_space_target_utilization` are generated columns: the blob gas used
+  not in `chain_forks.json`, the values are `NULL`. An hour without blob
+  transactions gets a global row with zero usage and the blob space of its
+  slots, when the indexer synced all its slots (`blockchain_sync_state`).
+  Thus the daily and higher levels count the blob space of these hours too.
+  Only the global row has values. `blob_space_utilization` and
+  `blob_space_target_utilization` are generated columns: the blob gas used
   divided by these values.
 - The `total_blobs_usage_*` columns are the blob usage size distribution: the
   number of blobs whose usage size is in 0-25%, 25-50%, 50-75% or 75-100% of

@@ -1181,6 +1181,92 @@ class TestUsdFeesWithoutPrice:
 
 
 # ---------------------------------------------------------------------------
+# Hours without blob transactions
+# ---------------------------------------------------------------------------
+
+# The indexer synced the slots of 2025-02-05 from 02:00 to 21:00. Only 16:00
+# has blob transactions.
+_SYNCED_DAY = datetime(2025, 2, 5, tzinfo=UTC)
+_SYNCED_FROM = _SYNCED_DAY.replace(hour=2)
+_SYNCED_TO = _SYNCED_DAY.replace(hour=21)
+_SYNCED_DAY_HOURS = [_SYNCED_DAY + timedelta(hours=h) for h in range(24)]
+
+
+def _first_slot_at_or_after(moment: datetime) -> int:
+    chain = CHAIN_FORKS[1]
+    seconds = int((moment - chain.genesis).total_seconds())
+    return -(-seconds // chain.seconds_per_slot)
+
+
+def _set_sync_state(postgres: PostgresResource, *, synced: bool):
+    with postgres.get_connection() as conn:
+        conn.execute(text("DELETE FROM blockchain_sync_state"))
+        if synced:
+            conn.execute(
+                text(
+                    "INSERT INTO blockchain_sync_state "
+                    "(last_lower_synced_slot, last_upper_synced_slot) "
+                    "VALUES (:first_slot, :last_slot)",
+                ),
+                {
+                    "first_slot": _first_slot_at_or_after(_SYNCED_FROM),
+                    "last_slot": _first_slot_at_or_after(_SYNCED_TO) - 1,
+                },
+            )
+        conn.commit()
+
+
+@pytest.mark.integration
+class TestHoursWithoutBlobTransactions:
+    """A synced hour without blob transactions gets a global row.
+
+    Its blob space is then in the daily totals, so the utilization of the day
+    is not too high.
+    """
+
+    @pytest.fixture(scope="class", autouse=True)
+    def setup_metrics(self, postgres, clean_metrics):  # noqa: ARG002
+        _set_sync_state(postgres, synced=True)
+        for hour in _SYNCED_DAY_HOURS:
+            _run_asset(postgres, hour.strftime("%Y-%m-%dT%H:%M"), hourly_metrics)
+        _run_asset(postgres, _SYNCED_DAY.strftime("%Y-%m-%d"), daily_metrics)
+        yield
+        _set_sync_state(postgres, synced=False)
+
+    def test_synced_hour_gets_only_a_global_row(self, postgres):
+        hour = _SYNCED_DAY.replace(hour=10)
+        result = _query_metrics_table(postgres, "hourly_metrics", hour)
+
+        assert list(result) == [(None, None)]
+        row = result[(None, None)]
+        assert row["total_transactions"] == 0
+        assert row["total_blocks"] == 0
+        assert row["total_blob_gas_used"] == 0
+        assert row["blob_space_utilization"] == 0
+        limit, target = _hour_blob_capacity(hour)
+        assert row["total_blob_gas_limit"] == limit
+        assert row["total_blob_gas_target"] == target
+
+    @pytest.mark.parametrize("hour", [1, 21, 23])
+    def test_hour_outside_the_synced_slots_gets_no_row(self, postgres, hour):
+        period_start = _SYNCED_DAY.replace(hour=hour)
+        assert _query_metrics_table(postgres, "hourly_metrics", period_start) == {}
+
+    def test_daily_blob_space_counts_each_synced_hour(self, postgres):
+        synced_hours = [h for h in _SYNCED_DAY_HOURS if _SYNCED_FROM <= h < _SYNCED_TO]
+        capacities = [_hour_blob_capacity(h) for h in synced_hours]
+
+        row = _query_metrics_table(postgres, "daily_metrics", _SYNCED_DAY)[
+            (None, None)
+        ]
+
+        assert row["total_blob_gas_limit"] == sum(c[0] for c in capacities)
+        assert row["total_blob_gas_target"] == sum(c[1] for c in capacities)
+        # 16:00 is the only hour of the day with blob transactions.
+        assert row["total_transactions"] == len(_HOUR_TXS)
+
+
+# ---------------------------------------------------------------------------
 # Reorg re-aggregation tests
 # ---------------------------------------------------------------------------
 
