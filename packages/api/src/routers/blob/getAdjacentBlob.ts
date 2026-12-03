@@ -49,7 +49,7 @@ type AdjacentBlobRow = {
  * transactions of reorged blocks. Returns `null` if there is no blob in that
  * direction.
  *
- * The blob has the format of `blob.getByBlobIdV2`, so the client can put it in
+ * The blob has the format of `blob.getSummaryByBlobId`, so the client can put it in
  * that cache and the page of the blob does not request it again. The page gets
  * the transactions of the blob from `blob.getTransactionsByBlobId`.
  *

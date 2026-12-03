@@ -4,7 +4,7 @@ import { createTestContext } from "../helpers";
 import type { BlobCaller } from "./caller";
 import { createBlobCaller } from "./caller";
 
-describe("getByBlobIdV2", () => {
+describe("getSummaryByBlobId", () => {
   let blobCaller: BlobCaller;
 
   beforeAll(async () => {
@@ -12,7 +12,7 @@ describe("getByBlobIdV2", () => {
   });
 
   it("should return the blob without its transactions, with their count", async () => {
-    const result = await blobCaller.getByBlobIdV2({ id: "blobHash001" });
+    const result = await blobCaller.getSummaryByBlobId({ id: "blobHash001" });
 
     expect(result).not.toHaveProperty("transactions");
     expect(result).toMatchSnapshot();
@@ -20,12 +20,14 @@ describe("getByBlobIdV2", () => {
 
   it("should return the same blob by KZG commitment", async () => {
     await expect(
-      blobCaller.getByBlobIdV2({ id: "commitment001" })
-    ).resolves.toEqual(await blobCaller.getByBlobIdV2({ id: "blobHash001" }));
+      blobCaller.getSummaryByBlobId({ id: "commitment001" })
+    ).resolves.toEqual(
+      await blobCaller.getSummaryByBlobId({ id: "blobHash001" })
+    );
   });
 
   it("should count the transactions that /v2/blobs/{id}/transactions lists", async () => {
-    const { transactionCount } = await blobCaller.getByBlobIdV2({
+    const { transactionCount } = await blobCaller.getSummaryByBlobId({
       id: "blobHash001",
     });
     const { totalTransactions } = await blobCaller.getTransactionsByBlobId({
@@ -38,7 +40,7 @@ describe("getByBlobIdV2", () => {
 
   it("should fail when the blob does not exist", async () => {
     await expect(
-      blobCaller.getByBlobIdV2({ id: "nonExistingHash" })
+      blobCaller.getSummaryByBlobId({ id: "nonExistingHash" })
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });

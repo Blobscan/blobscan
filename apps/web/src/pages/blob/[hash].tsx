@@ -84,7 +84,7 @@ const Blob: NextPage = function () {
     dataUpdatedAt: blobUpdatedAt,
     isFetching: blobFetching,
     error,
-  } = api.blob.getByBlobIdV2.useQuery(toBlobPageQueryInput(id), {
+  } = api.blob.getSummaryByBlobId.useQuery(toBlobPageQueryInput(id), {
     enabled: router?.isReady,
     staleTime: BLOB_STALE_TIME,
     retry: false,

@@ -5,7 +5,7 @@ import { getQueryKey } from "@trpc/react-query";
 
 import { api } from "~/api-client";
 import { routes } from "~/routes";
-import type { BlobPosition, BlobV2, GetAdjacentBlobInput } from "~/types";
+import type { BlobPosition, BlobSummary, GetAdjacentBlobInput } from "~/types";
 
 export const BLOB_EXPAND = "transaction";
 // The blob page lists the transactions of the blob with cursor pagination
@@ -20,7 +20,7 @@ export const BLOB_STALE_TIME = 5 * 60 * 1000;
 type Direction = GetAdjacentBlobInput["direction"];
 
 /**
- * The input of the `getByBlobIdV2` query of the blob page. `getAdjacentBlob`
+ * The input of the `getSummaryByBlobId` query of the blob page. `getAdjacentBlob`
  * returns the blob in the same format, so its result goes in the cache entry
  * of this input.
  */
@@ -52,7 +52,7 @@ export function useAdjacentBlobNavigation({
   blobUpdatedAt,
   position,
 }: {
-  blob: BlobV2 | undefined;
+  blob: BlobSummary | undefined;
   blobUpdatedAt: number;
   position: BlobPosition | undefined;
 }) {
@@ -107,7 +107,7 @@ export function useAdjacentBlobNavigation({
           getQueryKey(api.blob.getAdjacentBlob, adjacentInput, "query")
         )?.dataUpdatedAt;
 
-        utils.blob.getByBlobIdV2.setData(
+        utils.blob.getSummaryByBlobId.setData(
           toBlobPageQueryInput(adjacent.blob.versionedHash),
           adjacent.blob,
           { updatedAt: adjacentUpdatedAt }
