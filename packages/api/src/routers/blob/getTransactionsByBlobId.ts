@@ -1,5 +1,3 @@
-import { TRPCError } from "@trpc/server";
-
 import type { Prisma } from "@blobscan/db";
 import { z } from "@blobscan/zod";
 
@@ -22,18 +20,13 @@ import { normalize } from "../../utils";
 import type { CompletedPrismaBlobTransaction } from "./helpers";
 import {
   BLOB_TRANSACTIONS_ORDER_FIELDS,
+  createBlobIdWhere,
+  createBlobNotFoundError,
   createBlobTransactionSelect,
   findTransactionsEthUsdPrices,
   responseBlobTransactionSchema,
   toResponseBlobTransaction,
 } from "./helpers";
-
-const FIELD_TYPES = {
-  blockTimestamp: "date",
-  txIndex: "number",
-  index: "number",
-  txHash: "string",
-} as const;
 
 const outputSchema = z
   .object({
@@ -44,11 +37,11 @@ const outputSchema = z
   .transform(normalize);
 
 /**
- * The transactions of a blob, with cursor pagination. A blob is normally in one
- * transaction, but it can be posted again: mainnet has 2024 blobs in tens of
- * thousands of transactions. The rows do not repeat the blob (get it with
- * `GET /v2/blobs/{id}`); with `expand=transaction` they have the transaction
- * fields and the ETH/USD prices of `GET /blobs/{id}`'s `transactions`.
+ * Lists the transactions of a blob with cursor pagination. Usually, a blob is
+ * in one transaction. But some blobs are in thousands of transactions.
+ * The rows do not include the blob. `GET /v2/blobs/{id}` returns the blob.
+ * With `expand=transaction`, each row has the same transaction fields and
+ * ETH/USD prices as the `transactions` of `GET /blobs/{id}`.
  */
 export const getTransactionsByBlobId = publicProcedure
   .meta({
@@ -75,14 +68,11 @@ export const getTransactionsByBlobId = publicProcedure
     }) => {
       const blob = await prisma.blob.findFirst({
         select: { versionedHash: true },
-        where: { OR: [{ versionedHash: id }, { commitment: id }] },
+        where: createBlobIdWhere(id),
       });
 
       if (!blob) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: `No blob with versioned hash or kzg commitment '${id}'.`,
-        });
+        throw createBlobNotFoundError(id);
       }
 
       const baseWhere: Prisma.BlobsOnTransactionsWhereInput = {
@@ -95,11 +85,8 @@ export const getTransactionsByBlobId = publicProcedure
           paginate({
             sort: filters.sort,
             ...pagination,
-            // The order of `GET /blobs/{id}` and `GET /v2/blobs`, which is total.
-            fields: BLOB_TRANSACTIONS_ORDER_FIELDS.map((name) => ({
-              name,
-              type: FIELD_TYPES[name],
-            })),
+            // The same total order as `GET /blobs/{id}` and `GET /v2/blobs`.
+            fields: BLOB_TRANSACTIONS_ORDER_FIELDS,
             fetchPage: ({ where, orderBy, take }) =>
               prisma.blobsOnTransactions.findMany({
                 select: createBlobTransactionSelect(expands),

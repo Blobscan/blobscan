@@ -1,3 +1,5 @@
+import { TRPCError } from "@trpc/server";
+
 import type {
   BlobscanPrismaClient,
   EthUsdPrice,
@@ -120,11 +122,10 @@ export function createBlobListWhere({
 }
 
 /**
- * How many transactions `blob.getByBlobId` returns. A blob is normally in one
- * transaction, but a blob can be posted again: mainnet has 2024 blobs in tens
- * of thousands of transactions (0x01f3ee17...: 38,624, a 54 MB response that
- * took 77 s and ~800 MiB to build). `transactionCount` has the total; all of
- * them are in `blob.getTransactionsByBlobId` (`GET /v2/blobs/{id}/transactions`).
+ * The maximum number of transactions that `blob.getByBlobId` returns.
+ * Usually, a blob is in one transaction. But some blobs are in thousands of
+ * transactions. `transactionCount` gives the total.
+ * `GET /v2/blobs/{id}/transactions` lists all the transactions.
  */
 export const DEFAULT_BLOB_TRANSACTIONS_LIMIT = 100;
 export const MAX_BLOB_TRANSACTIONS_LIMIT = 1000;
@@ -139,9 +140,9 @@ export const blobTransactionsLimitSchema = z.object({
 });
 
 /**
- * A transaction of a blob (its position, and the expanded block and
- * transaction), without the blob: the rows of `getByBlobId`'s `transactions`
- * and of `getTransactionsByBlobId`.
+ * Selects a transaction of a blob without the blob. The row has the position
+ * of the blob, and the block and the transaction when they are expanded.
+ * `getByBlobId` and `getTransactionsByBlobId` use this select.
  */
 export function createBlobTransactionSelect(expands: Expands) {
   const blockExpand = expands.block ? { block: expands.block } : {};
@@ -168,9 +169,10 @@ export function createBlobTransactionSelect(expands: Expands) {
 }
 
 /**
- * The transactions of a blob in canonical blocks. `GET /blobs/{id}` lists and
- * counts only these, and `transactionCount` of `GET /v2/blobs/{id}` counts
- * them, as `GET /v2/blobs/{id}/transactions` lists them by default.
+ * Selects the transactions of a blob that are in canonical blocks.
+ * `GET /blobs/{id}` lists and counts only these transactions.
+ * `GET /v2/blobs/{id}` counts them. `GET /v2/blobs/{id}/transactions` lists
+ * them by default.
  */
 const canonicalBlobTransactionsWhere = {
   block: { transactionForks: { none: {} } },
@@ -181,17 +183,16 @@ const CANONICAL_BLOB_TRANSACTIONS_COUNT = {
 } satisfies Prisma.BlobCountOutputTypeCountTransactionsArgs;
 
 /**
- * The order of the transactions of a blob, newest first: `getByBlobId`'s
- * `transactions` and `getTransactionsByBlobId` (with `sort=desc`) use it, as
- * `GET /v2/blobs` does. All the keys are in the same direction, and together
- * they make the order total, so that the same transactions are returned every
- * time.
+ * The fields that sort the transactions of a blob. `getByBlobId` and
+ * `getTransactionsByBlobId` sort by these fields, and `GET /v2/blobs` does
+ * too. All the fields use the same direction. Together, they give a total
+ * order. Thus, each request returns the transactions in the same order.
  */
 export const BLOB_TRANSACTIONS_ORDER_FIELDS = [
-  "blockTimestamp",
-  "txIndex",
-  "index",
-  "txHash",
+  { name: "blockTimestamp", type: "date" },
+  { name: "txIndex", type: "number" },
+  { name: "index", type: "number" },
+  { name: "txHash", type: "string" },
 ] as const;
 
 export function createBlobSelect(
@@ -204,7 +205,7 @@ export function createBlobSelect(
     transactions: {
       select: createBlobTransactionSelect(expands),
       where: canonicalBlobTransactionsWhere,
-      orderBy: BLOB_TRANSACTIONS_ORDER_FIELDS.map((name) => ({
+      orderBy: BLOB_TRANSACTIONS_ORDER_FIELDS.map(({ name }) => ({
         [name]: "desc" as const,
       })),
       take: transactionsLimit,
@@ -216,33 +217,31 @@ export function createBlobSelect(
 }
 
 export function createBlobsOnTransactionsSelect(expands: Expands) {
-  const blockExpand = expands.block ? { block: expands.block } : {};
-  const txExpand = expands.transaction
-    ? {
-        transaction: {
-          select: {
-            ...expands.transaction.select,
-            block: {
-              select: {
-                blobGasPrice: true,
-              },
-            },
-          },
-        },
-      }
-    : {};
-
   return {
-    ...baseBlobOnTransactionSelect,
+    ...createBlobTransactionSelect(expands),
     blob: {
       select: {
         ...baseBlobSelect,
         dataStorageReferences: extendedBlobDataStorageReferenceArgs,
       },
     },
-    ...txExpand,
-    ...blockExpand,
   } satisfies Prisma.BlobsOnTransactionsSelect;
+}
+
+/**
+ * Finds a blob by its versioned hash or by its KZG commitment.
+ */
+export function createBlobIdWhere(id: string) {
+  return {
+    OR: [{ versionedHash: id }, { commitment: id }],
+  } satisfies Prisma.BlobWhereInput;
+}
+
+export function createBlobNotFoundError(id: string) {
+  return new TRPCError({
+    code: "NOT_FOUND",
+    message: `No blob with versioned hash or kzg commitment '${id}'.`,
+  });
 }
 
 const responseBlobOnTxSchema = prismaBlobOnTransactionSchema
@@ -282,10 +281,17 @@ export const responseBlobTransactionSchema = responseBlobOnTxSchema
     ethUsdPrice: z.number().optional(),
   });
 
-export const responseBlobSchema = baseBlobSchema.extend({
-  // The transactions of the blob in canonical blocks, also those not in
-  // `transactions`.
+/**
+ * A blob and the number of its transactions, without the transactions.
+ * `GET /v2/blobs/{id}` returns this format. The size of the response does not
+ * change with the number of transactions.
+ */
+export const responseBlobSummarySchema = baseBlobSchema.extend({
+  // The number of transactions of the blob in canonical blocks.
   transactionCount: z.number().int().nonnegative(),
+});
+
+export const responseBlobSchema = responseBlobSummarySchema.extend({
   transactions: z.array(responseBlobTransactionSchema),
 });
 
@@ -309,6 +315,7 @@ export const responseBlobOnTransactionSchema = responseBlobOnTxSchema
       .optional(),
   });
 
+export type ResponseBlobSummary = z.input<typeof responseBlobSummarySchema>;
 export type ResponseBlob = z.input<typeof responseBlobSchema>;
 export type ResponseBlobTransaction = z.input<
   typeof responseBlobTransactionSchema
@@ -484,9 +491,7 @@ export async function findResponseBlob(
 
   const prismaBlob = (await prisma.blob.findFirst({
     select: createBlobSelect(expands, transactionsLimit),
-    where: {
-      OR: [{ versionedHash: id }, { commitment: id }],
-    },
+    where: createBlobIdWhere(id),
   })) as unknown as CompletedPrismaBlob | null;
 
   if (!prismaBlob) {
@@ -501,27 +506,13 @@ export async function findResponseBlob(
 }
 
 /**
- * The blob of `GET /v2/blobs/{id}`: no transactions, only how many there are.
- * They are listed, with cursor pagination, by `blob.getTransactionsByBlobId`
- * (`GET /v2/blobs/{id}/transactions`), so the size of the response does not
- * depend on the blob.
+ * Gets a blob by its versioned hash or KZG commitment, in the format of
+ * `responseBlobSummarySchema`. Returns `null` if the blob does not exist.
  */
-export const responseBlobV2Schema = baseBlobSchema.extend({
-  // The transactions of the blob in canonical blocks, as
-  // `GET /v2/blobs/{id}/transactions` lists by default (`type=canonical`).
-  transactionCount: z.number().int().nonnegative(),
-});
-
-export type ResponseBlobV2 = z.input<typeof responseBlobV2Schema>;
-
-/**
- * Gets a blob by its versioned hash or KZG commitment, in the response format
- * of `blob.getByBlobIdV2`. Returns `null` if the blob does not exist.
- */
-export async function findResponseBlobV2(
+export async function findBlobSummary(
   prisma: BlobscanPrismaClient,
   id: string
-): Promise<ResponseBlobV2 | null> {
+): Promise<ResponseBlobSummary | null> {
   const prismaBlob = await prisma.blob.findFirst({
     select: {
       ...baseBlobSelect,
@@ -530,9 +521,7 @@ export async function findResponseBlobV2(
         select: { transactions: CANONICAL_BLOB_TRANSACTIONS_COUNT },
       },
     },
-    where: {
-      OR: [{ versionedHash: id }, { commitment: id }],
-    },
+    where: createBlobIdWhere(id),
   });
 
   if (!prismaBlob) {
@@ -551,11 +540,12 @@ export async function findResponseBlobV2(
 }
 
 /**
- * The ETH/USD price of each transaction, at the minute of its block, in the
- * order of `transactions`; `undefined` where there is no price for that minute.
+ * Gets the ETH/USD price of each transaction at the minute of its block.
+ * The prices have the same order as `transactions`. If a minute has no price,
+ * the item is `undefined`.
  *
- * Only the prices of the transactions returned are read, and each price is
- * matched to its transaction by minute, not by position.
+ * The function reads only the prices of the given transactions. It matches
+ * each price to its transaction by the minute, not by the position.
  */
 export async function findTransactionsEthUsdPrices(
   prisma: BlobscanPrismaClient,

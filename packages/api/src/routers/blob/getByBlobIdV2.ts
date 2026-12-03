@@ -1,17 +1,19 @@
-import { TRPCError } from "@trpc/server";
-
 import { z } from "@blobscan/zod";
 
 import { withBlobSignedUrls } from "../../middlewares/withBlobSignedUrls";
 import { publicProcedure } from "../../procedures";
 import { normalize } from "../../utils";
-import { findResponseBlobV2, responseBlobV2Schema } from "./helpers";
+import {
+  createBlobNotFoundError,
+  findBlobSummary,
+  responseBlobSummarySchema,
+} from "./helpers";
 
 const inputSchema = z.object({
   id: z.string(),
 });
 
-const outputSchema = responseBlobV2Schema.transform(normalize);
+const outputSchema = responseBlobSummarySchema.transform(normalize);
 
 export const getByBlobIdV2 = publicProcedure
   .meta({
@@ -27,13 +29,10 @@ export const getByBlobIdV2 = publicProcedure
   .output(outputSchema)
   .use(withBlobSignedUrls)
   .query(async ({ ctx: { prisma }, input: { id } }) => {
-    const blob = await findResponseBlobV2(prisma, id);
+    const blob = await findBlobSummary(prisma, id);
 
     if (!blob) {
-      throw new TRPCError({
-        code: "NOT_FOUND",
-        message: `No blob with versioned hash or kzg commitment '${id}'.`,
-      });
+      throw createBlobNotFoundError(id);
     }
 
     return blob;

@@ -1,5 +1,3 @@
-import { TRPCError } from "@trpc/server";
-
 import { z } from "@blobscan/zod";
 
 import { withBlobSignedUrls } from "../../middlewares/withBlobSignedUrls";
@@ -11,6 +9,7 @@ import { publicProcedure } from "../../procedures";
 import { normalize } from "../../utils";
 import {
   blobTransactionsLimitSchema,
+  createBlobNotFoundError,
   findResponseBlob,
   responseBlobSchema,
 } from "./helpers";
@@ -48,10 +47,7 @@ export const getByBlobId = publicProcedure
       );
 
       if (!blob) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: `No blob with versioned hash or kzg commitment '${id}'.`,
-        });
+        throw createBlobNotFoundError(id);
       }
 
       return blob;

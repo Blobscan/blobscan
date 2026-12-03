@@ -11,7 +11,7 @@ import {
   normalize,
 } from "../../utils";
 import { senderAdjacentTxSql } from "../tx/helpers";
-import { findResponseBlobV2, responseBlobV2Schema } from "./helpers";
+import { findBlobSummary, responseBlobSummarySchema } from "./helpers";
 
 const blobPositionSchema = z.object({
   txHash: z.string(),
@@ -20,15 +20,15 @@ const blobPositionSchema = z.object({
 
 const inputSchema = blobPositionSchema.extend({
   direction: adjacentDirectionSchema,
-  // The blob at the position. If it is given and the position has another
-  // blob, the request fails, so that a wrong position (for example, from a
-  // URL) does not give the neighbour of a different blob.
+  // The versioned hash of the blob at the position. If you give it, and the
+  // position has a different blob, the request fails. Thus, a wrong position
+  // (for example, from a URL) does not give the neighbour of a different blob.
   versionedHash: z.string().optional(),
 });
 
 const outputSchema = blobPositionSchema
   .extend({
-    blob: responseBlobV2Schema.transform(normalize),
+    blob: responseBlobSummarySchema.transform(normalize),
   })
   .nullable();
 
@@ -130,7 +130,7 @@ export const getAdjacentBlob = publicProcedure
         return null;
       }
 
-      const blob = await findResponseBlobV2(prisma, adjacent.versionedHash);
+      const blob = await findBlobSummary(prisma, adjacent.versionedHash);
 
       if (!blob) {
         throw new TRPCError({
