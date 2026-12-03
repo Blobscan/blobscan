@@ -25,6 +25,7 @@ from analytics.defs.assets import (
     weekly_metrics,
     yearly_metrics,
 )
+from analytics.defs.helpers import BLOB_SCHEDULES
 from analytics.defs.resources.postgres import PostgresResource
 
 # ---------------------------------------------------------------------------
@@ -241,6 +242,57 @@ _ALL_ETH_PRICES = get_eth_prices()
 _ADDR_MAP = {a["address"]: a for a in _FIXTURES["addresses"]}
 
 
+_USAGE_COLUMNS = (
+    "total_blobs_usage_0_25",
+    "total_blobs_usage_25_50",
+    "total_blobs_usage_50_75",
+    "total_blobs_usage_75_100",
+)
+
+
+def _usage_column(usage_size: int, size: int) -> str:
+    """Return the usage size distribution column of a blob."""
+    ratio = Decimal(usage_size) / Decimal(size)
+    if ratio < Decimal("0.25"):
+        return "total_blobs_usage_0_25"
+    if ratio < Decimal("0.5"):
+        return "total_blobs_usage_25_50"
+    if ratio < Decimal("0.75"):
+        return "total_blobs_usage_50_75"
+    return "total_blobs_usage_75_100"
+
+
+def _hour_blob_capacity(hour: datetime) -> tuple[int, int]:
+    """Return the blob gas limit and target of an hour on mainnet.
+
+    The function goes through each slot of the hour, so it does not use the
+    same calculation as the SQL.
+    """
+    schedule = BLOB_SCHEDULES[1]
+    genesis = schedule.genesis
+    sps = schedule.seconds_per_slot
+    hour = hour.replace(tzinfo=UTC)
+    end = hour + timedelta(hours=1)
+    slot = -(-int((hour - genesis).total_seconds()) // sps)
+    limit = target = 0
+    while (slot_start := genesis + timedelta(seconds=slot * sps)) < end:
+        active = [e for e in schedule.entries if e.activation_date <= slot_start]
+        if active:
+            limit += active[-1].max_blobs_per_block * 131_072
+            target += active[-1].target_blobs_per_block * 131_072
+        slot += 1
+    return limit, target
+
+
+def _blob_capacity(txs: list[dict]) -> tuple[int, int]:
+    """Return the blob gas limit and target of the hours that have transactions."""
+    hours = {
+        tx["blockDatetime"].replace(minute=0, second=0, microsecond=0) for tx in txs
+    }
+    capacities = [_hour_blob_capacity(hour) for hour in hours]
+    return sum(c[0] for c in capacities), sum(c[1] for c in capacities)
+
+
 # ---------------------------------------------------------------------------
 # Helpers / fixtures
 # ---------------------------------------------------------------------------
@@ -453,6 +505,27 @@ class _BlobMetricsMixin:
         expected = sum(b["usageSize"] for b in self._blobs) / len(self._blobs)
         assert self._result(postgres)[(None, None)]["avg_blob_usage_size"] == expected
 
+    def _blobs_for(self, cat: str | None, rollup: str | None) -> list[dict]:
+        """Return the blobs of the metrics row (cat, rollup)."""
+        return [
+            b
+            for b in self._blobs
+            if (cat is None or b["category"] == cat)
+            and (rollup is None or (b["rollup"] or "").lower() == rollup)
+        ]
+
+    def test_blob_usage_distribution(self, postgres):
+        for (cat, rollup), row in self._result(postgres).items():
+            expected = dict.fromkeys(_USAGE_COLUMNS, 0)
+            for blob in self._blobs_for(cat, rollup):
+                expected[_usage_column(blob["usageSize"], blob["size"])] += 1
+            actual = {column: row[column] for column in _USAGE_COLUMNS}
+            assert actual == expected, (cat, rollup)
+
+    def test_blob_usage_distribution_adds_up_to_total_blobs(self, postgres):
+        for row in self._result(postgres).values():
+            assert sum(row[column] for column in _USAGE_COLUMNS) == row["total_blobs"]
+
 
 class _TxMetricsMixin:
     """Mixin providing tx-metric test cases.
@@ -525,6 +598,10 @@ class _TxMetricsMixin:
             "min_blob_gas_price",
             "total_blob_gas_price",
             "total_blocks",
+            "total_blob_gas_limit",
+            "total_blob_gas_target",
+            "blob_space_utilization",
+            "blob_space_target_utilization",
         ]
         for (cat, rollup), row in self._result(postgres).items():
             if (cat, rollup) != (None, None):
@@ -694,6 +771,19 @@ class _TxMetricsMixin:
                 cat,
                 rollup,
             )
+
+    def test_total_blob_gas_limit_and_target(self, postgres):
+        expected_limit, expected_target = _blob_capacity(self._txs)
+        row = self._result(postgres)[(None, None)]
+        assert row["total_blob_gas_limit"] == expected_limit
+        assert row["total_blob_gas_target"] == expected_target
+
+    def test_blob_space_utilization(self, postgres):
+        row = self._result(postgres)[(None, None)]
+        used = sum(tx["blobGasUsed"] for tx in self._txs)
+        limit, target = _blob_capacity(self._txs)
+        assert row["blob_space_utilization"] == pytest.approx(used / limit)
+        assert row["blob_space_target_utilization"] == pytest.approx(used / target)
 
     def test_row_block_range_is_inside_global_range(self, postgres):
         result = self._result(postgres)

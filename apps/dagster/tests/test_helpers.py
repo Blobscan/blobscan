@@ -6,9 +6,13 @@ from sqlalchemy import text
 from sqlalchemy.sql.elements import TextClause
 
 from analytics.defs.helpers import (
+    BLOB_SCHEDULES,
     DENCUN_ACTIVATION,
+    GAS_PER_BLOB,
     build_address_rollup_sql,
     build_aggregate_sql,
+    build_blob_schedule_sql,
+    build_tx_hourly_sql,
     execute_full_refresh,
     execute_sql_window,
     execute_sqls_window,
@@ -324,3 +328,54 @@ class TestStartOfWeek:
                     {"dt": dt},
                 ).scalar_one()
                 assert start_of_week(dt) == db_week, dt
+
+
+class TestBlobSchedule:
+    def test_mainnet_genesis_is_the_beacon_chain_genesis(self):
+        assert BLOB_SCHEDULES[1].genesis == datetime(2020, 12, 1, 12, 0, 23, tzinfo=UTC)
+
+    @pytest.mark.parametrize("chain_id", list(BLOB_SCHEDULES))
+    def test_entries_are_in_activation_order(self, chain_id):
+        entries = BLOB_SCHEDULES[chain_id].entries
+        assert [e.activation_slot for e in entries] == sorted(
+            e.activation_slot for e in entries
+        )
+
+    @pytest.mark.parametrize("chain_id", list(BLOB_SCHEDULES))
+    def test_activation_dates_agree_with_the_slot_clock(self, chain_id):
+        schedule = BLOB_SCHEDULES[chain_id]
+        for entry in schedule.entries:
+            expected = schedule.genesis + timedelta(
+                seconds=entry.activation_slot * schedule.seconds_per_slot,
+            )
+            assert entry.activation_date == expected, entry.fork
+
+    def test_gives_one_row_for_each_fork(self, postgres):
+        with postgres.get_connection() as conn:
+            rows = conn.execute(text(build_blob_schedule_sql(1))).mappings().all()
+
+        entries = BLOB_SCHEDULES[1].entries
+        assert len(rows) == len(entries)
+        for row, entry in zip(rows, entries, strict=True):
+            assert row["starts_at"] == entry.activation_date.replace(tzinfo=None)
+            assert row["blob_gas_limit"] == entry.max_blobs_per_block * GAS_PER_BLOB
+            assert row["blob_gas_target"] == (
+                entry.target_blobs_per_block * GAS_PER_BLOB
+            )
+        assert [row["ends_at"] for row in rows[:-1]] == [
+            row["starts_at"] for row in rows[1:]
+        ]
+        assert rows[-1]["ends_at"] is None
+
+    @pytest.mark.parametrize("chain_id", [None, 9999])
+    def test_gives_no_rows_for_an_unknown_chain(self, postgres, chain_id):
+        with postgres.get_connection() as conn:
+            rows = conn.execute(text(build_blob_schedule_sql(chain_id))).all()
+
+        assert rows == []
+
+    @pytest.mark.parametrize("chain_id", [None, 1])
+    def test_tx_hourly_sql_has_no_placeholder(self, chain_id):
+        sql = build_tx_hourly_sql(chain_id).text
+        assert "{{" not in sql
+        assert "}}" not in sql

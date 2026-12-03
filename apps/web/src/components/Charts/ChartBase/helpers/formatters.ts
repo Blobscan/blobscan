@@ -34,6 +34,8 @@ export function formatAxisValue(
       return formatBytesValue(value_, axis, compact);
     case "fiat":
       return formatFiatValue(value_, axis, compact);
+    case "percentage":
+      return formatPercentageValue(value_, compact);
     default:
       return formatUnknownValue(value_, compact);
   }
@@ -84,7 +86,10 @@ export function formatEtherValue(
  * "896 KiB". Then the chart title does not show the unit.
  */
 export function hasValueUnits(axis: Axis) {
-  return axis.unitType === "byte" && axis.unit === "B" && !axis.displayUnit;
+  return (
+    axis.unitType === "percentage" ||
+    (axis.unitType === "byte" && axis.unit === "B" && !axis.displayUnit)
+  );
 }
 
 export function formatBytesValue(
@@ -133,6 +138,15 @@ export function formatFiatValue(
     minimumFractionDigits: compact ? 0 : 2,
     maximumFractionDigits: 2,
   });
+}
+
+/**
+ * Formats a ratio as a percentage: 0.523 is "52.3%".
+ */
+export function formatPercentageValue(value: Numerish, compact?: boolean) {
+  return `${formatNumber(Number(value) * 100, "standard", {
+    maximumFractionDigits: compact ? 1 : 2,
+  })}%`;
 }
 
 export function formatUnknownValue(value: Numerish, compact?: boolean) {

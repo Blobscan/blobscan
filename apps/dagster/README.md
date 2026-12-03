@@ -85,6 +85,18 @@ rolls it up into `daily_metrics`, `weekly_metrics`, `monthly_metrics`,
   Divide a USD total by it, not by `total_transactions`. The price syncer must
   write one price each minute. Backfill `eth_usd_price` before you backfill
   the metrics.
+- `total_blob_gas_limit` and `total_blob_gas_target` are the blob space of
+  the network: the blob gas limit (or target) of each slot of the period,
+  added together. A missed slot is counted too. The in-progress hour counts
+  only its past slots. Dagster gets the blob limits of each fork from
+  `BLOB_SCHEDULES` in `helpers.py`, for the chain of `CHAIN_ID`. Keep it the
+  same as `packages/chains`. For a chain that is not in `BLOB_SCHEDULES`, the
+  values are `NULL`. Only the global row has values. `blob_space_utilization`
+  and `blob_space_target_utilization` are generated columns: the blob gas used
+  divided by these values.
+- The `total_blobs_usage_*` columns are the blob usage size distribution: the
+  number of blobs whose usage size is in 0-25%, 25-50%, 50-75% or 75-100% of
+  the blob size. A value at a limit goes in the higher range.
 
 ### Address metrics
 

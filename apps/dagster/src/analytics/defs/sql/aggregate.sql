@@ -12,6 +12,8 @@ INSERT INTO {{target_table}} (
   total_eth_price_count,
   max_eth_price,
   min_eth_price,
+  total_blob_gas_limit,
+  total_blob_gas_target,
 
   -- ------------- DIMENSIONAL METRICS -------------
   total_transactions,
@@ -28,6 +30,10 @@ INSERT INTO {{target_table}} (
   total_unique_blobs,
   total_blob_size,
   total_blob_usage_size,
+  total_blobs_usage_0_25,
+  total_blobs_usage_25_50,
+  total_blobs_usage_50_75,
+  total_blobs_usage_75_100,
   total_blob_base_fee_usd,
   total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd,
@@ -59,6 +65,8 @@ SELECT
   SUM(total_eth_price_count) AS total_eth_price_count,
   MAX(max_eth_price) AS max_eth_price,
   MIN(min_eth_price) AS min_eth_price,
+  SUM(total_blob_gas_limit) AS total_blob_gas_limit,
+  SUM(total_blob_gas_target) AS total_blob_gas_target,
 
   -- ------------- DIMENSIONAL METRICS -------------
 
@@ -76,6 +84,10 @@ SELECT
   SUM(total_unique_blobs) AS total_unique_blobs,
   SUM(total_blob_size) AS total_blob_size,
   SUM(total_blob_usage_size) AS total_blob_usage_size,
+  SUM(total_blobs_usage_0_25) AS total_blobs_usage_0_25,
+  SUM(total_blobs_usage_25_50) AS total_blobs_usage_25_50,
+  SUM(total_blobs_usage_50_75) AS total_blobs_usage_50_75,
+  SUM(total_blobs_usage_75_100) AS total_blobs_usage_75_100,
   SUM(total_blob_base_fee_usd) AS total_blob_base_fee_usd,
   SUM(total_blob_as_calldata_fee_usd) AS total_blob_as_calldata_fee_usd,
   SUM(total_blob_max_fee_usd) AS total_blob_max_fee_usd,
@@ -104,6 +116,8 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   total_eth_price_count = EXCLUDED.total_eth_price_count,
   max_eth_price = EXCLUDED.max_eth_price,
   min_eth_price = EXCLUDED.min_eth_price,
+  total_blob_gas_limit = EXCLUDED.total_blob_gas_limit,
+  total_blob_gas_target = EXCLUDED.total_blob_gas_target,
 
   total_transactions = EXCLUDED.total_transactions,
   total_unique_receivers = EXCLUDED.total_unique_receivers,
@@ -119,6 +133,10 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   total_unique_blobs = EXCLUDED.total_unique_blobs,
   total_blob_size = EXCLUDED.total_blob_size,
   total_blob_usage_size = EXCLUDED.total_blob_usage_size,
+  total_blobs_usage_0_25 = EXCLUDED.total_blobs_usage_0_25,
+  total_blobs_usage_25_50 = EXCLUDED.total_blobs_usage_25_50,
+  total_blobs_usage_50_75 = EXCLUDED.total_blobs_usage_50_75,
+  total_blobs_usage_75_100 = EXCLUDED.total_blobs_usage_75_100,
   total_blob_base_fee_usd = EXCLUDED.total_blob_base_fee_usd,
   total_blob_as_calldata_fee_usd = EXCLUDED.total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd = EXCLUDED.total_blob_max_fee_usd,

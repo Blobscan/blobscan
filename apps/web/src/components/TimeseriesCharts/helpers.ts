@@ -156,6 +156,29 @@ export const DERIVED_METRICS = {
     numerator: "totalBlobBaseFeeUsd",
     denominator: "totalUsdPricedTransactions",
   },
+  // The blob gas target as a part of the blob gas limit. It changes only when
+  // a fork changes the blob limits.
+  blobSpaceTargetRatio: {
+    numerator: "totalBlobGasTarget",
+    denominator: "totalBlobGasLimit",
+  },
+  // The share of the blobs in each usage size range.
+  blobsUsage0To25Share: {
+    numerator: "totalBlobsUsage0To25",
+    denominator: "totalBlobs",
+  },
+  blobsUsage25To50Share: {
+    numerator: "totalBlobsUsage25To50",
+    denominator: "totalBlobs",
+  },
+  blobsUsage50To75Share: {
+    numerator: "totalBlobsUsage50To75",
+    denominator: "totalBlobs",
+  },
+  blobsUsage75To100Share: {
+    numerator: "totalBlobsUsage75To100",
+    denominator: "totalBlobs",
+  },
 } as const satisfies Record<
   string,
   { numerator: TimeseriesMetric; denominator: TimeseriesMetric }

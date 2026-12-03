@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import time
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -28,6 +29,133 @@ DENCUN_ACTIVATION = {
     100: "2024-03-11T18:30",
 }
 
+# The blob gas of one blob. It is the same in all the forks.
+GAS_PER_BLOB = 131_072
+
+
+@dataclass(frozen=True)
+class BlobScheduleEntry:
+    """The blob limits of a fork, from its activation slot."""
+
+    fork: str
+    activation_slot: int
+    activation_date: datetime
+    max_blobs_per_block: int
+    target_blobs_per_block: int
+
+
+@dataclass(frozen=True)
+class ChainBlobSchedule:
+    seconds_per_slot: int
+    entries: tuple[BlobScheduleEntry, ...]
+
+    @property
+    def genesis(self) -> datetime:
+        """Return the start time of slot 0.
+
+        The latest fork is the time anchor, as in the Chain class of
+        @blobscan/chains.
+        """
+        anchor = self.entries[-1]
+        return anchor.activation_date - timedelta(
+            seconds=anchor.activation_slot * self.seconds_per_slot,
+        )
+
+
+def _entry(
+    fork: str, slot: int, date: str, max_blobs: int, target_blobs: int,
+) -> BlobScheduleEntry:
+    return BlobScheduleEntry(
+        fork=fork,
+        activation_slot=slot,
+        activation_date=datetime.fromisoformat(date).replace(tzinfo=UTC),
+        max_blobs_per_block=max_blobs,
+        target_blobs_per_block=target_blobs,
+    )
+
+
+# The blob schedule of each chain. Keep it the same as packages/chains/src
+# (chains/*.ts for the activations and forks.ts for the blob limits).
+BLOB_SCHEDULES: dict[int, ChainBlobSchedule] = {
+    1: ChainBlobSchedule(
+        seconds_per_slot=12,
+        entries=(
+            _entry("dencun", 8_626_176, "2024-03-13T13:55:35", 6, 3),
+            _entry("pectra", 11_649_024, "2025-05-07T10:05:11", 9, 6),
+            _entry("bpo1", 13_205_504, "2025-12-09T14:21:11", 15, 10),
+            _entry("bpo2", 13_410_304, "2026-01-07T01:01:11", 21, 14),
+        ),
+    ),
+    11155111: ChainBlobSchedule(
+        seconds_per_slot=12,
+        entries=(
+            _entry("dencun", 4_243_456, "2024-01-30T22:51:12", 6, 3),
+            _entry("pectra", 7_118_848, "2025-03-05T07:29:36", 9, 6),
+            _entry("bpo1", 8_773_632, "2025-10-21T03:26:24", 15, 10),
+            _entry("bpo2", 8_822_784, "2025-10-27T23:16:48", 21, 14),
+        ),
+    ),
+    560048: ChainBlobSchedule(
+        seconds_per_slot=12,
+        entries=(
+            _entry("dencun", 0, "2025-03-17T12:10:00", 6, 3),
+            _entry("pectra", 65_536, "2025-03-26T14:37:12", 9, 6),
+            _entry("bpo1", 1_679_360, "2025-11-05T18:02:00", 15, 10),
+            _entry("bpo2", 1_728_512, "2025-11-12T13:52:24", 21, 14),
+        ),
+    ),
+    100: ChainBlobSchedule(
+        seconds_per_slot=5,
+        entries=(
+            _entry("dencun", 14_237_696, "2024-03-11T18:30:20", 6, 3),
+            _entry("pectra", 21_405_696, "2025-04-30T14:03:40", 9, 6),
+        ),
+    ),
+}
+
+
+def get_chain_id() -> int | None:
+    """Return the CHAIN_ID environment variable, or None if it is not a number."""
+    try:
+        return int(os.getenv("CHAIN_ID", "").strip())
+    except ValueError:
+        return None
+
+
+def build_blob_schedule_sql(chain_id: int | None) -> str:
+    """Return a SELECT statement that gives the blob schedule of the chain.
+
+    Each row is a fork: starts_at, ends_at (NULL for the latest fork), the
+    start time of slot 0, the slot length in seconds, and the blob gas limit
+    and target of a block. When the chain has no blob schedule, the statement
+    gives no rows. Then the blob space metrics are NULL.
+    """
+    columns = (
+        "NULL::TIMESTAMP AS starts_at, NULL::TIMESTAMP AS ends_at, "
+        "NULL::TIMESTAMP AS genesis, NULL::INT AS seconds_per_slot, "
+        "NULL::NUMERIC AS blob_gas_limit, NULL::NUMERIC AS blob_gas_target"
+    )
+    schedule = BLOB_SCHEDULES.get(chain_id) if chain_id is not None else None
+    if schedule is None:
+        return f"SELECT {columns} WHERE FALSE"
+
+    def ts(value: datetime | None) -> str:
+        if value is None:
+            return "NULL::TIMESTAMP"
+        return f"TIMESTAMP '{value.astimezone(UTC):%Y-%m-%d %H:%M:%S}'"
+
+    entries = schedule.entries
+    rows = [
+        f"SELECT {ts(entry.activation_date)}, "
+        f"{ts(entries[i + 1].activation_date if i + 1 < len(entries) else None)}, "
+        f"{ts(schedule.genesis)}, "
+        f"{schedule.seconds_per_slot}, "
+        f"{entry.max_blobs_per_block * GAS_PER_BLOB}::NUMERIC, "
+        f"{entry.target_blobs_per_block * GAS_PER_BLOB}::NUMERIC"
+        for i, entry in enumerate(entries)
+    ]
+    return f"SELECT {columns} WHERE FALSE\nUNION ALL\n" + "\nUNION ALL\n".join(rows)
+
 
 TRUNC_UNITS = frozenset({"day", "week", "month", "year"})
 
@@ -50,7 +178,22 @@ def build_aggregate_sql(source: str, target: str, trunc: str):
     return text(sql)
 
 
-AGGREGATE_TX_HOURLY_SQL = text((SQL_DIR / "aggregate_tx_hourly.sql").read_text())
+TX_HOURLY_SQL_TEMPLATE = (SQL_DIR / "aggregate_tx_hourly.sql").read_text()
+
+
+def build_tx_hourly_sql(chain_id: int | None) -> TextClause:
+    """Return the transaction SQL of hourly_metrics for the blob schedule of a chain."""
+    sql = TX_HOURLY_SQL_TEMPLATE.replace(
+        "{{blob_schedule}}", build_blob_schedule_sql(chain_id),
+    )
+    if "{{" in sql or "}}" in sql:
+        msg = "Unresolved placeholder in transaction hourly SQL template"
+        raise ValueError(msg)
+
+    return text(sql)
+
+
+AGGREGATE_TX_HOURLY_SQL = build_tx_hourly_sql(get_chain_id())
 AGGREGATE_BLOB_HOURLY_SQL = text((SQL_DIR / "aggregate_blob_hourly.sql").read_text())
 AGGREGATE_ETH_PRICE_HOURLY_SQL = text(
     (SQL_DIR / "aggregate_eth_price_hourly.sql").read_text(),

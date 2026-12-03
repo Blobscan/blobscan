@@ -66,6 +66,8 @@ INSERT INTO {{table}} (
   total_blocks,
   max_blob_gas_price,
   min_blob_gas_price,
+  total_blob_gas_limit,
+  total_blob_gas_target,
   total_transactions,
   total_unique_receivers,
   total_unique_senders,
@@ -96,6 +98,14 @@ SELECT
   END,
   CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
     THEN ANY_VALUE(min_blob_gas_price)
+  END,
+  -- A simple blob gas limit and target for the tests: 6 and 3 blobs for each
+  -- block. Dagster uses the blob schedule and all the slots of the period.
+  CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
+    THEN COALESCE(ANY_VALUE(total_blocks), 0) * 6 * 131072
+  END,
+  CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
+    THEN COALESCE(ANY_VALUE(total_blocks), 0) * 3 * 131072
   END,
   COUNT(hash)::INT,
   COUNT(DISTINCT CASE WHEN to_first_block_number = block_number THEN to_id END)::INT,
@@ -148,7 +158,11 @@ INSERT INTO {{table}} (
   total_blobs,
   total_unique_blobs,
   total_blob_size,
-  total_blob_usage_size
+  total_blob_usage_size,
+  total_blobs_usage_0_25,
+  total_blobs_usage_25_50,
+  total_blobs_usage_50_75,
+  total_blobs_usage_75_100
 )
 SELECT
   period_start,
@@ -157,7 +171,15 @@ SELECT
   COUNT(blob_hash)::INT,
   COUNT(DISTINCT CASE WHEN first_block_number = block_number THEN blob_hash END),
   COALESCE(SUM(size), 0),
-  COALESCE(SUM(usage_size), 0)
+  COALESCE(SUM(usage_size), 0),
+  COUNT(blob_hash) FILTER (WHERE usage_size * 4 < size)::INT,
+  COUNT(blob_hash) FILTER (
+    WHERE usage_size * 4 >= size AND usage_size * 4 < size * 2
+  )::INT,
+  COUNT(blob_hash) FILTER (
+    WHERE usage_size * 4 >= size * 2 AND usage_size * 4 < size * 3
+  )::INT,
+  COUNT(blob_hash) FILTER (WHERE usage_size * 4 >= size * 3)::INT
 FROM base
 GROUP BY GROUPING SETS (
   (period_start, category),
@@ -169,7 +191,11 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   total_blobs = EXCLUDED.total_blobs,
   total_unique_blobs = EXCLUDED.total_unique_blobs,
   total_blob_size = EXCLUDED.total_blob_size,
-  total_blob_usage_size = EXCLUDED.total_blob_usage_size
+  total_blob_usage_size = EXCLUDED.total_blob_usage_size,
+  total_blobs_usage_0_25 = EXCLUDED.total_blobs_usage_0_25,
+  total_blobs_usage_25_50 = EXCLUDED.total_blobs_usage_25_50,
+  total_blobs_usage_50_75 = EXCLUDED.total_blobs_usage_50_75,
+  total_blobs_usage_75_100 = EXCLUDED.total_blobs_usage_75_100
 `;
 
 const AGGREGATE_ETH_PRICE_METRICS_SQL = `
@@ -229,7 +255,13 @@ INSERT INTO all_time_metrics (
   total_blob_base_fee_usd,
   total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd,
-  total_usd_priced_transactions
+  total_usd_priced_transactions,
+  total_blob_gas_limit,
+  total_blob_gas_target,
+  total_blobs_usage_0_25,
+  total_blobs_usage_25_50,
+  total_blobs_usage_50_75,
+  total_blobs_usage_75_100
 )
 SELECT
   category,
@@ -259,7 +291,13 @@ SELECT
   SUM(total_blob_base_fee_usd),
   SUM(total_blob_as_calldata_fee_usd),
   SUM(total_blob_max_fee_usd),
-  SUM(total_usd_priced_transactions)
+  SUM(total_usd_priced_transactions),
+  SUM(total_blob_gas_limit),
+  SUM(total_blob_gas_target),
+  SUM(total_blobs_usage_0_25),
+  SUM(total_blobs_usage_25_50),
+  SUM(total_blobs_usage_50_75),
+  SUM(total_blobs_usage_75_100)
 FROM daily_metrics
 GROUP BY category, rollup
 `;

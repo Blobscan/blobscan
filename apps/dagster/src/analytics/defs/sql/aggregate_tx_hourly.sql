@@ -55,6 +55,43 @@ block_metric AS (
     FROM base
   ) deduped_blocks
   GROUP BY period_start
+),
+-- The blob schedule of the chain. Dagster puts it here (see
+-- build_blob_schedule_sql in helpers.py). It has no rows when Dagster does not
+-- know the chain.
+blob_schedule AS (
+{{blob_schedule}}
+),
+-- The blob gas limit and target of each hour: the limit (or the target) of
+-- each slot that starts in the hour, added together. A slot with no block (a
+-- missed slot) is counted too, because its blob space was available. A slot
+-- that starts after now() is not counted, so the in-progress hour gets only
+-- the capacity of its past slots.
+blob_capacity AS (
+  SELECT
+    p.period_start,
+    SUM(s.slots * f.blob_gas_limit) AS total_blob_gas_limit,
+    SUM(s.slots * f.blob_gas_target) AS total_blob_gas_target
+  FROM (SELECT DISTINCT period_start FROM base) p
+  CROSS JOIN blob_schedule f
+  CROSS JOIN LATERAL (
+    SELECT
+      GREATEST(p.period_start, f.starts_at) AS window_start,
+      LEAST(
+        p.period_start + INTERVAL '1 hour',
+        COALESCE(f.ends_at, 'infinity'::TIMESTAMP),
+        (now() AT TIME ZONE 'UTC')::TIMESTAMP
+      ) AS window_end
+  ) w
+  CROSS JOIN LATERAL (
+    -- The number of slots that start in [window_start, window_end).
+    SELECT
+      CEIL(EXTRACT(EPOCH FROM (w.window_end - f.genesis)) / f.seconds_per_slot)
+      - CEIL(EXTRACT(EPOCH FROM (w.window_start - f.genesis)) / f.seconds_per_slot)
+      AS slots
+  ) s
+  WHERE w.window_end > w.window_start
+  GROUP BY p.period_start
 )
 INSERT INTO hourly_metrics (
   period_start,
@@ -66,6 +103,8 @@ INSERT INTO hourly_metrics (
   total_blocks,
   max_blob_gas_price,
   min_blob_gas_price,
+  total_blob_gas_limit,
+  total_blob_gas_target,
 
   -- ------------- DIMENSIONAL METRICS -------------
   total_transactions,
@@ -114,6 +153,12 @@ SELECT
   CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
     THEN ANY_VALUE(min_blob_gas_price)
   END AS min_blob_gas_price,
+  CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
+    THEN ANY_VALUE(total_blob_gas_limit)
+  END AS total_blob_gas_limit,
+  CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
+    THEN ANY_VALUE(total_blob_gas_target)
+  END AS total_blob_gas_target,
 
   -- ------------- DIMENSIONAL METRICS -------------
   COUNT(hash)::INT AS total_transactions,
@@ -157,7 +202,9 @@ SELECT
   MAX(block_timestamp) AS last_block_timestamp,
 
   now()
-FROM base JOIN block_metric ON base.period_start = block_metric.period_start
+FROM base
+  JOIN block_metric ON base.period_start = block_metric.period_start
+  LEFT JOIN blob_capacity ON base.period_start = blob_capacity.period_start
 GROUP BY GROUPING SETS (
   (base.period_start, category),
   (base.period_start, rollup),
@@ -172,6 +219,8 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   total_blocks = EXCLUDED.total_blocks,
   max_blob_gas_price = EXCLUDED.max_blob_gas_price,
   min_blob_gas_price = EXCLUDED.min_blob_gas_price,
+  total_blob_gas_limit = EXCLUDED.total_blob_gas_limit,
+  total_blob_gas_target = EXCLUDED.total_blob_gas_target,
 
   total_transactions = EXCLUDED.total_transactions,
   total_unique_receivers = EXCLUDED.total_unique_receivers,

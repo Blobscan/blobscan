@@ -34,6 +34,10 @@ const NUMBER_TOTALS = [
   "totalBlobAsCalldataFeeUsd",
   "totalBlobBaseFeeUsd",
   "totalBlobMaxFeeUsd",
+  "totalBlobsUsage0To25",
+  "totalBlobsUsage25To50",
+  "totalBlobsUsage50To75",
+  "totalBlobsUsage75To100",
 ] as const satisfies readonly NumberMetricName[];
 
 const BIGINT_TOTALS = [
@@ -59,6 +63,8 @@ const GLOBAL_ONLY_METRICS = [
   "minEthPrice",
   "totalBlobGasPrice",
   "totalBlocks",
+  "totalBlobGasLimit",
+  "totalBlobGasTarget",
 ] as const satisfies readonly (keyof AggregatedMetrics)[];
 
 export function toAggregatedMetrics(metrics: Metrics): AggregatedMetrics {
@@ -91,6 +97,18 @@ function sumBigInts(values: (bigint | null | undefined)[]) {
   return present.length
     ? present.reduce((acc, v) => acc + v, BigInt(0))
     : undefined;
+}
+
+/**
+ * Returns the blob gas used as a part of the blob gas limit (or target), the
+ * same as the generated utilization columns in the database.
+ */
+function utilization(used: bigint | undefined, capacity: bigint | undefined) {
+  if (used === undefined || !capacity) {
+    return undefined;
+  }
+
+  return Number(used) / Number(capacity);
 }
 
 function avg(total: bigint | undefined, count: number | undefined) {
@@ -170,6 +188,16 @@ export function useAggregateOverallStats(
     aggregations.avgBlobUsageSize = avg(
       aggregations.totalBlobUsageSize,
       totalBlobs
+    );
+    // The blob space of the network is global. Thus the utilization of the
+    // selected rollups is their part of the blob space of the network.
+    aggregations.blobSpaceUtilization = utilization(
+      aggregations.totalBlobGasUsed,
+      aggregations.totalBlobGasLimit
+    );
+    aggregations.blobSpaceTargetUtilization = utilization(
+      aggregations.totalBlobGasUsed,
+      aggregations.totalBlobGasTarget
     );
 
     return aggregations;

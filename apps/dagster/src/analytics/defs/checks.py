@@ -102,7 +102,13 @@ ROLLUP_COLUMNS = (
     "total_unique_blobs",
     "total_blob_size",
     "total_blob_usage_size",
+    "total_blobs_usage_0_25",
+    "total_blobs_usage_25_50",
+    "total_blobs_usage_50_75",
+    "total_blobs_usage_75_100",
     "total_usd_priced_transactions",
+    "total_blob_gas_limit",
+    "total_blob_gas_target",
 )
 
 # The columns whose category rows add up to the global row, and whose rollup
@@ -110,8 +116,8 @@ ROLLUP_COLUMNS = (
 # - total_unique_receivers and total_unique_blobs: a receiver or a blob that
 #   first appears in transactions of two categories (or rollups) is counted
 #   once in each of them, and once in the global row.
-# - the global-only columns (blocks, blob gas price, ETH price), which only
-#   the global row has.
+# - the global-only columns (blocks, blob gas price, ETH price, blob gas
+#   limit and target), which only the global row has.
 # total_unique_senders adds up: the category and the rollup of a transaction
 # are the ones of its sender.
 DIMENSION_COLUMNS = (
@@ -127,6 +133,10 @@ DIMENSION_COLUMNS = (
     "total_blobs",
     "total_blob_size",
     "total_blob_usage_size",
+    "total_blobs_usage_0_25",
+    "total_blobs_usage_25_50",
+    "total_blobs_usage_50_75",
+    "total_blobs_usage_75_100",
     "total_usd_priced_transactions",
 )
 

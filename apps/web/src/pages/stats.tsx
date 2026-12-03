@@ -28,6 +28,8 @@ import { SubHeader } from "~/components/SubHeader";
 import { AvgBlobBaseFeeChart } from "~/components/TimeseriesCharts/AvgBlobBaseFeeChart";
 import { AvgBlobBaseFeeUsdChart } from "~/components/TimeseriesCharts/AvgBlobBaseFeeUsdChart";
 import { BlobGasPriceChart } from "~/components/TimeseriesCharts/BlobGasPriceChart";
+import { BlobSpaceUtilizationChart } from "~/components/TimeseriesCharts/BlobSpaceUtilizationChart";
+import { BlobUsageSizeDistributionChart } from "~/components/TimeseriesCharts/BlobUsageSizeDistributionChart";
 import { EthPriceChart } from "~/components/TimeseriesCharts/EthPriceChart";
 import { FeeUnitChart } from "~/components/TimeseriesCharts/FeeUnitChart";
 import { TotalBlobBaseFeesChart } from "~/components/TimeseriesCharts/TotalBlobBaseFeesChart";
@@ -136,6 +138,14 @@ const Stats: NextPage = function () {
       ...(isMainnet
         ? (["maxEthPrice", "avgEthPrice", "minEthPrice"] as const)
         : []),
+      "blobSpaceUtilization",
+      "totalBlobGasLimit",
+      "totalBlobGasTarget",
+      "totalBlobs",
+      "totalBlobsUsage0To25",
+      "totalBlobsUsage25To50",
+      "totalBlobsUsage50To75",
+      "totalBlobsUsage75To100",
     ],
     timeFrame: "15d",
   });
@@ -246,6 +256,53 @@ const Stats: NextPage = function () {
               },
             },
           },
+          {
+            name: "Blob Space Utilization",
+            description:
+              "The blob gas used as a percentage of the blob gas limit of all the slots. The second value compares the blob gas used with the blob gas target. With selected rollups, it is the part of the blob space that these rollups used.",
+            metric: {
+              primary: {
+                value:
+                  aggregatedMetrics?.blobSpaceUtilization !== undefined
+                    ? aggregatedMetrics.blobSpaceUtilization * 100
+                    : undefined,
+                type: "percentage",
+              },
+              secondary:
+                aggregatedMetrics?.blobSpaceTargetUtilization !== undefined
+                  ? {
+                      value: Number(
+                        (
+                          aggregatedMetrics.blobSpaceTargetUtilization * 100
+                        ).toFixed(2)
+                      ),
+                      type: "percentage",
+                    }
+                  : undefined,
+            },
+          },
+          {
+            name: "Blobs Over 75% Used",
+            description:
+              "The number of blobs whose usage size is 75% or more of the blob size. The percentage compares this number with the total blobs.",
+            metric: {
+              primary: {
+                value: aggregatedMetrics?.totalBlobsUsage75To100,
+              },
+              secondary:
+                aggregatedMetrics?.totalBlobsUsage75To100 !== undefined &&
+                aggregatedMetrics.totalBlobs
+                  ? {
+                      value: calculatePercentage(
+                        aggregatedMetrics.totalBlobsUsage75To100,
+                        aggregatedMetrics.totalBlobs,
+                        { decimals: 2 }
+                      ),
+                      type: "percentage",
+                    }
+                  : undefined,
+            },
+          },
         ],
         charts: [
           <TotalBlobsChart
@@ -269,6 +326,22 @@ const Stats: NextPage = function () {
             dataset={selectedCategorizedChartDatasets}
             headerControls={buildViewLink("total-blob-usage-size")}
             isLoading={categorizedDatasetsLoading}
+            skeletonOpts={SKELETON_OPTS}
+            compact
+          />,
+          <BlobSpaceUtilizationChart
+            key="blob-space-utilization"
+            dataset={globalChartDatasets}
+            headerControls={buildViewLink("blob-space-utilization")}
+            isLoading={globalDatasetsLoading}
+            skeletonOpts={SKELETON_OPTS}
+            compact
+          />,
+          <BlobUsageSizeDistributionChart
+            key="blob-usage-size-distribution"
+            dataset={globalChartDatasets}
+            headerControls={buildViewLink("blob-usage-size-distribution")}
+            isLoading={globalDatasetsLoading}
             skeletonOpts={SKELETON_OPTS}
             compact
           />,
