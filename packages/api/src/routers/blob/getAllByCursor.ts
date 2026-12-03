@@ -16,7 +16,7 @@ import {
 } from "../../middlewares/withFilters";
 import { paginate, paginationResponseSchema } from "../../pagination";
 import { publicProcedure } from "../../procedures";
-import { normalize } from "../../utils";
+import { normalize, betaOpenApiMeta } from "../../utils";
 import { countBlobs } from "./getCount";
 import type { CompletedPrismaBlobOnTransaction } from "./helpers";
 import {
@@ -35,14 +35,7 @@ const outputSchema = z
   .transform(normalize);
 
 export const getAllByCursor = publicProcedure
-  .meta({
-    openapi: {
-      method: "GET",
-      path: "/v2/blobs",
-      tags: ["beta"],
-      summary: "retrieves all blobs.",
-    },
-  })
+  .meta(betaOpenApiMeta("/blobs", "retrieves all blobs."))
   .input(withCursorPaginationSchema)
   .use(withCursorPagination)
   .input(withAllFiltersSchema)

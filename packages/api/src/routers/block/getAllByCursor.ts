@@ -16,7 +16,7 @@ import {
 } from "../../middlewares/withFilters";
 import { paginate, paginationResponseSchema } from "../../pagination";
 import { publicProcedure } from "../../procedures";
-import { normalize } from "../../utils";
+import { normalize, betaOpenApiMeta } from "../../utils";
 import { countBlocks } from "./getCount";
 import type { CompletedPrismaBlock } from "./helpers";
 import {
@@ -35,14 +35,7 @@ const outputSchema = z
   .transform(normalize);
 
 export const getAllByCursor = publicProcedure
-  .meta({
-    openapi: {
-      method: "GET",
-      path: "/v2/blocks",
-      tags: ["beta"],
-      summary: "retrieves all blocks.",
-    },
-  })
+  .meta(betaOpenApiMeta("/blocks", "retrieves all blocks."))
   .input(withAllFiltersSchema)
   .use(withFilters)
   .input(createExpandsSchema(["transaction", "blob"]))

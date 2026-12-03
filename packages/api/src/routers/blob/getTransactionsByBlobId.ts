@@ -16,7 +16,7 @@ import {
 } from "../../middlewares/withFilters";
 import { paginate, paginationResponseSchema } from "../../pagination";
 import { publicProcedure } from "../../procedures";
-import { normalize } from "../../utils";
+import { normalize, betaOpenApiMeta } from "../../utils";
 import type { CompletedPrismaBlobTransaction } from "./helpers";
 import {
   BLOB_TRANSACTIONS_ORDER_FIELDS,
@@ -44,15 +44,12 @@ const outputSchema = z
  * ETH/USD prices as the `transactions` of `GET /blobs/{id}`.
  */
 export const getTransactionsByBlobId = publicProcedure
-  .meta({
-    openapi: {
-      method: "GET",
-      path: "/v2/blobs/{id}/transactions",
-      tags: ["beta"],
-      summary:
-        "retrieves the transactions of the blob with the given versioned hash or kzg commitment.",
-    },
-  })
+  .meta(
+    betaOpenApiMeta(
+      "/blobs/{id}/transactions",
+      "retrieves the transactions of the blob with the given versioned hash or kzg commitment."
+    )
+  )
   .input(z.object({ id: z.string() }))
   .input(withCursorPaginationSchema)
   .use(withCursorPagination)
