@@ -286,7 +286,7 @@ const Stats: NextPage = function () {
           {
             name: "Blobs Over 75% Used",
             description:
-              "The number of blobs whose usage size is 75% or more of the blob size. The percentage compares this number with the total blobs.",
+              "The number of blobs whose usage size is 75% or more of the blob size. The percentage compares this number with the total blobs. The usage size shows how full a blob is, not how much of its data is useful to an application.",
             metric: {
               primary: {
                 value: aggregatedMetrics?.totalBlobsUsage75To100,

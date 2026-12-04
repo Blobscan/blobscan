@@ -25,7 +25,7 @@ const MODE_LABELS: Record<DistributionMode, string> = {
 const TITLE = "Blob Usage Size Distribution";
 
 const USAGE_SIZE_DESCRIPTION =
-  "The usage size is the size of the blob data after trailing zero bytes are removed, as a percentage of the blob size.";
+  "The usage size is the size of the blob data after trailing zero bytes are removed, as a percentage of the blob size. It shows how full a blob is, not how much of its data is useful to an application: a blob can contain padding or other data that the application does not use.";
 
 const REQUIRED_METRICS = ["totalBlobs", ...BLOB_USAGE_TOTAL_METRICS] as [
   "totalBlobs",
