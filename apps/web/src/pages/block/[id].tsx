@@ -385,6 +385,7 @@ const Block: NextPage = function () {
         value: (
           <EthPriceDisplay
             blockEthUsdPrice={blockData.ethUsdPrice}
+            blockTimestamp={blockData.timestamp}
             latestEthPrice={latestEthPrice}
             mode={ethPriceMode}
             onModeChange={setEthPriceMode}

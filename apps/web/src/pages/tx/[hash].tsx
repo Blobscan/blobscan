@@ -499,6 +499,7 @@ const Tx: NextPage = () => {
         value: (
           <EthPriceDisplay
             blockEthUsdPrice={ethUsdPrice}
+            blockTimestamp={blockTimestamp}
             latestEthPrice={latestEthPrice}
             mode={ethPriceMode}
             onModeChange={setEthPriceMode}

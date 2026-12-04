@@ -9,6 +9,8 @@ import { EtherDisplay } from "../src/components/Displays/EtherDisplay";
 import { getUsdDisplayProps } from "../src/utils/eth-price-mode";
 
 const LATEST_ETH_PRICE = { usdPrice: 4000, timestamp: new Date() };
+// A local time, so that the expected text does not depend on the time zone.
+const BLOCK_TIMESTAMP = new Date(2026, 11, 4, 20, 14, 10);
 
 describe("getUsdDisplayProps", () => {
   describe("when the mode is block-time", () => {
@@ -70,6 +72,7 @@ describe("EthPriceDisplay", () => {
       const markup = renderToStaticMarkup(
         <EthPriceDisplay
           blockEthUsdPrice={3200}
+          blockTimestamp={BLOCK_TIMESTAMP}
           latestEthPrice={LATEST_ETH_PRICE}
           mode="block-time"
           onModeChange={() => undefined}
@@ -88,6 +91,7 @@ describe("EthPriceDisplay", () => {
       const markup = renderToStaticMarkup(
         <EthPriceDisplay
           blockEthUsdPrice={3200}
+          blockTimestamp={BLOCK_TIMESTAMP}
           latestEthPrice={LATEST_ETH_PRICE}
           mode="current"
           onModeChange={() => undefined}
@@ -109,6 +113,7 @@ describe("EthPriceDisplay", () => {
       const markup = renderToStaticMarkup(
         <EthPriceDisplay
           blockEthUsdPrice={3200}
+          blockTimestamp={BLOCK_TIMESTAMP}
           latestEthPrice={null}
           mode="block-time"
           onModeChange={() => undefined}
@@ -122,18 +127,23 @@ describe("EthPriceDisplay", () => {
 });
 
 describe("getEthPriceModeTooltip", () => {
+  const input = {
+    blockTimestamp: BLOCK_TIMESTAMP,
+    latestEthPrice: LATEST_ETH_PRICE,
+  };
+
   describe("when the mode is block-time", () => {
-    it("should say that a click selects the current price", () => {
-      expect(getEthPriceModeTooltip("block-time", LATEST_ETH_PRICE)).toBe(
-        "USD values use the ETH price at the time of this block. Click to use the current price."
+    it("should give the minute of the block price", () => {
+      expect(getEthPriceModeTooltip("block-time", input)).toBe(
+        "Price from Dec 4, 2026 8:14 PM"
       );
     });
   });
 
   describe("when the mode is current", () => {
     it("should give the age of the current price", () => {
-      expect(getEthPriceModeTooltip("current", LATEST_ETH_PRICE)).toBe(
-        "USD values use the current ETH price, updated a few seconds ago. Click to use the price at block time."
+      expect(getEthPriceModeTooltip("current", input)).toBe(
+        "Updated a few seconds ago"
       );
     });
   });

@@ -7,29 +7,37 @@ import { FiatDisplay } from "./FiatDisplay";
 
 type LatestEthPrice = { usdPrice: number; timestamp: Date | string };
 
+// The ETH price is stored for each minute. Thus the tooltip shows no seconds.
+const BLOCK_PRICE_TIME_FORMAT = "MMM D, YYYY h:mm A";
+
 type EthPriceDisplayProps = {
   blockEthUsdPrice: number;
+  blockTimestamp: Date | string;
   latestEthPrice: LatestEthPrice | null;
   mode: EthPriceMode;
   onModeChange: (mode: EthPriceMode) => void;
 };
 
 /**
- * Returns the tooltip text of the toggle. It tells which price the USD values
- * use and what a click does. In "current" mode, it also tells the age of the
- * current price.
+ * Returns the tooltip text of the toggle: the time of the price that the USD
+ * values use. The help text of the "ETH Price" field explains the field.
  */
 export function getEthPriceModeTooltip(
   mode: EthPriceMode,
-  latestEthPrice: LatestEthPrice
+  {
+    blockTimestamp,
+    latestEthPrice,
+  }: { blockTimestamp: Date | string; latestEthPrice: LatestEthPrice }
 ) {
   if (mode === "current") {
-    const updatedAt = normalizeTimestamp(latestEthPrice.timestamp).fromNow();
-
-    return `USD values use the current ETH price, updated ${updatedAt}. Click to use the price at block time.`;
+    return `Updated ${normalizeTimestamp(latestEthPrice.timestamp).fromNow()}`;
   }
 
-  return "USD values use the ETH price at the time of this block. Click to use the current price.";
+  const priceTime = normalizeTimestamp(blockTimestamp)
+    .startOf("minute")
+    .format(BLOCK_PRICE_TIME_FORMAT);
+
+  return `Price from ${priceTime}`;
 }
 
 /**
@@ -38,6 +46,7 @@ export function getEthPriceModeTooltip(
  */
 export const EthPriceDisplay: FC<EthPriceDisplayProps> = ({
   blockEthUsdPrice,
+  blockTimestamp,
   latestEthPrice,
   mode,
   onModeChange,
@@ -54,7 +63,10 @@ export const EthPriceDisplay: FC<EthPriceDisplayProps> = ({
         <EthPriceModeToggle
           mode={mode}
           onChange={onModeChange}
-          tooltip={getEthPriceModeTooltip(mode, latestEthPrice)}
+          tooltip={getEthPriceModeTooltip(mode, {
+            blockTimestamp,
+            latestEthPrice,
+          })}
         />
       )}
     </div>
