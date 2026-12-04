@@ -12,8 +12,11 @@ import { Copyable } from "~/components/Copyable";
 import { DetailsValueSkeleton } from "~/components/DetailsValueSkeleton";
 import { BlobGasUsageDisplay } from "~/components/Displays/BlobGasUsageDisplay";
 import { BlobUsageDisplay } from "~/components/Displays/BlobUsageDisplay";
+import {
+  ETH_PRICE_FIELD_HELP,
+  EthPriceDisplay,
+} from "~/components/Displays/EthPriceDisplay";
 import { EtherDisplay } from "~/components/Displays/EtherDisplay";
-import { FiatDisplay } from "~/components/Displays/FiatDisplay";
 import { DetailsLayout } from "~/components/Layouts/DetailsLayout";
 import type { DetailsLayoutProps } from "~/components/Layouts/DetailsLayout";
 import { Link } from "~/components/Link";
@@ -24,6 +27,7 @@ import { TransactionFeeDistribution } from "~/components/TransactionFeeDistribut
 import { api } from "~/api-client";
 import { useBreakpoint } from "~/hooks/useBreakpoint";
 import { useChain } from "~/hooks/useChain";
+import { useEthPriceMode } from "~/hooks/useEthPriceMode";
 import { useExternalExplorers } from "~/hooks/useExternalExplorers";
 import { useIsMainnet } from "~/hooks/useIsMainnet";
 import ErrorPage from "~/pages/_error";
@@ -49,7 +53,7 @@ const FIELD_HELP = {
     "The total amount of blob gas consumed in excess of the target, prior to the current block",
   "Blob As Calldata Gas":
     "The estimated gas to send the same blob data as calldata. This is not additional gas charged to the block.",
-  "ETH Price": "The price of 1 ETH in USD at the time this block was produced.",
+  "ETH Price": ETH_PRICE_FIELD_HELP,
   "Blob Gas Used":
     "The total blob gas used by transactions in this block, compared with the blob gas limit and target.",
 };
@@ -85,6 +89,10 @@ const Block: NextPage = function () {
       retry: false,
     }
   );
+  const { getUsdProps, ethPriceDisplayProps } = useEthPriceMode({
+    blockEthUsdPrice: blockData?.ethUsdPrice,
+    blockTimestamp: blockData?.timestamp,
+  });
   const blockNumber = blockData?.number;
   const chain = useChain();
   const breakpoint = useBreakpoint();
@@ -274,7 +282,7 @@ const Block: NextPage = function () {
             <div className="w-full">
               <EtherDisplay
                 weiAmount={blobTransactionFees.totalFee}
-                ethUsdPrice={blockData.ethUsdPrice}
+                {...getUsdProps()}
               />
               <TransactionFeeDistribution
                 executionBaseFee={blobTransactionFees.executionBaseFee}
@@ -297,7 +305,7 @@ const Block: NextPage = function () {
                 {blockData.baseFeePerGas != null ? (
                   <EtherDisplay
                     weiAmount={blockData.baseFeePerGas}
-                    ethUsdPrice={blockData.ethUsdPrice}
+                    {...getUsdProps()}
                     opts={{ toUnit: "Gwei" }}
                   />
                 ) : (
@@ -312,7 +320,7 @@ const Block: NextPage = function () {
               <ContentReveal className="flex flex-wrap items-center gap-1">
                 <EtherDisplay
                   weiAmount={blockData.blobGasPrice}
-                  usdAmount={blockData.blobGasUsdPrice}
+                  {...getUsdProps(blockData.blobGasUsdPrice)}
                   opts={{ toUnit: "Gwei" }}
                 />
               </ContentReveal>
@@ -371,10 +379,10 @@ const Block: NextPage = function () {
       },
     ];
 
-    if (isMainnet && blockData.ethUsdPrice) {
+    if (isMainnet && ethPriceDisplayProps) {
       detailsFields.push({
         name: "ETH Price",
-        value: <FiatDisplay amount={blockData.ethUsdPrice} />,
+        value: <EthPriceDisplay {...ethPriceDisplayProps} />,
       });
     }
   }

@@ -1,18 +1,16 @@
 import type { FC } from "react";
-import { useEffect, useRef, useState } from "react";
-import { ArrowsRightLeftIcon } from "@heroicons/react/20/solid";
-import classNames from "classnames";
 
 import type { z } from "@blobscan/zod";
 
 import { feeUnitSchema } from "~/schemas/feeUnit";
+import { SlidingLabelToggle } from "./SlidingLabelToggle";
 
 export const FEE_UNITS = feeUnitSchema.options;
 
 export type FeeUnit = z.infer<typeof feeUnitSchema>;
 
-// Keep it the same as the duration-300 classes below.
-const SLIDE_DURATION_MS = 300;
+// The ETH label waits above the pill, and the USD label waits below it.
+const TOGGLE_UNITS: readonly [FeeUnit, FeeUnit] = ["eth", "usd"];
 
 type FeeUnitToggleVariant = "inline" | "control";
 
@@ -72,14 +70,6 @@ type FeeUnitToggleProps = {
   variant?: FeeUnitToggleVariant;
 };
 
-function prefersReducedMotion() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-function getOtherUnit(unit: FeeUnit): FeeUnit {
-  return unit === "eth" ? "usd" : "eth";
-}
-
 /**
  * A pill that shows the current unit. A click switches to the other unit.
  */
@@ -89,77 +79,21 @@ export const FeeUnitToggle: FC<FeeUnitToggleProps> = ({
   etherUnit,
   variant = "inline",
 }) => {
-  // The labels move first. Then, if the variant must wait for the slide,
-  // onChange runs after it. A timer is used, not transitionend, because a
-  // background tab does not run the transition.
-  const [selected, setSelected] = useState(unit);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
   const styles = VARIANT_STYLES[variant];
   const labels = styles.getLabels(etherUnit);
 
-  useEffect(() => {
-    setSelected(unit);
-  }, [unit]);
-
-  useEffect(() => () => clearTimeout(timeoutRef.current), []);
-
-  const handleClick = () => {
-    const nextUnit = getOtherUnit(selected);
-
-    setSelected(nextUnit);
-    clearTimeout(timeoutRef.current);
-
-    if (!styles.waitForSlide || prefersReducedMotion()) {
-      onChange(nextUnit);
-      return;
-    }
-
-    timeoutRef.current = setTimeout(
-      () => onChange(nextUnit),
-      SLIDE_DURATION_MS
-    );
-  };
-
   return (
-    <button
-      type="button"
-      onClick={handleClick}
-      aria-label={`Show values in ${labels[getOtherUnit(selected)]}`}
-      className={classNames(
-        "items-center text-sm transition-colors focus-visible:outline-none",
-        styles.button
-      )}
-    >
-      {/* Both labels are in one grid cell, so the pill has the width of the
-      longest one. The current label is in place, and the other one waits
-      above (ETH) or below (USD) it. */}
-      <span className={classNames("grid overflow-hidden", styles.labelGrid)}>
-        {FEE_UNITS.map((u) => (
-          <span
-            key={u}
-            aria-hidden={u !== selected}
-            className={classNames(
-              "col-start-1 row-start-1 transition-all duration-300 ease-[cubic-bezier(0.4,1.4,0.6,1)] motion-reduce:transition-none",
-              styles.label,
-              {
-                "translate-y-0 opacity-100": u === selected,
-                "-translate-y-full opacity-0": u !== selected && u === "eth",
-                "translate-y-full opacity-0": u !== selected && u === "usd",
-              }
-            )}
-          >
-            {labels[u]}
-          </span>
-        ))}
-      </span>
-      <ArrowsRightLeftIcon
-        aria-hidden
-        className={classNames(
-          "transition-transform duration-300 motion-reduce:transition-none",
-          styles.icon,
-          { "rotate-180": selected === "usd" }
-        )}
-      />
-    </button>
+    <SlidingLabelToggle
+      options={TOGGLE_UNITS}
+      value={unit}
+      labels={labels}
+      onChange={onChange}
+      getAriaLabel={(nextUnit) => `Show values in ${labels[nextUnit]}`}
+      waitForSlide={styles.waitForSlide}
+      className={styles.button}
+      labelGridClassName={styles.labelGrid}
+      labelClassName={styles.label}
+      iconClassName={styles.icon}
+    />
   );
 };
