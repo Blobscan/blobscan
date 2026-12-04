@@ -1,6 +1,7 @@
 -- Add the block time boundaries. Each row is the last block before a boundary
 -- time. The indexer sends one for each full UTC hour and for each fork
--- activation time, when it processes the first block at or after that time.
+-- activation time. It sends it when it processes the first block at or after
+-- that time.
 -- After a reorg, the indexer sends the boundary again, and the new row
 -- replaces the old one. Dagster uses them to count the blocks of an hour, with
 -- or without blobs, for the blob space metrics.

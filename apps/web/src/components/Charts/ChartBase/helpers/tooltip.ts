@@ -60,8 +60,9 @@ export type TooltipTotalOptions = {
   /** The name of the total. The default is "Total". */
   totalLabel?: string;
   /**
-   * For a series whose metric is a key, the tooltip shows the value of the
-   * dataset column of that key in place of the series value. Use it to show
+   * The dataset column to show in the tooltip for a series, by the metric of
+   * the series. The tooltip shows this value in place of the series value.
+   * Use it to show
    * the counts of a chart that draws shares.
    */
   valueColumns?: Record<string, string>;

@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { formatTimeValue } from "~/components/Charts/ChartBase/helpers/formatters";
+import {
+  formatAxisValue,
+  formatTimeValue,
+} from "~/components/Charts/ChartBase/helpers/formatters";
 
 // A Monday, the start of a week in UTC. In New York, it is still Sunday.
 const WEEK_START = new Date("2026-11-02T00:00:00.000Z");
@@ -36,5 +39,19 @@ describe("formatTimeValue", () => {
       "Monday, November, 02 2026, 14:00 UTC"
     );
     expect(formatTimeValue(HOUR_START, true, "hour")).toBe("Nov 02 14:00");
+  });
+});
+
+describe("formatAxisValue", () => {
+  describe("when the axis is a percentage axis", () => {
+    const axis = { type: "average", unitType: "percentage" } as const;
+
+    it("should show a ratio as a percentage", () => {
+      expect(formatAxisValue(0.5234, axis)).toBe("52.34%");
+    });
+
+    it("should show one decimal place in compact mode", () => {
+      expect(formatAxisValue(0.5234, axis, true)).toBe("52.3%");
+    });
   });
 });

@@ -1,9 +1,9 @@
 -- Add the blob space utilization and the blob usage size distribution to the
 -- metrics tables.
 --
--- total_blob_gas_limit and total_blob_gas_target are global-only metrics: only
--- the row without a category and a rollup has values, the same as
--- total_blocks. Each one is the blob gas limit (or target) of each block of
+-- total_blob_gas_limit and total_blob_gas_target are global-only metrics, the
+-- same as total_blocks. Only the row without a category and a rollup has
+-- values. Each one is the blob gas limit (or target) of each block of
 -- the period, added together. Dagster calculates them from the forks of the
 -- chain and the block time boundaries (see apps/dagster). They are NULL when
 -- Dagster does not know the forks of the chain.
@@ -12,8 +12,8 @@
 -- generated columns: the blob gas used divided by the limit (or the target).
 --
 -- The total_blobs_usage_* columns are dimensional metrics. Each one is the
--- number of blobs whose usage size is in a range of the blob size:
--- [0%, 25%), [25%, 50%), [50%, 75%) and [75%, 100%].
+-- number of blobs whose usage size is in one range of the blob size. The
+-- ranges are [0%, 25%), [25%, 50%), [50%, 75%) and [75%, 100%].
 --
 -- The counter columns are nullable and have no default. They are NULL until
 -- Dagster aggregates their partitions again.

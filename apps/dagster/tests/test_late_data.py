@@ -208,8 +208,8 @@ class TestFindLateHours:
         assert find_late_hours(conn, HOUR + timedelta(hours=1), WINDOW[1]) == []
 
     def test_a_boundary_sent_after_aggregation(self, conn):
-        # The boundary at the end of HOUR is also the start of the next hour,
-        # but the next hour has only one boundary, so it gets no row.
+        # The boundary at the end of HOUR is also the start of the next hour.
+        # The next hour has only one boundary, so it gets no row.
         _aggregated_two_hours_ago(conn)
         _send_boundaries(conn, HOUR + timedelta(hours=1))
         assert _late_hours(conn) == [HOUR]

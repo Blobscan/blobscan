@@ -33,8 +33,9 @@ const REQUIRED_METRICS = ["totalBlobs", ...BLOB_USAGE_TOTAL_METRICS] as [
   ...typeof BLOB_USAGE_TOTAL_METRICS
 ];
 
-// Both modes show the number of blobs of each range and its percentage of all
-// the blobs in the tooltip, from the largest range to the smallest range.
+// In both modes, the tooltip shows the number of blobs of each range and its
+// percentage of all the blobs. The order is from the largest range to the
+// smallest range.
 const TOOLTIP_OPTS = {
   displayTotal: true,
   totalColumn: "totalBlobs",

@@ -3,26 +3,11 @@ import { createRoot } from "react-dom/client";
 import { act } from "react-dom/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
-import { formatAxisValue } from "~/components/Charts/ChartBase/helpers/formatters";
 import { addDerivedColumns } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import type { AggregatedMetrics } from "~/hooks/useAggregateOverallStats";
 import { useAggregateOverallStats } from "~/hooks/useAggregateOverallStats";
 import type { OverallStats, Rollup } from "~/types";
-
-describe("formatAxisValue", () => {
-  describe("when the axis is a percentage axis", () => {
-    const axis = { type: "average", unitType: "percentage" } as const;
-
-    it("should show a ratio as a percentage", () => {
-      expect(formatAxisValue(0.5234, axis)).toBe("52.34%");
-    });
-
-    it("should show one decimal place in compact mode", () => {
-      expect(formatAxisValue(0.5234, axis, true)).toBe("52.3%");
-    });
-  });
-});
 
 describe("addDerivedColumns", () => {
   const dataset = {

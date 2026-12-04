@@ -68,9 +68,10 @@ _HOUR = timedelta(hours=1)
 
 # A transaction counts only when it is not forked, as in aggregate_tx_hourly.sql.
 # A fork changes the hour of its block. An hour that was never aggregated is
-# late only when it gets metrics rows (has_rows): when it has transactions that
-# are not forked, or a block time boundary at its start and at its end. An hour
-# whose transactions are all forked has no metrics rows.
+# late only when it gets metrics rows (has_rows). An hour gets metrics rows when
+# it has transactions that are not forked, or when it has a block time boundary
+# at its start and at its end. An hour whose transactions are all forked has no
+# metrics rows.
 LATE_HOURS_SQL = text(
     """
 WITH changes AS (

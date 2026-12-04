@@ -62,10 +62,10 @@ block_metric AS (
 chain_forks AS (
 {{chain_forks}}
 ),
--- The hours of the window that get metrics rows: each hour with blob
--- transactions, and each hour that has a block time boundary at its start and at
+-- The hours of the window that get metrics rows. These are each hour with blob
+-- transactions, and each hour with a block time boundary at its start and at
 -- its end. The indexer sends the boundary at the end of an hour only after it
--- processed all the slots of the hour, so the two boundaries show that the
+-- processed all the slots of the hour. Thus the two boundaries show that the
 -- hour has all its transactions. An hour without blob transactions gets a
 -- global row too, so its blob space is in the totals.
 hours AS (
@@ -112,8 +112,9 @@ hour_fork_blocks AS (
   LEFT JOIN block_time_boundary end_b ON end_b.boundary_time = w.window_end
   WHERE w.window_end > w.window_start
 ),
--- The blob gas limit and target of each hour: the limit (or the target) of
--- each block of the hour, with or without blobs, added together. A slot with
+-- The blob gas limit and target of each hour. Each one is the limit (or the
+-- target) of each block of the hour, added together. A block counts with or
+-- without blobs. A slot with
 -- no block (a missed slot) is not counted. The values are NULL when a
 -- boundary of the hour is missing, for example in the in-progress hour or
 -- before the indexer sends boundaries.

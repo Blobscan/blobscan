@@ -1,13 +1,11 @@
 import { TRPCError } from "@trpc/server";
 
-import type { Chain } from "@blobscan/chains";
 import { blockHashSchema } from "@blobscan/db/prisma/zod-utils";
 import { z } from "@blobscan/zod";
 
 import { createAuthedProcedure } from "../../procedures";
 import { INDEXER_PATH } from "./helpers";
-
-const SECONDS_PER_HOUR = 3600;
+import { getBoundaryError } from "./indexBlockTimeBoundaries.utils";
 
 // The timestamps are Unix times in seconds, as in indexData.
 const rawBlockTimeBoundarySchema = z.object({
@@ -24,30 +22,6 @@ export const inputSchema = z.object({
 export type RawBlockTimeBoundary = z.infer<typeof rawBlockTimeBoundarySchema>;
 
 export type IndexBlockTimeBoundariesInput = z.input<typeof inputSchema>;
-
-/**
- * Returns the problem of a boundary, or undefined when it is valid. The
- * boundary time must be a full UTC hour or a fork activation time of the
- * chain. The block must be before the boundary time.
- */
-export function getBoundaryError(
-  boundary: RawBlockTimeBoundary,
-  chain: Chain
-): string | undefined {
-  const { boundaryTime, blockTimestamp } = boundary;
-  const isFullHour = boundaryTime % SECONDS_PER_HOUR === 0;
-  const isForkActivation = chain.forks.some(
-    ({ activationDate }) => activationDate.getTime() === boundaryTime * 1000
-  );
-
-  if (!isFullHour && !isForkActivation) {
-    return `Boundary time ${boundaryTime} is not a full hour or a fork activation time`;
-  }
-
-  if (blockTimestamp >= boundaryTime) {
-    return `Block ${boundary.blockHash} is not before boundary time ${boundaryTime}`;
-  }
-}
 
 export const indexBlockTimeBoundaries = createAuthedProcedure("indexer")
   .meta({
