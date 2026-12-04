@@ -48,5 +48,11 @@ export function useCursorPagination(pageSize = DEFAULT_PAGE_SIZE) {
     [navigate]
   );
 
-  return { onChange, onPageSizeChange, hasCursor, currentPage };
+  return {
+    onChange,
+    onPageSizeChange,
+    cursor: params.cursor,
+    hasCursor,
+    currentPage,
+  };
 }

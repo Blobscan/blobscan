@@ -36,6 +36,7 @@ import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { api } from "~/api-client";
 import { getBlobCanonicalUrl } from "~/canonical";
 import { useAdjacentBlobNavigation } from "~/hooks/useAdjacentBlobNavigation";
+import { useCursorPagination } from "~/hooks/useCursorPagination";
 import { routes } from "~/routes";
 import { versionedHashSchema } from "~/schemas/utils";
 import { formatBytes, formatTimestamp, isValidDecoder } from "~/utils";
@@ -90,36 +91,33 @@ const Blob: NextPage = function () {
   // blob.
   const firstPage = blob?.transactions;
   const firstPageNextCursor = blob?.pagination.nextCursor ?? null;
-  // The page of the transactions table after the first page. The page keeps
-  // it in its state, not in the URL: the URL of the blob already has the
-  // position, and robots.txt blocks blob URLs with a query. The state has the
-  // blob, because the page component stays mounted when the user goes to
-  // another blob, and the new blob starts at its first page.
-  const [transactionsPage, setTransactionsPage] = useState<{
-    blob: string;
-    cursor: string;
-    page: number;
-  }>();
-  const otherTransactionsPage =
-    blob && transactionsPage?.blob === blob.versionedHash
-      ? transactionsPage
-      : undefined;
+  // The page of the transactions table is in the URL (`cursor` and `page`),
+  // as in the other tables, so that a link can open it. robots.txt blocks blob
+  // URLs with a query, and the canonical URL has no query. Without a cursor,
+  // the table shows the first page of the blob. The page size is always
+  // `BLOB_TRANSACTIONS_PAGE_SIZE`, so that the pages continue from the first
+  // page of the blob.
+  const {
+    cursor: transactionsCursor,
+    currentPage: transactionsPageNumber,
+    onChange: onTransactionsPageChange,
+  } = useCursorPagination(BLOB_TRANSACTIONS_PAGE_SIZE);
   const {
     data: otherPage,
     error: transactionsError,
     isFetching: otherPageFetching,
   } = api.blob.getTransactionsByBlobId.useQuery(
-    otherTransactionsPage
+    transactionsCursor
       ? {
           id,
           expand: BLOB_EXPAND,
           ps: BLOB_TRANSACTIONS_PAGE_SIZE,
-          cursor: otherTransactionsPage.cursor,
+          cursor: transactionsCursor,
         }
       : skipToken,
     BLOB_QUERY_OPTIONS
   );
-  const shownPage = otherTransactionsPage ? otherPage : blob;
+  const shownPage = transactionsCursor ? otherPage : blob;
   // Only a blob with more than one page needs a count. The blob gives the
   // others: all their transactions are in the first page.
   const { data: transactionCountPage } =
@@ -130,12 +128,9 @@ const Blob: NextPage = function () {
   const transactionCount = firstPageNextCursor
     ? transactionCountPage?.totalTransactions
     : firstPage?.length;
+  // The first page comes from the blob, so it needs no cursor.
   const changeTransactionsPage = (cursor: string | null, page = 1) =>
-    setTransactionsPage(
-      blob && cursor && page > 1
-        ? { blob: blob.versionedHash, cursor, page }
-        : undefined
-    );
+    onTransactionsPageChange(page > 1 ? cursor : null, page);
 
   // A blob can be in more than one transaction, and more than one time in the
   // same transaction. Thus the navigation uses the position in the URL. If the
@@ -460,7 +455,7 @@ const Blob: NextPage = function () {
         <BlobTransactionsTable
           transactions={shownPage?.transactions}
           pagination={shownPage?.pagination}
-          page={otherTransactionsPage?.page ?? 1}
+          page={transactionsCursor ? transactionsPageNumber : 1}
           pageSize={BLOB_TRANSACTIONS_PAGE_SIZE}
           totalTransactions={transactionCount}
           loading={otherPageFetching}
