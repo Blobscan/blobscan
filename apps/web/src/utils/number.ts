@@ -48,7 +48,36 @@ export function formatFiat(
   }).format(Number(value));
 }
 
+const MIN_FIAT_CENTS_AMOUNT = 0.01;
+const SMALL_FIAT_SIGNIFICANT_DIGITS = 2;
+
+/**
+ * Formats a USD amount that comes from an ETH amount.
+ *
+ * Amounts of $0.01 or more (and zero) show 2 decimals, for example $104.93.
+ * Smaller amounts show 2 significant digits, for example $0.0000000015,
+ * because 2 decimals show them as $0.00.
+ */
 export function formatEthFiatPrice(value: string | number) {
+  const amount = Number(value);
+
+  if (amount !== 0 && Math.abs(amount) < MIN_FIAT_CENTS_AMOUNT) {
+    return formatFiat(amount, {
+      minimumFractionDigits: undefined,
+      maximumFractionDigits: undefined,
+      maximumSignificantDigits: SMALL_FIAT_SIGNIFICANT_DIGITS,
+    });
+  }
+
+  return formatFiat(amount, {
+    maximumFractionDigits: 2,
+  });
+}
+
+/**
+ * Formats a USD amount that comes from an ETH amount with all its decimals.
+ */
+export function formatFullEthFiatPrice(value: string | number) {
   return formatFiat(value, {
     maximumFractionDigits: 20,
   });
