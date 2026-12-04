@@ -1,7 +1,6 @@
 import type { EthUsdPrice } from "@blobscan/db";
 
 import {
-  isFullyDefined,
   normalizePrismaBlobDataStorageReferencesFields,
   normalizePrismaTransactionFields,
 } from "../../../utils";
@@ -17,33 +16,31 @@ import type {
 } from "./selects";
 
 /**
+ * Maps a transaction of a blob to the flat format of the `transactions` of
+ * `GET /blobs/{id}`: the position of the blob, then the transaction fields on
+ * the same object, and the block in `block`.
+ *
+ * The block is in its own object because the block and the transaction have
+ * fields with the same names (for example `blobGasUsed`). If the block fields
+ * were on the same object, the block values would replace the transaction
+ * values.
+ *
  * @param ethUsdPrice The ETH/USD price at the minute of the transaction's block,
  * if there is one.
  */
 export function toResponseBlobTransaction(
-  { block, transaction, ...restBlobOnTx }: CompletedPrismaBlobTransaction,
+  { block, transaction, ...position }: CompletedPrismaBlobTransaction,
   ethUsdPrice: EthUsdPrice["price"] | undefined
 ): ResponseBlobTransaction {
-  // `block` and `transaction` are there only when expanded.
-  const { computeUsdFields, ...restBlock }: Partial<NonNullable<typeof block>> =
-    block ?? {};
-  const prismaTx: Partial<NonNullable<typeof transaction>> = transaction ?? {};
-  const blockUsdFields =
-    ethUsdPrice && computeUsdFields ? computeUsdFields(ethUsdPrice) : undefined;
-  const txBlock = {
-    ...restBlock,
-    ...(blockUsdFields ?? {}),
-  };
-
   let responseBlobTx: ResponseBlobTransaction = {
-    ...restBlobOnTx,
-    ...txBlock,
+    ...position,
     ethUsdPrice: ethUsdPrice?.toNumber(),
   };
 
-  if (isFullyDefined(prismaTx)) {
+  // `transaction` and `block` are there only when expanded.
+  if (transaction) {
     const {
-      block,
+      block: txBlock,
       decodedFields,
       from,
       fromId,
@@ -52,24 +49,35 @@ export function toResponseBlobTransaction(
       computeUsdFields,
       index: _,
       ...restPrismaTx
-    } = prismaTx;
+    } = transaction;
 
     responseBlobTx = {
       ...restPrismaTx,
-      ...responseBlobTx,
       ...normalizePrismaTransactionFields({
         decodedFields,
         from,
         fromId,
         toId,
       }),
-      blobGasBaseFee: computeBlobGasBaseFee(block.blobGasPrice),
+      blobGasBaseFee: computeBlobGasBaseFee(txBlock.blobGasPrice),
       ...(ethUsdPrice
         ? computeUsdFields({
-            blobGasPrice: block.blobGasPrice,
+            blobGasPrice: txBlock.blobGasPrice,
             ethUsdPrice,
           })
         : {}),
+      // The position fields win, for example `index` (the position of the
+      // blob in the transaction).
+      ...responseBlobTx,
+    };
+  }
+
+  if (block) {
+    const { computeUsdFields, ...restBlock } = block;
+
+    responseBlobTx.block = {
+      ...restBlock,
+      ...(ethUsdPrice ? computeUsdFields(ethUsdPrice) : {}),
     };
   }
 

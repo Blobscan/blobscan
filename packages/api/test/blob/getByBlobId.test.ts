@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import type { TRPCContext } from "../../src/context";
 import { createTestContext } from "../helpers";
+import { createTransactionCaller } from "../tx/caller";
 import type { BlobCaller } from "./caller";
 import { createBlobCaller } from "./caller";
 
@@ -139,6 +140,25 @@ describe("getByBlobId", () => {
       expect(
         result.transactions.some(({ ethUsdPrice }) => ethUsdPrice == null)
       ).toBe(true);
+    });
+
+    it("should keep the transaction values when the block is expanded too", async () => {
+      const {
+        transactions: [row],
+      } = await blobCaller.getByBlobId({
+        id: "blobHash004",
+        expand: "transaction,block",
+      });
+      const tx = await createTransactionCaller(ctx).getByHash({
+        hash: row?.txHash ?? "",
+      });
+
+      // Before, the block values replaced the transaction values with the
+      // same names.
+      expect(row?.blobGasUsed).toEqual(tx.blobGasUsed);
+      expect(row?.blobAsCalldataGasUsed).toEqual(tx.blobAsCalldataGasUsed);
+      expect(row?.block?.blobGasUsed).not.toEqual(tx.blobGasUsed);
+      expect(row?.block).toMatchObject({ slot: expect.any(Number) });
     });
 
     it("should return the same prices when getting the blob by KZG commitment", async () => {
