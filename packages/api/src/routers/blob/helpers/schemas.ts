@@ -119,10 +119,12 @@ export const responseBlobPositionsPageSchema = z.object({
 });
 
 /**
- * `GET /v2/blobs/{id}`: the blob and the first page of its positions.
+ * `GET /v2/blobs/{id}`: the blob and the first page of its positions. It has
+ * no total: the total depends on the list parameters (for example `type`), so
+ * it is not a field of the blob. `GET /v2/blobs/{id}/transactions` gives it.
  */
 export const responseBlobV2Schema = responseBlobSummarySchema.merge(
-  responseBlobPositionsPageSchema
+  responseBlobPositionsPageSchema.omit({ totalTransactions: true })
 );
 
 export type ResponseBlobSummary = z.input<typeof responseBlobSummarySchema>;

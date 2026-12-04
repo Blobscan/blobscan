@@ -56,7 +56,7 @@ type AdjacentBlobRow = {
  *
  * The blob has the format of `blob.getByBlobIdV2` with the same `expand` and
  * the default list parameters (the first page of the canonical transactions,
- * newest first, with the default page size and no count). Thus the client can
+ * newest first, with the default page size). Thus the client can
  * put it in the cache of that query, and the page of the blob does not request
  * it again.
  *
@@ -144,7 +144,6 @@ export const getAdjacentBlob = publicProcedure
         blockType: { none: {} },
         sort: "desc",
         limit: DEFAULT_PAGE_LIMIT,
-        count: false,
       });
 
       if (!blob) {

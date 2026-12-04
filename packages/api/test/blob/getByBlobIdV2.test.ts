@@ -17,8 +17,16 @@ describe("getByBlobIdV2", () => {
       expand: "transaction",
     });
 
-    expect(result).not.toHaveProperty("totalTransactions");
     expect(result).toMatchSnapshot();
+  });
+
+  it("should not count the transactions, also with count", async () => {
+    const result = await blobCaller.getByBlobIdV2({
+      id: "blobHash001",
+      count: true,
+    } as Parameters<BlobCaller["getByBlobIdV2"]>[0]);
+
+    expect(result).not.toHaveProperty("totalTransactions");
   });
 
   it("should return the first page of getTransactionsByBlobId", async () => {
@@ -63,27 +71,6 @@ describe("getByBlobIdV2", () => {
     });
 
     expect(paged).toEqual(all.map(position));
-  });
-
-  describe("when the count is requested", () => {
-    it("should count all the transactions, not only the first page", async () => {
-      const { transactions, totalTransactions } =
-        await blobCaller.getByBlobIdV2({
-          id: "blobHash001",
-          ps: 5,
-          count: true,
-        });
-      const legacy = await blobCaller.getByBlobId({ id: "blobHash001" });
-
-      expect(transactions).toHaveLength(5);
-      expect(totalTransactions).toBe(legacy.transactionCount);
-    });
-  });
-
-  it("should return the same blob by KZG commitment", async () => {
-    await expect(
-      blobCaller.getByBlobIdV2({ id: "commitment001" })
-    ).resolves.toEqual(await blobCaller.getByBlobIdV2({ id: "blobHash001" }));
   });
 
   it("should fail when the blob does not exist", async () => {

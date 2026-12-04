@@ -210,7 +210,7 @@ export async function findBlobPositionsPage(
 export async function findResponseBlobV2(
   prisma: BlobscanPrismaClient,
   id: string,
-  options: Omit<BlobPositionsPageOptions, "cursor">
+  options: Omit<BlobPositionsPageOptions, "cursor" | "count">
 ): Promise<ResponseBlobV2 | null> {
   const blob = await findBlobSummary(prisma, id);
 
@@ -218,10 +218,11 @@ export async function findResponseBlobV2(
     return null;
   }
 
-  const page = await findBlobPositionsPage(prisma, {
+  const { pagination, transactions } = await findBlobPositionsPage(prisma, {
     ...options,
     versionedHash: blob.versionedHash,
+    count: false,
   });
 
-  return { ...blob, ...page };
+  return { ...blob, transactions, pagination };
 }

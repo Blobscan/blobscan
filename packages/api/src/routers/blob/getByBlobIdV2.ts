@@ -31,7 +31,8 @@ const outputSchema = responseBlobV2Schema.transform(normalize);
  * page from `GET /v2/blobs/{id}/transactions`, which does not repeat the blob.
  *
  * The route takes the list parameters of `GET /v2/blobs/{id}/transactions`,
- * but not `cursor`: the blob has only the first page.
+ * but not `cursor` (the blob has only the first page) and not `count` (the
+ * total depends on the list parameters, so it is not a field of the blob).
  */
 export const getByBlobIdV2 = publicProcedure
   .meta(
@@ -41,7 +42,7 @@ export const getByBlobIdV2 = publicProcedure
     )
   )
   .input(z.object({ id: z.string() }))
-  .input(withCursorPaginationSchema.omit({ cursor: true }))
+  .input(withCursorPaginationSchema.omit({ cursor: true, count: true }))
   .use(withCursorPagination)
   .input(withSortFilterSchema.merge(withTypeFilterSchema))
   .use(withFilters)
@@ -51,7 +52,7 @@ export const getByBlobIdV2 = publicProcedure
   .use(withBlobSignedUrls)
   .query(
     async ({
-      ctx: { count, expands, filters, pagination, prisma },
+      ctx: { expands, filters, pagination, prisma },
       input: { id },
     }) => {
       const blob = await findResponseBlobV2(prisma, id, {
@@ -59,7 +60,6 @@ export const getByBlobIdV2 = publicProcedure
         blockType: filters.blockType,
         sort: filters.sort,
         limit: pagination.limit,
-        count,
       });
 
       if (!blob) {
