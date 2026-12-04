@@ -1,18 +1,20 @@
 import type { FC, ReactNode } from "react";
-import { ArrowsRightLeftIcon } from "@heroicons/react/20/solid";
-import classNames from "classnames";
 
-import type { EthPriceMode } from "~/utils/eth-price-mode";
-import { ETH_PRICE_MODES, ETH_PRICE_MODE_LABELS } from "~/utils/eth-price-mode";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../Tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
+import { SlidingLabelToggle } from "./SlidingLabelToggle";
 
-type EthPriceModeToggleProps = {
-  mode: EthPriceMode;
-  onChange: (mode: EthPriceMode) => void;
-  /**
-   * The text of the tooltip that shows when the pointer is on the toggle.
-   */
-  tooltip?: ReactNode;
+/**
+ * The ETH price that the USD values of a page use.
+ * "block-time" is the price at the time of the block. "current" is the
+ * latest indexed price.
+ */
+export const ETH_PRICE_MODES = ["block-time", "current"] as const;
+
+export type EthPriceMode = (typeof ETH_PRICE_MODES)[number];
+
+export const ETH_PRICE_MODE_LABELS: Record<EthPriceMode, string> = {
+  "block-time": "At block time",
+  current: "Current",
 };
 
 // The text that a screen reader says for the button, by the mode that a
@@ -22,60 +24,39 @@ const ARIA_LABELS: Record<EthPriceMode, string> = {
   current: "Show USD values with the current ETH price",
 };
 
-function getOtherMode(mode: EthPriceMode): EthPriceMode {
-  return mode === "current" ? "block-time" : "current";
-}
+type EthPriceModeToggleProps = {
+  mode: EthPriceMode;
+  onChange: (mode: EthPriceMode) => void;
+  /**
+   * The content of the tooltip that shows when the pointer is on the toggle.
+   */
+  tooltip: ReactNode;
+};
 
 /**
  * A pill that shows the current ETH price mode. A click changes to the other
- * mode. The label animation is the same as in the "inline" variant of
+ * mode. It has the same animation and timing as the "inline" variant of
  * FeeUnitToggle. A tinted background shows that the pill is a control.
  */
 export const EthPriceModeToggle: FC<EthPriceModeToggleProps> = ({
   mode,
   onChange,
   tooltip,
-}) => {
-  const otherMode = getOtherMode(mode);
-
-  return (
-    <Tooltip>
-      {tooltip && <TooltipContent>{tooltip}</TooltipContent>}
-      <TooltipTrigger
-        onClick={() => onChange(otherMode)}
-        aria-label={ARIA_LABELS[otherMode]}
-        className="inline-flex items-center gap-1 rounded-full bg-primary-500/10 px-2 py-0.5 text-sm text-content-light transition-colors hover:bg-primary-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-light dark:bg-primary-500/20 dark:text-content-dark dark:hover:bg-primary-500/30 dark:focus-visible:ring-accent-dark"
-      >
-        {/* Both labels are in one grid cell, so the pill has the width of
-        the longest one. The current label is in place, and the other one
-        waits above or below it. */}
-        <span className="grid overflow-hidden">
-          {ETH_PRICE_MODES.map((m) => (
-            <span
-              key={m}
-              aria-hidden={m !== mode}
-              className={classNames(
-                "col-start-1 row-start-1 text-center transition-all duration-300 ease-[cubic-bezier(0.4,1.4,0.6,1)] motion-reduce:transition-none",
-                {
-                  "translate-y-0 opacity-100": m === mode,
-                  "-translate-y-full opacity-0":
-                    m !== mode && m === "block-time",
-                  "translate-y-full opacity-0": m !== mode && m === "current",
-                }
-              )}
-            >
-              {ETH_PRICE_MODE_LABELS[m]}
-            </span>
-          ))}
-        </span>
-        <ArrowsRightLeftIcon
-          aria-hidden
-          className={classNames(
-            "h-3 w-3 transition-transform duration-300 motion-reduce:transition-none",
-            { "rotate-180": mode === "current" }
-          )}
-        />
-      </TooltipTrigger>
-    </Tooltip>
-  );
-};
+}) => (
+  <Tooltip>
+    <TooltipContent>{tooltip}</TooltipContent>
+    <TooltipTrigger asChild>
+      <SlidingLabelToggle
+        options={ETH_PRICE_MODES}
+        value={mode}
+        labels={ETH_PRICE_MODE_LABELS}
+        onChange={onChange}
+        getAriaLabel={(nextMode) => ARIA_LABELS[nextMode]}
+        waitForSlide
+        className="inline-flex gap-1 rounded-full bg-primary-500/10 px-2 py-0.5 text-content-light hover:bg-primary-500/20 focus-visible:ring-2 focus-visible:ring-accent-light dark:bg-primary-500/20 dark:text-content-dark dark:hover:bg-primary-500/30 dark:focus-visible:ring-accent-dark"
+        labelClassName="text-center"
+        iconClassName="h-3 w-3"
+      />
+    </TooltipTrigger>
+  </Tooltip>
+);

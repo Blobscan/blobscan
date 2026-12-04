@@ -12,7 +12,10 @@ import { Copyable } from "~/components/Copyable";
 import { DetailsValueSkeleton } from "~/components/DetailsValueSkeleton";
 import { BlobGasUsageDisplay } from "~/components/Displays/BlobGasUsageDisplay";
 import { BlobUsageDisplay } from "~/components/Displays/BlobUsageDisplay";
-import { EthPriceDisplay } from "~/components/Displays/EthPriceDisplay";
+import {
+  ETH_PRICE_FIELD_HELP,
+  EthPriceDisplay,
+} from "~/components/Displays/EthPriceDisplay";
 import { EtherDisplay } from "~/components/Displays/EtherDisplay";
 import { DetailsLayout } from "~/components/Layouts/DetailsLayout";
 import type { DetailsLayoutProps } from "~/components/Layouts/DetailsLayout";
@@ -50,8 +53,7 @@ const FIELD_HELP = {
     "The total amount of blob gas consumed in excess of the target, prior to the current block",
   "Blob As Calldata Gas":
     "The estimated gas to send the same blob data as calldata. This is not additional gas charged to the block.",
-  "ETH Price":
-    "The price of one ETH in USD that the USD values on this page use. Select the price at the time of this block or the current price.",
+  "ETH Price": ETH_PRICE_FIELD_HELP,
   "Blob Gas Used":
     "The total blob gas used by transactions in this block, compared with the blob gas limit and target.",
 };
@@ -87,12 +89,10 @@ const Block: NextPage = function () {
       retry: false,
     }
   );
-  const {
-    mode: ethPriceMode,
-    setMode: setEthPriceMode,
-    latestEthPrice,
-    getUsdProps,
-  } = useEthPriceMode(blockData?.ethUsdPrice);
+  const { getUsdProps, ethPriceDisplayProps } = useEthPriceMode({
+    blockEthUsdPrice: blockData?.ethUsdPrice,
+    blockTimestamp: blockData?.timestamp,
+  });
   const blockNumber = blockData?.number;
   const chain = useChain();
   const breakpoint = useBreakpoint();
@@ -379,18 +379,10 @@ const Block: NextPage = function () {
       },
     ];
 
-    if (isMainnet && blockData.ethUsdPrice) {
+    if (isMainnet && ethPriceDisplayProps) {
       detailsFields.push({
         name: "ETH Price",
-        value: (
-          <EthPriceDisplay
-            blockEthUsdPrice={blockData.ethUsdPrice}
-            blockTimestamp={blockData.timestamp}
-            latestEthPrice={latestEthPrice}
-            mode={ethPriceMode}
-            onModeChange={setEthPriceMode}
-          />
-        ),
+        value: <EthPriceDisplay {...ethPriceDisplayProps} />,
       });
     }
   }

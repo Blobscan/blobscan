@@ -15,7 +15,10 @@ import { CopyToClipboard } from "~/components/CopyToClipboard";
 import { Copyable } from "~/components/Copyable";
 import { DetailsValueSkeleton } from "~/components/DetailsValueSkeleton";
 import { BlobUsageDisplay } from "~/components/Displays/BlobUsageDisplay";
-import { EthPriceDisplay } from "~/components/Displays/EthPriceDisplay";
+import {
+  ETH_PRICE_FIELD_HELP,
+  EthPriceDisplay,
+} from "~/components/Displays/EthPriceDisplay";
 import { EtherDisplay } from "~/components/Displays/EtherDisplay";
 import { Textarea } from "~/components/Inputs/Textarea";
 import { DetailsLayout } from "~/components/Layouts/DetailsLayout";
@@ -68,8 +71,7 @@ const FIELD_HELP = {
     "The price per gas unit. Execution includes the priority fee. Blob is the block's blob gas price.",
   "Blob As Calldata":
     "The estimated gas used and fee to send the same blob data as calldata. These estimates are not additional transaction fees.",
-  "ETH Price":
-    "The price of one ETH in USD that the USD values on this page use. Select the price at the time of this block or the current price.",
+  "ETH Price": ETH_PRICE_FIELD_HELP,
   "Raw Input":
     "The transaction input bytes in hexadecimal format. This is calldata, separate from the data stored in blobs.",
 };
@@ -106,12 +108,10 @@ const Tx: NextPage = () => {
       refetchOnWindowFocus: false,
     }
   );
-  const {
-    mode: ethPriceMode,
-    setMode: setEthPriceMode,
-    latestEthPrice,
-    getUsdProps,
-  } = useEthPriceMode(tx?.ethUsdPrice);
+  const { getUsdProps, ethPriceDisplayProps } = useEthPriceMode({
+    blockEthUsdPrice: tx?.ethUsdPrice,
+    blockTimestamp: tx?.blockTimestamp,
+  });
   // The page requests an adjacent transaction only when the user clicks an
   // arrow.
   // These queries do not send a request. They only read the cache that the
@@ -222,7 +222,6 @@ const Tx: NextPage = () => {
       blobGasMaxFee,
       blobGasMaxUsdFee,
       blobAsCalldataGasFee,
-      ethUsdPrice,
     } = tx;
     const checksumFrom = toChecksumAddress(from);
     const checksumTo = toChecksumAddress(to);
@@ -493,18 +492,10 @@ const Tx: NextPage = () => {
       }
     );
 
-    if (isMainnet && ethUsdPrice) {
+    if (isMainnet && ethPriceDisplayProps) {
       detailsFields.push({
         name: "ETH Price",
-        value: (
-          <EthPriceDisplay
-            blockEthUsdPrice={ethUsdPrice}
-            blockTimestamp={blockTimestamp}
-            latestEthPrice={latestEthPrice}
-            mode={ethPriceMode}
-            onModeChange={setEthPriceMode}
-          />
-        ),
+        value: <EthPriceDisplay {...ethPriceDisplayProps} />,
       });
     }
     detailsFields.push({

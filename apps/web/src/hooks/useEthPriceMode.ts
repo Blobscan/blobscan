@@ -1,19 +1,30 @@
 import { useState } from "react";
 
-import type { EthPriceMode } from "~/utils/eth-price-mode";
 import {
-  getUsdDisplayProps,
+  createUsdPropsGetter,
   resolveEthPriceMode,
 } from "~/utils/eth-price-mode";
+import type { EthPriceDisplayProps } from "~/components/Displays/EthPriceDisplay";
+import type { EthPriceMode } from "~/components/Toggles";
 import { useAppState } from "~/providers/AppState";
+
+type UseEthPriceModeParams = {
+  blockEthUsdPrice?: number | null;
+  blockTimestamp?: Date | string;
+};
 
 /**
  * Keeps the ETH price mode of a details page.
  *
  * The mode is "block-time" when the app state or the block has no price.
+ * ethPriceDisplayProps is null when the block has no price. Then the page
+ * does not show the "ETH Price" row.
  */
-export function useEthPriceMode(blockEthUsdPrice?: number | null) {
-  const [selectedMode, setMode] = useState<EthPriceMode>("block-time");
+export function useEthPriceMode({
+  blockEthUsdPrice,
+  blockTimestamp,
+}: UseEthPriceModeParams) {
+  const [selectedMode, setSelectedMode] = useState<EthPriceMode>("block-time");
   const { appState } = useAppState();
   const latestEthPrice = appState?.ethPrices.latest ?? null;
   const currentEthUsdPrice = latestEthPrice?.usdPrice ?? null;
@@ -22,21 +33,23 @@ export function useEthPriceMode(blockEthUsdPrice?: number | null) {
     blockEthUsdPrice,
     currentEthUsdPrice,
   });
+  const ethPriceDisplayProps: EthPriceDisplayProps | null =
+    blockEthUsdPrice && blockTimestamp
+      ? {
+          blockEthUsdPrice,
+          blockTimestamp,
+          latestEthPrice,
+          mode,
+          onModeChange: setSelectedMode,
+        }
+      : null;
 
   return {
-    mode,
-    setMode,
-    latestEthPrice,
-    /**
-     * Returns the USD props for EtherDisplay. usdAmount is the USD amount
-     * from the API, if there is one.
-     */
-    getUsdProps: (usdAmount?: string) =>
-      getUsdDisplayProps({
-        mode,
-        blockEthUsdPrice,
-        currentEthUsdPrice,
-        usdAmount,
-      }),
+    getUsdProps: createUsdPropsGetter({
+      mode,
+      blockEthUsdPrice,
+      currentEthUsdPrice,
+    }),
+    ethPriceDisplayProps,
   };
 }

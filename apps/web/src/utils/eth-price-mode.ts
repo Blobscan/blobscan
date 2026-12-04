@@ -1,25 +1,8 @@
-/**
- * The ETH price that the USD values of a page use.
- * "block-time" is the price at the time of the block. "current" is the
- * latest indexed price.
- */
-export type EthPriceMode = "block-time" | "current";
+import type { EthPriceMode } from "~/components/Toggles";
 
-export const ETH_PRICE_MODES = ["block-time", "current"] as const;
-
-export const ETH_PRICE_MODE_LABELS: Record<EthPriceMode, string> = {
-  "block-time": "At block time",
-  current: "Current",
-};
-
-type UsdDisplayPropsInput = {
-  mode: EthPriceMode;
+type EthPrices = {
   blockEthUsdPrice?: number | null;
   currentEthUsdPrice?: number | null;
-  /**
-   * A USD amount that the API calculated with the price at block time.
-   */
-  usdAmount?: string;
 };
 
 /**
@@ -34,11 +17,7 @@ export function resolveEthPriceMode({
   selectedMode,
   blockEthUsdPrice,
   currentEthUsdPrice,
-}: {
-  selectedMode: EthPriceMode;
-  blockEthUsdPrice?: number | null;
-  currentEthUsdPrice?: number | null;
-}): EthPriceMode {
+}: EthPrices & { selectedMode: EthPriceMode }): EthPriceMode {
   if (!blockEthUsdPrice || currentEthUsdPrice == null) {
     return "block-time";
   }
@@ -46,28 +25,30 @@ export function resolveEthPriceMode({
   return selectedMode;
 }
 
-type UsdDisplayProps = {
+export type UsdDisplayProps = {
   usdAmount?: string;
   ethUsdPrice?: number | null;
 };
 
 /**
- * Returns the USD props for EtherDisplay.
+ * Returns a function that gives the USD props for EtherDisplay. The argument
+ * of that function is a USD amount that the API calculated with the price at
+ * block time, if there is one.
  *
  * In "current" mode, EtherDisplay calculates the USD amount with the current
- * price. The USD amount from the API is not used, because it uses the price
- * at block time. If there is no current price, the block-time values are
- * used.
+ * price, and it ignores the USD amount from the API. If there is no current
+ * price, EtherDisplay shows the block-time values.
  */
-export function getUsdDisplayProps({
+export function createUsdPropsGetter({
   mode,
   blockEthUsdPrice,
   currentEthUsdPrice,
-  usdAmount,
-}: UsdDisplayPropsInput): UsdDisplayProps {
+}: EthPrices & { mode: EthPriceMode }): (
+  usdAmount?: string
+) => UsdDisplayProps {
   if (mode === "current" && currentEthUsdPrice != null) {
-    return { ethUsdPrice: currentEthUsdPrice };
+    return () => ({ ethUsdPrice: currentEthUsdPrice });
   }
 
-  return { usdAmount, ethUsdPrice: blockEthUsdPrice };
+  return (usdAmount) => ({ usdAmount, ethUsdPrice: blockEthUsdPrice });
 }
