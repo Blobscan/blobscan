@@ -19,30 +19,11 @@ type EthPriceDisplayProps = {
 };
 
 /**
- * Returns the tooltip text of the toggle: the time of the price that the USD
- * values use. The help text of the "ETH Price" field explains the field.
- */
-export function getEthPriceModeTooltip(
-  mode: EthPriceMode,
-  {
-    blockTimestamp,
-    latestEthPrice,
-  }: { blockTimestamp: Date | string; latestEthPrice: LatestEthPrice }
-) {
-  if (mode === "current") {
-    return `Updated ${normalizeTimestamp(latestEthPrice.timestamp).fromNow()}`;
-  }
-
-  const priceTime = normalizeTimestamp(blockTimestamp)
-    .startOf("minute")
-    .format(BLOCK_PRICE_TIME_FORMAT);
-
-  return `Price from ${priceTime}`;
-}
-
-/**
  * Shows the ETH price that the USD values of the page use, and the toggle
  * that changes it. There is no toggle when there is no current price.
+ *
+ * The tooltip of the toggle tells when the price is from. The help text of
+ * the "ETH Price" field explains the field.
  */
 export const EthPriceDisplay: FC<EthPriceDisplayProps> = ({
   blockEthUsdPrice,
@@ -51,10 +32,13 @@ export const EthPriceDisplay: FC<EthPriceDisplayProps> = ({
   mode,
   onModeChange,
 }) => {
-  const price =
-    mode === "current" && latestEthPrice
-      ? latestEthPrice.usdPrice
-      : blockEthUsdPrice;
+  const isCurrent = mode === "current" && latestEthPrice;
+  const price = isCurrent ? latestEthPrice.usdPrice : blockEthUsdPrice;
+  const tooltip = isCurrent
+    ? `Updated ${normalizeTimestamp(latestEthPrice.timestamp).fromNow()}`
+    : `Price from ${normalizeTimestamp(blockTimestamp)
+        .startOf("minute")
+        .format(BLOCK_PRICE_TIME_FORMAT)}`;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -63,10 +47,7 @@ export const EthPriceDisplay: FC<EthPriceDisplayProps> = ({
         <EthPriceModeToggle
           mode={mode}
           onChange={onModeChange}
-          tooltip={getEthPriceModeTooltip(mode, {
-            blockTimestamp,
-            latestEthPrice,
-          })}
+          tooltip={tooltip}
         />
       )}
     </div>

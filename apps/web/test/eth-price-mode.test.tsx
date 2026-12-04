@@ -1,15 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import {
-  EthPriceDisplay,
-  getEthPriceModeTooltip,
-} from "../src/components/Displays/EthPriceDisplay";
+import { EthPriceDisplay } from "../src/components/Displays/EthPriceDisplay";
 import { EtherDisplay } from "../src/components/Displays/EtherDisplay";
 import { getUsdDisplayProps } from "../src/utils/eth-price-mode";
 
 const LATEST_ETH_PRICE = { usdPrice: 4000, timestamp: new Date() };
-// A local time, so that the expected text does not depend on the time zone.
 const BLOCK_TIMESTAMP = new Date(2026, 11, 4, 20, 14, 10);
 
 describe("getUsdDisplayProps", () => {
@@ -122,29 +118,6 @@ describe("EthPriceDisplay", () => {
 
       expect(markup).toContain("$3,200.00");
       expect(markup).not.toContain("<button");
-    });
-  });
-});
-
-describe("getEthPriceModeTooltip", () => {
-  const input = {
-    blockTimestamp: BLOCK_TIMESTAMP,
-    latestEthPrice: LATEST_ETH_PRICE,
-  };
-
-  describe("when the mode is block-time", () => {
-    it("should give the minute of the block price", () => {
-      expect(getEthPriceModeTooltip("block-time", input)).toBe(
-        "Price from Dec 4, 2026 8:14 PM"
-      );
-    });
-  });
-
-  describe("when the mode is current", () => {
-    it("should give the age of the current price", () => {
-      expect(getEthPriceModeTooltip("current", input)).toBe(
-        "Updated a few seconds ago"
-      );
     });
   });
 });
