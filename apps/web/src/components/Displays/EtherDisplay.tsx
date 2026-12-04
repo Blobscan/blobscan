@@ -22,7 +22,10 @@ export const EtherDisplay: FC<EtherDisplayProps> = ({
   const displayedUsdAmount =
     usdAmount ??
     (ethUsdPrice != null
-      ? (Number(formatEther(weiAmount)) * ethUsdPrice).toString()
+      ? // Round to 12 significant digits to remove floating-point errors.
+        Number(
+          (Number(formatEther(weiAmount)) * ethUsdPrice).toPrecision(12)
+        ).toString()
       : undefined);
 
   return (

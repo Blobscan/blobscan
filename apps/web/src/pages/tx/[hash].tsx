@@ -15,8 +15,8 @@ import { CopyToClipboard } from "~/components/CopyToClipboard";
 import { Copyable } from "~/components/Copyable";
 import { DetailsValueSkeleton } from "~/components/DetailsValueSkeleton";
 import { BlobUsageDisplay } from "~/components/Displays/BlobUsageDisplay";
+import { EthPriceDisplay } from "~/components/Displays/EthPriceDisplay";
 import { EtherDisplay } from "~/components/Displays/EtherDisplay";
-import { FiatDisplay } from "~/components/Displays/FiatDisplay";
 import { Textarea } from "~/components/Inputs/Textarea";
 import { DetailsLayout } from "~/components/Layouts/DetailsLayout";
 import type { DetailsLayoutProps } from "~/components/Layouts/DetailsLayout";
@@ -28,6 +28,7 @@ import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { Separator } from "~/components/Separator";
 import { TransactionFeeDistribution } from "~/components/TransactionFeeDistribution";
 import { api } from "~/api-client";
+import { useEthPriceMode } from "~/hooks/useEthPriceMode";
 import { useIsMainnet } from "~/hooks/useIsMainnet";
 import ErrorPage from "~/pages/_error";
 import { routes } from "~/routes";
@@ -67,7 +68,8 @@ const FIELD_HELP = {
     "The price per gas unit. Execution includes the priority fee. Blob is the block's blob gas price.",
   "Blob As Calldata":
     "The estimated gas used and fee to send the same blob data as calldata. These estimates are not additional transaction fees.",
-  "ETH Price": "The price of one ETH in USD at the time of this block.",
+  "ETH Price":
+    "The price of one ETH in USD that the USD values on this page use. Select the price at the time of this block or the current price.",
   "Raw Input":
     "The transaction input bytes in hexadecimal format. This is calldata, separate from the data stored in blobs.",
 };
@@ -104,6 +106,12 @@ const Tx: NextPage = () => {
       refetchOnWindowFocus: false,
     }
   );
+  const {
+    mode: ethPriceMode,
+    setMode: setEthPriceMode,
+    latestEthPrice,
+    getUsdProps,
+  } = useEthPriceMode(tx?.ethUsdPrice);
   // The page requests an adjacent transaction only when the user clicks an
   // arrow.
   // These queries do not send a request. They only read the cache that the
@@ -295,7 +303,7 @@ const Tx: NextPage = () => {
         value:
           tx.totalFee != null ? (
             <div className="w-full">
-              <EtherDisplay weiAmount={tx.totalFee} ethUsdPrice={ethUsdPrice} />
+              <EtherDisplay weiAmount={tx.totalFee} {...getUsdProps()} />
               <TransactionFeeDistribution
                 executionBaseFee={tx.executionBaseFee}
                 priorityFee={tx.priorityFee}
@@ -319,7 +327,7 @@ const Tx: NextPage = () => {
                 {tx.executionBaseFee != null ? (
                   <EtherDisplay
                     weiAmount={tx.executionBaseFee}
-                    ethUsdPrice={ethUsdPrice}
+                    {...getUsdProps()}
                   />
                 ) : (
                   "Unavailable"
@@ -332,10 +340,7 @@ const Tx: NextPage = () => {
               </div>
               <ContentReveal className="flex flex-wrap items-center gap-1">
                 {tx.priorityFee != null ? (
-                  <EtherDisplay
-                    weiAmount={tx.priorityFee}
-                    ethUsdPrice={ethUsdPrice}
-                  />
+                  <EtherDisplay weiAmount={tx.priorityFee} {...getUsdProps()} />
                 ) : (
                   "Unavailable"
                 )}
@@ -357,7 +362,7 @@ const Tx: NextPage = () => {
                 <ContentReveal className="flex flex-wrap items-center gap-1">
                   <EtherDisplay
                     weiAmount={blobGasBaseFee}
-                    usdAmount={blobGasBaseUsdFee}
+                    {...getUsdProps(blobGasBaseUsdFee)}
                   />
                 </ContentReveal>
               </div>
@@ -369,7 +374,7 @@ const Tx: NextPage = () => {
               <ContentReveal className="flex flex-wrap items-center gap-1">
                 <EtherDisplay
                   weiAmount={blobGasMaxFee}
-                  usdAmount={blobGasMaxUsdFee}
+                  {...getUsdProps(blobGasMaxUsdFee)}
                 />
               </ContentReveal>
             </div>
@@ -413,7 +418,7 @@ const Tx: NextPage = () => {
                 {tx.effectiveGasPrice != null ? (
                   <EtherDisplay
                     weiAmount={tx.effectiveGasPrice}
-                    ethUsdPrice={ethUsdPrice}
+                    {...getUsdProps()}
                     opts={{ toUnit: "Gwei" }}
                   />
                 ) : (
@@ -428,7 +433,7 @@ const Tx: NextPage = () => {
               <ContentReveal className="flex flex-wrap items-center gap-1">
                 <EtherDisplay
                   weiAmount={block.blobGasPrice}
-                  usdAmount={blobGasUsdPrice}
+                  {...getUsdProps(blobGasUsdPrice)}
                   opts={{ toUnit: "Gwei" }}
                 />
               </ContentReveal>
@@ -491,7 +496,14 @@ const Tx: NextPage = () => {
     if (isMainnet && ethUsdPrice) {
       detailsFields.push({
         name: "ETH Price",
-        value: <FiatDisplay amount={ethUsdPrice} />,
+        value: (
+          <EthPriceDisplay
+            blockEthUsdPrice={ethUsdPrice}
+            latestEthPrice={latestEthPrice}
+            mode={ethPriceMode}
+            onModeChange={setEthPriceMode}
+          />
+        ),
       });
     }
     detailsFields.push({
