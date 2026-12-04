@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
+import type { TRPCContext } from "../../src/context";
 import { createTestContext } from "../helpers";
+import { createTransactionCaller } from "../tx/caller";
 import type { BlobCaller } from "./caller";
 import { createBlobCaller } from "./caller";
 
@@ -13,10 +15,12 @@ const position = ({
 }) => `${txHash}:${index}`;
 
 describe("getTransactionsByBlobId", () => {
+  let ctx: TRPCContext;
   let blobCaller: BlobCaller;
 
   beforeAll(async () => {
-    blobCaller = createBlobCaller(await createTestContext());
+    ctx = await createTestContext();
+    blobCaller = createBlobCaller(ctx);
   });
 
   it("should return the transactions of the blob without repeating the blob", async () => {
@@ -67,18 +71,70 @@ describe("getTransactionsByBlobId", () => {
     );
   });
 
-  it("should return the transactions of getByBlobId, in the same order", async () => {
+  it("should return the positions of getByBlobId, in the same order", async () => {
     const { transactions } = await blobCaller.getTransactionsByBlobId({
-      id: "blobHash004",
+      id: "blobHash001",
       ps: 100,
-      expand: "transaction",
     });
-    const legacy = await blobCaller.getByBlobId({
-      id: "blobHash004",
-      expand: "transaction",
+    const legacy = await blobCaller.getByBlobId({ id: "blobHash001" });
+
+    expect(transactions.map(position)).toEqual(
+      legacy.transactions.map(position)
+    );
+  });
+
+  describe("when expanding the transaction", () => {
+    it("should nest each transaction in the format of tx.getByHash", async () => {
+      const { transactions } = await blobCaller.getTransactionsByBlobId({
+        id: "blobHash004",
+        ps: 100,
+        expand: "transaction",
+      });
+      const txCaller = createTransactionCaller(ctx);
+
+      expect(transactions.length).toBeGreaterThan(0);
+
+      for (const { txHash, transaction } of transactions) {
+        // tx.getByHash also returns the calldata.
+        const { input: _, ...tx } = await txCaller.getByHash({ hash: txHash });
+
+        expect(transaction).toEqual(tx);
+      }
     });
 
-    expect(transactions).toEqual(legacy.transactions);
+    it("should not put the transaction fields on the row", async () => {
+      const {
+        transactions: [row],
+      } = await blobCaller.getTransactionsByBlobId({
+        id: "blobHash004",
+        expand: "transaction",
+      });
+
+      expect(row).not.toHaveProperty("blobGasUsed");
+      expect(row).not.toHaveProperty("from");
+    });
+  });
+
+  describe("when expanding the transaction and the block", () => {
+    it("should keep the values of the transaction and of the block apart", async () => {
+      const {
+        transactions: [row],
+      } = await blobCaller.getTransactionsByBlobId({
+        id: "blobHash004",
+        expand: "transaction,block",
+      });
+      const block = await ctx.prisma.block.findUniqueOrThrow({
+        where: { hash: row?.blockHash },
+      });
+
+      expect(row?.block?.blobGasUsed?.toString()).toBe(
+        block.blobGasUsed.toString()
+      );
+      expect(row?.transaction?.blobGasUsed).not.toEqual(
+        row?.block?.blobGasUsed
+      );
+      expect(row?.block).toMatchObject({ slot: block.slot });
+    });
   });
 
   describe("when the blob is only in a reorged block", () => {
@@ -105,11 +161,9 @@ describe("getTransactionsByBlobId", () => {
       expect(transactions).toHaveLength(1);
     });
 
-    it("should count only canonical transactions in getByBlobIdV2 and getByBlobId", async () => {
-      const v2 = await blobCaller.getByBlobIdV2({ id: REORGED_BLOB });
+    it("should count only canonical transactions in getByBlobId", async () => {
       const legacy = await blobCaller.getByBlobId({ id: REORGED_BLOB });
 
-      expect(v2.transactionCount).toBe(0);
       expect(legacy.transactionCount).toBe(0);
     });
 

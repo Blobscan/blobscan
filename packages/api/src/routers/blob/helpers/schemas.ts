@@ -25,7 +25,10 @@ export const blobTransactionsLimitSchema = z.object({
     .default(DEFAULT_BLOB_TRANSACTIONS_LIMIT),
 });
 
-const responseBlobOnTxSchema = prismaBlobOnTransactionSchema
+/**
+ * The position of a blob in a transaction.
+ */
+export const responseBlobOnTxSchema = prismaBlobOnTransactionSchema
   .omit({ blobHash: true })
   .required({
     blockHash: true,
@@ -63,16 +66,16 @@ export const responseBlobTransactionSchema = responseBlobOnTxSchema
   });
 
 /**
- * A blob and the number of its transactions, without the transactions.
- * `GET /v2/blobs/{id}` returns this format. The size of the response does not
- * change with the number of transactions.
+ * A blob without its transactions and without their count.
+ * `GET /v2/blobs/{id}` returns this format. The size and the cost of the
+ * response do not change with the number of transactions.
+ * `GET /v2/blobs/{id}/transactions` lists and counts the transactions.
  */
-export const responseBlobSummarySchema = baseBlobSchema.extend({
+export const responseBlobSummarySchema = baseBlobSchema;
+
+export const responseBlobSchema = baseBlobSchema.extend({
   // The number of transactions of the blob in canonical blocks.
   transactionCount: z.number().int().nonnegative(),
-});
-
-export const responseBlobSchema = responseBlobSummarySchema.extend({
   transactions: z.array(responseBlobTransactionSchema),
 });
 

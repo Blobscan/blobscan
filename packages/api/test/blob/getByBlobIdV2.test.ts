@@ -11,10 +11,11 @@ describe("getByBlobIdV2", () => {
     blobCaller = createBlobCaller(await createTestContext());
   });
 
-  it("should return the blob without its transactions, with their count", async () => {
+  it("should return the blob without its transactions and their count", async () => {
     const result = await blobCaller.getByBlobIdV2({ id: "blobHash001" });
 
     expect(result).not.toHaveProperty("transactions");
+    expect(result).not.toHaveProperty("transactionCount");
     expect(result).toMatchSnapshot();
   });
 
@@ -22,18 +23,6 @@ describe("getByBlobIdV2", () => {
     await expect(
       blobCaller.getByBlobIdV2({ id: "commitment001" })
     ).resolves.toEqual(await blobCaller.getByBlobIdV2({ id: "blobHash001" }));
-  });
-
-  it("should count the transactions that /v2/blobs/{id}/transactions lists", async () => {
-    const { transactionCount } = await blobCaller.getByBlobIdV2({
-      id: "blobHash001",
-    });
-    const { totalTransactions } = await blobCaller.getTransactionsByBlobId({
-      id: "blobHash001",
-      count: true,
-    });
-
-    expect(transactionCount).toBe(totalTransactions);
   });
 
   it("should fail when the blob does not exist", async () => {

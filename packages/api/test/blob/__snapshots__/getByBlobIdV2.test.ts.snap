@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`getByBlobIdV2 > should return the blob without its transactions, with their count 1`] = `
+exports[`getByBlobIdV2 > should return the blob without its transactions and their count 1`] = `
 {
   "commitment": "commitment001",
   "dataStorageReferences": [
@@ -19,7 +19,6 @@ exports[`getByBlobIdV2 > should return the blob without its transactions, with t
   ],
   "proof": "proof001",
   "size": 1000,
-  "transactionCount": 12,
   "usageSize": 1000,
   "versionedHash": "blobHash001",
 }

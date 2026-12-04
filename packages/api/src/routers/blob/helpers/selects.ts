@@ -113,7 +113,7 @@ export type CompletedPrismaBlobTransaction =
 /**
  * Selects a transaction of a blob without the blob. The row has the position
  * of the blob, and the block and the transaction when they are expanded.
- * `getByBlobId` and `getTransactionsByBlobId` use this select.
+ * `getByBlobId` uses this select.
  */
 export function createBlobTransactionSelect(expands: Expands) {
   const blockExpand = expands.block ? { block: expands.block } : {};
@@ -142,14 +142,13 @@ export function createBlobTransactionSelect(expands: Expands) {
 /**
  * Selects the transactions of a blob that are in canonical blocks.
  * `GET /blobs/{id}` lists and counts only these transactions.
- * `GET /v2/blobs/{id}` counts them. `GET /v2/blobs/{id}/transactions` lists
- * them by default.
+ * `GET /v2/blobs/{id}/transactions` lists and counts them by default.
  */
 const canonicalBlobTransactionsWhere = {
   block: { transactionForks: { none: {} } },
 } satisfies Prisma.BlobsOnTransactionsWhereInput;
 
-export const CANONICAL_BLOB_TRANSACTIONS_COUNT = {
+const CANONICAL_BLOB_TRANSACTIONS_COUNT = {
   where: canonicalBlobTransactionsWhere,
 } satisfies Prisma.BlobCountOutputTypeCountTransactionsArgs;
 

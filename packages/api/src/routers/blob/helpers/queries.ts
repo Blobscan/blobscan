@@ -13,7 +13,6 @@ import type {
 } from "./selects";
 import {
   baseBlobSelect,
-  CANONICAL_BLOB_TRANSACTIONS_COUNT,
   createBlobIdWhere,
   createBlobSelect,
   extendedBlobDataStorageReferenceArgs,
@@ -69,9 +68,6 @@ export async function findBlobSummary(
     select: {
       ...baseBlobSelect,
       dataStorageReferences: extendedBlobDataStorageReferenceArgs,
-      _count: {
-        select: { transactions: CANONICAL_BLOB_TRANSACTIONS_COUNT },
-      },
     },
     where: createBlobIdWhere(id),
   });
@@ -80,14 +76,13 @@ export async function findBlobSummary(
     return null;
   }
 
-  const { _count, dataStorageReferences, ...blob } = prismaBlob;
+  const { dataStorageReferences, ...blob } = prismaBlob;
 
   return {
     ...blob,
     dataStorageReferences: normalizePrismaBlobDataStorageReferencesFields(
       dataStorageReferences as ExtendedBlobDataStorageReference[]
     ),
-    transactionCount: _count.transactions,
   };
 }
 
