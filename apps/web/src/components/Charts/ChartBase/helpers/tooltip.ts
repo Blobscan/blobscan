@@ -59,6 +59,18 @@ export type TooltipTotalOptions = {
   totalColumn?: string;
   /** The name of the total. The default is "Total". */
   totalLabel?: string;
+  /**
+   * The dataset column to show in the tooltip for a series, by the metric of
+   * the series. The tooltip shows this value in place of the series value.
+   * Use it to show
+   * the counts of a chart that draws shares.
+   */
+  valueColumns?: Record<string, string>;
+  /**
+   * The format of the values of valueColumns and of the total. The default is
+   * the left y-axis.
+   */
+  valueAxis?: Axis;
 };
 
 function toNumerish(value: unknown): Numerish | undefined {
@@ -336,6 +348,7 @@ function createTooltipFormater({
   totalStack,
   totalColumn,
   totalLabel = "Total",
+  valueAxis,
   sortSeries = true,
   currentPeriod,
   getSeriesValue,
@@ -360,13 +373,14 @@ function createTooltipFormater({
   getSeriesStack?: SeriesStackGetter;
   getDatasetValue?: DatasetValueGetter;
 }) {
+  const leftValueAxis = valueAxis ?? axes.y;
   // A series on the right y-axis uses the format of that axis.
   const isOnSecondYAxis = (seriesIndex?: number) =>
     !!axes.y2 &&
     seriesIndex !== undefined &&
     getSeriesYAxisIndex?.(seriesIndex) === 1;
   const getSeriesAxis = (seriesIndex?: number) =>
-    isOnSecondYAxis(seriesIndex) && axes.y2 ? axes.y2 : axes.y;
+    isOnSecondYAxis(seriesIndex) && axes.y2 ? axes.y2 : leftValueAxis;
   // The values of the right y-axis have a different scale, so the total
   // does not include them.
   const isInTotal = (seriesIndex?: number) =>
@@ -411,7 +425,7 @@ function createTooltipFormater({
             paramOrParams
               .filter((p) => isInTotal(p.seriesIndex))
               .map((p) => getValue(p, getSeriesValue)),
-            axes.y.type
+            leftValueAxis.type
           );
 
       const rollupSeries = paramOrParams.filter((d) =>
@@ -445,7 +459,7 @@ function createTooltipFormater({
             name: "Rollup",
             value: aggregateValues(
               rollupSeries.map((p) => getValue(p, getSeriesValue)),
-              axes.y.type
+              leftValueAxis.type
             ),
             total: dailyTotal,
             isBold: true,
@@ -463,7 +477,7 @@ function createTooltipFormater({
             })),
             ...summaryRows,
           ],
-          axes.y
+          leftValueAxis
         );
 
         const hoveredIndex = sortedParams.findIndex(
@@ -529,7 +543,7 @@ function createTooltipFormater({
             name,
             value,
             total,
-            axis: axes.y,
+            axis: leftValueAxis,
             themeMode,
             columnWidths,
           })
@@ -621,6 +635,7 @@ export function createBaseTooltipOptions({
   totalStack,
   totalColumn,
   totalLabel,
+  valueAxis,
   sortSeries,
   axes,
   themeMode,
@@ -666,6 +681,7 @@ export function createBaseTooltipOptions({
       totalStack,
       totalColumn,
       totalLabel,
+      valueAxis,
       sortSeries,
       currentPeriod,
       getSeriesValue,

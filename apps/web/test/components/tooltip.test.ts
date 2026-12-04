@@ -168,3 +168,55 @@ describe("tooltip total", () => {
     ).toBe("Total Blobs 17");
   });
 });
+
+describe("tooltip value columns", () => {
+  describe("when a chart that draws shares shows the counts", () => {
+    const SHARES = [0.1, 0.3, 0.6];
+    const COUNTS = [1, 3, 6];
+
+    const { formatter } = createBaseTooltipOptions({
+      currentSeriesRef: { current: null },
+      axes: {
+        x: { type: "time" },
+        y: { type: "average", unitType: "percentage" },
+      },
+      themeMode: "light",
+      displayTotal: true,
+      sortSeries: false,
+      totalColumn: "totalBlobs",
+      totalLabel: "Total blobs",
+      valueAxis: { type: "count" },
+      getSeriesValue: (seriesIndex) => COUNTS[seriesIndex],
+      getDatasetValue: (column) => (column === "totalBlobs" ? 10 : undefined),
+    });
+
+    const html = (formatter as Formatter)(
+      ["0-25%", "25-50%", "50-75%"].map(
+        (seriesName, seriesIndex) =>
+          ({
+            name: CLOSED_PERIOD.toISOString(),
+            seriesId: seriesName,
+            seriesIndex,
+            dataIndex: 0,
+            seriesName,
+            value: SHARES[seriesIndex],
+          } as unknown as DefaultLabelFormatterCallbackParams)
+      )
+    );
+    const text = html
+      .replace(/<style>[\s\S]*?<\/style>/g, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    it("should show the count and the percentage of each series", () => {
+      expect(text).toContain("0-25% 1 (10.00%)");
+      expect(text).toContain("25-50% 3 (30.00%)");
+      expect(text).toContain("50-75% 6 (60.00%)");
+    });
+
+    it("should show the total of the total column as a count", () => {
+      expect(text.endsWith("Total blobs 10")).toBe(true);
+    });
+  });
+});
