@@ -29,3 +29,15 @@ export const BLOB_QUERY_OPTIONS = {
 export function toBlobPageQueryInput(id: string) {
   return { id, expand: BLOB_EXPAND, ps: BLOB_TRANSACTIONS_PAGE_SIZE };
 }
+
+/**
+ * The cursor to put in the URL for a page of the transactions table. The
+ * first page comes from the blob, so it has no cursor, also when the API
+ * gives a `previousCursor` for it.
+ */
+export function toBlobTransactionsPageCursor(
+  cursor: string | null,
+  page = 1
+): string | null {
+  return page > 1 ? cursor : null;
+}

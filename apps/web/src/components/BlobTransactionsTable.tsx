@@ -26,6 +26,9 @@ type BlobTransactionsTableProps = {
   pagination?: PaginationData;
   // The number of the shown page, starting from 1.
   page: number;
+  // `true` when the shown page is not the first page of the blob, so that
+  // First is enabled. A URL can have a cursor with no page number.
+  hasCursor: boolean;
   pageSize: number;
   // The number of positions in canonical blocks. `undefined` until it is
   // known.
@@ -45,6 +48,7 @@ export const BlobTransactionsTable: FC<BlobTransactionsTableProps> = function ({
   transactions,
   pagination,
   page,
+  hasCursor,
   pageSize,
   totalTransactions,
   loading,
@@ -65,7 +69,7 @@ export const BlobTransactionsTable: FC<BlobTransactionsTableProps> = function ({
             <div className="w-full self-center sm:w-auto">
               <Pagination
                 pagination={pagination}
-                hasCursor={page > 1}
+                hasCursor={hasCursor}
                 isLoading={loading}
                 currentPage={page}
                 pageSize={pageSize}

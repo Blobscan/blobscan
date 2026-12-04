@@ -14,6 +14,7 @@ import {
   BLOB_QUERY_OPTIONS,
   BLOB_TRANSACTIONS_PAGE_SIZE,
   toBlobPageQueryInput,
+  toBlobTransactionsPageCursor,
 } from "~/utils/blob-page";
 import { BlockStatusBadge } from "~/components/Badges/BlockStatusBadge";
 import { CategoryBadge } from "~/components/Badges/CategoryBadge";
@@ -130,9 +131,8 @@ const Blob: NextPage = function () {
   const transactionCount = firstPageNextCursor
     ? transactionCountPage?.totalTransactions
     : firstPage?.length;
-  // The first page comes from the blob, so it needs no cursor.
   const changeTransactionsPage = (cursor: string | null, page = 1) =>
-    onTransactionsPageChange(page > 1 ? cursor : null, page);
+    onTransactionsPageChange(toBlobTransactionsPageCursor(cursor, page), page);
 
   // A blob can be in more than one transaction, and more than one time in the
   // same transaction. Thus the navigation uses the position in the URL. If the
@@ -453,6 +453,7 @@ const Blob: NextPage = function () {
           transactions={shownPage?.transactions}
           pagination={shownPage?.pagination}
           page={transactionsCursor ? transactionsPageNumber : 1}
+          hasCursor={!!transactionsCursor}
           pageSize={BLOB_TRANSACTIONS_PAGE_SIZE}
           totalTransactions={transactionCount}
           loading={otherPageFetching}
