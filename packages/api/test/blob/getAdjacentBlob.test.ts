@@ -205,6 +205,25 @@ describe("getAdjacentBlob", () => {
       expect(result?.blob).toEqual(blob);
       expect(result?.blob.transactions.length).toBeGreaterThan(0);
     });
+
+    it("should return the first page of getByBlobIdV2 with the same page size", async () => {
+      const result = await blobCaller.getAdjacentBlob({
+        txHash: "txHash001",
+        index: 1,
+        direction: "next",
+        expand: "transaction",
+        ps: 1,
+      });
+      const blob = await blobCaller.getByBlobIdV2({
+        id: "blobHash003",
+        expand: "transaction",
+        ps: 1,
+      });
+
+      expect(result?.blob).toEqual(blob);
+      expect(result?.blob.transactions).toHaveLength(1);
+      expect(result?.blob.pagination.nextCursor).toBeTruthy();
+    });
   });
 
   describe("when the blob position does not exist", () => {

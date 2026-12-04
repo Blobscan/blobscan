@@ -29,13 +29,18 @@ const positionKeySchema = z.object({
   index: z.number().int().nonnegative(),
 });
 
-const inputSchema = positionKeySchema.extend({
-  direction: adjacentDirectionSchema,
-  // The versioned hash of the blob at the position. If you give it, and the
-  // position has a different blob, the request fails. Thus, a wrong position
-  // (for example, from a URL) does not give the neighbour of a different blob.
-  versionedHash: z.string().optional(),
-});
+const inputSchema = positionKeySchema
+  .extend({
+    direction: adjacentDirectionSchema,
+    // The versioned hash of the blob at the position. If you give it, and the
+    // position has a different blob, the request fails. Thus, a wrong position
+    // (for example, from a URL) does not give the neighbour of a different blob.
+    versionedHash: z.string().optional(),
+  })
+  // The page size of the first page of the blob. Give the `ps` of the
+  // `blob.getByBlobIdV2` request of the client, so that the result matches its
+  // cache entry.
+  .merge(withCursorPaginationSchema.pick({ ps: true }));
 
 const outputSchema = positionKeySchema
   .extend({
@@ -43,10 +48,9 @@ const outputSchema = positionKeySchema
   })
   .nullable();
 
-// The default list parameters of `blob.getByBlobIdV2`. The page of the blob
-// sends no list parameters, so the adjacent blob must have its first page with
-// these values to match the cache entry of the page.
-const { ps: DEFAULT_LIMIT } = withCursorPaginationSchema.parse({});
+// The default sort and type of `blob.getByBlobIdV2`. The page of the blob
+// does not send them, so the adjacent blob must have its first page with these
+// values to match the cache entry of the page.
 const { sort: DEFAULT_SORT } = withSortFilterSchema.parse({});
 const { type: DEFAULT_TYPE } = withTypeFilterSchema.parse({});
 
@@ -68,8 +72,8 @@ type AdjacentBlobRow = {
  * direction.
  *
  * The blob has the format of `blob.getByBlobIdV2` with the same `expand` and
- * the default list parameters (the first page of the canonical transactions,
- * newest first, with the default page size). Thus the client can
+ * the given `ps` (the first page of the canonical transactions, newest first,
+ * with `ps` rows). Thus the client can
  * put it in the cache of that query, and the page of the blob does not request
  * it again.
  *
@@ -91,7 +95,7 @@ export const getAdjacentBlob = publicProcedure
   .query(
     async ({
       ctx: { expands, prisma },
-      input: { txHash, index, direction, versionedHash },
+      input: { txHash, index, direction, versionedHash, ps },
     }) => {
       const { operator, order } = adjacentSqlParts(direction);
       const blobCondition = versionedHash
@@ -156,7 +160,7 @@ export const getAdjacentBlob = publicProcedure
         expands,
         blockType: createBlockTypeFilter(DEFAULT_TYPE),
         sort: DEFAULT_SORT,
-        limit: DEFAULT_LIMIT,
+        limit: ps,
       });
 
       if (!blob) {

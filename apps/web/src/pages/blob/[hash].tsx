@@ -12,6 +12,7 @@ import type { Decoder } from "@blobscan/blob-decoder";
 import {
   BLOB_EXPAND,
   BLOB_QUERY_OPTIONS,
+  BLOB_TRANSACTIONS_PAGE_SIZE,
   toBlobPageQueryInput,
 } from "~/utils/blob-page";
 import { BlockStatusBadge } from "~/components/Badges/BlockStatusBadge";
@@ -84,33 +85,41 @@ const Blob: NextPage = function () {
     enabled: router?.isReady,
   });
   // The blob has the first page of its transactions in canonical blocks,
-  // newest first. The next pages come from `getTransactionsByBlobId`, which
-  // does not repeat the blob. They start at the `nextCursor` of the blob, and
-  // the page requests them only when the user clicks "Show more".
+  // newest first. The other pages come from `getTransactionsByBlobId`, which
+  // does not repeat the blob. Its cursors continue from the cursors of the
+  // blob.
+  const firstPage = blob?.transactions;
   const firstPageNextCursor = blob?.pagination.nextCursor ?? null;
-  // The blob for which the user clicked "Show more". The page component stays
-  // mounted when the user goes to another blob, so a boolean would load the
-  // next page of the new blob with no click.
-  const [moreTransactionsBlob, setMoreTransactionsBlob] = useState<string>();
-  const moreTransactionsRequested =
-    !!blob && moreTransactionsBlob === blob.versionedHash;
+  // The page of the transactions table after the first page. The page keeps
+  // it in its state, not in the URL: the URL of the blob already has the
+  // position, and robots.txt blocks blob URLs with a query. The state has the
+  // blob, because the page component stays mounted when the user goes to
+  // another blob, and the new blob starts at its first page.
+  const [transactionsPage, setTransactionsPage] = useState<{
+    blob: string;
+    cursor: string;
+    page: number;
+  }>();
+  const otherTransactionsPage =
+    blob && transactionsPage?.blob === blob.versionedHash
+      ? transactionsPage
+      : undefined;
   const {
-    data: transactionPages,
+    data: otherPage,
     error: transactionsError,
-    fetchNextPage: fetchMoreTransactions,
-    hasNextPage,
-    isFetching: moreTransactionsFetching,
-    refetch: retryMoreTransactions,
-  } = api.blob.getTransactionsByBlobId.useInfiniteQuery(
-    firstPageNextCursor && moreTransactionsRequested
-      ? { id, expand: BLOB_EXPAND }
+    isFetching: otherPageFetching,
+  } = api.blob.getTransactionsByBlobId.useQuery(
+    otherTransactionsPage
+      ? {
+          id,
+          expand: BLOB_EXPAND,
+          ps: BLOB_TRANSACTIONS_PAGE_SIZE,
+          cursor: otherTransactionsPage.cursor,
+        }
       : skipToken,
-    {
-      ...BLOB_QUERY_OPTIONS,
-      initialCursor: firstPageNextCursor ?? undefined,
-      getNextPageParam: ({ pagination }) => pagination.nextCursor ?? undefined,
-    }
+    BLOB_QUERY_OPTIONS
   );
+  const shownPage = otherTransactionsPage ? otherPage : blob;
   // Only a blob with more than one page needs a count. The blob gives the
   // others: all their transactions are in the first page.
   const { data: transactionCountPage } =
@@ -118,59 +127,35 @@ const Blob: NextPage = function () {
       firstPageNextCursor ? { id, ps: 1, count: true } : skipToken,
       BLOB_QUERY_OPTIONS
     );
-  const transactions = useMemo(
-    () => [
-      ...(blob?.transactions ?? []),
-      ...(transactionPages?.pages ?? []).flatMap(
-        ({ transactions }) => transactions
-      ),
-    ],
-    [blob, transactionPages]
-  );
-  // Until the first of the next pages arrives, `hasNextPage` is `false`. Thus
-  // the cursor of the blob tells if there are more transactions, so that the
-  // button stays and shows "Loading...".
-  const hasMoreTransactions = transactionPages
-    ? hasNextPage
-    : !!firstPageNextCursor;
-  const moreTransactionsLoading =
-    moreTransactionsRequested && moreTransactionsFetching;
-  const allTransactionsLoaded = !!blob && !hasMoreTransactions;
   const transactionCount = firstPageNextCursor
     ? transactionCountPage?.totalTransactions
-    : blob?.transactions.length;
-  // The first page has the page size of the API when there are more pages.
-  const transactionsPageSize = blob?.transactions.length ?? 0;
-  const showMoreTransactions = () => {
-    if (!moreTransactionsRequested) {
-      setMoreTransactionsBlob(blob?.versionedHash);
-    } else if (!transactionPages) {
-      // The first request of the next pages failed.
-      void retryMoreTransactions();
-    } else {
-      void fetchMoreTransactions();
-    }
-  };
+    : firstPage?.length;
+  const changeTransactionsPage = (cursor: string | null, page = 1) =>
+    setTransactionsPage(
+      blob && cursor && page > 1
+        ? { blob: blob.versionedHash, cursor, page }
+        : undefined
+    );
 
   // A blob can be in more than one transaction, and more than one time in the
   // same transaction. Thus the navigation uses the position in the URL. If the
   // URL has no position, the navigation uses the first position in the list of
   // the blob. The list starts with the newest block.
   const position = useMemo(() => {
-    if (!blob) {
+    if (!firstPage) {
       return undefined;
     }
 
-    // The URL position can be in a transaction that is not loaded yet, so it
-    // is used unless the whole list is loaded and does not have it.
+    // The URL position can be in a transaction after the first page, so it is
+    // used unless the blob has only one page and the page does not have it.
     // `getAdjacentBlob` gets the versioned hash of the blob too, and fails if
     // the position does not have this blob.
     if (
       positionTxHash &&
       positionIndex !== undefined &&
       Number.isInteger(positionIndex) &&
-      (!allTransactionsLoaded ||
-        transactions.some(
+      (firstPageNextCursor ||
+        firstPage.some(
           ({ txHash, index }) =>
             txHash === positionTxHash && index === positionIndex
         ))
@@ -178,18 +163,12 @@ const Blob: NextPage = function () {
       return { txHash: positionTxHash, index: positionIndex };
     }
 
-    const newest = transactions[0];
+    const newest = firstPage[0];
 
     return typeof newest?.index === "number"
       ? { txHash: newest.txHash, index: newest.index }
       : undefined;
-  }, [
-    blob,
-    transactions,
-    allTransactionsLoaded,
-    positionTxHash,
-    positionIndex,
-  ]);
+  }, [firstPage, firstPageNextCursor, positionTxHash, positionIndex]);
   const {
     prevBlob,
     nextBlob,
@@ -244,7 +223,7 @@ const Blob: NextPage = function () {
   });
   const [selectedBlobViewMode, setSelectedBlobViewMode] =
     useState<BlobViewMode>("Raw");
-  const decoder = transactions.find(
+  const decoder = firstPage?.find(
     ({ transaction }) =>
       transaction?.rollup && isValidDecoder(transaction.rollup)
   )?.transaction?.rollup as Decoder | undefined;
@@ -305,16 +284,18 @@ const Blob: NextPage = function () {
       ),
     });
 
-    if (transactions[0]) {
+    const newest = blob.transactions[0];
+
+    if (newest) {
       detailsFields.push({
         name: "Status",
-        value: <BlockStatusBadge blockNumber={transactions[0].blockNumber} />,
+        value: <BlockStatusBadge blockNumber={newest.blockNumber} />,
       });
     }
 
-    if (isUnique && transactions[0]) {
+    if (isUnique && newest) {
       const { blockNumber, blockTimestamp, txHash, index, transaction } =
-        transactions[0];
+        newest;
       const { rollup, category } = transaction ?? {};
 
       detailsFields.push(
@@ -477,13 +458,14 @@ const Blob: NextPage = function () {
       {/* A blob in one transaction has the transaction in the details. */}
       {blob && transactionCount !== 1 && (
         <BlobTransactionsTable
-          transactions={transactions}
+          transactions={shownPage?.transactions}
+          pagination={shownPage?.pagination}
+          page={otherTransactionsPage?.page ?? 1}
+          pageSize={BLOB_TRANSACTIONS_PAGE_SIZE}
           totalTransactions={transactionCount}
-          hasMore={hasMoreTransactions}
-          loadingMore={moreTransactionsLoading}
-          pageSize={transactionsPageSize}
+          loading={otherPageFetching}
           error={transactionsError?.message}
-          onShowMore={showMoreTransactions}
+          onPageChange={changeTransactionsPage}
         />
       )}
       <Card

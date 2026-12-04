@@ -6,6 +6,7 @@ import { getQueryKey } from "@trpc/react-query";
 import {
   BLOB_EXPAND,
   BLOB_STALE_TIME,
+  BLOB_TRANSACTIONS_PAGE_SIZE,
   toBlobPageQueryInput,
 } from "~/utils/blob-page";
 import { api } from "~/api-client";
@@ -26,7 +27,14 @@ function toAdjacentBlobInput(
   versionedHash: string,
   direction: Direction
 ): GetAdjacentBlobInput {
-  return { txHash, index, versionedHash, direction, expand: BLOB_EXPAND };
+  return {
+    txHash,
+    index,
+    versionedHash,
+    direction,
+    expand: BLOB_EXPAND,
+    ps: BLOB_TRANSACTIONS_PAGE_SIZE,
+  };
 }
 
 /**

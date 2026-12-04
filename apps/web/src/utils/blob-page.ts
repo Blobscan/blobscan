@@ -2,6 +2,11 @@
 // rollup.
 export const BLOB_EXPAND = "transaction";
 
+// The number of transactions in each page of the transactions table of the
+// blob page. It is small, so that the table does not push the blob data far
+// down the page.
+export const BLOB_TRANSACTIONS_PAGE_SIZE = 10;
+
 // The blob responses can have signed storage URLs that expire after one hour,
 // so the page does not use a cached blob that is older than this time.
 export const BLOB_STALE_TIME = 5 * 60 * 1000;
@@ -17,10 +22,10 @@ export const BLOB_QUERY_OPTIONS = {
 
 /**
  * The input of the `getByBlobIdV2` query of the blob page. `getAdjacentBlob`
- * with the same `expand` returns the blob in the same format (the first page
- * with the default list parameters), so its result goes in the cache entry of
- * this input. Thus, do not add other list parameters here.
+ * with the same `expand` and `ps` returns the blob in the same format, so its
+ * result goes in the cache entry of this input. `getAdjacentBlob` uses the
+ * default sort and type, so do not add other list parameters here.
  */
 export function toBlobPageQueryInput(id: string) {
-  return { id, expand: BLOB_EXPAND };
+  return { id, expand: BLOB_EXPAND, ps: BLOB_TRANSACTIONS_PAGE_SIZE };
 }
