@@ -1540,3 +1540,72 @@ class TestUpdatedAt:
         assert after.keys() == before.keys()
         for key, row in after.items():
             assert row["updated_at"] > before[key]["updated_at"]
+
+
+# The first hour of the daily partition of the fixture data. Its rows lose
+# their range counts, as rows from before the range columns existed.
+_HOUR_WITHOUT_RANGES = min(
+    datetime.fromisoformat(key).replace(tzinfo=UTC)
+    for key in _unique_hourly_partition_keys()
+    if key.startswith(DAILY_PARTITION_KEY)
+)
+
+
+@pytest.mark.integration
+class TestRangesOfIncompletePeriods:
+    """A period with an incomplete source row gets no range counts.
+
+    An incomplete source row has blobs and no range counts. A partial sum
+    would not add up to total_blobs.
+    """
+
+    @pytest.fixture(scope="class", autouse=True)
+    def setup_metrics(self, postgres, clean_metrics):  # noqa: ARG002
+        _seed_hourly(postgres)
+        with postgres.get_connection() as conn:
+            conn.execute(
+                text(
+                    "UPDATE hourly_metrics SET total_blobs_usage_0_25 = NULL,"
+                    " total_blobs_usage_25_50 = NULL,"
+                    " total_blobs_usage_50_75 = NULL,"
+                    " total_blobs_usage_75_100 = NULL"
+                    " WHERE period_start = :ps",
+                ),
+                {"ps": _HOUR_WITHOUT_RANGES},
+            )
+            conn.commit()
+        _seed_daily(postgres)
+        _seed_monthly(postgres)
+        _seed_yearly(postgres)
+        all_time_metrics(postgres=postgres)
+
+    def _dimensions_without_ranges(self, postgres) -> set:
+        return set(
+            _query_metrics_table(postgres, "hourly_metrics", _HOUR_WITHOUT_RANGES),
+        )
+
+    def test_day_gets_no_ranges_for_the_dimensions_of_the_hour(self, postgres):
+        dimensions = self._dimensions_without_ranges(postgres)
+        rows = _query_metrics_table(postgres, "daily_metrics", DAILY_PERIOD_START)
+
+        assert dimensions
+        for key, row in rows.items():
+            assert row["total_blobs"] is not None, key
+            if key in dimensions:
+                assert all(row[c] is None for c in _USAGE_COLUMNS), key
+            else:
+                assert sum(row[c] for c in _USAGE_COLUMNS) == row["total_blobs"]
+
+    def test_all_time_gets_no_ranges(self, postgres):
+        row = _query_all_time_metrics(postgres)[(None, None)]
+
+        assert row["total_blobs"] is not None
+        assert all(row[c] is None for c in _USAGE_COLUMNS)
+
+    def test_other_days_keep_their_ranges(self, postgres):
+        for key in _unique_daily_partition_keys():
+            if key == DAILY_PARTITION_KEY:
+                continue
+            day = datetime.fromisoformat(key).replace(tzinfo=UTC)
+            for row in _query_metrics_table(postgres, "daily_metrics", day).values():
+                assert sum(row[c] for c in _USAGE_COLUMNS) == row["total_blobs"]

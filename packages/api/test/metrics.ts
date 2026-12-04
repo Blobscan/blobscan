@@ -295,10 +295,14 @@ SELECT
   SUM(total_usd_priced_transactions),
   SUM(total_blob_gas_limit),
   SUM(total_blob_gas_target),
-  SUM(total_blobs_usage_0_25),
-  SUM(total_blobs_usage_25_50),
-  SUM(total_blobs_usage_50_75),
-  SUM(total_blobs_usage_75_100)
+  CASE WHEN COUNT(total_blobs) = COUNT(total_blobs_usage_0_25)
+    THEN SUM(total_blobs_usage_0_25) END,
+  CASE WHEN COUNT(total_blobs) = COUNT(total_blobs_usage_25_50)
+    THEN SUM(total_blobs_usage_25_50) END,
+  CASE WHEN COUNT(total_blobs) = COUNT(total_blobs_usage_50_75)
+    THEN SUM(total_blobs_usage_50_75) END,
+  CASE WHEN COUNT(total_blobs) = COUNT(total_blobs_usage_75_100)
+    THEN SUM(total_blobs_usage_75_100) END
 FROM daily_metrics
 GROUP BY category, rollup
 `;

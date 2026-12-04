@@ -84,10 +84,18 @@ SELECT
   SUM(total_unique_blobs) AS total_unique_blobs,
   SUM(total_blob_size) AS total_blob_size,
   SUM(total_blob_usage_size) AS total_blob_usage_size,
-  SUM(total_blobs_usage_0_25) AS total_blobs_usage_0_25,
-  SUM(total_blobs_usage_25_50) AS total_blobs_usage_25_50,
-  SUM(total_blobs_usage_50_75) AS total_blobs_usage_50_75,
-  SUM(total_blobs_usage_75_100) AS total_blobs_usage_75_100,
+  -- A source row with blobs and no range counts was aggregated before the
+  -- range columns existed. Then the period has no range counts, because a
+  -- part of its blobs is not in them. A row without blobs has no counts too,
+  -- and does not make the period incomplete.
+  CASE WHEN COUNT(total_blobs) = COUNT(total_blobs_usage_0_25)
+    THEN SUM(total_blobs_usage_0_25) END AS total_blobs_usage_0_25,
+  CASE WHEN COUNT(total_blobs) = COUNT(total_blobs_usage_25_50)
+    THEN SUM(total_blobs_usage_25_50) END AS total_blobs_usage_25_50,
+  CASE WHEN COUNT(total_blobs) = COUNT(total_blobs_usage_50_75)
+    THEN SUM(total_blobs_usage_50_75) END AS total_blobs_usage_50_75,
+  CASE WHEN COUNT(total_blobs) = COUNT(total_blobs_usage_75_100)
+    THEN SUM(total_blobs_usage_75_100) END AS total_blobs_usage_75_100,
   SUM(total_blob_base_fee_usd) AS total_blob_base_fee_usd,
   SUM(total_blob_as_calldata_fee_usd) AS total_blob_as_calldata_fee_usd,
   SUM(total_blob_max_fee_usd) AS total_blob_max_fee_usd,

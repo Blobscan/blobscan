@@ -102,7 +102,9 @@ model AllTimeMetrics {
 
   // Blob usage size distribution. The number of blobs whose usage size is in
   // a range of the blob size: [0%, 25%), [25%, 50%), [50%, 75%) and
-  // [75%, 100%]. The four values add up to totalBlobs.
+  // [75%, 100%]. The four values add up to totalBlobs. They are NULL when a
+  // source row of the period has blobs but no range counts, for example a row
+  // from before the range columns existed.
 
   /// @zod.number.int().nonnegative()
   totalBlobsUsage0To25   Int? @map("total_blobs_usage_0_25")
@@ -254,7 +256,9 @@ model HourlyMetrics {
 
   // Blob usage size distribution. The number of blobs whose usage size is in
   // a range of the blob size: [0%, 25%), [25%, 50%), [50%, 75%) and
-  // [75%, 100%]. The four values add up to totalBlobs.
+  // [75%, 100%]. The four values add up to totalBlobs. They are NULL when a
+  // source row of the period has blobs but no range counts, for example a row
+  // from before the range columns existed.
 
   /// @zod.number.int().nonnegative()
   totalBlobsUsage0To25   Int? @map("total_blobs_usage_0_25")
@@ -410,7 +414,9 @@ model DailyMetrics {
 
   // Blob usage size distribution. The number of blobs whose usage size is in
   // a range of the blob size: [0%, 25%), [25%, 50%), [50%, 75%) and
-  // [75%, 100%]. The four values add up to totalBlobs.
+  // [75%, 100%]. The four values add up to totalBlobs. They are NULL when a
+  // source row of the period has blobs but no range counts, for example a row
+  // from before the range columns existed.
 
   /// @zod.number.int().nonnegative()
   totalBlobsUsage0To25   Int? @map("total_blobs_usage_0_25")
@@ -565,7 +571,9 @@ model WeeklyMetrics {
 
   // Blob usage size distribution. The number of blobs whose usage size is in
   // a range of the blob size: [0%, 25%), [25%, 50%), [50%, 75%) and
-  // [75%, 100%]. The four values add up to totalBlobs.
+  // [75%, 100%]. The four values add up to totalBlobs. They are NULL when a
+  // source row of the period has blobs but no range counts, for example a row
+  // from before the range columns existed.
 
   /// @zod.number.int().nonnegative()
   totalBlobsUsage0To25   Int? @map("total_blobs_usage_0_25")
@@ -721,7 +729,9 @@ model MonthlyMetrics {
 
   // Blob usage size distribution. The number of blobs whose usage size is in
   // a range of the blob size: [0%, 25%), [25%, 50%), [50%, 75%) and
-  // [75%, 100%]. The four values add up to totalBlobs.
+  // [75%, 100%]. The four values add up to totalBlobs. They are NULL when a
+  // source row of the period has blobs but no range counts, for example a row
+  // from before the range columns existed.
 
   /// @zod.number.int().nonnegative()
   totalBlobsUsage0To25   Int? @map("total_blobs_usage_0_25")
@@ -876,7 +886,9 @@ model YearlyMetrics {
 
   // Blob usage size distribution. The number of blobs whose usage size is in
   // a range of the blob size: [0%, 25%), [25%, 50%), [50%, 75%) and
-  // [75%, 100%]. The four values add up to totalBlobs.
+  // [75%, 100%]. The four values add up to totalBlobs. They are NULL when a
+  // source row of the period has blobs but no range counts, for example a row
+  // from before the range columns existed.
 
   /// @zod.number.int().nonnegative()
   totalBlobsUsage0To25   Int? @map("total_blobs_usage_0_25")

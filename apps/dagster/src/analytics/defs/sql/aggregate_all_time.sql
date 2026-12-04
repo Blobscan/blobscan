@@ -253,10 +253,15 @@ aggregated AS (
     SUM(u.total_usd_priced_transactions)    AS total_usd_priced_transactions,
     SUM(u.total_blob_gas_limit)    AS total_blob_gas_limit,
     SUM(u.total_blob_gas_target)   AS total_blob_gas_target,
-    SUM(u.total_blobs_usage_0_25)  AS total_blobs_usage_0_25,
-    SUM(u.total_blobs_usage_25_50) AS total_blobs_usage_25_50,
-    SUM(u.total_blobs_usage_50_75) AS total_blobs_usage_50_75,
-    SUM(u.total_blobs_usage_75_100) AS total_blobs_usage_75_100,
+    -- No range counts when a row with blobs has none (see aggregate.sql).
+    CASE WHEN COUNT(u.total_blobs) = COUNT(u.total_blobs_usage_0_25)
+      THEN SUM(u.total_blobs_usage_0_25) END AS total_blobs_usage_0_25,
+    CASE WHEN COUNT(u.total_blobs) = COUNT(u.total_blobs_usage_25_50)
+      THEN SUM(u.total_blobs_usage_25_50) END AS total_blobs_usage_25_50,
+    CASE WHEN COUNT(u.total_blobs) = COUNT(u.total_blobs_usage_50_75)
+      THEN SUM(u.total_blobs_usage_50_75) END AS total_blobs_usage_50_75,
+    CASE WHEN COUNT(u.total_blobs) = COUNT(u.total_blobs_usage_75_100)
+      THEN SUM(u.total_blobs_usage_75_100) END AS total_blobs_usage_75_100,
 
     -- Block range
     MIN(u.first_block_number)               AS first_block_number,
