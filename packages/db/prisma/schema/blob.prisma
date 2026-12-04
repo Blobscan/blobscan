@@ -55,7 +55,8 @@ model BlobsOnTransactions {
   @@id([txHash, index])
   @@index([blockTimestamp, txIndex, index])
   @@index([blockNumber, txIndex, index])
-  @@index([blobHash])
+  // The transactions of a blob, in the order of `GET /v2/blobs/{id}/transactions`.
+  @@index([blobHash, blockTimestamp, txIndex, index, txHash], map: "blobs_on_transactions_blob_order_idx")
   @@index([blockHash])
   @@index([txHash, blobHash]) // Transaction-blob joins
   @@index([blockTimestamp, txHash]) // Time-based blob queries
