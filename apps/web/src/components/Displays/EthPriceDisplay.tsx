@@ -5,12 +5,32 @@ import type { EthPriceMode } from "~/utils/eth-price-mode";
 import { EthPriceModeToggle } from "../Toggles/EthPriceModeToggle";
 import { FiatDisplay } from "./FiatDisplay";
 
+type LatestEthPrice = { usdPrice: number; timestamp: Date | string };
+
 type EthPriceDisplayProps = {
   blockEthUsdPrice: number;
-  latestEthPrice: { usdPrice: number; timestamp: Date | string } | null;
+  latestEthPrice: LatestEthPrice | null;
   mode: EthPriceMode;
   onModeChange: (mode: EthPriceMode) => void;
 };
+
+/**
+ * Returns the tooltip text of the toggle. It tells which price the USD values
+ * use and what a click does. In "current" mode, it also tells the age of the
+ * current price.
+ */
+export function getEthPriceModeTooltip(
+  mode: EthPriceMode,
+  latestEthPrice: LatestEthPrice
+) {
+  if (mode === "current") {
+    const updatedAt = normalizeTimestamp(latestEthPrice.timestamp).fromNow();
+
+    return `USD values use the current ETH price, updated ${updatedAt}. Click to use the price at block time.`;
+  }
+
+  return "USD values use the ETH price at the time of this block. Click to use the current price.";
+}
 
 /**
  * Shows the ETH price that the USD values of the page use, and the toggle
@@ -22,18 +42,20 @@ export const EthPriceDisplay: FC<EthPriceDisplayProps> = ({
   mode,
   onModeChange,
 }) => {
-  const currentPrice = mode === "current" ? latestEthPrice : null;
+  const price =
+    mode === "current" && latestEthPrice
+      ? latestEthPrice.usdPrice
+      : blockEthUsdPrice;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <FiatDisplay amount={currentPrice?.usdPrice ?? blockEthUsdPrice} />
-      {currentPrice && (
-        <span className="text-xs text-contentTertiary-light dark:text-contentTertiary-dark">
-          · updated {normalizeTimestamp(currentPrice.timestamp).fromNow()}
-        </span>
-      )}
+      <FiatDisplay amount={price} />
       {latestEthPrice && (
-        <EthPriceModeToggle mode={mode} onChange={onModeChange} />
+        <EthPriceModeToggle
+          mode={mode}
+          onChange={onModeChange}
+          tooltip={getEthPriceModeTooltip(mode, latestEthPrice)}
+        />
       )}
     </div>
   );

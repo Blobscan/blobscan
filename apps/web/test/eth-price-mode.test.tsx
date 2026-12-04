@@ -1,7 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { EthPriceDisplay } from "../src/components/Displays/EthPriceDisplay";
+import {
+  EthPriceDisplay,
+  getEthPriceModeTooltip,
+} from "../src/components/Displays/EthPriceDisplay";
 import { EtherDisplay } from "../src/components/Displays/EtherDisplay";
 import { getUsdDisplayProps } from "../src/utils/eth-price-mode";
 
@@ -77,12 +80,11 @@ describe("EthPriceDisplay", () => {
       expect(markup).toContain(
         'aria-label="Show USD values with the current ETH price"'
       );
-      expect(markup).not.toContain("updated");
     });
   });
 
   describe("when the mode is current", () => {
-    it("should show the current price and its age", () => {
+    it("should show the current price without its age", () => {
       const markup = renderToStaticMarkup(
         <EthPriceDisplay
           blockEthUsdPrice={3200}
@@ -93,7 +95,9 @@ describe("EthPriceDisplay", () => {
       );
 
       expect(markup).toContain("$4,000.00");
-      expect(markup).toContain("updated a few seconds ago");
+      // The age is in the tooltip. In the row, it changes the width of the
+      // row when the mode changes.
+      expect(markup).not.toContain("updated");
       expect(markup).toContain(
         'aria-label="Show USD values with the ETH price at block time"'
       );
@@ -113,6 +117,24 @@ describe("EthPriceDisplay", () => {
 
       expect(markup).toContain("$3,200.00");
       expect(markup).not.toContain("<button");
+    });
+  });
+});
+
+describe("getEthPriceModeTooltip", () => {
+  describe("when the mode is block-time", () => {
+    it("should say that a click selects the current price", () => {
+      expect(getEthPriceModeTooltip("block-time", LATEST_ETH_PRICE)).toBe(
+        "USD values use the ETH price at the time of this block. Click to use the current price."
+      );
+    });
+  });
+
+  describe("when the mode is current", () => {
+    it("should give the age of the current price", () => {
+      expect(getEthPriceModeTooltip("current", LATEST_ETH_PRICE)).toBe(
+        "USD values use the current ETH price, updated a few seconds ago. Click to use the price at block time."
+      );
     });
   });
 });
