@@ -1,5 +1,19 @@
 # @blobscan/web
 
+## 0.66.0
+
+### Minor Changes
+
+- [#1171](https://github.com/Blobscan/blobscan/pull/1171) [`20aaed7`](https://github.com/Blobscan/blobscan/commit/20aaed74d6fafa17339009ef5e5d0b779c0ee053) Thanks [@PJColombo](https://github.com/PJColombo)! - Added a toggle to the block and transaction pages that changes the USD values between the ETH price at block time and the current ETH price.
+
+### Patch Changes
+
+- [#1166](https://github.com/Blobscan/blobscan/pull/1166) [`593eb09`](https://github.com/Blobscan/blobscan/commit/593eb09b2e8458dcb6b6938abeaad2ee49a4ea1a) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - Stopped crawlers from requesting blob position URLs (`?tx=&index=`). `robots.txt` blocks blob URLs that have a query, and blob links with a position use `rel="nofollow"`. The blob page also declares `/blob/<versioned hash>` as its canonical URL.
+
+- [#1172](https://github.com/Blobscan/blobscan/pull/1172) [`84b4750`](https://github.com/Blobscan/blobscan/commit/84b475035fd569bbacadd7dd5715811a97ab8062) Thanks [@PJColombo](https://github.com/PJColombo)! - Updated Next.js from 16.4.3 to 16.5.0. This version fixes the security advisories that affect Next.js 16.4.4 and earlier (GHSA-f3mh-rxg3-f5g2, GHSA-7qx7-33qx-rqx2, GHSA-pc58-hwjq-p385, GHSA-rhh4-g77r-r9qj, GHSA-vvgp-ww4w-46vf, GHSA-vc7v-qv4w-wrv8, GHSA-mfr8-8qww-v76h).
+
+- [#1173](https://github.com/Blobscan/blobscan/pull/1173) [`cb82e1a`](https://github.com/Blobscan/blobscan/commit/cb82e1a0783a9e032aca73efedc0287a588cacac) Thanks [@PJColombo](https://github.com/PJColombo)! - Show the release tag in the footer when the build has one. Show the commit only when the build has no release.
+
 ## 0.65.0
 
 ### Minor Changes
