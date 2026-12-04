@@ -261,23 +261,21 @@ const Stats: NextPage = function () {
             metric: {
               primary: {
                 value:
-                  aggregatedMetrics?.totalBlobGasUsed !== undefined &&
-                  aggregatedMetrics.totalBlobGasLimit
+                  aggregatedMetrics?.blobSpaceUtilization !== undefined
                     ? calculatePercentage(
-                        aggregatedMetrics.totalBlobGasUsed,
-                        aggregatedMetrics.totalBlobGasLimit,
+                        aggregatedMetrics.blobSpaceUtilization,
+                        1,
                         { decimals: 2 }
                       )
                     : undefined,
                 type: "percentage",
               },
               secondary:
-                aggregatedMetrics?.totalBlobGasUsed !== undefined &&
-                aggregatedMetrics.totalBlobGasTarget
+                aggregatedMetrics?.blobSpaceTargetUtilization !== undefined
                   ? {
                       value: calculatePercentage(
-                        aggregatedMetrics.totalBlobGasUsed,
-                        aggregatedMetrics.totalBlobGasTarget,
+                        aggregatedMetrics.blobSpaceTargetUtilization,
+                        1,
                         { decimals: 2 }
                       ),
                       type: "percentage",
