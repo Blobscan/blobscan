@@ -6,10 +6,8 @@ import { DetailsValueSkeleton } from "~/components/DetailsValueSkeleton";
 import ErrorPage from "~/pages/_error";
 import "react-loading-skeleton/dist/skeleton.css";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import classNames from "classnames";
 
 import type { Decoder } from "@blobscan/blob-decoder";
-import dayjs from "@blobscan/dayjs";
 
 import {
   BLOB_EXPAND,
@@ -18,13 +16,11 @@ import {
 } from "~/utils/blob-page";
 import { BlockStatusBadge } from "~/components/Badges/BlockStatusBadge";
 import { CategoryBadge } from "~/components/Badges/CategoryBadge";
-import { CountBadge } from "~/components/Badges/CountBadge";
-import { RollupBadge } from "~/components/Badges/RollupBadge";
 import { StorageBadge } from "~/components/Badges/StorageBadge";
+import { BlobTransactionsTable } from "~/components/BlobTransactionsTable";
 import { BlobViewer, DEFAULT_BLOB_VIEW_MODES } from "~/components/BlobViewer";
 import type { BlobViewMode } from "~/components/BlobViewer";
 import { ErrorMessage } from "~/components/BlobViewer/ErrorMessage";
-import { Button } from "~/components/Button";
 import { Card } from "~/components/Cards/Card";
 import { CopyToClipboard } from "~/components/CopyToClipboard";
 import { Copyable } from "~/components/Copyable";
@@ -38,15 +34,9 @@ import { Listbox } from "~/components/Selects";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { api } from "~/api-client";
 import { useAdjacentBlobNavigation } from "~/hooks/useAdjacentBlobNavigation";
-import { useBreakpoint } from "~/hooks/useBreakpoint";
 import { routes } from "~/routes";
 import { versionedHashSchema } from "~/schemas/utils";
-import {
-  formatBytes,
-  formatTimestamp,
-  isValidDecoder,
-  TIMESTAMP_FORMAT,
-} from "~/utils";
+import { formatBytes, formatTimestamp, isValidDecoder } from "~/utils";
 
 const FIELD_HELP = {
   "Versioned Hash":
@@ -70,7 +60,6 @@ const FIELD_HELP = {
 
 const Blob: NextPage = function () {
   const router = useRouter();
-  const breakpoint = useBreakpoint();
   const id = (router?.query.hash as string | undefined) ?? "0";
   const positionTxHash = router?.query.tx as string | undefined;
   const positionIndex =
@@ -407,116 +396,6 @@ const Blob: NextPage = function () {
         ),
       });
     }
-
-    if (!isUnique) {
-      const remainingTransactions =
-        transactionCount === undefined
-          ? undefined
-          : transactionCount - transactions.length;
-      const rollupTxsExist = transactions.some(
-        ({ transaction }) => !!transaction?.rollup
-      );
-
-      detailsFields.push({
-        name: (
-          <div className="flex flex-wrap items-center gap-2">
-            Blocks And Transactions
-            <CountBadge count={transactionCount} size="sm" />
-          </div>
-        ),
-        value: (
-          <div className="flex flex-col gap-6 md:gap-3">
-            {/* A blob is always in a transaction. If no transaction is in a
-                canonical block, the blob is only in reorged blocks. */}
-            {transactionCount === 0 && (
-              <span className="text-contentSecondary-light dark:text-surfaceContentSecondary-dark">
-                This blob is only in reorged blocks.
-              </span>
-            )}
-            {transactions.map(
-              ({ txHash, blockNumber, blockTimestamp, transaction }) => (
-                <div
-                  key={`${txHash}-${blockNumber}`}
-                  className="flex-start flex max-w-full flex-col gap-1 2xl:flex-row 2xl:items-center"
-                >
-                  <div className="flex w-[100px]">
-                    <div className="flex items-center gap-1">
-                      <Link href={routes.block(blockNumber)}>
-                        {blockNumber}
-                      </Link>
-                      <CopyToClipboard
-                        value={blockNumber}
-                        tooltipText="Copy block number"
-                      />
-                    </div>
-                  </div>
-                  <div
-                    className={classNames("flex w-full items-center gap-2 ", {
-                      "lg:w-[580px]": !rollupTxsExist,
-                      "lg:w-[600px]": rollupTxsExist,
-                    })}
-                  >
-                    {transaction?.rollup ? (
-                      <RollupBadge rollup={transaction.rollup} compact />
-                    ) : rollupTxsExist ? (
-                      <div className="hidden size-4 md:block" />
-                    ) : null}
-                    <div
-                      className="flex items-center gap-1 truncate"
-                      title={txHash}
-                    >
-                      <Link href={routes.tx(txHash)}>{txHash}</Link>
-                      <CopyToClipboard
-                        value={txHash}
-                        tooltipText="Copy tx hash"
-                      />
-                    </div>
-                  </div>
-                  {dayjs(blockTimestamp).format(
-                    breakpoint === "sm" ? "YY/MM/DD hh:mm:ss" : TIMESTAMP_FORMAT
-                  )}
-                </div>
-              )
-            )}
-            {(hasMoreTransactions || transactionsError) && (
-              <div className="flex flex-wrap items-center gap-3">
-                {hasMoreTransactions &&
-                  transactions.length > 0 &&
-                  transactionCount !== undefined && (
-                    <span className="text-contentSecondary-light dark:text-surfaceContentSecondary-dark">
-                      Showing {transactions.length.toLocaleString()} of{" "}
-                      {transactionCount.toLocaleString()}
-                    </span>
-                  )}
-                {hasMoreTransactions && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={moreTransactionsLoading}
-                    onClick={showMoreTransactions}
-                  >
-                    {moreTransactionsLoading
-                      ? "Loading..."
-                      : remainingTransactions !== undefined &&
-                        remainingTransactions > 0
-                      ? `Show ${Math.min(
-                          transactionsPageSize,
-                          remainingTransactions
-                        ).toLocaleString()} more`
-                      : "Show more"}
-                  </Button>
-                )}
-                {transactionsError && (
-                  <span className="text-error-600 dark:text-error-300">
-                    {transactionsError.message}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        ),
-      });
-    }
   }
 
   return (
@@ -577,6 +456,18 @@ const Blob: NextPage = function () {
             : undefined
         }
       />
+      {/* A blob in one transaction has the transaction in the details. */}
+      {blob && transactionCount !== 1 && (
+        <BlobTransactionsTable
+          transactions={transactions}
+          totalTransactions={transactionCount}
+          hasMore={hasMoreTransactions}
+          loadingMore={moreTransactionsLoading}
+          pageSize={transactionsPageSize}
+          error={transactionsError?.message}
+          onShowMore={showMoreTransactions}
+        />
+      )}
       <Card
         header={
           <div className="flex items-center justify-between">
