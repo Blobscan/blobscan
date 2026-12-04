@@ -96,12 +96,13 @@ const Blob: NextPage = function () {
   // URLs with a query, and the canonical URL has no query. Without a cursor,
   // the table shows the first page of the blob. The page size is always
   // `BLOB_TRANSACTIONS_PAGE_SIZE`, so that the pages continue from the first
-  // page of the blob.
+  // page of the blob. The table is under the details, so a page change keeps
+  // the viewport at the table.
   const {
     cursor: transactionsCursor,
     currentPage: transactionsPageNumber,
     onChange: onTransactionsPageChange,
-  } = useCursorPagination(BLOB_TRANSACTIONS_PAGE_SIZE);
+  } = useCursorPagination(BLOB_TRANSACTIONS_PAGE_SIZE, { scroll: false });
   const {
     data: otherPage,
     error: transactionsError,
