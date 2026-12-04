@@ -35,3 +35,20 @@ export const BLOB_USAGE_RANGES = [
 export const BLOB_USAGE_TOTAL_METRICS = BLOB_USAGE_RANGES.map(
   ({ totalMetric }) => totalMetric
 );
+
+type BlobUsageRange = (typeof BLOB_USAGE_RANGES)[number];
+
+// The derived share metric of each range: the number of blobs in the range
+// divided by the number of all the blobs. The mapped type keeps the literal
+// metric names.
+export const BLOB_USAGE_SHARE_METRICS = Object.fromEntries(
+  BLOB_USAGE_RANGES.map(({ shareMetric, totalMetric }) => [
+    shareMetric,
+    { numerator: totalMetric, denominator: "totalBlobs" },
+  ])
+) as {
+  [R in BlobUsageRange as R["shareMetric"]]: {
+    numerator: R["totalMetric"];
+    denominator: "totalBlobs";
+  };
+};
