@@ -18,9 +18,9 @@ export type Category = Lowercase<CategoryEnum>;
 
 export type Blob = AppRouterOutputs["blob"]["getByBlobId"];
 
-// `GET /v2/blobs/{id}`: no transactions and no count. The blob page lists and
-// counts them with `blob.getTransactionsByBlobId`
-// (`GET /v2/blobs/{id}/transactions`).
+// `GET /v2/blobs/{id}`: the blob and the first page of its transactions, with
+// `pagination`. The next pages and the count come from
+// `blob.getTransactionsByBlobId` (`GET /v2/blobs/{id}/transactions`).
 export type BlobV2 = AppRouterOutputs["blob"]["getByBlobIdV2"];
 
 export type BlobOnTransaction =

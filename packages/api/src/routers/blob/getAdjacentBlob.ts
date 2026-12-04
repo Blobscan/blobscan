@@ -4,11 +4,16 @@ import { Prisma } from "@blobscan/db";
 import { z } from "@blobscan/zod";
 
 import { withBlobSignedUrls } from "../../middlewares/withBlobSignedUrls";
-import { DEFAULT_PAGE_LIMIT } from "../../middlewares/withCursorPagination";
+import { withCursorPaginationSchema } from "../../middlewares/withCursorPagination";
 import {
   createExpandsSchema,
   withExpands,
 } from "../../middlewares/withExpands";
+import {
+  createBlockTypeFilter,
+  withSortFilterSchema,
+  withTypeFilterSchema,
+} from "../../middlewares/withFilters";
 import { publicProcedure } from "../../procedures";
 import {
   adjacentDirectionSchema,
@@ -18,12 +23,13 @@ import {
 import { senderAdjacentTxSql } from "../tx/helpers";
 import { findResponseBlobV2, responseBlobV2Schema } from "./helpers";
 
-const blobPositionSchema = z.object({
+// The key of a position: the transaction and the index of the blob in it.
+const positionKeySchema = z.object({
   txHash: z.string(),
   index: z.number().int().nonnegative(),
 });
 
-const inputSchema = blobPositionSchema.extend({
+const inputSchema = positionKeySchema.extend({
   direction: adjacentDirectionSchema,
   // The versioned hash of the blob at the position. If you give it, and the
   // position has a different blob, the request fails. Thus, a wrong position
@@ -31,11 +37,18 @@ const inputSchema = blobPositionSchema.extend({
   versionedHash: z.string().optional(),
 });
 
-const outputSchema = blobPositionSchema
+const outputSchema = positionKeySchema
   .extend({
     blob: responseBlobV2Schema.transform(normalize),
   })
   .nullable();
+
+// The default list parameters of `blob.getByBlobIdV2`. The page of the blob
+// sends no list parameters, so the adjacent blob must have its first page with
+// these values to match the cache entry of the page.
+const { ps: DEFAULT_LIMIT } = withCursorPaginationSchema.parse({});
+const { sort: DEFAULT_SORT } = withSortFilterSchema.parse({});
+const { type: DEFAULT_TYPE } = withTypeFilterSchema.parse({});
 
 type AdjacentBlobRow = {
   txHash: string | null;
@@ -141,9 +154,9 @@ export const getAdjacentBlob = publicProcedure
 
       const blob = await findResponseBlobV2(prisma, adjacent.versionedHash, {
         expands,
-        blockType: { none: {} },
-        sort: "desc",
-        limit: DEFAULT_PAGE_LIMIT,
+        blockType: createBlockTypeFilter(DEFAULT_TYPE),
+        sort: DEFAULT_SORT,
+        limit: DEFAULT_LIMIT,
       });
 
       if (!blob) {

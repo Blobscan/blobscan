@@ -22,64 +22,66 @@ describe("getTransactionsByBlobId", () => {
     blobCaller = createBlobCaller(ctx);
   });
 
-  it("should return the transactions of the blob without repeating the blob", async () => {
-    const { transactions } = await blobCaller.getTransactionsByBlobId({
-      id: "blobHash001",
-      ps: 100,
-    });
-
-    expect(transactions.length).toBeGreaterThan(1);
-
-    for (const transaction of transactions) {
-      expect(transaction).not.toHaveProperty("versionedHash");
-      expect(transaction).not.toHaveProperty("commitment");
-      expect(transaction).not.toHaveProperty("dataStorageReferences");
-    }
-  });
-
-  it("should page through every transaction once and count them", async () => {
-    const { transactions: all, totalTransactions } =
-      await blobCaller.getTransactionsByBlobId({
+  describe("when the blob exists", () => {
+    it("should return the transactions of the blob without repeating the blob", async () => {
+      const { transactions } = await blobCaller.getTransactionsByBlobId({
         id: "blobHash001",
         ps: 100,
-        count: true,
-      });
-    const paged: string[] = [];
-    let cursor: string | undefined;
-
-    do {
-      const page = await blobCaller.getTransactionsByBlobId({
-        id: "blobHash001",
-        ps: 5,
-        cursor,
       });
 
-      paged.push(...page.transactions.map(position));
-      cursor = page.pagination.nextCursor ?? undefined;
-    } while (cursor);
+      expect(transactions.length).toBeGreaterThan(1);
 
-    expect(totalTransactions).toBe(all.length);
-    expect(paged).toEqual(all.map(position));
-  });
-
-  it("should return the same transactions by KZG commitment", async () => {
-    await expect(
-      blobCaller.getTransactionsByBlobId({ id: "commitment001", ps: 100 })
-    ).resolves.toEqual(
-      await blobCaller.getTransactionsByBlobId({ id: "blobHash001", ps: 100 })
-    );
-  });
-
-  it("should return the positions of getByBlobId, in the same order", async () => {
-    const { transactions } = await blobCaller.getTransactionsByBlobId({
-      id: "blobHash001",
-      ps: 100,
+      for (const transaction of transactions) {
+        expect(transaction).not.toHaveProperty("versionedHash");
+        expect(transaction).not.toHaveProperty("commitment");
+        expect(transaction).not.toHaveProperty("dataStorageReferences");
+      }
     });
-    const legacy = await blobCaller.getByBlobId({ id: "blobHash001" });
 
-    expect(transactions.map(position)).toEqual(
-      legacy.transactions.map(position)
-    );
+    it("should page through every transaction once and count them", async () => {
+      const { transactions: all, totalTransactions } =
+        await blobCaller.getTransactionsByBlobId({
+          id: "blobHash001",
+          ps: 100,
+          count: true,
+        });
+      const paged: string[] = [];
+      let cursor: string | undefined;
+
+      do {
+        const page = await blobCaller.getTransactionsByBlobId({
+          id: "blobHash001",
+          ps: 5,
+          cursor,
+        });
+
+        paged.push(...page.transactions.map(position));
+        cursor = page.pagination.nextCursor ?? undefined;
+      } while (cursor);
+
+      expect(totalTransactions).toBe(all.length);
+      expect(paged).toEqual(all.map(position));
+    });
+
+    it("should return the same transactions by KZG commitment", async () => {
+      await expect(
+        blobCaller.getTransactionsByBlobId({ id: "commitment001", ps: 100 })
+      ).resolves.toEqual(
+        await blobCaller.getTransactionsByBlobId({ id: "blobHash001", ps: 100 })
+      );
+    });
+
+    it("should return the positions of getByBlobId, in the same order", async () => {
+      const { transactions } = await blobCaller.getTransactionsByBlobId({
+        id: "blobHash001",
+        ps: 100,
+      });
+      const legacy = await blobCaller.getByBlobId({ id: "blobHash001" });
+
+      expect(transactions.map(position)).toEqual(
+        legacy.transactions.map(position)
+      );
+    });
   });
 
   describe("when expanding the transaction", () => {
@@ -186,26 +188,13 @@ describe("getTransactionsByBlobId", () => {
 
       expect(transactions).toHaveLength(1);
     });
-
-    it("should count only canonical transactions in getByBlobId", async () => {
-      const legacy = await blobCaller.getByBlobId({ id: REORGED_BLOB });
-
-      expect(legacy.transactionCount).toBe(0);
-    });
-
-    it("should not list the reorged transaction in getByBlobId", async () => {
-      const { transactions } = await blobCaller.getByBlobId({
-        id: REORGED_BLOB,
-        expand: "transaction",
-      });
-
-      expect(transactions).toEqual([]);
-    });
   });
 
-  it("should fail when the blob does not exist", async () => {
-    await expect(
-      blobCaller.getTransactionsByBlobId({ id: "nonExistingHash" })
-    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  describe("when the blob does not exist", () => {
+    it("should fail with NOT_FOUND", async () => {
+      await expect(
+        blobCaller.getTransactionsByBlobId({ id: "nonExistingHash" })
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
   });
 });

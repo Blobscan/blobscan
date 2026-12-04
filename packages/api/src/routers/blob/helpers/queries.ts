@@ -10,7 +10,6 @@ import { toResponseBlob, toResponseBlobPosition } from "./mappers";
 import type {
   ResponseBlob,
   ResponseBlobPositionsPage,
-  ResponseBlobSummary,
   ResponseBlobV2,
 } from "./schemas";
 import { DEFAULT_BLOB_TRANSACTIONS_LIMIT } from "./schemas";
@@ -39,8 +38,8 @@ export function createBlobNotFoundError(id: string) {
  * Gets a blob by its versioned hash or KZG commitment, in the response format
  * of `blob.getByBlobId`. Returns `null` if the blob does not exist.
  *
- * All the procedures that return a blob for the `getByBlobId` cache must use
- * this function, so that the cached data has the same format.
+ * `blob.getByBlobId` uses this function. The `/v2` procedures use
+ * `findResponseBlobV2`.
  */
 export async function findResponseBlob(
   prisma: BlobscanPrismaClient,
@@ -67,13 +66,13 @@ export async function findResponseBlob(
 }
 
 /**
- * Gets a blob by its versioned hash or KZG commitment, in the format of
- * `responseBlobSummarySchema`. Returns `null` if the blob does not exist.
+ * Gets a blob by its versioned hash or KZG commitment, without its positions.
+ * Returns `null` if the blob does not exist.
  */
-export async function findBlobSummary(
+async function findBlobFields(
   prisma: BlobscanPrismaClient,
   id: string
-): Promise<ResponseBlobSummary | null> {
+): Promise<Omit<ResponseBlobV2, "transactions" | "pagination"> | null> {
   const prismaBlob = await prisma.blob.findFirst({
     select: {
       ...baseBlobSelect,
@@ -133,6 +132,15 @@ export async function findTransactionsEthUsdPrices(
   );
 }
 
+type BlobPositionsPageOptions = {
+  expands: Expands;
+  blockType: Filters["blockType"];
+  sort: Filters["sort"];
+  cursor?: string;
+  limit: number;
+  count: boolean;
+};
+
 /**
  * Gets a page of the positions of a blob in transactions, with cursor
  * pagination. `GET /v2/blobs/{id}` (the first page) and
@@ -143,15 +151,6 @@ export async function findTransactionsEthUsdPrices(
  * (`blobs_on_transactions_blob_order_idx`), so the cost of a page depends on
  * the page size, not on the number of transactions of the blob.
  */
-type BlobPositionsPageOptions = {
-  expands: Expands;
-  blockType: Filters["blockType"];
-  sort: Filters["sort"];
-  cursor?: string;
-  limit: number;
-  count: boolean;
-};
-
 export async function findBlobPositionsPage(
   prisma: BlobscanPrismaClient,
   {
@@ -212,7 +211,7 @@ export async function findResponseBlobV2(
   id: string,
   options: Omit<BlobPositionsPageOptions, "cursor" | "count">
 ): Promise<ResponseBlobV2 | null> {
-  const blob = await findBlobSummary(prisma, id);
+  const blob = await findBlobFields(prisma, id);
 
   if (!blob) {
     return null;

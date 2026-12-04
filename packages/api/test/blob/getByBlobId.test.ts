@@ -181,4 +181,24 @@ describe("getByBlobId", () => {
       ).toEqual(byHash.transactions.map(({ ethUsdPrice }) => ethUsdPrice));
     });
   });
+
+  describe("when the blob is only in a reorged block", () => {
+    const REORGED_BLOB =
+      "0x01d5cc28986f58db309e0fae63b60ade81a01667721e190ec142051240b5d436";
+
+    it("should count only canonical transactions", async () => {
+      const legacy = await blobCaller.getByBlobId({ id: REORGED_BLOB });
+
+      expect(legacy.transactionCount).toBe(0);
+    });
+
+    it("should not list the reorged transaction", async () => {
+      const { transactions } = await blobCaller.getByBlobId({
+        id: REORGED_BLOB,
+        expand: "transaction",
+      });
+
+      expect(transactions).toEqual([]);
+    });
+  });
 });

@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`getByBlobIdV2 > should return the blob with the first page of its transactions 1`] = `
+exports[`getByBlobIdV2 > when the blob exists > should return the blob with the first page of its transactions 1`] = `
 {
   "commitment": "commitment001",
   "dataStorageReferences": [

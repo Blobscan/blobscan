@@ -3,32 +3,16 @@ import { useRouter } from "next/compat/router";
 import { skipToken, useQueryClient } from "@tanstack/react-query";
 import { getQueryKey } from "@trpc/react-query";
 
+import {
+  BLOB_EXPAND,
+  BLOB_STALE_TIME,
+  toBlobPageQueryInput,
+} from "~/utils/blob-page";
 import { api } from "~/api-client";
 import { routes } from "~/routes";
 import type { BlobPosition, BlobV2, GetAdjacentBlobInput } from "~/types";
 
-export const BLOB_EXPAND = "transaction";
-// The blob page lists the transactions of the blob with cursor pagination,
-// this many at a time (the default `ps` of the API). `GET /v2/blobs/{id}` has
-// the first page, and `GET /v2/blobs/{id}/transactions` has the next pages.
-// Some blobs are in tens of thousands of transactions; the page with all of
-// them was a 54 MB response.
-export const BLOB_TRANSACTIONS_PAGE_SIZE = 50;
-// The blob responses can have signed storage URLs that expire after one hour,
-// so the page does not use a cached blob that is older than this time.
-export const BLOB_STALE_TIME = 5 * 60 * 1000;
-
 type Direction = GetAdjacentBlobInput["direction"];
-
-/**
- * The input of the `getByBlobIdV2` query of the blob page. `getAdjacentBlob`
- * with the same `expand` returns the blob in the same format (the default list
- * parameters), so its result goes in the cache entry of this input. Thus, do
- * not add other list parameters here.
- */
-export function toBlobPageQueryInput(id: string) {
-  return { id, expand: BLOB_EXPAND };
-}
 
 // The page gets an adjacent blob only when the user clicks an arrow. These
 // queries do not send a request. They only read the cache that the click

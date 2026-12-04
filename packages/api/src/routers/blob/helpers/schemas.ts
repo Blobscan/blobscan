@@ -27,7 +27,10 @@ export const blobTransactionsLimitSchema = z.object({
 });
 
 /**
- * The position of a blob in a transaction.
+ * A position: one row of `blobs_on_transactions`, the blob at an index of a
+ * transaction. A transaction can contain the same blob more than one time, so
+ * a blob has one position for each time. The API calls the list of the
+ * positions of a blob `transactions` (`GET /v2/blobs/{id}/transactions`).
  */
 export const responseBlobOnTxSchema = prismaBlobOnTransactionSchema
   .omit({ blobHash: true })
@@ -40,24 +43,28 @@ export const responseBlobOnTxSchema = prismaBlobOnTransactionSchema
     txIndex: true,
   });
 
+// An expanded block or transaction of a position. The position already has
+// the fields that identify them.
+const expandedBlockSchema = baseBlockSchema.omit({
+  hash: true,
+  number: true,
+  timestamp: true,
+});
+const expandedTransactionSchema = baseTransactionSchema.omit({
+  hash: true,
+  blockNumber: true,
+  blockTimestamp: true,
+  blockHash: true,
+});
+
+/**
+ * A position in the flat format of the `transactions` of `GET /blobs/{id}`:
+ * the transaction fields are on the position, and the block is in `block`.
+ */
 export const responseBlobTransactionSchema = responseBlobOnTxSchema
-  .merge(
-    baseTransactionSchema
-      .omit({
-        hash: true,
-        blockNumber: true,
-        blockTimestamp: true,
-        blockHash: true,
-      })
-      .partial()
-  )
+  .merge(expandedTransactionSchema.partial())
   .extend({
-    block: baseBlockSchema
-      .omit({
-        hash: true,
-        number: true,
-        timestamp: true,
-      })
+    block: expandedBlockSchema
       .partial({
         blobGasBaseUsdFee: true,
         blobGasUsdPrice: true,
@@ -65,14 +72,6 @@ export const responseBlobTransactionSchema = responseBlobOnTxSchema
       .optional(),
     ethUsdPrice: z.number().optional(),
   });
-
-/**
- * A blob without its transactions and without their count.
- * `GET /v2/blobs/{id}` returns this format. The size and the cost of the
- * response do not change with the number of transactions.
- * `GET /v2/blobs/{id}/transactions` lists and counts the transactions.
- */
-export const responseBlobSummarySchema = baseBlobSchema;
 
 export const responseBlobSchema = baseBlobSchema.extend({
   // The number of transactions of the blob in canonical blocks.
@@ -86,21 +85,8 @@ export const responseBlobSchema = baseBlobSchema.extend({
  * only when expanded.
  */
 export const responseBlobPositionSchema = responseBlobOnTxSchema.extend({
-  block: baseBlockSchema
-    .omit({
-      hash: true,
-      number: true,
-      timestamp: true,
-    })
-    .optional(),
-  transaction: baseTransactionSchema
-    .omit({
-      hash: true,
-      blockNumber: true,
-      blockTimestamp: true,
-      blockHash: true,
-    })
-    .optional(),
+  block: expandedBlockSchema.optional(),
+  transaction: expandedTransactionSchema.optional(),
 });
 
 export const responseBlobOnTransactionSchema =
@@ -123,11 +109,10 @@ export const responseBlobPositionsPageSchema = z.object({
  * no total: the total depends on the list parameters (for example `type`), so
  * it is not a field of the blob. `GET /v2/blobs/{id}/transactions` gives it.
  */
-export const responseBlobV2Schema = responseBlobSummarySchema.merge(
+export const responseBlobV2Schema = baseBlobSchema.merge(
   responseBlobPositionsPageSchema.omit({ totalTransactions: true })
 );
 
-export type ResponseBlobSummary = z.input<typeof responseBlobSummarySchema>;
 export type ResponseBlob = z.input<typeof responseBlobSchema>;
 export type ResponseBlobTransaction = z.input<
   typeof responseBlobTransactionSchema

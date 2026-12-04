@@ -11,6 +11,11 @@ import classNames from "classnames";
 import type { Decoder } from "@blobscan/blob-decoder";
 import dayjs from "@blobscan/dayjs";
 
+import {
+  BLOB_EXPAND,
+  BLOB_QUERY_OPTIONS,
+  toBlobPageQueryInput,
+} from "~/utils/blob-page";
 import { BlockStatusBadge } from "~/components/Badges/BlockStatusBadge";
 import { CategoryBadge } from "~/components/Badges/CategoryBadge";
 import { CountBadge } from "~/components/Badges/CountBadge";
@@ -32,13 +37,7 @@ import type { SelectOption } from "~/components/Selects";
 import { Listbox } from "~/components/Selects";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { api } from "~/api-client";
-import {
-  BLOB_EXPAND,
-  BLOB_STALE_TIME,
-  BLOB_TRANSACTIONS_PAGE_SIZE,
-  toBlobPageQueryInput,
-  useAdjacentBlobNavigation,
-} from "~/hooks/useAdjacentBlobNavigation";
+import { useAdjacentBlobNavigation } from "~/hooks/useAdjacentBlobNavigation";
 import { useBreakpoint } from "~/hooks/useBreakpoint";
 import { routes } from "~/routes";
 import { versionedHashSchema } from "~/schemas/utils";
@@ -84,36 +83,35 @@ const Blob: NextPage = function () {
     isFetching: blobFetching,
     error,
   } = api.blob.getByBlobIdV2.useQuery(toBlobPageQueryInput(id), {
+    ...BLOB_QUERY_OPTIONS,
     enabled: router?.isReady,
-    staleTime: BLOB_STALE_TIME,
-    retry: false,
-    refetchOnReconnect: false,
-    refetchOnWindowFocus: false,
   });
   // The blob has the first page of its transactions in canonical blocks,
   // newest first. The next pages come from `getTransactionsByBlobId`, which
   // does not repeat the blob. They start at the `nextCursor` of the blob, and
   // the page requests them only when the user clicks "Show more".
   const firstPageNextCursor = blob?.pagination.nextCursor ?? null;
-  const [moreTransactionsRequested, setMoreTransactionsRequested] =
-    useState(false);
+  // The blob for which the user clicked "Show more". The page component stays
+  // mounted when the user goes to another blob, so a boolean would load the
+  // next page of the new blob with no click.
+  const [moreTransactionsBlob, setMoreTransactionsBlob] = useState<string>();
+  const moreTransactionsRequested =
+    !!blob && moreTransactionsBlob === blob.versionedHash;
   const {
     data: transactionPages,
     error: transactionsError,
     fetchNextPage: fetchMoreTransactions,
     hasNextPage,
     isFetching: moreTransactionsFetching,
+    refetch: retryMoreTransactions,
   } = api.blob.getTransactionsByBlobId.useInfiniteQuery(
     firstPageNextCursor && moreTransactionsRequested
       ? { id, expand: BLOB_EXPAND }
       : skipToken,
     {
+      ...BLOB_QUERY_OPTIONS,
       initialCursor: firstPageNextCursor ?? undefined,
       getNextPageParam: ({ pagination }) => pagination.nextCursor ?? undefined,
-      staleTime: BLOB_STALE_TIME,
-      retry: false,
-      refetchOnReconnect: false,
-      refetchOnWindowFocus: false,
     }
   );
   // Only a blob with more than one page needs a count. The blob gives the
@@ -121,12 +119,7 @@ const Blob: NextPage = function () {
   const { data: transactionCountPage } =
     api.blob.getTransactionsByBlobId.useQuery(
       firstPageNextCursor ? { id, ps: 1, count: true } : skipToken,
-      {
-        staleTime: BLOB_STALE_TIME,
-        retry: false,
-        refetchOnReconnect: false,
-        refetchOnWindowFocus: false,
-      }
+      BLOB_QUERY_OPTIONS
     );
   const transactions = useMemo(
     () => [
@@ -137,7 +130,10 @@ const Blob: NextPage = function () {
     ],
     [blob, transactionPages]
   );
-  const hasMoreTransactions = moreTransactionsRequested
+  // Until the first of the next pages arrives, `hasNextPage` is `false`. Thus
+  // the cursor of the blob tells if there are more transactions, so that the
+  // button stays and shows "Loading...".
+  const hasMoreTransactions = transactionPages
     ? hasNextPage
     : !!firstPageNextCursor;
   const moreTransactionsLoading =
@@ -146,11 +142,16 @@ const Blob: NextPage = function () {
   const transactionCount = firstPageNextCursor
     ? transactionCountPage?.totalTransactions
     : blob?.transactions.length;
+  // The first page has the page size of the API when there are more pages.
+  const transactionsPageSize = blob?.transactions.length ?? 0;
   const showMoreTransactions = () => {
-    if (moreTransactionsRequested) {
-      void fetchMoreTransactions();
+    if (!moreTransactionsRequested) {
+      setMoreTransactionsBlob(blob?.versionedHash);
+    } else if (!transactionPages) {
+      // The first request of the next pages failed.
+      void retryMoreTransactions();
     } else {
-      setMoreTransactionsRequested(true);
+      void fetchMoreTransactions();
     }
   };
 
@@ -499,7 +500,7 @@ const Blob: NextPage = function () {
                       : remainingTransactions !== undefined &&
                         remainingTransactions > 0
                       ? `Show ${Math.min(
-                          BLOB_TRANSACTIONS_PAGE_SIZE,
+                          transactionsPageSize,
                           remainingTransactions
                         ).toLocaleString()} more`
                       : "Show more"}
