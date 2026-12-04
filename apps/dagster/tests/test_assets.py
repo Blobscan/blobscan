@@ -1302,6 +1302,8 @@ class TestHoursWithoutBlobTransactions:
         assert row["total_blocks"] == 0
         assert row["total_blob_gas_used"] == 0
         assert row["blob_space_utilization"] == 0
+        assert row["total_blobs"] is None
+        assert all(row[c] is None for c in _USAGE_COLUMNS)
         limit, target = _hour_blob_capacity(hour)
         assert row["total_blob_gas_limit"] == limit
         assert row["total_blob_gas_target"] == target
@@ -1333,6 +1335,8 @@ class TestHoursWithoutBlobTransactions:
         assert row["total_blob_gas_target"] == sum(c[1] for c in capacities)
         # 16:00 is the only hour of the day with blob transactions.
         assert row["total_transactions"] == len(_HOUR_TXS)
+        # The hours without blobs do not make the range counts incomplete.
+        assert sum(row[c] for c in _USAGE_COLUMNS) == row["total_blobs"]
 
 
 # Pectra activates at 10:05:11 in this hour, so its capacity has two parts.
@@ -1609,3 +1613,127 @@ class TestRangesOfIncompletePeriods:
             day = datetime.fromisoformat(key).replace(tzinfo=UTC)
             for row in _query_metrics_table(postgres, "daily_metrics", day).values():
                 assert sum(row[c] for c in _USAGE_COLUMNS) == row["total_blobs"]
+
+
+# ---------------------------------------------------------------------------
+# Blob usage range limits
+# ---------------------------------------------------------------------------
+
+_BLOB_SIZE = 131_072
+
+# The usage sizes at and next to each range limit, with the range that each
+# one goes in. A value at a limit goes in the higher range. The last range
+# includes 100%. The ranges are written here, not calculated with
+# _usage_column, so that the test does not use a copy of the rule.
+_LIMIT_USAGE_SIZES = [
+    (0, "total_blobs_usage_0_25"),
+    (_BLOB_SIZE // 4 - 1, "total_blobs_usage_0_25"),
+    (_BLOB_SIZE // 4, "total_blobs_usage_25_50"),
+    (_BLOB_SIZE // 2 - 1, "total_blobs_usage_25_50"),
+    (_BLOB_SIZE // 2, "total_blobs_usage_50_75"),
+    (_BLOB_SIZE * 3 // 4 - 1, "total_blobs_usage_50_75"),
+    (_BLOB_SIZE * 3 // 4, "total_blobs_usage_75_100"),
+    (_BLOB_SIZE - 1, "total_blobs_usage_75_100"),
+    (_BLOB_SIZE, "total_blobs_usage_75_100"),
+]
+
+# The blobs of 2025-02-05 16:00 get the limit usage sizes, in turn. Some
+# of them are also in 2025-02-01 12:00, so they count in both hours.
+_LIMITS_HOUR = datetime(2025, 2, 5, 16, tzinfo=UTC)
+_REPEAT_HOUR = datetime(2025, 2, 1, 12, tzinfo=UTC)
+
+
+_FORKED_TXS = {(f["hash"], f["blockHash"]) for f in _FIXTURES["transactionForks"]}
+
+
+def _hour_blob_hashes(hour: datetime) -> list[str]:
+    """Return the blob of each occurrence in the hour, without forked ones."""
+    key = hour.strftime("%Y-%m-%dT%H")
+    return [
+        b["blobHash"]
+        for b in _FIXTURES["blobsOnTxs"]
+        if b["blockTimestamp"][:13] == key
+        and (b["txHash"], b["blockHash"]) not in _FORKED_TXS
+    ]
+
+
+_LIMIT_USAGES = {
+    blob_hash: _LIMIT_USAGE_SIZES[i % len(_LIMIT_USAGE_SIZES)]
+    for i, blob_hash in enumerate(sorted(set(_hour_blob_hashes(_LIMITS_HOUR))))
+}
+_FIXTURE_USAGE_SIZES = {b["versionedHash"]: b["usageSize"] for b in _FIXTURES["blobs"]}
+
+
+def _set_usage_sizes(postgres: PostgresResource, sizes: dict[str, int]) -> None:
+    with postgres.get_connection() as conn:
+        for blob_hash, usage_size in sizes.items():
+            conn.execute(
+                text("UPDATE blob SET usage_size = :u WHERE versioned_hash = :h"),
+                {"u": usage_size, "h": blob_hash},
+            )
+        conn.commit()
+
+
+def _aggregate_hour(postgres: PostgresResource, hour: datetime) -> dict:
+    _run_asset(postgres, hour.strftime("%Y-%m-%dT%H:%M"), hourly_metrics)
+    return _query_metrics_table(postgres, "hourly_metrics", hour)[(None, None)]
+
+
+def _range_counts(row: dict) -> dict[str, int]:
+    return {column: row[column] for column in _USAGE_COLUMNS}
+
+
+@pytest.mark.integration
+class TestBlobUsageRangeLimits:
+    """A blob goes in the range of its usage size, also at a range limit."""
+
+    @pytest.fixture(autouse=True)
+    def limit_usage_sizes(self, postgres, clean_metrics):  # noqa: ARG002
+        _set_usage_sizes(postgres, {h: u for h, (u, _) in _LIMIT_USAGES.items()})
+        yield
+        _set_usage_sizes(
+            postgres, {h: _FIXTURE_USAGE_SIZES[h] for h in _LIMIT_USAGES},
+        )
+
+    def test_value_at_a_limit_goes_in_the_higher_range(self, postgres):
+        expected = dict.fromkeys(_USAGE_COLUMNS, 0)
+        for blob_hash in _hour_blob_hashes(_LIMITS_HOUR):
+            expected[_LIMIT_USAGES[blob_hash][1]] += 1
+
+        row = _aggregate_hour(postgres, _LIMITS_HOUR)
+
+        # The hour has a blob with zero usage and a full blob.
+        assert {0, _BLOB_SIZE} <= {u for u, _ in _LIMIT_USAGES.values()}
+        assert _range_counts(row) == expected
+
+    def test_repeated_blob_counts_in_each_occurrence(self, postgres):
+        repeated = set(_hour_blob_hashes(_REPEAT_HOUR)) & set(_LIMIT_USAGES)
+        expected = dict.fromkeys(_USAGE_COLUMNS, 0)
+        for blob_hash in _hour_blob_hashes(_REPEAT_HOUR):
+            if blob_hash in repeated:
+                expected[_LIMIT_USAGES[blob_hash][1]] += 1
+            else:
+                usage = _FIXTURE_USAGE_SIZES[blob_hash]
+                expected[_usage_column(usage, _BLOB_SIZE)] += 1
+
+        row = _aggregate_hour(postgres, _REPEAT_HOUR)
+
+        assert repeated
+        assert _range_counts(row) == expected
+
+    def test_new_aggregation_moves_a_corrected_blob(self, postgres):
+        blob_hash = next(
+            h
+            for h, (_, column) in _LIMIT_USAGES.items()
+            if column == "total_blobs_usage_0_25"
+        )
+        before = _range_counts(_aggregate_hour(postgres, _LIMITS_HOUR))
+
+        _set_usage_sizes(postgres, {blob_hash: _BLOB_SIZE})
+        after = _range_counts(_aggregate_hour(postgres, _LIMITS_HOUR))
+
+        assert after["total_blobs_usage_0_25"] == before["total_blobs_usage_0_25"] - 1
+        assert (
+            after["total_blobs_usage_75_100"]
+            == before["total_blobs_usage_75_100"] + 1
+        )
