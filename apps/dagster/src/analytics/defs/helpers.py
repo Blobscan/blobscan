@@ -150,12 +150,16 @@ def build_aggregate_sql(source: str, target: str, trunc: str):
 
 TX_HOURLY_SQL_TEMPLATE = (SQL_DIR / "aggregate_tx_hourly.sql").read_text()
 
+# The hours with a block time boundary at their start and at their end. The
+# transaction hourly SQL and the late-data sensor use the same rule.
+BOUNDED_HOURS_SQL = (SQL_DIR / "bounded_hours.sql").read_text()
+
 
 def build_tx_hourly_sql(chain_id: int | None) -> TextClause:
     """Return the transaction SQL of hourly_metrics for the forks of a chain."""
     sql = TX_HOURLY_SQL_TEMPLATE.replace(
         "{{chain_forks}}", build_chain_forks_sql(chain_id),
-    )
+    ).replace("{{bounded_hours}}", BOUNDED_HOURS_SQL)
     if "{{" in sql or "}}" in sql:
         msg = "Unresolved placeholder in transaction hourly SQL template"
         raise ValueError(msg)

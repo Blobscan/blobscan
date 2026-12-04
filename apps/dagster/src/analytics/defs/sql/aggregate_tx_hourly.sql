@@ -62,31 +62,23 @@ block_metric AS (
 chain_forks AS (
 {{chain_forks}}
 ),
--- The hours of the window that get metrics rows. These are each hour with blob
--- transactions, and each hour with a block time boundary at its start and at
--- its end. The indexer sends the boundary at the end of an hour only after it
--- processed all the slots of the hour. Thus the two boundaries show that the
--- hour has all its transactions. An hour without blob transactions gets a
--- global row too, so its blob space is in the totals.
+hour_window AS (
+  SELECT
+    CAST(:from AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS window_start,
+    CAST(:to AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS window_end
+),
+-- The hours of the window with a block time boundary at their start and at
+-- their end (see bounded_hours.sql).
+bounded_hours AS (
+{{bounded_hours}}
+),
+-- The hours of the window that get metrics rows: each hour with blob
+-- transactions, and each bounded hour. An hour without blob transactions gets
+-- a global row too, so its blob space is in the totals.
 hours AS (
   SELECT DISTINCT period_start FROM base
   UNION
-  SELECT h.period_start
-  FROM (
-    SELECT
-      CAST(:from AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS window_start,
-      CAST(:to AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS window_end
-  ) w
-  CROSS JOIN LATERAL generate_series(
-    DATE_TRUNC('hour', w.window_start),
-    w.window_end,
-    INTERVAL '1 hour'
-  ) AS h(period_start)
-  JOIN block_time_boundary start_b ON start_b.boundary_time = h.period_start
-  JOIN block_time_boundary end_b
-    ON end_b.boundary_time = h.period_start + INTERVAL '1 hour'
-  WHERE h.period_start >= w.window_start
-    AND h.period_start + INTERVAL '1 hour' <= w.window_end
+  SELECT period_start FROM bounded_hours
 ),
 -- Each part of an hour that has one fork: the full hour, or the part before
 -- or after a fork activation. Its blocks are the difference of the block

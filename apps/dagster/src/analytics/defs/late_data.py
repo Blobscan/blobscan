@@ -29,6 +29,7 @@ from sqlalchemy import text
 
 from analytics.defs.alerts import send_alert
 from analytics.defs.assets import hourly_partitions
+from analytics.defs.helpers import BOUNDED_HOURS_SQL
 from analytics.defs.jobs import hourly_metrics_job
 from analytics.defs.resources.postgres import PostgresResource
 from analytics.defs.schedules import CATCH_UP_HOURS
@@ -69,12 +70,19 @@ _HOUR = timedelta(hours=1)
 # A transaction counts only when it is not forked, as in aggregate_tx_hourly.sql.
 # A fork changes the hour of its block. An hour that was never aggregated is
 # late only when it gets metrics rows (has_rows). An hour gets metrics rows when
-# it has transactions that are not forked, or when it has a block time boundary
-# at its start and at its end. An hour whose transactions are all forked has no
-# metrics rows.
-LATE_HOURS_SQL = text(
-    """
-WITH changes AS (
+# it has transactions that are not forked, or when it is a bounded hour (see
+# bounded_hours.sql). An hour whose transactions are all forked has no metrics
+# rows.
+_LATE_HOURS_SQL_TEMPLATE = """
+WITH hour_window AS (
+  SELECT
+    CAST(:from AS TIMESTAMP) AS window_start,
+    CAST(:to AS TIMESTAMP) AS window_end
+),
+bounded_hours AS (
+{{bounded_hours}}
+),
+changes AS (
   SELECT
     DATE_TRUNC('hour', tx.block_timestamp) AS period_start,
     MAX(GREATEST(tx.inserted_at, tx.updated_at)) AS changed_at,
@@ -98,13 +106,11 @@ WITH changes AS (
   UNION ALL
   -- A boundary changes the hour that it starts and the hour that it ends. A
   -- boundary at a fork activation time is inside one hour, so both are that
-  -- hour. An hour with both boundaries gets a row, also without transactions.
+  -- hour. A bounded hour gets a row, also without transactions.
   SELECT
     h.period_start,
     MAX(GREATEST(bb.inserted_at, bb.updated_at)) AS changed_at,
-    BOOL_OR(bb.boundary_time = h.period_start)
-      AND BOOL_OR(bb.boundary_time = h.period_start + INTERVAL '1 hour')
-      AS has_rows
+    h.period_start IN (SELECT period_start FROM bounded_hours) AS has_rows
   FROM block_time_boundary bb
     CROSS JOIN LATERAL (
       VALUES
@@ -138,7 +144,9 @@ WHERE h.changed_at < (now() AT TIME ZONE 'UTC') - :settle
     ELSE h.changed_at > a.aggregated_at - :margin
   END
 ORDER BY h.period_start
-""",
+"""
+LATE_HOURS_SQL = text(
+    _LATE_HOURS_SQL_TEMPLATE.replace("{{bounded_hours}}", BOUNDED_HOURS_SQL),
 )
 
 
