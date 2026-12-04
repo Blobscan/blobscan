@@ -90,9 +90,8 @@ def _send_boundaries(conn, *times: datetime, ago: str = "1 hour") -> None:
         _execute(
             conn,
             "INSERT INTO block_time_boundary (boundary_time, block_number, block_hash,"
-            "   block_timestamp, next_block_hash, next_block_timestamp,"
-            "   inserted_at, updated_at)"
-            " VALUES (:t, 1, '0x01', :t - INTERVAL '12 seconds', '0x02', :t,"
+            "   block_timestamp, inserted_at, updated_at)"
+            " VALUES (:t, 1, '0x01', :t - INTERVAL '12 seconds',"
             "   LOCALTIMESTAMP - CAST(:ago AS INTERVAL),"
             "   LOCALTIMESTAMP - CAST(:ago AS INTERVAL))",
             t=t.replace(tzinfo=None),

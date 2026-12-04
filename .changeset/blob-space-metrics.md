@@ -14,4 +14,4 @@ Added the blob space utilization and the blob usage size distribution metrics.
 The stats page shows a Blob Space Utilization chart, a Blob Usage Size Distribution chart, and two new cards. Each chart has a full-view page: `/stat/blob-space-utilization` and `/stat/blob-usage-size-distribution`.
 
 After the deploy, run a backfill of the `hourly_metrics` partitions to calculate these metrics for the old periods. The daily, weekly, monthly and yearly metrics update automatically after the hourly backfill.
-- Added the `block_time_boundary` table and the `PUT /indexer/block-time-boundaries` endpoint. The indexer sends the last block before each full UTC hour and before each fork activation time, and the first block at or after it. `PUT /indexer/reorged-blocks` deletes the boundaries of the rewinded blocks.
+- Added the `block_time_boundary` table and the `PUT /indexer/block-time-boundaries` endpoint. The indexer sends the last block before each full UTC hour and before each fork activation time. After a reorg, the indexer sends the boundaries again, and the new rows replace the old ones.

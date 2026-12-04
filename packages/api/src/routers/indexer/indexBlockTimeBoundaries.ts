@@ -15,8 +15,6 @@ const rawBlockTimeBoundarySchema = z.object({
   blockNumber: z.coerce.number().int().nonnegative(),
   blockHash: blockHashSchema,
   blockTimestamp: z.coerce.number().int().nonnegative(),
-  nextBlockHash: blockHashSchema,
-  nextBlockTimestamp: z.coerce.number().int().nonnegative(),
 });
 
 export const inputSchema = z.object({
@@ -30,14 +28,13 @@ export type IndexBlockTimeBoundariesInput = z.input<typeof inputSchema>;
 /**
  * Returns the problem of a boundary, or undefined when it is valid. The
  * boundary time must be a full UTC hour or a fork activation time of the
- * chain. The block must be before the boundary time, and the next block must
- * be at or after it.
+ * chain. The block must be before the boundary time.
  */
 export function getBoundaryError(
   boundary: RawBlockTimeBoundary,
   chain: Chain
 ): string | undefined {
-  const { boundaryTime, blockTimestamp, nextBlockTimestamp } = boundary;
+  const { boundaryTime, blockTimestamp } = boundary;
   const isFullHour = boundaryTime % SECONDS_PER_HOUR === 0;
   const isForkActivation = chain.forks.some(
     ({ activationDate }) => activationDate.getTime() === boundaryTime * 1000
@@ -50,10 +47,6 @@ export function getBoundaryError(
   if (blockTimestamp >= boundaryTime) {
     return `Block ${boundary.blockHash} is not before boundary time ${boundaryTime}`;
   }
-
-  if (nextBlockTimestamp < boundaryTime) {
-    return `Next block ${boundary.nextBlockHash} is before boundary time ${boundaryTime}`;
-  }
 }
 
 export const indexBlockTimeBoundaries = createAuthedProcedure("indexer")
@@ -62,8 +55,7 @@ export const indexBlockTimeBoundaries = createAuthedProcedure("indexer")
       method: "PUT",
       path: `${INDEXER_PATH}/block-time-boundaries`,
       tags: ["indexer"],
-      summary:
-        "indexes the last block before each boundary time and the first block at or after it.",
+      summary: "indexes the last block before each boundary time.",
       protect: true,
     },
   })
@@ -80,16 +72,15 @@ export const indexBlockTimeBoundaries = createAuthedProcedure("indexer")
 
     const now = new Date();
 
-    // A boundary that is sent again replaces the old one, for example after
-    // a reorg.
+    // A boundary that is sent again replaces the old one. After a reorg, the
+    // indexer sends the boundaries of the new blocks again, so the reorg
+    // handler does not delete boundaries.
     await prisma.$transaction(
       boundaries.map((boundary) => {
         const data = {
           blockNumber: boundary.blockNumber,
           blockHash: boundary.blockHash,
           blockTimestamp: new Date(boundary.blockTimestamp * 1000),
-          nextBlockHash: boundary.nextBlockHash,
-          nextBlockTimestamp: new Date(boundary.nextBlockTimestamp * 1000),
         };
 
         return prisma.blockTimeBoundary.upsert({

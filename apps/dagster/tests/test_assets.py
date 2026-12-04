@@ -321,8 +321,6 @@ def _insert_boundaries(postgres: PostgresResource, times: set[datetime]):
             "block_timestamp": (t - timedelta(seconds=12))
             .astimezone(UTC)
             .replace(tzinfo=None),
-            "next_block_hash": f"0x{_block_number_before(t) + 1:064x}",
-            "next_block_timestamp": t.astimezone(UTC).replace(tzinfo=None),
         }
         for t in sorted(times)
     ]
@@ -330,10 +328,9 @@ def _insert_boundaries(postgres: PostgresResource, times: set[datetime]):
         conn.execute(
             text(
                 "INSERT INTO block_time_boundary (boundary_time, block_number, "
-                "block_hash, block_timestamp, next_block_hash, "
-                "next_block_timestamp) VALUES (:boundary_time, :block_number, "
-                ":block_hash, :block_timestamp, :next_block_hash, "
-                ":next_block_timestamp) ON CONFLICT DO NOTHING",
+                "block_hash, block_timestamp) VALUES (:boundary_time, "
+                ":block_number, :block_hash, :block_timestamp) "
+                "ON CONFLICT DO NOTHING",
             ),
             rows,
         )

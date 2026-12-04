@@ -21,8 +21,6 @@ function buildBoundary(
     blockNumber,
     blockHash: `0x${blockNumber.toString(16).padStart(64, "0")}`,
     blockTimestamp: boundaryTime - 1,
-    nextBlockHash: `0x${(blockNumber + 1).toString(16).padStart(64, "0")}`,
-    nextBlockTimestamp: boundaryTime + 11,
   };
 }
 
@@ -58,20 +56,11 @@ describe("indexBlockTimeBoundaries", () => {
 
         expect(
           boundaries.map(
-            ({
-              boundaryTime,
-              blockNumber,
-              blockHash,
-              blockTimestamp,
-              nextBlockHash,
-              nextBlockTimestamp,
-            }) => ({
+            ({ boundaryTime, blockNumber, blockHash, blockTimestamp }) => ({
               boundaryTime: boundaryTime.toISOString(),
               blockNumber,
               blockHash,
               blockTimestamp: blockTimestamp.toISOString(),
-              nextBlockHash,
-              nextBlockTimestamp: nextBlockTimestamp.toISOString(),
             })
           )
         ).toEqual([
@@ -80,25 +69,18 @@ describe("indexBlockTimeBoundaries", () => {
             blockNumber: 21_780_000,
             blockHash: buildBoundary(HOUR).blockHash,
             blockTimestamp: "2025-02-05T15:59:59.000Z",
-            nextBlockHash: buildBoundary(HOUR).nextBlockHash,
-            nextBlockTimestamp: "2025-02-05T16:00:11.000Z",
           },
           {
             boundaryTime: "2025-02-05T17:00:00.000Z",
             blockNumber: 21_780_300,
             blockHash: buildBoundary(HOUR + 3600, 21_780_300).blockHash,
             blockTimestamp: "2025-02-05T16:59:59.000Z",
-            nextBlockHash: buildBoundary(HOUR + 3600, 21_780_300).nextBlockHash,
-            nextBlockTimestamp: "2025-02-05T17:00:11.000Z",
           },
           {
             boundaryTime: "2025-05-07T10:05:11.000Z",
             blockNumber: 22_431_084,
             blockHash: buildBoundary(PECTRA_ACTIVATION, 22_431_084).blockHash,
             blockTimestamp: "2025-05-07T10:05:10.000Z",
-            nextBlockHash: buildBoundary(PECTRA_ACTIVATION, 22_431_084)
-              .nextBlockHash,
-            nextBlockTimestamp: "2025-05-07T10:05:22.000Z",
           },
         ]);
       });
@@ -150,23 +132,6 @@ describe("indexBlockTimeBoundaries", () => {
             message: `Block ${
               buildBoundary(HOUR).blockHash
             } is not before boundary time ${HOUR}`,
-          })
-        );
-      });
-
-      it("should fail when the next block is before the boundary time", async () => {
-        await expect(
-          authorizedCaller.indexBlockTimeBoundaries({
-            boundaries: [
-              { ...buildBoundary(HOUR), nextBlockTimestamp: HOUR - 1 },
-            ],
-          })
-        ).rejects.toThrow(
-          new TRPCError({
-            code: "BAD_REQUEST",
-            message: `Next block ${
-              buildBoundary(HOUR).nextBlockHash
-            } is before boundary time ${HOUR}`,
           })
         );
       });

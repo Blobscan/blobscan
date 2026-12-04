@@ -148,20 +148,6 @@ export const handleReorg = createAuthedProcedure("indexer")
           operations.push(...blockCleanupOperations);
           operations.push(prisma.transactionFork.upsertMany(blockTxs));
         }
-
-        // A boundary is wrong when its block or its next block is rewinded.
-        // The indexer sends the boundaries of the new blocks again. The
-        // rewinded blocks can have no blobs, so this does not use blockTxs.
-        operations.push(
-          prisma.blockTimeBoundary.deleteMany({
-            where: {
-              OR: [
-                { blockHash: { in: rewindedBlocks } },
-                { nextBlockHash: { in: rewindedBlocks } },
-              ],
-            },
-          })
-        );
       }
 
       if (forwardedBlocks?.length) {
