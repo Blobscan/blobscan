@@ -4,6 +4,8 @@ import Skeleton from "react-loading-skeleton";
 
 import dayjs from "@blobscan/dayjs";
 
+import { BlockStatusBadge } from "~/components/Badges/BlockStatusBadge";
+import { CategoryBadge } from "~/components/Badges/CategoryBadge";
 import { CountBadge } from "~/components/Badges/CountBadge";
 import { RollupBadge } from "~/components/Badges/RollupBadge";
 import { Card } from "~/components/Cards/Card";
@@ -15,9 +17,9 @@ import type { TimestampFormat } from "~/components/Toggles";
 import { TimestampToggle } from "~/components/Toggles";
 import { routes } from "~/routes";
 import type { BlobV2, Pagination as PaginationData } from "~/types";
-import { formatTimestamp, shortenHash, toChecksumAddress } from "~/utils";
+import { formatTimestamp, shortenHash } from "~/utils";
 
-const COLUMNS_NUMBER = 6;
+const COLUMNS_NUMBER = 7;
 
 type BlobTransactionsTableProps = {
   // The positions of the blob in the shown page, newest first. `undefined`
@@ -38,8 +40,9 @@ type BlobTransactionsTableProps = {
 };
 
 /**
- * The transactions of a blob, in a card under the blob details. The card has
- * the cursor pagination of the other tables in its header.
+ * The transactions of a blob, in a card under the blob details. The columns
+ * have the values that the details show for a blob in one transaction. The
+ * card has the cursor pagination of the other tables in its header.
  */
 export const BlobTransactionsTable: FC<BlobTransactionsTableProps> = function ({
   transactions,
@@ -92,8 +95,8 @@ export const BlobTransactionsTable: FC<BlobTransactionsTableProps> = function ({
               {
                 cells: [
                   { item: "", className: "w-[5%]" },
-                  { item: "Transaction Hash", className: "w-[24%]" },
-                  { item: "Block Number", className: "w-[15%]" },
+                  { item: "Transaction Hash", className: "w-[23%]" },
+                  { item: "Block Number", className: "w-[13%]" },
                   {
                     item: (
                       <TimestampToggle
@@ -101,10 +104,11 @@ export const BlobTransactionsTable: FC<BlobTransactionsTableProps> = function ({
                         onChange={setTimeFormat}
                       />
                     ),
-                    className: "w-[20%]",
+                    className: "w-[17%]",
                   },
-                  { item: "From", className: "w-[22%]" },
-                  { item: "Position", className: "w-[14%]" },
+                  { item: "Status", className: "w-[14%]" },
+                  { item: "Category", className: "w-[16%]" },
+                  { item: "Position", className: "w-[12%]" },
                 ],
               },
             ]}
@@ -120,9 +124,15 @@ export const BlobTransactionsTable: FC<BlobTransactionsTableProps> = function ({
                     }) => ({
                       cells: [
                         {
-                          item: transaction?.rollup ? (
-                            <RollupBadge rollup={transaction.rollup} compact />
-                          ) : null,
+                          className: "px-2",
+                          item:
+                            transaction?.category === "rollup" &&
+                            transaction.rollup ? (
+                              <RollupBadge
+                                rollup={transaction.rollup}
+                                compact
+                              />
+                            ) : null,
                         },
                         {
                           item: (
@@ -157,18 +167,12 @@ export const BlobTransactionsTable: FC<BlobTransactionsTableProps> = function ({
                                 ),
                         },
                         {
+                          item: <BlockStatusBadge blockNumber={blockNumber} />,
+                        },
+                        {
+                          // The first column shows the rollup.
                           item: transaction ? (
-                            <Copyable
-                              value={transaction.from}
-                              tooltipText="Copy address"
-                            >
-                              <Link href={routes.address(transaction.from)}>
-                                {shortenHash(
-                                  toChecksumAddress(transaction.from),
-                                  6
-                                )}
-                              </Link>
-                            </Copyable>
+                            <CategoryBadge category={transaction.category} />
                           ) : null,
                         },
                         { item: index },
