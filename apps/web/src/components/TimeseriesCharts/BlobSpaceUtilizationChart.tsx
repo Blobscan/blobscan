@@ -1,3 +1,4 @@
+import { BLOB_SPACE_CAPACITY_METRICS } from "./blob-space-capacity";
 import {
   GLOBAL_MAIN_SERIES_COLOR,
   GLOBAL_SECONDARY_SERIES_COLOR,
@@ -40,10 +41,6 @@ export const BlobSpaceUtilizationChart = createTimeseriesChart({
       },
     },
   },
-  requiredMetrics: [
-    "blobSpaceUtilization",
-    "totalBlobGasTarget",
-    "totalBlobGasLimit",
-  ],
+  requiredMetrics: ["blobSpaceUtilization", ...BLOB_SPACE_CAPACITY_METRICS],
   componentName: "BlobSpaceUtilizationChart",
 });

@@ -42,6 +42,7 @@ import { TotalBlobsChart } from "~/components/TimeseriesCharts/TotalBlobsChart";
 import { TotalBlocksChart } from "~/components/TimeseriesCharts/TotalBlocksChart";
 import { TotalTransactionsChart } from "~/components/TimeseriesCharts/TotalTransactionsChart";
 import { TotalUniqueAddressesChart } from "~/components/TimeseriesCharts/TotalUniqueAddressesChart";
+import { BLOB_SPACE_CAPACITY_METRICS } from "~/components/TimeseriesCharts/blob-space-capacity";
 import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
 import type { FeeUnit } from "~/components/Toggles";
 import { api } from "~/api-client";
@@ -140,8 +141,7 @@ const Stats: NextPage = function () {
         ? (["maxEthPrice", "avgEthPrice", "minEthPrice"] as const)
         : []),
       "blobSpaceUtilization",
-      "totalBlobGasLimit",
-      "totalBlobGasTarget",
+      ...BLOB_SPACE_CAPACITY_METRICS,
       "totalBlobs",
       ...BLOB_USAGE_TOTAL_METRICS,
     ],

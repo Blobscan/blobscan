@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import type { Axis, ChartBaseProps } from "../Charts/ChartBase";
 import type { TimeseriesChartProps } from "../Charts/TimeseriesChartBase";
 import { SlideToggle } from "../Toggles";
 import {
@@ -8,8 +9,6 @@ import {
 } from "./blob-usage-ranges";
 import { createTimeseriesChart } from "./factories";
 import type { TimeseriesChartComponent } from "./factories";
-
-type BlobUsageRange = (typeof BLOB_USAGE_RANGES)[number];
 
 type DistributionMode = "percentage" | "count";
 
@@ -47,36 +46,15 @@ const SKELETON_OPTS = {
   legend: { itemCount: BLOB_USAGE_RANGES.length },
 } as const;
 
-function toBarSeries(
-  { label, color }: BlobUsageRange,
-  metric: BlobUsageRange["shareMetric"] | BlobUsageRange["totalMetric"]
-) {
-  return {
-    name: label,
-    type: "bar",
-    metric,
-    stack: "total",
-    color,
-  } as const;
-}
-
-// The chart needs at least one series, so the first range is separate.
-const [firstRange, ...otherRanges] = BLOB_USAGE_RANGES;
-
-const BlobUsageSizeShareChart = createTimeseriesChart({
-  baseProps: {
-    description: `The share of the blobs of each period in each usage size range. ${USAGE_SIZE_DESCRIPTION}`,
-    title: TITLE,
-    yAxis: {
-      type: "average",
-      unitType: "percentage",
-    },
-    timeseries: [
-      toBarSeries(firstRange, firstRange.shareMetric),
-      ...otherRanges.map((range) => toBarSeries(range, range.shareMetric)),
-    ],
-    sortSeries: false,
-    skeletonOpts: SKELETON_OPTS,
+// The value that each mode draws. The percentage mode draws the share of
+// each range and shows the counts in the tooltip. The count mode draws the
+// counts.
+const MODE_CONFIGS = {
+  percentage: {
+    description:
+      "The share of the blobs of each period in each usage size range.",
+    metricKey: "shareMetric",
+    yAxis: { type: "average", unitType: "percentage" },
     tooltipOpts: {
       ...TOOLTIP_OPTS,
       valueColumns: Object.fromEntries(
@@ -87,33 +65,61 @@ const BlobUsageSizeShareChart = createTimeseriesChart({
       ),
       valueAxis: { type: "count" },
     },
+    componentName: "BlobUsageSizeShareChart",
   },
-  requiredMetrics: REQUIRED_METRICS,
-  componentName: "BlobUsageSizeShareChart",
-});
-
-const BlobUsageSizeCountChart = createTimeseriesChart({
-  baseProps: {
-    description: `The number of blobs of each period in each usage size range. ${USAGE_SIZE_DESCRIPTION}`,
-    title: TITLE,
-    yAxis: {
-      type: "count",
-    },
-    timeseries: [
-      toBarSeries(firstRange, firstRange.totalMetric),
-      ...otherRanges.map((range) => toBarSeries(range, range.totalMetric)),
-    ],
-    sortSeries: false,
-    skeletonOpts: SKELETON_OPTS,
+  count: {
+    description: "The number of blobs of each period in each usage size range.",
+    metricKey: "totalMetric",
+    yAxis: { type: "count" },
     tooltipOpts: TOOLTIP_OPTS,
+    componentName: "BlobUsageSizeCountChart",
   },
-  requiredMetrics: REQUIRED_METRICS,
-  componentName: "BlobUsageSizeCountChart",
-});
+} as const satisfies Record<
+  DistributionMode,
+  {
+    description: string;
+    metricKey: "shareMetric" | "totalMetric";
+    yAxis: Axis;
+    tooltipOpts: ChartBaseProps["tooltipOpts"];
+    componentName: string;
+  }
+>;
+
+type BlobUsageRange = (typeof BLOB_USAGE_RANGES)[number];
+
+// The chart needs at least one series, so the first range is separate.
+const [firstRange, ...otherRanges] = BLOB_USAGE_RANGES;
+
+function createDistributionChart(mode: DistributionMode) {
+  const { description, metricKey, yAxis, tooltipOpts, componentName } =
+    MODE_CONFIGS[mode];
+  const toBarSeries = (range: BlobUsageRange) =>
+    ({
+      name: range.label,
+      type: "bar",
+      metric: range[metricKey],
+      stack: "total",
+      color: range.color,
+    } as const);
+
+  return createTimeseriesChart({
+    baseProps: {
+      description: `${description} ${USAGE_SIZE_DESCRIPTION}`,
+      title: TITLE,
+      yAxis,
+      timeseries: [toBarSeries(firstRange), ...otherRanges.map(toBarSeries)],
+      sortSeries: false,
+      skeletonOpts: SKELETON_OPTS,
+      tooltipOpts,
+    },
+    requiredMetrics: REQUIRED_METRICS,
+    componentName,
+  });
+}
 
 const CHARTS: Record<DistributionMode, TimeseriesChartComponent> = {
-  percentage: BlobUsageSizeShareChart,
-  count: BlobUsageSizeCountChart,
+  percentage: createDistributionChart("percentage"),
+  count: createDistributionChart("count"),
 };
 
 /**

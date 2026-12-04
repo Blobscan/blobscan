@@ -14,10 +14,11 @@ export type FeeUnit = z.infer<typeof feeUnitSchema>;
 const TOGGLE_OPTIONS: readonly [FeeUnit, FeeUnit] = ["eth", "usd"];
 
 /**
- * The text of each unit. etherUnit is the unit of the Ether values (e.g.
+ * For each toggle variant, the function that gives the text of each unit.
+ * etherUnit is the unit of the Ether values (e.g.
  * "Gwei").
  */
-const getLabels: Record<
+const LABEL_BUILDERS: Record<
   SlideToggleVariant,
   (etherUnit?: string) => Record<FeeUnit, string>
 > = {
@@ -56,7 +57,7 @@ export const FeeUnitToggle: FC<FeeUnitToggleProps> = ({
     options={TOGGLE_OPTIONS}
     value={unit}
     onChange={onChange}
-    labels={getLabels[variant](etherUnit)}
+    labels={LABEL_BUILDERS[variant](etherUnit)}
     variant={variant}
   />
 );

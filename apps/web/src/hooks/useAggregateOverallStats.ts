@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 
+import { BLOB_SPACE_CAPACITY_METRICS } from "~/components/TimeseriesCharts/blob-space-capacity";
 import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
 import type { OverallStats, Rollup } from "~/types";
 import { performDiv } from "~/utils";
@@ -61,8 +62,7 @@ const GLOBAL_ONLY_METRICS = [
   "minEthPrice",
   "totalBlobGasPrice",
   "totalBlocks",
-  "totalBlobGasLimit",
-  "totalBlobGasTarget",
+  ...BLOB_SPACE_CAPACITY_METRICS,
 ] as const satisfies readonly (keyof AggregatedMetrics)[];
 
 export function toAggregatedMetrics(metrics: Metrics): AggregatedMetrics {

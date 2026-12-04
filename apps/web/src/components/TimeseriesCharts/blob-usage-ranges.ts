@@ -1,7 +1,8 @@
 // The blob usage size ranges. Each range has a total metric, a derived share
 // metric and a chart color. The total metric is the number of blobs in the
-// range. The share metric is that number as a part of all the blobs. The colors are a sequential scale, from
-// the smallest range (low intensity) to the largest range (high intensity).
+// range. The share metric is that number as a part of all the blobs. The
+// colors are a sequential scale, from the smallest range (low intensity) to
+// the largest range (high intensity).
 // They come from `baseColors.primary` (350, 400, 600 and 700 in light mode;
 // 700, 600, 400 and 300 in dark mode).
 export const BLOB_USAGE_RANGES = [
