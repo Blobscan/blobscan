@@ -46,7 +46,8 @@ const FIELD_HELP = {
     "The hash that identifies this blob commitment. The first byte identifies the commitment version.",
   Status: "The finality status of the block that contains this item.",
   Block: "The block that contains this item.",
-  Transaction: "The transaction that includes this blob.",
+  Transaction:
+    "The newest transaction that includes this blob. If the blob is in more than one transaction, the Transactions table lists all of them.",
   Timestamp: "The time of the block that contains this item.",
   Category:
     "Rollup when the transaction posts blobs for a known rollup. Other when it does not.",
@@ -265,11 +266,6 @@ const Blob: NextPage = function () {
   const detailsFields: DetailsLayoutProps["fields"] = [];
 
   if (blob) {
-    // The blob has its first page, so the count is known for a blob with one
-    // page. For a blob with more pages, the count comes later, but the blob is
-    // then not in one transaction.
-    const isUnique = transactionCount === 1;
-
     detailsFields.push({
       name: "Versioned Hash",
       value: (
@@ -280,21 +276,21 @@ const Blob: NextPage = function () {
       ),
     });
 
+    // The details show the newest transaction of the blob, also when the blob
+    // is in more than one transaction. The Transactions table lists all of
+    // them.
     const newest = blob.transactions[0];
 
     if (newest) {
-      detailsFields.push({
-        name: "Status",
-        value: <BlockStatusBadge blockNumber={newest.blockNumber} />,
-      });
-    }
-
-    if (isUnique && newest) {
       const { blockNumber, blockTimestamp, txHash, index, transaction } =
         newest;
       const { rollup, category } = transaction ?? {};
 
       detailsFields.push(
+        {
+          name: "Status",
+          value: <BlockStatusBadge blockNumber={blockNumber} />,
+        },
         {
           name: "Block",
           value: (
