@@ -7,6 +7,7 @@ import {
 import type {
   ResponseBlob,
   ResponseBlobOnTransaction,
+  ResponseBlobPosition,
   ResponseBlobTransaction,
 } from "./schemas";
 import type {
@@ -109,26 +110,20 @@ export function toResponseBlob(
   };
 }
 
-export function toResponseBlobOnTransaction(
-  prismaBlobOnTransaction: CompletedPrismaBlobOnTransaction,
-  ethUsdPrice?: EthUsdPrice["price"]
-): ResponseBlobOnTransaction {
-  const {
-    blobHash,
-    blob: { dataStorageReferences, ...blob },
-    transaction,
+/**
+ * Maps a position of a blob to the format of the items of `GET /v2/blobs`
+ * without the blob fields.
+ */
+export function toResponseBlobPosition(
+  {
+    blobHash: _,
     block,
-    ...restBlobOnTransaction
-  } = prismaBlobOnTransaction;
-
-  const responseBlobOnTx: ResponseBlobOnTransaction = {
-    ...blob,
-    versionedHash: blobHash,
-    dataStorageReferences: normalizePrismaBlobDataStorageReferencesFields(
-      dataStorageReferences
-    ),
-    ...restBlobOnTransaction,
-  };
+    transaction,
+    ...position
+  }: CompletedPrismaBlobTransaction,
+  ethUsdPrice?: EthUsdPrice["price"]
+): ResponseBlobPosition {
+  const responsePosition: ResponseBlobPosition = { ...position };
 
   if (transaction) {
     const {
@@ -142,7 +137,7 @@ export function toResponseBlobOnTransaction(
       ...restTx
     } = transaction;
 
-    responseBlobOnTx.transaction = {
+    responsePosition.transaction = {
       ...restTx,
       blobGasPrice: txBlock.blobGasPrice,
       ...normalizePrismaTransactionFields({
@@ -163,11 +158,29 @@ export function toResponseBlobOnTransaction(
 
   if (block) {
     const { computeUsdFields, ...restBlock } = block;
-    responseBlobOnTx.block = {
+
+    responsePosition.block = {
       ...restBlock,
       ...(ethUsdPrice ? computeUsdFields(ethUsdPrice) : {}),
     };
   }
 
-  return responseBlobOnTx;
+  return responsePosition;
+}
+
+export function toResponseBlobOnTransaction(
+  {
+    blob: { dataStorageReferences, ...blob },
+    ...position
+  }: CompletedPrismaBlobOnTransaction,
+  ethUsdPrice?: EthUsdPrice["price"]
+): ResponseBlobOnTransaction {
+  return {
+    ...blob,
+    versionedHash: position.blobHash,
+    dataStorageReferences: normalizePrismaBlobDataStorageReferencesFields(
+      dataStorageReferences
+    ),
+    ...toResponseBlobPosition(position, ethUsdPrice),
+  };
 }

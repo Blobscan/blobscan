@@ -4,6 +4,11 @@ import { Prisma } from "@blobscan/db";
 import { z } from "@blobscan/zod";
 
 import { withBlobSignedUrls } from "../../middlewares/withBlobSignedUrls";
+import { DEFAULT_PAGE_LIMIT } from "../../middlewares/withCursorPagination";
+import {
+  createExpandsSchema,
+  withExpands,
+} from "../../middlewares/withExpands";
 import { publicProcedure } from "../../procedures";
 import {
   adjacentDirectionSchema,
@@ -11,7 +16,7 @@ import {
   normalize,
 } from "../../utils";
 import { senderAdjacentTxSql } from "../tx/helpers";
-import { findBlobSummary, responseBlobSummarySchema } from "./helpers";
+import { findResponseBlobV2, responseBlobV2Schema } from "./helpers";
 
 const blobPositionSchema = z.object({
   txHash: z.string(),
@@ -28,7 +33,7 @@ const inputSchema = blobPositionSchema.extend({
 
 const outputSchema = blobPositionSchema
   .extend({
-    blob: responseBlobSummarySchema.transform(normalize),
+    blob: responseBlobV2Schema.transform(normalize),
   })
   .nullable();
 
@@ -49,9 +54,11 @@ type AdjacentBlobRow = {
  * transactions of reorged blocks. Returns `null` if there is no blob in that
  * direction.
  *
- * The blob has the format of `blob.getByBlobIdV2`, so the client can put it in
- * that cache and the page of the blob does not request it again. The page gets
- * the transactions of the blob from `blob.getTransactionsByBlobId`.
+ * The blob has the format of `blob.getByBlobIdV2` with the same `expand` and
+ * the default list parameters (the first page of the canonical transactions,
+ * newest first, with the default page size and no count). Thus the client can
+ * put it in the cache of that query, and the page of the blob does not request
+ * it again.
  *
  * One statement gets the adjacent position in the requested direction. Each
  * `LATERAL` subquery gets the values of the current position as parameters,
@@ -64,11 +71,13 @@ type AdjacentBlobRow = {
  */
 export const getAdjacentBlob = publicProcedure
   .input(inputSchema)
+  .input(createExpandsSchema(["transaction", "block"]))
+  .use(withExpands)
   .output(outputSchema)
   .use(withBlobSignedUrls)
   .query(
     async ({
-      ctx: { prisma },
+      ctx: { expands, prisma },
       input: { txHash, index, direction, versionedHash },
     }) => {
       const { operator, order } = adjacentSqlParts(direction);
@@ -130,7 +139,13 @@ export const getAdjacentBlob = publicProcedure
         return null;
       }
 
-      const blob = await findBlobSummary(prisma, adjacent.versionedHash);
+      const blob = await findResponseBlobV2(prisma, adjacent.versionedHash, {
+        expands,
+        blockType: { none: {} },
+        sort: "desc",
+        limit: DEFAULT_PAGE_LIMIT,
+        count: false,
+      });
 
       if (!blob) {
         throw new TRPCError({

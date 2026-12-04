@@ -195,10 +195,15 @@ describe("getAdjacentBlob", () => {
         txHash: "txHash001",
         index: 1,
         direction: "next",
+        expand: "transaction",
       });
-      const blob = await blobCaller.getByBlobIdV2({ id: "blobHash003" });
+      const blob = await blobCaller.getByBlobIdV2({
+        id: "blobHash003",
+        expand: "transaction",
+      });
 
       expect(result?.blob).toEqual(blob);
+      expect(result?.blob.transactions.length).toBeGreaterThan(0);
     });
   });
 

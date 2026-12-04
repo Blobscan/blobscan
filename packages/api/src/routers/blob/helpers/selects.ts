@@ -113,7 +113,8 @@ export type CompletedPrismaBlobTransaction =
 /**
  * Selects a transaction of a blob without the blob. The row has the position
  * of the blob, and the block and the transaction when they are expanded.
- * `getByBlobId` uses this select.
+ * `getByBlobId`, `getByBlobIdV2` and `getTransactionsByBlobId` use this
+ * select.
  */
 export function createBlobTransactionSelect(expands: Expands) {
   const blockExpand = expands.block ? { block: expands.block } : {};

@@ -1,5 +1,6 @@
 import { z } from "@blobscan/zod";
 
+import { paginationResponseSchema } from "../../../pagination";
 import {
   baseBlobSchema,
   baseBlockSchema,
@@ -79,25 +80,50 @@ export const responseBlobSchema = baseBlobSchema.extend({
   transactions: z.array(responseBlobTransactionSchema),
 });
 
-export const responseBlobOnTransactionSchema = responseBlobOnTxSchema
-  .merge(baseBlobSchema)
-  .extend({
-    block: baseBlockSchema
-      .omit({
-        hash: true,
-        number: true,
-        timestamp: true,
-      })
-      .optional(),
-    transaction: baseTransactionSchema
-      .omit({
-        hash: true,
-        blockNumber: true,
-        blockTimestamp: true,
-        blockHash: true,
-      })
-      .optional(),
-  });
+/**
+ * A position of a blob in a transaction, in the format of the items of
+ * `GET /v2/blobs` without the blob fields. `transaction` and `block` are there
+ * only when expanded.
+ */
+export const responseBlobPositionSchema = responseBlobOnTxSchema.extend({
+  block: baseBlockSchema
+    .omit({
+      hash: true,
+      number: true,
+      timestamp: true,
+    })
+    .optional(),
+  transaction: baseTransactionSchema
+    .omit({
+      hash: true,
+      blockNumber: true,
+      blockTimestamp: true,
+      blockHash: true,
+    })
+    .optional(),
+});
+
+export const responseBlobOnTransactionSchema =
+  responseBlobPositionSchema.merge(baseBlobSchema);
+
+/**
+ * A page of the positions of a blob. `GET /v2/blobs/{id}` returns the first
+ * page in the blob, and `GET /v2/blobs/{id}/transactions` returns each page.
+ * The pages use the same rows, order and cursor, so the `nextCursor` of the
+ * blob works on `GET /v2/blobs/{id}/transactions`.
+ */
+export const responseBlobPositionsPageSchema = z.object({
+  pagination: paginationResponseSchema,
+  transactions: responseBlobPositionSchema.array(),
+  totalTransactions: z.number().optional(),
+});
+
+/**
+ * `GET /v2/blobs/{id}`: the blob and the first page of its positions.
+ */
+export const responseBlobV2Schema = responseBlobSummarySchema.merge(
+  responseBlobPositionsPageSchema
+);
 
 export type ResponseBlobSummary = z.input<typeof responseBlobSummarySchema>;
 export type ResponseBlob = z.input<typeof responseBlobSchema>;
@@ -107,3 +133,8 @@ export type ResponseBlobTransaction = z.input<
 export type ResponseBlobOnTransaction = z.input<
   typeof responseBlobOnTransactionSchema
 >;
+export type ResponseBlobPosition = z.input<typeof responseBlobPositionSchema>;
+export type ResponseBlobPositionsPage = z.input<
+  typeof responseBlobPositionsPageSchema
+>;
+export type ResponseBlobV2 = z.input<typeof responseBlobV2Schema>;

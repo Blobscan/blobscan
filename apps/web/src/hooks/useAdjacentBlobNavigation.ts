@@ -8,11 +8,12 @@ import { routes } from "~/routes";
 import type { BlobPosition, BlobV2, GetAdjacentBlobInput } from "~/types";
 
 export const BLOB_EXPAND = "transaction";
-// The blob page lists the transactions of the blob with cursor pagination
-// (`/v2/blobs/{id}/transactions`), this many at a time (the maximum of `ps`). Some blobs
-// are in tens of thousands of transactions; the page with all of them was a
-// 54 MB response.
-export const BLOB_TRANSACTIONS_PAGE_SIZE = 100;
+// The blob page lists the transactions of the blob with cursor pagination,
+// this many at a time (the default `ps` of the API). `GET /v2/blobs/{id}` has
+// the first page, and `GET /v2/blobs/{id}/transactions` has the next pages.
+// Some blobs are in tens of thousands of transactions; the page with all of
+// them was a 54 MB response.
+export const BLOB_TRANSACTIONS_PAGE_SIZE = 50;
 // The blob responses can have signed storage URLs that expire after one hour,
 // so the page does not use a cached blob that is older than this time.
 export const BLOB_STALE_TIME = 5 * 60 * 1000;
@@ -21,11 +22,12 @@ type Direction = GetAdjacentBlobInput["direction"];
 
 /**
  * The input of the `getByBlobIdV2` query of the blob page. `getAdjacentBlob`
- * returns the blob in the same format, so its result goes in the cache entry
- * of this input.
+ * with the same `expand` returns the blob in the same format (the default list
+ * parameters), so its result goes in the cache entry of this input. Thus, do
+ * not add other list parameters here.
  */
 export function toBlobPageQueryInput(id: string) {
-  return { id };
+  return { id, expand: BLOB_EXPAND };
 }
 
 // The page gets an adjacent blob only when the user clicks an arrow. These
@@ -40,7 +42,7 @@ function toAdjacentBlobInput(
   versionedHash: string,
   direction: Direction
 ): GetAdjacentBlobInput {
-  return { txHash, index, versionedHash, direction };
+  return { txHash, index, versionedHash, direction, expand: BLOB_EXPAND };
 }
 
 /**

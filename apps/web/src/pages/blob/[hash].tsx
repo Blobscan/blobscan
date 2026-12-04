@@ -3,7 +3,6 @@ import type { NextPage } from "next";
 import { useRouter } from "next/compat/router";
 
 import { DetailsValueSkeleton } from "~/components/DetailsValueSkeleton";
-import { Skeleton } from "~/components/Skeleton";
 import ErrorPage from "~/pages/_error";
 import "react-loading-skeleton/dist/skeleton.css";
 import { skipToken, useQuery } from "@tanstack/react-query";
@@ -91,26 +90,25 @@ const Blob: NextPage = function () {
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   });
-  // The transactions of the blob in canonical blocks,
-  // BLOB_TRANSACTIONS_PAGE_SIZE at a time, newest first. The endpoint takes the
-  // same id as the blob (versioned hash or KZG commitment), so all the requests
-  // start together.
+  // The blob has the first page of its transactions in canonical blocks,
+  // newest first. The next pages come from `getTransactionsByBlobId`, which
+  // does not repeat the blob. They start at the `nextCursor` of the blob, and
+  // the page requests them only when the user clicks "Show more".
+  const firstPageNextCursor = blob?.pagination.nextCursor ?? null;
+  const [moreTransactionsRequested, setMoreTransactionsRequested] =
+    useState(false);
   const {
     data: transactionPages,
     error: transactionsError,
     fetchNextPage: fetchMoreTransactions,
-    hasNextPage: hasMoreTransactions,
-    isFetchingNextPage: moreTransactionsLoading,
-    status: transactionsStatus,
+    hasNextPage,
+    isFetching: moreTransactionsFetching,
   } = api.blob.getTransactionsByBlobId.useInfiniteQuery(
-    router?.isReady
-      ? {
-          id,
-          expand: BLOB_EXPAND,
-          ps: BLOB_TRANSACTIONS_PAGE_SIZE,
-        }
+    firstPageNextCursor && moreTransactionsRequested
+      ? { id, expand: BLOB_EXPAND }
       : skipToken,
     {
+      initialCursor: firstPageNextCursor ?? undefined,
       getNextPageParam: ({ pagination }) => pagination.nextCursor ?? undefined,
       staleTime: BLOB_STALE_TIME,
       retry: false,
@@ -118,11 +116,11 @@ const Blob: NextPage = function () {
       refetchOnWindowFocus: false,
     }
   );
-  // The number of transactions. A separate request, because the pages of the
-  // list use the same input, and with `count` each page would count again.
+  // Only a blob with more than one page needs a count. The blob gives the
+  // others: all their transactions are in the first page.
   const { data: transactionCountPage } =
     api.blob.getTransactionsByBlobId.useQuery(
-      router?.isReady ? { id, ps: 1, count: true } : skipToken,
+      firstPageNextCursor ? { id, ps: 1, count: true } : skipToken,
       {
         staleTime: BLOB_STALE_TIME,
         retry: false,
@@ -131,22 +129,30 @@ const Blob: NextPage = function () {
       }
     );
   const transactions = useMemo(
-    () =>
-      (transactionPages?.pages ?? []).flatMap(
+    () => [
+      ...(blob?.transactions ?? []),
+      ...(transactionPages?.pages ?? []).flatMap(
         ({ transactions }) => transactions
       ),
-    [transactionPages]
+    ],
+    [blob, transactionPages]
   );
-  // The query state, not the count, says if the list is loaded: the count and
-  // the list are two requests, so they can be different (for example, after a
-  // reorg between the requests).
-  const transactionsLoading = transactionsStatus === "pending";
-  const allTransactionsLoaded =
-    transactionsStatus === "success" && !hasMoreTransactions;
-  // If the count is not loaded yet but the whole list is, the list gives it.
-  const transactionCount =
-    transactionCountPage?.totalTransactions ??
-    (allTransactionsLoaded ? transactions.length : undefined);
+  const hasMoreTransactions = moreTransactionsRequested
+    ? hasNextPage
+    : !!firstPageNextCursor;
+  const moreTransactionsLoading =
+    moreTransactionsRequested && moreTransactionsFetching;
+  const allTransactionsLoaded = !!blob && !hasMoreTransactions;
+  const transactionCount = firstPageNextCursor
+    ? transactionCountPage?.totalTransactions
+    : blob?.transactions.length;
+  const showMoreTransactions = () => {
+    if (moreTransactionsRequested) {
+      void fetchMoreTransactions();
+    } else {
+      setMoreTransactionsRequested(true);
+    }
+  };
 
   // A blob can be in more than one transaction, and more than one time in the
   // same transaction. Thus the navigation uses the position in the URL. If the
@@ -286,15 +292,10 @@ const Blob: NextPage = function () {
   const detailsFields: DetailsLayoutProps["fields"] = [];
 
   if (blob) {
-    // Most blobs are in one transaction. Thus, until the count or the list
-    // tells otherwise, the page uses the layout for one transaction.
-    const isUnique =
-      transactionCount !== undefined
-        ? transactionCount === 1
-        : transactions.length <= 1;
-    // The fields that come from the transactions keep their skeletons until
-    // the list arrives.
-    const textSkeleton = <Skeleton width="50%" height={15} />;
+    // The blob has its first page, so the count is known for a blob with one
+    // page. For a blob with more pages, the count comes later, but the blob is
+    // then not in one transaction.
+    const isUnique = transactionCount === 1;
 
     detailsFields.push({
       name: "Versioned Hash",
@@ -311,21 +312,6 @@ const Blob: NextPage = function () {
         name: "Status",
         value: <BlockStatusBadge blockNumber={transactions[0].blockNumber} />,
       });
-    } else if (transactionsLoading) {
-      detailsFields.push({
-        name: "Status",
-        value: <DetailsValueSkeleton variant="badge" />,
-      });
-    }
-
-    if (isUnique && transactionsLoading) {
-      detailsFields.push(
-        { name: "Block", value: textSkeleton },
-        { name: "Transaction", value: textSkeleton },
-        { name: "Timestamp", value: textSkeleton },
-        { name: "Category", value: <DetailsValueSkeleton variant="badge" /> },
-        { name: "Position In Transaction", value: textSkeleton }
-      );
     }
 
     if (isUnique && transactions[0]) {
@@ -506,7 +492,7 @@ const Blob: NextPage = function () {
                     variant="outline"
                     size="sm"
                     disabled={moreTransactionsLoading}
-                    onClick={() => void fetchMoreTransactions()}
+                    onClick={showMoreTransactions}
                   >
                     {moreTransactionsLoading
                       ? "Loading..."

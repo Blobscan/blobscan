@@ -1,18 +1,28 @@
 import { TRPCError } from "@trpc/server";
 
-import type { BlobscanPrismaClient, EthUsdPrice } from "@blobscan/db";
+import type { BlobscanPrismaClient, EthUsdPrice, Prisma } from "@blobscan/db";
 
 import type { Expands } from "../../../middlewares/withExpands";
+import type { Filters } from "../../../middlewares/withFilters";
+import { paginate } from "../../../pagination";
 import { normalizePrismaBlobDataStorageReferencesFields } from "../../../utils";
-import { toResponseBlob } from "./mappers";
-import type { ResponseBlob, ResponseBlobSummary } from "./schemas";
+import { toResponseBlob, toResponseBlobPosition } from "./mappers";
+import type {
+  ResponseBlob,
+  ResponseBlobPositionsPage,
+  ResponseBlobSummary,
+  ResponseBlobV2,
+} from "./schemas";
 import { DEFAULT_BLOB_TRANSACTIONS_LIMIT } from "./schemas";
 import type {
   CompletedPrismaBlob,
+  CompletedPrismaBlobTransaction,
   ExtendedBlobDataStorageReference,
 } from "./selects";
 import {
   baseBlobSelect,
+  BLOB_TRANSACTIONS_ORDER_FIELDS,
+  createBlobTransactionSelect,
   createBlobIdWhere,
   createBlobSelect,
   extendedBlobDataStorageReferenceArgs,
@@ -121,4 +131,97 @@ export async function findTransactionsEthUsdPrices(
   return transactions.map(({ blockTimestamp }) =>
     priceByMinute.get(toMinute(blockTimestamp))
   );
+}
+
+/**
+ * Gets a page of the positions of a blob in transactions, with cursor
+ * pagination. `GET /v2/blobs/{id}` (the first page) and
+ * `GET /v2/blobs/{id}/transactions` (each page) use this function, so that
+ * their rows, order and cursors are the same.
+ *
+ * The query starts from the positions of the blob
+ * (`blobs_on_transactions_blob_order_idx`), so the cost of a page depends on
+ * the page size, not on the number of transactions of the blob.
+ */
+type BlobPositionsPageOptions = {
+  expands: Expands;
+  blockType: Filters["blockType"];
+  sort: Filters["sort"];
+  cursor?: string;
+  limit: number;
+  count: boolean;
+};
+
+export async function findBlobPositionsPage(
+  prisma: BlobscanPrismaClient,
+  {
+    versionedHash,
+    expands,
+    blockType,
+    sort,
+    cursor,
+    limit,
+    count,
+  }: BlobPositionsPageOptions & { versionedHash: string }
+): Promise<ResponseBlobPositionsPage> {
+  const baseWhere: Prisma.BlobsOnTransactionsWhereInput = {
+    blobHash: versionedHash,
+    block: { transactionForks: blockType },
+  };
+
+  const [{ items, pagination }, totalTransactions] = await Promise.all([
+    paginate({
+      sort,
+      cursor,
+      limit,
+      // The same total order as `GET /blobs/{id}` and `GET /v2/blobs`.
+      fields: BLOB_TRANSACTIONS_ORDER_FIELDS,
+      fetchPage: ({ where, orderBy, take }) =>
+        prisma.blobsOnTransactions.findMany({
+          select: createBlobTransactionSelect(expands),
+          where: {
+            AND: [baseWhere, where as Prisma.BlobsOnTransactionsWhereInput],
+          },
+          orderBy:
+            orderBy as Prisma.BlobsOnTransactionsOrderByWithRelationInput[],
+          take,
+        }),
+    }),
+    count ? prisma.blobsOnTransactions.count({ where: baseWhere }) : undefined,
+  ]);
+
+  return {
+    pagination,
+    transactions: (items as unknown as CompletedPrismaBlobTransaction[]).map(
+      (position) => toResponseBlobPosition(position)
+    ),
+    ...(count ? { totalTransactions } : {}),
+  };
+}
+
+/**
+ * Gets a blob by its versioned hash or KZG commitment, with the first page of
+ * its positions, in the format of `GET /v2/blobs/{id}`. Returns `null` if the
+ * blob does not exist.
+ *
+ * `blob.getAdjacentBlob` uses this function too, so that the client can put
+ * its result in the cache of `blob.getByBlobIdV2`.
+ */
+export async function findResponseBlobV2(
+  prisma: BlobscanPrismaClient,
+  id: string,
+  options: Omit<BlobPositionsPageOptions, "cursor">
+): Promise<ResponseBlobV2 | null> {
+  const blob = await findBlobSummary(prisma, id);
+
+  if (!blob) {
+    return null;
+  }
+
+  const page = await findBlobPositionsPage(prisma, {
+    ...options,
+    versionedHash: blob.versionedHash,
+  });
+
+  return { ...blob, ...page };
 }

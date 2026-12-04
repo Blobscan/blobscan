@@ -2,7 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import type { TRPCContext } from "../../src/context";
 import { createTestContext } from "../helpers";
-import { createTransactionCaller } from "../tx/caller";
 import type { BlobCaller } from "./caller";
 import { createBlobCaller } from "./caller";
 
@@ -84,22 +83,49 @@ describe("getTransactionsByBlobId", () => {
   });
 
   describe("when expanding the transaction", () => {
-    it("should nest each transaction in the format of tx.getByHash", async () => {
+    it("should return the rows of GET /v2/blobs without the blob fields", async () => {
       const { transactions } = await blobCaller.getTransactionsByBlobId({
         id: "blobHash004",
         ps: 100,
-        expand: "transaction",
+        expand: "transaction,block",
       });
-      const txCaller = createTransactionCaller(ctx);
+      const { blobs } = await blobCaller.getAllByCursor({
+        ps: 100,
+        expand: "transaction,block",
+      });
 
       expect(transactions.length).toBeGreaterThan(0);
 
-      for (const { txHash, transaction } of transactions) {
-        // tx.getByHash also returns the calldata.
-        const { input: _, ...tx } = await txCaller.getByHash({ hash: txHash });
+      for (const row of transactions) {
+        const blobRow = blobs.find(
+          ({ txHash, index }) => txHash === row.txHash && index === row.index
+        );
+        const {
+          versionedHash: _,
+          commitment: _commitment,
+          proof: _proof,
+          size: _size,
+          usageSize: _usageSize,
+          dataStorageReferences: _dataStorageReferences,
+          ...blobRowWithoutBlob
+        } = blobRow ?? ({} as NonNullable<typeof blobRow>);
 
-        expect(transaction).toEqual(tx);
+        expect(row).toEqual(blobRowWithoutBlob);
       }
+    });
+
+    it("should give the category and the rollup in the transaction", async () => {
+      const {
+        transactions: [row],
+      } = await blobCaller.getTransactionsByBlobId({
+        id: "blobHash004",
+        expand: "transaction",
+      });
+
+      expect(row?.transaction).toMatchObject({
+        category: expect.any(String),
+      });
+      expect(row?.transaction).toHaveProperty("rollup");
     });
 
     it("should not put the transaction fields on the row", async () => {
