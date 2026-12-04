@@ -58,20 +58,7 @@ class ChainForks:
     """The forks of a chain, in activation order."""
 
     name: str
-    seconds_per_slot: int
     forks: tuple[ChainFork, ...]
-
-    @property
-    def genesis(self) -> datetime:
-        """Return the start time of slot 0.
-
-        The latest fork is the time anchor, as in the Chain class of
-        @blobscan/chains.
-        """
-        anchor = self.forks[-1]
-        return anchor.activation_date - timedelta(
-            seconds=anchor.activation_slot * self.seconds_per_slot,
-        )
 
 
 def load_chain_forks(path: Path = CHAIN_FORKS_PATH) -> dict[int, ChainForks]:
@@ -80,7 +67,6 @@ def load_chain_forks(path: Path = CHAIN_FORKS_PATH) -> dict[int, ChainForks]:
     return {
         int(chain_id): ChainForks(
             name=chain["name"],
-            seconds_per_slot=chain["secondsPerSlot"],
             forks=tuple(
                 ChainFork(
                     fork=fork["fork"],
@@ -110,14 +96,12 @@ def get_chain_id() -> int | None:
 def build_chain_forks_sql(chain_id: int | None) -> str:
     """Return a SELECT statement that gives the forks of the chain.
 
-    Each row is a fork: starts_at, ends_at (NULL for the latest fork), the
-    start time of slot 0, the slot length in seconds, and the blob gas limit
-    and target of a block. When Dagster does not know the chain, the statement
-    gives no rows. Then the blob space metrics are NULL.
+    Each row is a fork: starts_at, ends_at (NULL for the latest fork), and the
+    blob gas limit and target of a block. When Dagster does not know the
+    chain, the statement gives no rows. Then the blob space metrics are NULL.
     """
     columns = (
         "NULL::TIMESTAMP AS starts_at, NULL::TIMESTAMP AS ends_at, "
-        "NULL::TIMESTAMP AS genesis, NULL::INT AS seconds_per_slot, "
         "NULL::NUMERIC AS blob_gas_limit, NULL::NUMERIC AS blob_gas_target"
     )
     chain = CHAIN_FORKS.get(chain_id) if chain_id is not None else None
@@ -136,8 +120,6 @@ def build_chain_forks_sql(chain_id: int | None) -> str:
     rows = [
         f"SELECT {sql_timestamp(fork.activation_date)}, "
         f"{sql_timestamp(ends_at)}, "
-        f"{sql_timestamp(chain.genesis)}, "
-        f"{chain.seconds_per_slot}, "
         f"{fork.max_blobs_per_block * GAS_PER_BLOB}::NUMERIC, "
         f"{fork.target_blobs_per_block * GAS_PER_BLOB}::NUMERIC"
         for fork, ends_at in zip(forks, ends, strict=True)

@@ -1,7 +1,6 @@
 {
   "1": {
     "name": "mainnet",
-    "secondsPerSlot": 12,
     "forks": [
       {
         "fork": "dencun",
@@ -35,7 +34,6 @@
   },
   "100": {
     "name": "gnosis",
-    "secondsPerSlot": 5,
     "forks": [
       {
         "fork": "dencun",
@@ -55,7 +53,6 @@
   },
   "560048": {
     "name": "hoodi",
-    "secondsPerSlot": 12,
     "forks": [
       {
         "fork": "dencun",
@@ -89,7 +86,6 @@
   },
   "11155111": {
     "name": "sepolia",
-    "secondsPerSlot": 12,
     "forks": [
       {
         "fork": "dencun",

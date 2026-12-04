@@ -1,0 +1,23 @@
+/// The last block before a boundary time, and the first block at or after it.
+/// The indexer sends one for each full UTC hour and for each fork activation
+/// time. The number of blocks between two boundary times is the difference of
+/// their block numbers, because block numbers are consecutive. These blocks
+/// can have no blobs, so they are not in the block table.
+/// @zod.import(["import { blockHashSchema, decodedFieldsSchema, nonNegativeDecimalSchema } from '../zod-utils';"])
+model BlockTimeBoundary {
+  boundaryTime       DateTime @id @map("boundary_time")
+  /// @zod.number.int().nonnegative()
+  blockNumber        Int      @map("block_number")
+  /// @zod.custom.use(blockHashSchema)
+  blockHash          String   @map("block_hash")
+  blockTimestamp     DateTime @map("block_timestamp")
+  /// @zod.custom.use(blockHashSchema)
+  nextBlockHash      String   @map("next_block_hash")
+  nextBlockTimestamp DateTime @map("next_block_timestamp")
+  insertedAt         DateTime @default(now()) @map("inserted_at")
+  updatedAt          DateTime @default(now()) @map("updated_at")
+
+  @@index([blockHash])
+  @@index([nextBlockHash])
+  @@map("block_time_boundary")
+}

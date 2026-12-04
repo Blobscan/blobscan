@@ -338,24 +338,12 @@ class TestStartOfWeek:
 
 
 class TestChainForks:
-    def test_mainnet_genesis_is_the_beacon_chain_genesis(self):
-        assert CHAIN_FORKS[1].genesis == datetime(2020, 12, 1, 12, 0, 23, tzinfo=UTC)
-
     @pytest.mark.parametrize("chain_id", list(CHAIN_FORKS))
     def test_forks_are_in_activation_order(self, chain_id):
         forks = CHAIN_FORKS[chain_id].forks
         assert [f.activation_slot for f in forks] == sorted(
             f.activation_slot for f in forks
         )
-
-    @pytest.mark.parametrize("chain_id", list(CHAIN_FORKS))
-    def test_activation_dates_agree_with_the_slot_clock(self, chain_id):
-        chain = CHAIN_FORKS[chain_id]
-        for fork in chain.forks:
-            expected = chain.genesis + timedelta(
-                seconds=fork.activation_slot * chain.seconds_per_slot,
-            )
-            assert fork.activation_date == expected, fork.fork
 
     def test_gives_one_row_for_each_fork(self, postgres):
         with postgres.get_connection() as conn:

@@ -13,8 +13,8 @@ export const CHAIN_FORKS_PATH = path.resolve(
 );
 
 /**
- * Returns the content of the chain forks file: for each chain, the slot
- * length and the activation and the blob limits of each fork.
+ * Returns the content of the chain forks file: for each chain, the
+ * activation and the blob limits of each fork.
  */
 export function buildChainForksJson(): string {
   const chainForks = Object.fromEntries(
@@ -24,7 +24,6 @@ export function buildChainForksJson(): string {
         chain.id,
         {
           name: chain.name,
-          secondsPerSlot: chain.secondsPerSlot,
           forks: chain.forks.map((fork) => ({
             fork: fork.forkName,
             activationSlot: fork.activationSlot,

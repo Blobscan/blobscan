@@ -259,6 +259,60 @@ describe("handleReorg", () => {
     });
   });
 
+  describe("when a rewinded block is in a block time boundary", () => {
+    // A block without blobs: the database has no transactions for it.
+    const rewindedBlockHash =
+      "0x1000000000000000000000000000000000000000000000000000000000000001";
+    const otherBlockHash =
+      "0x2000000000000000000000000000000000000000000000000000000000000002";
+
+    function buildBoundary(
+      boundaryTime: string,
+      blockHash: string,
+      nextBlockHash: string
+    ) {
+      const time = new Date(boundaryTime);
+
+      return {
+        boundaryTime: time,
+        blockNumber: 1,
+        blockHash,
+        blockTimestamp: new Date(time.getTime() - 1000),
+        nextBlockHash,
+        nextBlockTimestamp: new Date(time.getTime() + 11000),
+      };
+    }
+
+    it("should delete the boundaries whose block or next block is rewinded", async () => {
+      await authorizedCtx.prisma.blockTimeBoundary.createMany({
+        data: [
+          buildBoundary(
+            "2025-02-05T16:00:00Z",
+            rewindedBlockHash,
+            otherBlockHash
+          ),
+          buildBoundary(
+            "2025-02-05T17:00:00Z",
+            otherBlockHash,
+            rewindedBlockHash
+          ),
+          buildBoundary("2025-02-05T18:00:00Z", otherBlockHash, otherBlockHash),
+        ],
+      });
+
+      await authorizedCaller.handleReorg({
+        rewindedBlocks: [rewindedBlockHash],
+      });
+
+      const boundaries =
+        await authorizedCtx.prisma.blockTimeBoundary.findMany();
+
+      expect(boundaries.map((b) => b.boundaryTime.toISOString())).toEqual([
+        "2025-02-05T18:00:00.000Z",
+      ]);
+    });
+  });
+
   it("should skip if receiving empty forwarded and rewinded block arrays", async () => {
     await expect(
       authorizedCaller.handleReorg({

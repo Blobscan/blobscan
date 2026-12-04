@@ -84,6 +84,22 @@ def _fork_hour(conn, *, limit: int | None) -> None:
     )
 
 
+def _send_boundaries(conn, *times: datetime, ago: str = "1 hour") -> None:
+    """Insert block time boundaries, as the indexer would, some time ago."""
+    for t in times:
+        _execute(
+            conn,
+            "INSERT INTO block_time_boundary (boundary_time, block_number, block_hash,"
+            "   block_timestamp, next_block_hash, next_block_timestamp,"
+            "   inserted_at, updated_at)"
+            " VALUES (:t, 1, '0x01', :t - INTERVAL '12 seconds', '0x02', :t,"
+            "   LOCALTIMESTAMP - CAST(:ago AS INTERVAL),"
+            "   LOCALTIMESTAMP - CAST(:ago AS INTERVAL))",
+            t=t.replace(tzinfo=None),
+            ago=ago,
+        )
+
+
 @pytest.fixture(scope="module")
 def aggregated(postgres: PostgresResource):
     with postgres.transaction() as conn:
@@ -191,6 +207,29 @@ class TestFindLateHours:
         _delete_hour(conn)
         assert find_late_hours(conn, WINDOW[0], HOUR) == []
         assert find_late_hours(conn, HOUR + timedelta(hours=1), WINDOW[1]) == []
+
+    def test_a_boundary_sent_after_aggregation(self, conn):
+        # The boundary at the end of HOUR is also the start of the next hour,
+        # but the next hour has only one boundary, so it gets no row.
+        _aggregated_two_hours_ago(conn)
+        _send_boundaries(conn, HOUR + timedelta(hours=1))
+        assert _late_hours(conn) == [HOUR]
+
+    def test_an_hour_without_transactions_with_both_boundaries(self, conn):
+        empty_hour = HOUR + timedelta(hours=2)
+        _send_boundaries(conn, empty_hour, empty_hour + timedelta(hours=1))
+        assert _late_hours(conn) == [empty_hour]
+
+    def test_ignores_an_hour_without_transactions_with_one_boundary(self, conn):
+        _send_boundaries(conn, HOUR + timedelta(hours=2))
+        assert _late_hours(conn) == []
+
+    def test_waits_until_the_indexer_stops_sending_boundaries(self, conn):
+        empty_hour = HOUR + timedelta(hours=2)
+        _send_boundaries(
+            conn, empty_hour, empty_hour + timedelta(hours=1), ago="0 minutes",
+        )
+        assert _late_hours(conn) == []
 
     def test_does_not_depend_on_the_session_time_zone(self, conn):
         _delete_hour(conn)

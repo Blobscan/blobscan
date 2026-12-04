@@ -257,7 +257,7 @@ const Stats: NextPage = function () {
           {
             name: "Blob Space Utilization",
             description:
-              "The blob gas used as a percentage of the blob gas limit of all the slots. The second value compares the blob gas used with the blob gas target. With selected rollups, it is the part of the blob space that these rollups used.",
+              "The blob gas used as a percentage of the blob gas limit of all the blocks. The second value compares the blob gas used with the blob gas target. With selected rollups, it is the part of the blob space that these rollups used.",
             metric: {
               primary: {
                 value:

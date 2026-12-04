@@ -7,7 +7,7 @@ import { createTimeseriesChart } from "./factories";
 export const BlobSpaceUtilizationChart = createTimeseriesChart({
   baseProps: {
     description:
-      "The blob gas used in each period as a percentage of the blob gas limit of all the slots of the period. The target line shows the blob gas target as a percentage of the limit.",
+      "The blob gas used in each period as a percentage of the blob gas limit of all the blocks of the period. The target line shows the blob gas target as a percentage of the limit.",
     title: "Blob Space Utilization",
     yAxis: {
       type: "average",

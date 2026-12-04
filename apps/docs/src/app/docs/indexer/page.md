@@ -18,6 +18,16 @@ Afterward, it retrieves the blob data from the Consensus Layer, the remaining bl
 and forwards it to the Blobscan API. The metadata is stored in the PostgreSQL database, while the workers will receive the task of persisting
 the blobs to the configured storages.
 
+### Block time boundaries
+
+The blob space metrics need the number of blocks in each hour, also the blocks without blobs. Blobscan stores only the blocks with blobs, so the indexer also sends block time boundaries to `PUT /indexer/block-time-boundaries`.
+
+A boundary time is a full UTC hour or a fork activation time. Its boundary is the last block before that time, and the first block at or after it (the next block). For each boundary, the indexer sends `boundaryTime`, `blockNumber`, `blockHash` and `blockTimestamp` of the last block, and `nextBlockHash` and `nextBlockTimestamp` of the next block. The timestamps are Unix times in seconds.
+
+The indexer must send the boundary at the end of an hour only after it processed all the slots of the hour. Then the two boundaries of an hour show that Blobscan has all the transactions of that hour.
+
+When a reorg rewinds a block, `PUT /indexer/reorged-blocks` deletes each boundary whose block or next block is that block. The indexer must then send the boundaries of the new blocks.
+
 ## How to run locally?
 
 1. Install dependencies

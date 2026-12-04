@@ -62,35 +62,17 @@ block_metric AS (
 chain_forks AS (
 {{chain_forks}}
 ),
--- The slots that the indexer synced, from blockchain_sync_state. It has no
--- rows when the indexer has no sync state or Dagster does not know the chain.
-synced_slots AS (
-  SELECT
-    s.last_lower_synced_slot AS first_slot,
-    s.last_upper_synced_slot AS last_slot,
-    f.genesis,
-    f.seconds_per_slot
-  FROM (
-    SELECT last_lower_synced_slot, last_upper_synced_slot
-    FROM blockchain_sync_state
-    ORDER BY id
-    LIMIT 1
-  ) s
-  CROSS JOIN (SELECT genesis, seconds_per_slot FROM chain_forks LIMIT 1) f
-  WHERE s.last_lower_synced_slot IS NOT NULL
-    AND s.last_upper_synced_slot IS NOT NULL
-),
 -- The hours of the window that get metrics rows: each hour with blob
--- transactions, and each hour whose slots the indexer synced completely. An
--- hour without blob transactions gets a global row too, so its blob space is
--- in the totals. An hour that the indexer did not sync gets no row, because
--- its transactions can be missing.
+-- transactions, and each hour that has a block time boundary at its start and at
+-- its end. The indexer sends the boundary at the end of an hour only after it
+-- processed all the slots of the hour, so the two boundaries show that the
+-- hour has all its transactions. An hour without blob transactions gets a
+-- global row too, so its blob space is in the totals.
 hours AS (
   SELECT DISTINCT period_start FROM base
   UNION
   SELECT h.period_start
-  FROM synced_slots s
-  CROSS JOIN (
+  FROM (
     SELECT
       CAST(:from AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS window_start,
       CAST(:to AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS window_end
@@ -100,28 +82,22 @@ hours AS (
     w.window_end,
     INTERVAL '1 hour'
   ) AS h(period_start)
+  JOIN block_time_boundary start_b ON start_b.boundary_time = h.period_start
+  JOIN block_time_boundary end_b
+    ON end_b.boundary_time = h.period_start + INTERVAL '1 hour'
   WHERE h.period_start >= w.window_start
     AND h.period_start + INTERVAL '1 hour' <= w.window_end
-    -- The first slot that starts in the hour is synced.
-    AND CEIL(
-      EXTRACT(EPOCH FROM (h.period_start - s.genesis)) / s.seconds_per_slot
-    ) >= s.first_slot
-    -- The last slot that starts in the hour is synced.
-    AND CEIL(
-      EXTRACT(EPOCH FROM (h.period_start + INTERVAL '1 hour' - s.genesis))
-      / s.seconds_per_slot
-    ) - 1 <= s.last_slot
 ),
--- The blob gas limit and target of each hour: the limit (or the target) of
--- each slot that starts in the hour, added together. A slot with no block (a
--- missed slot) is counted too, because its blob space was available. A slot
--- that starts after now() is not counted, so the in-progress hour gets only
--- the capacity of its past slots.
-blob_capacity AS (
+-- Each part of an hour that has one fork: the full hour, or the part before
+-- or after a fork activation. Its blocks are the difference of the block
+-- numbers of the boundaries at its start and at its end. A block number is
+-- NULL when its boundary is missing.
+hour_fork_blocks AS (
   SELECT
     p.period_start,
-    SUM(s.slots * f.blob_gas_limit) AS total_blob_gas_limit,
-    SUM(s.slots * f.blob_gas_target) AS total_blob_gas_target
+    f.blob_gas_limit,
+    f.blob_gas_target,
+    end_b.block_number - start_b.block_number AS blocks
   FROM hours p
   CROSS JOIN chain_forks f
   CROSS JOIN LATERAL (
@@ -129,19 +105,29 @@ blob_capacity AS (
       GREATEST(p.period_start, f.starts_at) AS window_start,
       LEAST(
         p.period_start + INTERVAL '1 hour',
-        COALESCE(f.ends_at, 'infinity'::TIMESTAMP),
-        (now() AT TIME ZONE 'UTC')::TIMESTAMP
+        COALESCE(f.ends_at, 'infinity'::TIMESTAMP)
       ) AS window_end
   ) w
-  CROSS JOIN LATERAL (
-    -- The number of slots that start in [window_start, window_end).
-    SELECT
-      CEIL(EXTRACT(EPOCH FROM (w.window_end - f.genesis)) / f.seconds_per_slot)
-      - CEIL(EXTRACT(EPOCH FROM (w.window_start - f.genesis)) / f.seconds_per_slot)
-      AS slots
-  ) s
+  LEFT JOIN block_time_boundary start_b ON start_b.boundary_time = w.window_start
+  LEFT JOIN block_time_boundary end_b ON end_b.boundary_time = w.window_end
   WHERE w.window_end > w.window_start
-  GROUP BY p.period_start
+),
+-- The blob gas limit and target of each hour: the limit (or the target) of
+-- each block of the hour, with or without blobs, added together. A slot with
+-- no block (a missed slot) is not counted. The values are NULL when a
+-- boundary of the hour is missing, for example in the in-progress hour or
+-- before the indexer sends boundaries.
+blob_capacity AS (
+  SELECT
+    period_start,
+    CASE WHEN COUNT(*) = COUNT(blocks)
+      THEN SUM(blocks * blob_gas_limit)
+    END AS total_blob_gas_limit,
+    CASE WHEN COUNT(*) = COUNT(blocks)
+      THEN SUM(blocks * blob_gas_target)
+    END AS total_blob_gas_target
+  FROM hour_fork_blocks
+  GROUP BY period_start
 )
 INSERT INTO hourly_metrics (
   period_start,
@@ -253,7 +239,7 @@ SELECT
 
   now()
 -- An hour without blob transactions has no base rows. It gets only the
--- global row, with zero usage and the blob space of its slots.
+-- global row, with zero usage and the blob space of its blocks.
 FROM hours
   LEFT JOIN base ON base.period_start = hours.period_start
   LEFT JOIN block_metric ON block_metric.period_start = hours.period_start

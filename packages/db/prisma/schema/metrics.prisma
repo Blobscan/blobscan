@@ -53,7 +53,7 @@ model AllTimeMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
-  // Blob space. The sum of the blob gas limit (or target) of each slot of
+  // Blob space. The sum of the blob gas limit (or target) of each block of
   // the period. NULL when Dagster does not know the forks of the chain. The
   // utilizations are the blob gas used divided by these values.
 
@@ -209,7 +209,7 @@ model HourlyMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
-  // Blob space. The sum of the blob gas limit (or target) of each slot of
+  // Blob space. The sum of the blob gas limit (or target) of each block of
   // the period. NULL when Dagster does not know the forks of the chain. The
   // utilizations are the blob gas used divided by these values.
 
@@ -361,7 +361,7 @@ model DailyMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
-  // Blob space. The sum of the blob gas limit (or target) of each slot of
+  // Blob space. The sum of the blob gas limit (or target) of each block of
   // the period. NULL when Dagster does not know the forks of the chain. The
   // utilizations are the blob gas used divided by these values.
 
@@ -516,7 +516,7 @@ model WeeklyMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
-  // Blob space. The sum of the blob gas limit (or target) of each slot of
+  // Blob space. The sum of the blob gas limit (or target) of each block of
   // the period. NULL when Dagster does not know the forks of the chain. The
   // utilizations are the blob gas used divided by these values.
 
@@ -672,7 +672,7 @@ model MonthlyMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
-  // Blob space. The sum of the blob gas limit (or target) of each slot of
+  // Blob space. The sum of the blob gas limit (or target) of each block of
   // the period. NULL when Dagster does not know the forks of the chain. The
   // utilizations are the blob gas used divided by these values.
 
@@ -828,7 +828,7 @@ model YearlyMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
-  // Blob space. The sum of the blob gas limit (or target) of each slot of
+  // Blob space. The sum of the blob gas limit (or target) of each block of
   // the period. NULL when Dagster does not know the forks of the chain. The
   // utilizations are the blob gas used divided by these values.
 
