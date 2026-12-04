@@ -4,8 +4,6 @@ import Skeleton from "react-loading-skeleton";
 
 import dayjs from "@blobscan/dayjs";
 
-import { BlockStatusBadge } from "~/components/Badges/BlockStatusBadge";
-import { CategoryBadge } from "~/components/Badges/CategoryBadge";
 import { CountBadge } from "~/components/Badges/CountBadge";
 import { RollupBadge } from "~/components/Badges/RollupBadge";
 import { Card } from "~/components/Cards/Card";
@@ -19,7 +17,7 @@ import { routes } from "~/routes";
 import type { BlobV2, Pagination as PaginationData } from "~/types";
 import { formatTimestamp, shortenHash } from "~/utils";
 
-const COLUMNS_NUMBER = 7;
+const COLUMNS_NUMBER = 5;
 
 type BlobTransactionsTableProps = {
   // The positions of the blob in the shown page, newest first. `undefined`
@@ -40,9 +38,8 @@ type BlobTransactionsTableProps = {
 };
 
 /**
- * The transactions of a blob, in a card under the blob details. The columns
- * have the values that the details show for a blob in one transaction. The
- * card has the cursor pagination of the other tables in its header.
+ * The transactions of a blob, in a card under the blob details. The card has
+ * the cursor pagination of the other tables in its header.
  */
 export const BlobTransactionsTable: FC<BlobTransactionsTableProps> = function ({
   transactions,
@@ -95,8 +92,8 @@ export const BlobTransactionsTable: FC<BlobTransactionsTableProps> = function ({
               {
                 cells: [
                   { item: "", className: "w-[5%]" },
-                  { item: "Transaction Hash", className: "w-[23%]" },
-                  { item: "Block Number", className: "w-[13%]" },
+                  { item: "Transaction Hash", className: "w-[35%]" },
+                  { item: "Block Number", className: "w-[20%]" },
                   {
                     item: (
                       <TimestampToggle
@@ -104,11 +101,9 @@ export const BlobTransactionsTable: FC<BlobTransactionsTableProps> = function ({
                         onChange={setTimeFormat}
                       />
                     ),
-                    className: "w-[17%]",
+                    className: "w-[25%]",
                   },
-                  { item: "Status", className: "w-[14%]" },
-                  { item: "Category", className: "w-[16%]" },
-                  { item: "Position", className: "w-[12%]" },
+                  { item: "Position", className: "w-[15%]" },
                 ],
               },
             ]}
@@ -165,15 +160,6 @@ export const BlobTransactionsTable: FC<BlobTransactionsTableProps> = function ({
                               : dayjs(blockTimestamp).format(
                                   "YYYY-MM-DD HH:mm:ss"
                                 ),
-                        },
-                        {
-                          item: <BlockStatusBadge blockNumber={blockNumber} />,
-                        },
-                        {
-                          // The first column shows the rollup.
-                          item: transaction ? (
-                            <CategoryBadge category={transaction.category} />
-                          ) : null,
                         },
                         { item: index },
                       ],
