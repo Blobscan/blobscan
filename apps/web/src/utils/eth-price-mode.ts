@@ -22,6 +22,30 @@ type UsdDisplayPropsInput = {
   usdAmount?: string;
 };
 
+/**
+ * Returns the mode that the USD values of a page use.
+ *
+ * The result is "block-time" when the app state has no current price, or
+ * when the block has no price. Without a block price, the page does not show
+ * the toggle. The selected mode can stay "current" after the user goes to
+ * an adjacent block, but the user cannot change it on that page.
+ */
+export function resolveEthPriceMode({
+  selectedMode,
+  blockEthUsdPrice,
+  currentEthUsdPrice,
+}: {
+  selectedMode: EthPriceMode;
+  blockEthUsdPrice?: number | null;
+  currentEthUsdPrice?: number | null;
+}): EthPriceMode {
+  if (!blockEthUsdPrice || currentEthUsdPrice == null) {
+    return "block-time";
+  }
+
+  return selectedMode;
+}
+
 type UsdDisplayProps = {
   usdAmount?: string;
   ethUsdPrice?: number | null;

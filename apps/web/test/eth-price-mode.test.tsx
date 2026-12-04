@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { EthPriceDisplay } from "../src/components/Displays/EthPriceDisplay";
 import { EtherDisplay } from "../src/components/Displays/EtherDisplay";
-import { getUsdDisplayProps } from "../src/utils/eth-price-mode";
+import {
+  getUsdDisplayProps,
+  resolveEthPriceMode,
+} from "../src/utils/eth-price-mode";
 
 const LATEST_ETH_PRICE = { usdPrice: 4000, timestamp: new Date() };
 const BLOCK_TIMESTAMP = new Date(2026, 11, 4, 20, 14, 10);
@@ -47,6 +50,49 @@ describe("getUsdDisplayProps", () => {
       ).toEqual({ usdAmount: "7", ethUsdPrice: 3200 });
     });
   });
+});
+
+describe("resolveEthPriceMode", () => {
+  describe("when the block and the app state have a price", () => {
+    it("should keep the selected mode", () => {
+      expect(
+        resolveEthPriceMode({
+          selectedMode: "current",
+          blockEthUsdPrice: 3200,
+          currentEthUsdPrice: 4000,
+        })
+      ).toBe("current");
+    });
+  });
+
+  describe("when the app state has no current price", () => {
+    it("should return block-time", () => {
+      expect(
+        resolveEthPriceMode({
+          selectedMode: "current",
+          blockEthUsdPrice: 3200,
+          currentEthUsdPrice: null,
+        })
+      ).toBe("block-time");
+    });
+  });
+
+  describe.each([null, undefined, 0])(
+    "when the block price is %s",
+    (blockEthUsdPrice) => {
+      // Without a block price, the page does not show the toggle, and the
+      // user cannot go back to block-time.
+      it("should return block-time", () => {
+        expect(
+          resolveEthPriceMode({
+            selectedMode: "current",
+            blockEthUsdPrice,
+            currentEthUsdPrice: 4000,
+          })
+        ).toBe("block-time");
+      });
+    }
+  );
 });
 
 describe("EtherDisplay", () => {
