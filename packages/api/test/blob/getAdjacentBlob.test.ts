@@ -189,20 +189,40 @@ describe("getAdjacentBlob", () => {
     });
   });
 
-  describe("when an expand is given", () => {
-    it("should return the blob in the same format as getByBlobId", async () => {
+  describe("when the blob is returned", () => {
+    it("should return the blob in the same format as getByBlobIdV2", async () => {
       const result = await blobCaller.getAdjacentBlob({
         txHash: "txHash001",
         index: 1,
         direction: "next",
         expand: "transaction",
       });
-      const blob = await blobCaller.getByBlobId({
+      const blob = await blobCaller.getByBlobIdV2({
         id: "blobHash003",
         expand: "transaction",
       });
 
       expect(result?.blob).toEqual(blob);
+      expect(result?.blob.transactions.length).toBeGreaterThan(0);
+    });
+
+    it("should return the first page of getByBlobIdV2 with the same page size", async () => {
+      const result = await blobCaller.getAdjacentBlob({
+        txHash: "txHash001",
+        index: 1,
+        direction: "next",
+        expand: "transaction",
+        ps: 1,
+      });
+      const blob = await blobCaller.getByBlobIdV2({
+        id: "blobHash003",
+        expand: "transaction",
+        ps: 1,
+      });
+
+      expect(result?.blob).toEqual(blob);
+      expect(result?.blob.transactions).toHaveLength(1);
+      expect(result?.blob.pagination.nextCursor).toBeTruthy();
     });
   });
 
@@ -213,6 +233,30 @@ describe("getAdjacentBlob", () => {
           txHash: "txHash001",
           index: 99,
           direction: "next",
+        })
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+  });
+
+  describe("when the versioned hash of the blob at the position is given", () => {
+    it("should return the adjacent blob when the position has that blob", async () => {
+      const result = await blobCaller.getAdjacentBlob({
+        txHash: "txHash001",
+        index: 0,
+        direction: "next",
+        versionedHash: "blobHash001",
+      });
+
+      expect(result).toMatchObject({ txHash: "txHash001", index: 1 });
+    });
+
+    it("should throw a not found error when the position has another blob", async () => {
+      await expect(
+        blobCaller.getAdjacentBlob({
+          txHash: "txHash001",
+          index: 1,
+          direction: "next",
+          versionedHash: "blobHash001",
         })
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
