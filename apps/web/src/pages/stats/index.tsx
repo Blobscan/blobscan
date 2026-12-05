@@ -34,7 +34,6 @@ const Stats: NextPage = function () {
       "totalBlobs",
       "totalBlobSize",
       "totalBlobUsageSize",
-      "totalBlobGasUsed",
       "totalBlobBaseFee",
       ...(isMainnet ? (["totalBlobBaseFeeUsd"] as const) : []),
       "totalTransactions",

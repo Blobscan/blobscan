@@ -3,7 +3,6 @@ import type { FC } from "react";
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import { TotalBlobGasComparisonChart } from "~/components/TimeseriesCharts/TotalBlobGasComparisonChart";
-import { TotalBlobGasUsedChart } from "~/components/TimeseriesCharts/TotalBlobGasUsedChart";
 import { TotalBlocksChart } from "~/components/TimeseriesCharts/TotalBlocksChart";
 import { buildChartControls, CHART_PROPS, networkWideCard } from "./helpers";
 import type { StatsSectionProps } from "./types";
@@ -47,13 +46,7 @@ export function getNetworkCards({
 }
 
 export const NetworkTab: FC<StatsSectionProps> = function (props) {
-  const {
-    categorizedDatasets,
-    isCategorizedLoading,
-    globalDatasets,
-    isGlobalLoading,
-    isFiltered,
-  } = props;
+  const { globalDatasets, isGlobalLoading, isFiltered } = props;
 
   return (
     <MetricsSectionLayout cards={getNetworkCards(props)}>
@@ -64,12 +57,6 @@ export const NetworkTab: FC<StatsSectionProps> = function (props) {
         headerControls={buildChartControls("total-blocks", {
           isNetworkWide: isFiltered,
         })}
-      />
-      <TotalBlobGasUsedChart
-        {...CHART_PROPS}
-        dataset={categorizedDatasets}
-        isLoading={isCategorizedLoading}
-        headerControls={buildChartControls("total-blob-gas-used")}
       />
       <TotalBlobGasComparisonChart
         {...CHART_PROPS}
