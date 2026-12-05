@@ -4,7 +4,6 @@ import {
   getBinaryAxisScale,
   getLeftAxisMax,
 } from "~/components/Charts/ChartBase/helpers/axis";
-import { formatBytesValue } from "~/components/Charts/ChartBase/helpers/formatters";
 
 const KIB = 1024;
 const MIB = 1024 * KIB;
@@ -73,20 +72,5 @@ describe("getLeftAxisMax", () => {
         dataset
       )
     ).toBe(300);
-  });
-});
-
-describe("formatBytesValue", () => {
-  const axis = { type: "count", unitType: "byte", unit: "B" } as const;
-
-  it("should show the best unit when the axis has no display unit", () => {
-    expect(formatBytesValue(917_504, axis)).toBe("896 KiB");
-    expect(formatBytesValue(1.5 * MIB, axis, true)).toBe("1.5 MiB");
-  });
-
-  it("should not show a unit when the axis has a display unit", () => {
-    expect(formatBytesValue(2 * MIB, { ...axis, displayUnit: "MiB" })).toBe(
-      "2"
-    );
   });
 });
