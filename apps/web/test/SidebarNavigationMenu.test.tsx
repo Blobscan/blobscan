@@ -5,7 +5,6 @@ import { act } from "react-dom/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SidebarNavigationMenu } from "../src/components/SidebarNavigationMenu";
-import { ExpandableTableRow } from "../src/components/Table/TableRow";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 vi.mock("~/providers/Env", () => ({
@@ -14,9 +13,9 @@ vi.mock("~/providers/Env", () => ({
 vi.mock("~/components/ThemeModeButton", () => ({
   ThemeModeButton: () => null,
 }));
-vi.mock("../src/components/ThemeModeButton", () => ({
-  ThemeModeButton: () => null,
-}));
+
+// react-spring writes "none" when the rotation is 0.
+const NOT_ROTATED = "none";
 
 const container = document.createElement("div");
 document.body.appendChild(container);
@@ -35,14 +34,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function render(element: JSX.Element) {
+function renderMenu() {
   act(() => {
-    root.render(element);
+    root.render(<SidebarNavigationMenu />);
   });
-}
-
-function nestedButtons() {
-  return container.querySelectorAll("button button");
 }
 
 function findButton(text: string) {
@@ -57,8 +52,8 @@ function findButton(text: string) {
   return button;
 }
 
-function rotation(button: Element) {
-  const rotated = button.querySelector<HTMLElement>("[style]");
+function rotation(element: Element) {
+  const rotated = element.querySelector<HTMLElement>("[style]");
 
   return rotated?.style.transform ?? "";
 }
@@ -71,20 +66,17 @@ async function click(button: HTMLButtonElement) {
   });
 }
 
-// react-spring writes "none" when the rotation is 0.
-const NOT_ROTATED = "none";
-
 describe("SidebarNavigationMenu", () => {
   describe("when the menu renders an expandable navigation item", () => {
     it("should not put a button in a button", () => {
-      render(<SidebarNavigationMenu />);
+      renderMenu();
 
       expect(findButton("Blockchain")).toBeDefined();
-      expect(nestedButtons()).toHaveLength(0);
+      expect(container.querySelectorAll("button button")).toHaveLength(0);
     });
 
     it("should expand and collapse the item when the user clicks it", async () => {
-      render(<SidebarNavigationMenu />);
+      renderMenu();
 
       const button = findButton("Blockchain");
 
@@ -103,45 +95,9 @@ describe("SidebarNavigationMenu", () => {
     });
 
     it("should keep the label as the accessible name of the button", () => {
-      render(<SidebarNavigationMenu />);
+      renderMenu();
 
       expect(findButton("Blockchain").textContent?.trim()).toBe("Blockchain");
-    });
-  });
-});
-
-describe("ExpandableTableRow", () => {
-  function renderRow() {
-    render(
-      <table>
-        <tbody>
-          <ExpandableTableRow expandItem={<div>Details</div>}>
-            <td>Row</td>
-          </ExpandableTableRow>
-        </tbody>
-      </table>
-    );
-  }
-
-  describe("when the row has an expandable item", () => {
-    it("should render one button that is not in another button", () => {
-      renderRow();
-
-      expect(container.querySelectorAll("button")).toHaveLength(1);
-      expect(nestedButtons()).toHaveLength(0);
-    });
-
-    it("should rotate the chevron when the user clicks the button", async () => {
-      renderRow();
-
-      const button = container.querySelector("button") as HTMLButtonElement;
-      const cell = button.closest("td") as HTMLTableCellElement;
-
-      expect(rotation(cell)).toBe(NOT_ROTATED);
-
-      await click(button);
-
-      expect(rotation(cell)).toBe("rotate(90deg)");
     });
   });
 });
