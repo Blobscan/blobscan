@@ -10,8 +10,8 @@ export const FEE_UNITS = feeUnitSchema.options;
 
 export type FeeUnit = z.infer<typeof feeUnitSchema>;
 
-// ETH waits above the label and USD waits below it.
-const TOGGLE_OPTIONS: readonly [FeeUnit, FeeUnit] = ["eth", "usd"];
+// The ETH label waits above the pill, and the USD label waits below it.
+const TOGGLE_UNITS: readonly [FeeUnit, FeeUnit] = ["eth", "usd"];
 
 /**
  * For each toggle variant, the function that gives the text of each unit.
@@ -53,7 +53,7 @@ export const FeeUnitToggle: FC<FeeUnitToggleProps> = ({
   variant = "inline",
 }) => (
   <SlideToggle
-    options={TOGGLE_OPTIONS}
+    options={TOGGLE_UNITS}
     value={unit}
     onChange={onChange}
     labels={LABEL_BUILDERS[variant](etherUnit)}
