@@ -10,10 +10,12 @@ import { Link } from "~/components/Link";
 import type { FeeUnit } from "~/components/Toggles";
 import { routes } from "~/routes";
 
-/** The props that all the charts of the stats page have. */
+/**
+ * The props that all the charts of the stats page have. A compact chart has
+ * no legend, no data zoom and no toolbox.
+ */
 export const CHART_PROPS = {
-  size: "lg",
-  hideLegend: true,
+  compact: true,
   skeletonOpts: { chart: { itemCount: 15 } },
 } satisfies Partial<TimeseriesChartProps>;
 

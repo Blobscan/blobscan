@@ -47,12 +47,7 @@ type ThemeColor = Record<ThemeMode, string>;
 export type TimeseriesChartProps = Prettify<
   Pick<
     ChartBaseProps,
-    | "headerControls"
-    | "compact"
-    | "size"
-    | "skeletonOpts"
-    | "isLoading"
-    | "hideLegend"
+    "headerControls" | "compact" | "size" | "skeletonOpts" | "isLoading"
   > & {
     dataset?: TimeseriesDataset | TimeseriesDataset[];
   }
