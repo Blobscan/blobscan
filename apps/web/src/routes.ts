@@ -16,5 +16,5 @@ export const routes = {
       : `/blob/${id}`,
   block: (id: string | number) => `/block/${id}`,
   tx: (hash: string) => `/tx/${hash}`,
-  stat: (name: string) => `/stat/${name}`,
+  stat: (name: string) => `/stats/${name}`,
 };

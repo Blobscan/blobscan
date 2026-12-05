@@ -24,11 +24,23 @@ const config: NextConfig = {
   output: process.env.NEXT_BUILD_OUTPUT as NextConfig["output"],
   async redirects() {
     return [
-      // The old URL of the blob gas price chart. Keep it for old links and
-      // bookmarks.
+      // The old URLs of the blob gas price chart. Keep them for old links and
+      // bookmarks. They come before the wildcard rule below, so they go
+      // directly to the new page.
       {
         source: "/stat/avg-blob-gas-price",
-        destination: "/stat/blob-gas-price",
+        destination: "/stats/blob-gas-price",
+        permanent: true,
+      },
+      {
+        source: "/stats/avg-blob-gas-price",
+        destination: "/stats/blob-gas-price",
+        permanent: true,
+      },
+      // The single stat pages moved from /stat to /stats.
+      {
+        source: "/stat/:name",
+        destination: "/stats/:name",
         permanent: true,
       },
     ];
