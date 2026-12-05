@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import type { OverallStats, Rollup } from "~/types";
+import type { Category, OverallStats, Rollup } from "~/types";
 import { performDiv } from "~/utils";
 
 type Metrics = OverallStats["metrics"];
@@ -101,77 +101,118 @@ function avg(total: bigint | undefined, count: number | undefined) {
   return performDiv(total, BigInt(count));
 }
 
-export function useAggregateOverallStats(
-  selectedRollups: Rollup[],
+export type OverallStatsFilters = {
+  categories?: (Category | "all")[];
+  rollups?: (Rollup | "all")[];
+};
+
+function isSelectedRow(
+  dimension: OverallStats["dimension"],
+  filters: OverallStatsFilters
+) {
+  const categories = filters.categories ?? [];
+  const rollups = filters.rollups ?? [];
+  const allCategories = categories.includes("all");
+  // The "rollup" category row has the values of all the rollup rows. Do not
+  // also count the rows of the rollups.
+  const hasRollupCategory = allCategories || categories.includes("rollup");
+
+  if (dimension.type === "category") {
+    return allCategories || categories.includes(dimension.name);
+  }
+
+  if (dimension.type === "rollup") {
+    return (
+      !hasRollupCategory &&
+      (rollups.includes("all") || rollups.includes(dimension.name))
+    );
+  }
+
+  return false;
+}
+
+/**
+ * Adds the overall stats of the selected categories and rollups. Without a
+ * filter, it gives the global row. The metrics that only the global row has
+ * are always the global values.
+ */
+export function aggregateOverallStats(
+  filters: OverallStatsFilters,
   overallStats?: OverallStats[]
 ): AggregatedMetrics | undefined {
-  return useMemo(() => {
-    if (!overallStats) {
-      return;
-    }
+  if (!overallStats) {
+    return;
+  }
 
-    const globalMetrics = overallStats.find(
-      (s) => s.dimension.type === "global"
-    )?.metrics;
+  const globalMetrics = overallStats.find(
+    (s) => s.dimension.type === "global"
+  )?.metrics;
 
-    if (!selectedRollups.length) {
-      return globalMetrics ? toAggregatedMetrics(globalMetrics) : undefined;
-    }
+  if (!filters.categories?.length && !filters.rollups?.length) {
+    return globalMetrics ? toAggregatedMetrics(globalMetrics) : undefined;
+  }
 
-    const selectedMetrics = overallStats
-      .filter(({ dimension }) =>
-        dimension.type === "rollup" && dimension.name
-          ? selectedRollups.includes(dimension.name as Rollup)
-          : false
-      )
-      .map(({ metrics }) => metrics);
+  const selectedMetrics = overallStats
+    .filter(({ dimension }) => isSelectedRow(dimension, filters))
+    .map(({ metrics }) => metrics);
 
-    const aggregations = {} as AggregatedMetrics;
+  const aggregations = {} as AggregatedMetrics;
 
-    for (const name of NUMBER_TOTALS) {
-      aggregations[name] = sumNumbers(selectedMetrics.map((m) => m[name]));
-    }
+  for (const name of NUMBER_TOTALS) {
+    aggregations[name] = sumNumbers(selectedMetrics.map((m) => m[name]));
+  }
 
-    for (const name of BIGINT_TOTALS) {
-      aggregations[name] = sumBigInts(selectedMetrics.map((m) => m[name]));
-    }
+  for (const name of BIGINT_TOTALS) {
+    aggregations[name] = sumBigInts(selectedMetrics.map((m) => m[name]));
+  }
 
-    const globalAggregations = globalMetrics
-      ? toAggregatedMetrics(globalMetrics)
-      : {};
+  const globalAggregations = globalMetrics
+    ? toAggregatedMetrics(globalMetrics)
+    : {};
 
-    for (const name of GLOBAL_ONLY_METRICS) {
-      copyMetric(aggregations, globalAggregations, name);
-    }
+  for (const name of GLOBAL_ONLY_METRICS) {
+    copyMetric(aggregations, globalAggregations, name);
+  }
 
-    // Same denominators as the generated average columns in the database
-    const { totalTransactions, totalBlobs } = aggregations;
+  // Same denominators as the generated average columns in the database
+  const { totalTransactions, totalBlobs } = aggregations;
 
-    aggregations.avgBlobBaseFee = avg(
-      aggregations.totalBlobBaseFee,
-      totalTransactions
-    );
-    aggregations.avgBlobMaxFee = avg(
-      aggregations.totalBlobMaxFee,
-      totalTransactions
-    );
-    aggregations.avgBlobAsCalldataFee = avg(
-      aggregations.totalBlobAsCalldataFee,
-      totalTransactions
-    );
-    aggregations.avgBlobAsCalldataMaxFee = avg(
-      aggregations.totalBlobAsCalldataMaxFee,
-      totalTransactions
-    );
-    aggregations.avgMaxBlobGasFee = avg(
-      aggregations.totalMaxBlobGasFee,
-      totalTransactions
-    );
-    aggregations.avgBlobUsageSize = avg(
-      aggregations.totalBlobUsageSize,
-      totalBlobs
-    );
+  aggregations.avgBlobBaseFee = avg(
+    aggregations.totalBlobBaseFee,
+    totalTransactions
+  );
+  aggregations.avgBlobMaxFee = avg(
+    aggregations.totalBlobMaxFee,
+    totalTransactions
+  );
+  aggregations.avgBlobAsCalldataFee = avg(
+    aggregations.totalBlobAsCalldataFee,
+    totalTransactions
+  );
+  aggregations.avgBlobAsCalldataMaxFee = avg(
+    aggregations.totalBlobAsCalldataMaxFee,
+    totalTransactions
+  );
+  aggregations.avgMaxBlobGasFee = avg(
+    aggregations.totalMaxBlobGasFee,
+    totalTransactions
+  );
+  aggregations.avgBlobUsageSize = avg(
+    aggregations.totalBlobUsageSize,
+    totalBlobs
+  );
 
-    return aggregations;
-  }, [overallStats, selectedRollups]);
+  return aggregations;
+}
+
+export function useAggregateOverallStats(
+  filters: OverallStatsFilters,
+  overallStats?: OverallStats[]
+): AggregatedMetrics | undefined {
+  const { categories, rollups } = filters;
+
+  return useMemo(
+    () => aggregateOverallStats({ categories, rollups }, overallStats),
+    [categories, rollups, overallStats]
+  );
 }

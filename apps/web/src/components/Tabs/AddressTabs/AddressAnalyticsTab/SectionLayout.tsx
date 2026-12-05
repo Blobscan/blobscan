@@ -1,8 +1,7 @@
 import type { FC, ReactNode } from "react";
 
-import { Card } from "~/components/Cards/Card";
-import { MetricCard } from "~/components/Cards/MetricCard";
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
+import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import { SectionCharts } from "./SectionCharts";
 import type { ChartSpec } from "./helpers/charts";
 import type { AnalyticsSectionProps } from "./types";
@@ -31,25 +30,14 @@ export const SectionLayout: FC<SectionLayoutProps> = function ({
   mainRole,
 }) {
   return (
-    <div className="flex flex-col gap-8">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-        {cards.map((card) => (
-          <MetricCard key={card.name} {...card} />
-        ))}
-      </div>
-      <Card>
-        {/* The Card gap is too small between the controls and the charts. */}
-        <div className="flex flex-col gap-10">
-          <div className="flex flex-wrap items-center gap-4">{controls}</div>
-          <SectionCharts
-            charts={charts}
-            data={timeseries}
-            roles={roles}
-            mainRole={mainRole}
-            isLoading={isTimeseriesLoading}
-          />
-        </div>
-      </Card>
-    </div>
+    <MetricsSectionLayout cards={cards} controls={controls}>
+      <SectionCharts
+        charts={charts}
+        data={timeseries}
+        roles={roles}
+        mainRole={mainRole}
+        isLoading={isTimeseriesLoading}
+      />
+    </MetricsSectionLayout>
   );
 };
