@@ -59,6 +59,8 @@ export interface ChartBaseProps {
   compact?: boolean;
   /** Where the legend goes. The default is "right". */
   legendPosition?: LegendPosition;
+  /** Hides the legend. The tooltip still shows the series names. */
+  hideLegend?: boolean;
   /**
    * The chart sorts the series by name. Set it to false to keep the order of
    * `series`. The legend and the tooltip show the series in reverse order.
@@ -113,6 +115,7 @@ export const ChartBase: FC<ChartBaseProps> = function ({
   series: seriesProp,
   compact,
   legendPosition = "right",
+  hideLegend = false,
   sortSeries = true,
   isLoading,
   size = "md",
@@ -607,7 +610,7 @@ export const ChartBase: FC<ChartBaseProps> = function ({
           )}
           {isLoading && !compact ? <DataZoomSkeleton /> : null}
         </div>
-        {!compact && shouldRenderChart && (
+        {!compact && !hideLegend && shouldRenderChart && (
           <div
             className={cn("shrink-0", {
               "mt-4 h-6": legendPosition === "bottom",

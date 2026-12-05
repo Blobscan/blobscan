@@ -9,14 +9,14 @@ export type MetricsSectionLayoutProps = {
   cards: MetricCardProps[];
   /** The controls of the charts, for example the time frame. */
   controls?: ReactNode;
-  /** The charts. Each chart has its own card, on its own line. */
+  /** The charts. Each chart has its own card, two cards on each line. */
   children: ReactNode;
 };
 
 /**
  * The layout of a section of metrics: the metric cards, the controls of the
- * charts, then one card for each chart. The address and the stats pages use
- * it.
+ * charts, then one card for each chart, two cards on each line on large
+ * screens. The address and the stats pages use it.
  */
 export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
   cards,
@@ -35,9 +35,11 @@ export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
           <div className="flex flex-wrap items-center gap-4">{controls}</div>
         </Card>
       )}
-      {Children.toArray(children).map((chart, i) => (
-        <Card key={i}>{chart}</Card>
-      ))}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {Children.toArray(children).map((chart, i) => (
+          <Card key={i}>{chart}</Card>
+        ))}
+      </div>
     </div>
   );
 };

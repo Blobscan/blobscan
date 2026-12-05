@@ -62,14 +62,10 @@ export const SectionChart: FC<SectionChartProps> = function ({
       }}
       tooltipOpts={tooltipOpts}
       sortSeries={sortSeries}
-      legendPosition="bottom"
-      size="xl"
+      hideLegend
+      size="lg"
       skeletonOpts={{
         chart: { variant: "bar", itemCount: 90 },
-        legend: {
-          itemCount:
-            Math.max(chartSeries.length, 1) + (chartSeries.length > 1 ? 1 : 0),
-        },
       }}
     />
   );

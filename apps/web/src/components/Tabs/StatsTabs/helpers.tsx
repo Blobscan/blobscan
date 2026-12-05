@@ -12,8 +12,8 @@ import { routes } from "~/routes";
 
 /** The props that all the charts of the stats page have. */
 export const CHART_PROPS = {
-  size: "xl",
-  legendPosition: "bottom",
+  size: "lg",
+  hideLegend: true,
   skeletonOpts: { chart: { itemCount: 15 } },
 } satisfies Partial<TimeseriesChartProps>;
 

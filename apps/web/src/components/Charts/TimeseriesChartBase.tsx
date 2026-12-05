@@ -52,7 +52,7 @@ export type TimeseriesChartProps = Prettify<
     | "size"
     | "skeletonOpts"
     | "isLoading"
-    | "legendPosition"
+    | "hideLegend"
   > & {
     dataset?: TimeseriesDataset | TimeseriesDataset[];
   }
