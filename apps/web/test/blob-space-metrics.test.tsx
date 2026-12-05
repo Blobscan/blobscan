@@ -82,6 +82,8 @@ const OVERALL_STATS = [
       totalBlobGasUsed: BigInt(200),
       totalBlobs: 4,
       totalBlobsUsage0To25: 1,
+      totalBlobsUsage25To50: 0,
+      totalBlobsUsage50To75: 0,
       totalBlobsUsage75To100: 3,
     }
   ),
@@ -91,17 +93,22 @@ const OVERALL_STATS = [
       totalBlobGasUsed: BigInt(100),
       totalBlobs: 2,
       totalBlobsUsage0To25: 0,
+      totalBlobsUsage25To50: 0,
+      totalBlobsUsage50To75: 0,
       totalBlobsUsage75To100: 2,
     }
   ),
 ];
 
-function aggregate(selectedRollups: Rollup[]) {
+function aggregate(
+  selectedRollups: Rollup[],
+  overallStats: OverallStats[] = OVERALL_STATS
+) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
   let result: AggregatedMetrics | undefined;
   const Probe = () => {
-    result = useAggregateOverallStats(selectedRollups, OVERALL_STATS);
+    result = useAggregateOverallStats(selectedRollups, overallStats);
     return null;
   };
   const root = createRoot(document.createElement("div"));
@@ -140,6 +147,22 @@ describe("useAggregateOverallStats", () => {
 
       expect(result?.totalBlobsUsage0To25).toBe(1);
       expect(result?.totalBlobsUsage75To100).toBe(5);
+    });
+  });
+
+  describe("when a selected rollup has blobs but no range counts", () => {
+    it("should give no blob usage size ranges", () => {
+      const result = aggregate(["base", "arbitrum"] as Rollup[], [
+        ...OVERALL_STATS,
+        createOverallStats(
+          { type: "rollup", name: "arbitrum" },
+          { totalBlobGasUsed: BigInt(50), totalBlobs: 3 }
+        ),
+      ]);
+
+      expect(result?.totalBlobs).toBe(7);
+      expect(result?.totalBlobsUsage0To25).toBeUndefined();
+      expect(result?.totalBlobsUsage75To100).toBeUndefined();
     });
   });
 });

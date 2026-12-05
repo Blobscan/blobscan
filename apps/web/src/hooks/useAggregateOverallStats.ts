@@ -152,6 +152,21 @@ export function useAggregateOverallStats(
       aggregations[name] = sumBigInts(selectedMetrics.map((m) => m[name]));
     }
 
+    // A row with blobs but no range counts has an hour without them (see
+    // aggregate.sql). A sum without that row is too small. Thus the range
+    // counts of the selection are unknown.
+    const hasIncompleteRanges = selectedMetrics.some(
+      (m) =>
+        m.totalBlobs != null &&
+        BLOB_USAGE_TOTAL_METRICS.some((name) => m[name] == null)
+    );
+
+    if (hasIncompleteRanges) {
+      for (const name of BLOB_USAGE_TOTAL_METRICS) {
+        aggregations[name] = undefined;
+      }
+    }
+
     const globalAggregations = globalMetrics
       ? toAggregatedMetrics(globalMetrics)
       : {};
