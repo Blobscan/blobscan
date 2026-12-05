@@ -211,7 +211,7 @@ const CHARTS: ChartSpec[] = [
                 markLine: {
                   silent: true,
                   symbol: "none",
-                  label: { formatter: "Network", position: "insideEndTop" },
+                  label: { formatter: "Network", position: "insideStartTop" },
                   lineStyle: {
                     color: REFERENCE_LINE_COLOR[theme],
                     type: "dashed",
