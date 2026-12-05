@@ -25,6 +25,7 @@ from analytics.defs.assets import (
     weekly_metrics,
     yearly_metrics,
 )
+from analytics.defs.checks import BLOB_USAGE_COLUMNS
 from analytics.defs.helpers import CHAIN_FORKS, GAS_PER_BLOB
 from analytics.defs.resources.postgres import PostgresResource
 
@@ -240,14 +241,6 @@ _YEARLY_ETH_PRICES = get_eth_prices(YEARLY_PERIOD_START, YEARLY_PERIOD_END)
 _ALL_ETH_PRICES = get_eth_prices()
 
 _ADDR_MAP = {a["address"]: a for a in _FIXTURES["addresses"]}
-
-
-_USAGE_COLUMNS = (
-    "total_blobs_usage_0_25",
-    "total_blobs_usage_25_50",
-    "total_blobs_usage_50_75",
-    "total_blobs_usage_75_100",
-)
 
 
 def _usage_column(usage_size: int, size: int) -> str:
@@ -595,15 +588,15 @@ class _BlobMetricsMixin:
 
     def test_blob_usage_distribution(self, postgres):
         for (cat, rollup), row in self._result(postgres).items():
-            expected = dict.fromkeys(_USAGE_COLUMNS, 0)
+            expected = dict.fromkeys(BLOB_USAGE_COLUMNS, 0)
             for blob in self._blobs_for(cat, rollup):
                 expected[_usage_column(blob["usageSize"], blob["size"])] += 1
-            actual = {column: row[column] for column in _USAGE_COLUMNS}
+            actual = {column: row[column] for column in BLOB_USAGE_COLUMNS}
             assert actual == expected, (cat, rollup)
 
     def test_blob_usage_distribution_adds_up_to_total_blobs(self, postgres):
         for row in self._result(postgres).values():
-            assert sum(row[column] for column in _USAGE_COLUMNS) == row["total_blobs"]
+            assert sum(row[c] for c in BLOB_USAGE_COLUMNS) == row["total_blobs"]
 
 
 class _TxMetricsMixin:
@@ -1303,7 +1296,7 @@ class TestHoursWithoutBlobTransactions:
         assert row["total_blob_gas_used"] == 0
         assert row["blob_space_utilization"] == 0
         assert row["total_blobs"] is None
-        assert all(row[c] is None for c in _USAGE_COLUMNS)
+        assert all(row[c] is None for c in BLOB_USAGE_COLUMNS)
         limit, target = _hour_blob_capacity(hour)
         assert row["total_blob_gas_limit"] == limit
         assert row["total_blob_gas_target"] == target
@@ -1336,7 +1329,7 @@ class TestHoursWithoutBlobTransactions:
         # 16:00 is the only hour of the day with blob transactions.
         assert row["total_transactions"] == len(_HOUR_TXS)
         # The hours without blobs do not make the range counts incomplete.
-        assert sum(row[c] for c in _USAGE_COLUMNS) == row["total_blobs"]
+        assert sum(row[c] for c in BLOB_USAGE_COLUMNS) == row["total_blobs"]
 
 
 # Pectra activates at 10:05:11 in this hour, so its capacity has two parts.
@@ -1553,6 +1546,10 @@ _HOUR_WITHOUT_RANGES = min(
     for key in _unique_hourly_partition_keys()
     if key.startswith(DAILY_PARTITION_KEY)
 )
+# The week, month and year of _HOUR_WITHOUT_RANGES (2025-02-01).
+_WEEK_WITHOUT_RANGES = datetime(2025, 1, 27, tzinfo=UTC)
+_MONTH_WITHOUT_RANGES = datetime(2025, 2, 1, tzinfo=UTC)
+_YEAR_WITHOUT_RANGES = datetime(2025, 1, 1, tzinfo=UTC)
 
 
 @pytest.mark.integration
@@ -1579,6 +1576,7 @@ class TestRangesOfIncompletePeriods:
             )
             conn.commit()
         _seed_daily(postgres)
+        _run_asset(postgres, f"{_WEEK_WITHOUT_RANGES:%Y-%m-%d}", weekly_metrics)
         _seed_monthly(postgres)
         _seed_yearly(postgres)
         all_time_metrics(postgres=postgres)
@@ -1596,15 +1594,37 @@ class TestRangesOfIncompletePeriods:
         for key, row in rows.items():
             assert row["total_blobs"] is not None, key
             if key in dimensions:
-                assert all(row[c] is None for c in _USAGE_COLUMNS), key
+                assert all(row[c] is None for c in BLOB_USAGE_COLUMNS), key
             else:
-                assert sum(row[c] for c in _USAGE_COLUMNS) == row["total_blobs"]
+                assert sum(row[c] for c in BLOB_USAGE_COLUMNS) == row["total_blobs"]
+
+    @pytest.mark.parametrize(
+        ("table", "period_start"),
+        [
+            ("weekly_metrics", _WEEK_WITHOUT_RANGES),
+            ("monthly_metrics", _MONTH_WITHOUT_RANGES),
+            ("yearly_metrics", _YEAR_WITHOUT_RANGES),
+        ],
+    )
+    def test_larger_periods_get_no_ranges_for_the_dimensions_of_the_hour(
+        self,
+        postgres,
+        table,
+        period_start,
+    ):
+        dimensions = self._dimensions_without_ranges(postgres)
+        rows = _query_metrics_table(postgres, table, period_start)
+
+        assert dimensions <= set(rows)
+        for key in dimensions:
+            assert rows[key]["total_blobs"] is not None, key
+            assert all(rows[key][c] is None for c in BLOB_USAGE_COLUMNS), key
 
     def test_all_time_gets_no_ranges(self, postgres):
         row = _query_all_time_metrics(postgres)[(None, None)]
 
         assert row["total_blobs"] is not None
-        assert all(row[c] is None for c in _USAGE_COLUMNS)
+        assert all(row[c] is None for c in BLOB_USAGE_COLUMNS)
 
     def test_other_days_keep_their_ranges(self, postgres):
         for key in _unique_daily_partition_keys():
@@ -1612,7 +1632,7 @@ class TestRangesOfIncompletePeriods:
                 continue
             day = datetime.fromisoformat(key).replace(tzinfo=UTC)
             for row in _query_metrics_table(postgres, "daily_metrics", day).values():
-                assert sum(row[c] for c in _USAGE_COLUMNS) == row["total_blobs"]
+                assert sum(row[c] for c in BLOB_USAGE_COLUMNS) == row["total_blobs"]
 
 
 # ---------------------------------------------------------------------------
@@ -1680,7 +1700,7 @@ def _aggregate_hour(postgres: PostgresResource, hour: datetime) -> dict:
 
 
 def _range_counts(row: dict) -> dict[str, int]:
-    return {column: row[column] for column in _USAGE_COLUMNS}
+    return {column: row[column] for column in BLOB_USAGE_COLUMNS}
 
 
 @pytest.mark.integration
@@ -1696,7 +1716,7 @@ class TestBlobUsageRangeLimits:
         )
 
     def test_value_at_a_limit_goes_in_the_higher_range(self, postgres):
-        expected = dict.fromkeys(_USAGE_COLUMNS, 0)
+        expected = dict.fromkeys(BLOB_USAGE_COLUMNS, 0)
         for blob_hash in _hour_blob_hashes(_LIMITS_HOUR):
             expected[_LIMIT_USAGES[blob_hash][1]] += 1
 
@@ -1708,7 +1728,7 @@ class TestBlobUsageRangeLimits:
 
     def test_repeated_blob_counts_in_each_occurrence(self, postgres):
         repeated = set(_hour_blob_hashes(_REPEAT_HOUR)) & set(_LIMIT_USAGES)
-        expected = dict.fromkeys(_USAGE_COLUMNS, 0)
+        expected = dict.fromkeys(BLOB_USAGE_COLUMNS, 0)
         for blob_hash in _hour_blob_hashes(_REPEAT_HOUR):
             if blob_hash in repeated:
                 expected[_LIMIT_USAGES[blob_hash][1]] += 1
@@ -1720,6 +1740,46 @@ class TestBlobUsageRangeLimits:
 
         assert repeated
         assert _range_counts(row) == expected
+
+    def test_blob_twice_in_the_same_hour_counts_two_times(self, postgres):
+        before = _aggregate_hour(postgres, _LIMITS_HOUR)
+        blob_hash = min(_LIMIT_USAGES)
+        column = _LIMIT_USAGES[blob_hash][1]
+        params = {"blob_hash": blob_hash, "hour": _LIMITS_HOUR}
+        # A second occurrence of the blob, in a transaction of the same hour
+        # that already has it. The index is free in that transaction.
+        with postgres.get_connection() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO blobs_on_transactions (blob_hash, block_hash,"
+                    " block_number, block_timestamp, tx_hash, tx_index, index)"
+                    " SELECT blob_hash, block_hash, block_number,"
+                    " block_timestamp, tx_hash, tx_index, 1000"
+                    " FROM blobs_on_transactions"
+                    " WHERE blob_hash = :blob_hash"
+                    " AND DATE_TRUNC('hour', block_timestamp) = :hour"
+                    " LIMIT 1",
+                ),
+                params,
+            )
+            conn.commit()
+        try:
+            after = _aggregate_hour(postgres, _LIMITS_HOUR)
+        finally:
+            with postgres.get_connection() as conn:
+                conn.execute(
+                    text(
+                        "DELETE FROM blobs_on_transactions"
+                        " WHERE blob_hash = :blob_hash AND index = 1000",
+                    ),
+                    {"blob_hash": blob_hash},
+                )
+                conn.commit()
+
+        expected = _range_counts(before)
+        expected[column] += 1
+        assert after["total_blobs"] == before["total_blobs"] + 1
+        assert _range_counts(after) == expected
 
     def test_new_aggregation_moves_a_corrected_blob(self, postgres):
         blob_hash = next(
