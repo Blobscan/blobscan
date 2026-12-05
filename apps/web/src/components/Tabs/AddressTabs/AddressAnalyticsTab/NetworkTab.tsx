@@ -3,17 +3,13 @@ import type { FC } from "react";
 import { prettyFormatWei } from "@blobscan/eth-format";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
+import { REFERENCE_LINE_COLOR } from "~/components/TimeseriesCharts/colors";
 import { formatNumber } from "~/utils";
 import { SectionLayout } from "./SectionLayout";
 import type { CardInfo } from "./helpers/cards";
 import { skeletonCards } from "./helpers/cards";
 import type { ChartSpec } from "./helpers/charts";
-import {
-  NETWORK_LINE_COLOR,
-  pointLine,
-  ROLE_COLORS,
-  roleLines,
-} from "./helpers/charts";
+import { pointLine, ROLE_COLORS, roleLines } from "./helpers/charts";
 import { BLOB_SIZE, ratio, toBigInt } from "./helpers/metrics";
 import { getMainRole, getShownRoles, ROLE_LABELS } from "./helpers/roles";
 import type {
@@ -217,7 +213,7 @@ const CHARTS: ChartSpec[] = [
                   symbol: "none",
                   label: { formatter: "Network", position: "insideEndTop" },
                   lineStyle: {
-                    color: NETWORK_LINE_COLOR[theme],
+                    color: REFERENCE_LINE_COLOR[theme],
                     type: "dashed",
                   },
                   data: [{ yAxis: 1 }],

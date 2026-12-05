@@ -28,10 +28,6 @@ export const ROLE_COLORS: Record<
   },
 };
 
-export const NETWORK_LINE_COLOR: ThemeColor = {
-  light: "#A3A3A3",
-  dark: "#7D80AB",
-};
 const AVG_LINE_COLOR: ThemeColor = { light: "#404040", dark: "#E5E5E5" };
 
 type Column = (string | number | null)[];
