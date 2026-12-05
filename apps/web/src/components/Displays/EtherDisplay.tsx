@@ -4,7 +4,7 @@ import { formatEther } from "viem";
 import type { FormatOptions } from "@blobscan/eth-format";
 import { formatWei } from "@blobscan/eth-format";
 
-import { formatEthFiatPrice } from "~/utils";
+import { EthFiatDisplay } from "./EthFiatDisplay";
 
 type EtherDisplayProps = {
   weiAmount: bigint;
@@ -33,7 +33,7 @@ export const EtherDisplay: FC<EtherDisplayProps> = ({
       {formatWei(weiAmount, { toUnit: "ether", ...opts })}
       {displayedUsdAmount != null && (
         <span className="text-contentTertiary-light dark:text-contentTertiary-dark">
-          ({formatEthFiatPrice(displayedUsdAmount)})
+          (<EthFiatDisplay amount={displayedUsdAmount} />)
         </span>
       )}
     </div>
