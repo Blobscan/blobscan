@@ -1,3 +1,4 @@
+import { Children } from "react";
 import type { FC, ReactNode } from "react";
 
 import { Card } from "~/components/Cards/Card";
@@ -8,13 +9,14 @@ export type MetricsSectionLayoutProps = {
   cards: MetricCardProps[];
   /** The controls of the charts, for example the time frame. */
   controls?: ReactNode;
-  /** The charts. They show one chart on each line. */
+  /** The charts. Each chart has its own card, on its own line. */
   children: ReactNode;
 };
 
 /**
- * The layout of a section of metrics: the metric cards, then one card with
- * the controls and the charts. The address and the stats pages use it.
+ * The layout of a section of metrics: the metric cards, the controls of the
+ * charts, then one card for each chart. The address and the stats pages use
+ * it.
  */
 export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
   cards,
@@ -28,15 +30,14 @@ export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
           <MetricCard key={card.name} {...card} />
         ))}
       </div>
-      <Card>
-        {/* The Card gap is too small between the controls and the charts. */}
-        <div className="flex flex-col gap-10">
-          {controls && (
-            <div className="flex flex-wrap items-center gap-4">{controls}</div>
-          )}
-          <div className="flex flex-col gap-14">{children}</div>
-        </div>
-      </Card>
+      {controls && (
+        <Card compact>
+          <div className="flex flex-wrap items-center gap-4">{controls}</div>
+        </Card>
+      )}
+      {Children.toArray(children).map((chart, i) => (
+        <Card key={i}>{chart}</Card>
+      ))}
     </div>
   );
 };

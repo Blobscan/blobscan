@@ -1,9 +1,11 @@
 import type { FC, ReactNode } from "react";
+import { useMemo } from "react";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
-import { SectionCharts } from "./SectionCharts";
+import { SectionChart } from "./SectionChart";
 import type { ChartSpec } from "./helpers/charts";
+import { buildDataset } from "./helpers/charts";
 import type { AnalyticsSectionProps } from "./types";
 
 export type SectionLayoutProps = Pick<
@@ -17,8 +19,8 @@ export type SectionLayoutProps = Pick<
 };
 
 /**
- * The layout of a section of the Analytics tab: the metric cards, then one
- * card with the controls and the charts.
+ * The layout of a section of the Analytics tab: the metric cards, the
+ * controls, then one card for each chart.
  */
 export const SectionLayout: FC<SectionLayoutProps> = function ({
   cards,
@@ -29,15 +31,24 @@ export const SectionLayout: FC<SectionLayoutProps> = function ({
   roles,
   mainRole,
 }) {
+  const dataset = useMemo(
+    () => (timeseries ? buildDataset(timeseries) : undefined),
+    [timeseries]
+  );
+
   return (
     <MetricsSectionLayout cards={cards} controls={controls}>
-      <SectionCharts
-        charts={charts}
-        data={timeseries}
-        roles={roles}
-        mainRole={mainRole}
-        isLoading={isTimeseriesLoading}
-      />
+      {charts.map((chart) => (
+        <SectionChart
+          key={chart.title}
+          chart={chart}
+          data={timeseries}
+          dataset={dataset}
+          roles={roles}
+          mainRole={mainRole}
+          isLoading={isTimeseriesLoading}
+        />
+      ))}
     </MetricsSectionLayout>
   );
 };
