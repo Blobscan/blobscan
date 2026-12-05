@@ -14,4 +14,4 @@ Added the blob space utilization and the blob usage size distribution metrics.
 
 The stats page shows a Blob Space Utilization chart, a Blob Usage Size Distribution chart, and two new cards. Each chart has a full-view page: `/stat/blob-space-utilization` and `/stat/blob-usage-size-distribution`.
 
-After the deploy, the indexer must send the block time boundaries, also for the past hours and fork activation times. Then run a backfill of the `hourly_metrics` partitions to calculate these metrics for the old periods. The daily, weekly, monthly and yearly metrics update automatically after the hourly backfill.
+After the deploy, the indexer must send the block time boundaries, also for the past hours and fork activation times. Then run a backfill of the `hourly_metrics` partitions to calculate these metrics for the old periods. The daily, weekly, monthly and yearly metrics update automatically after the hourly backfill. Until the backfill of the last 48 hours is complete, the dimension check fails for these hours, because their old rows have no range counts.
