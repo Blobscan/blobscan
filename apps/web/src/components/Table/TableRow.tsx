@@ -29,12 +29,10 @@ export const ExpandableTableRow: FC<ExpandableTableRowProps> = function ({
       <TableRow {...props}>
         <TableCell className={expandItem ? `border-none` : "border-b"}>
           {expandItem ? (
-            <Rotable
-              angle={90}
-              rotated={expandOpened}
-              onClick={() => setExpandOpened((prevOpened) => !prevOpened)}
-            >
-              <IconButton>
+            <Rotable angle={90} rotated={expandOpened}>
+              <IconButton
+                onClick={() => setExpandOpened((prevOpened) => !prevOpened)}
+              >
                 <ChevronRightIcon />
               </IconButton>
             </Rotable>

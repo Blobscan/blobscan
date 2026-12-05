@@ -245,12 +245,10 @@ const BlobTransactionCard: FC<BlobTransactionCardProps> = function ({
           </div>
           {displayBlobs && (
             <div className="-mb-2 flex items-center justify-center md:-mt-5">
-              <Rotable
-                angle={180}
-                rotated={opened}
-                onClick={() => setOpened((prevOpened) => !prevOpened)}
-              >
-                <IconButton>
+              <Rotable angle={180} rotated={opened}>
+                <IconButton
+                  onClick={() => setOpened((prevOpened) => !prevOpened)}
+                >
                   <ChevronDownIcon />
                 </IconButton>
               </Rotable>
