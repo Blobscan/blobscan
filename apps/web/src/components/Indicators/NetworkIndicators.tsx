@@ -18,6 +18,7 @@ import { routes } from "~/routes";
 import { capitalize, formatTimestamp } from "~/utils";
 import { ContentReveal } from "../ContentReveal";
 import { DeltaPercentageChange } from "../DeltaPercentage";
+import { EthFiatDisplay } from "../Displays/EthFiatDisplay";
 import { FiatDisplay } from "../Displays/FiatDisplay";
 import { Icon } from "../Icon";
 import type { IndicatorProps } from "../Indicator";
@@ -162,7 +163,7 @@ export function NetworkIndicators() {
       ),
       secondaryValue: isMainnet === true &&
         latestBlobGasUsdPrice !== undefined && (
-          <FiatDisplay amount={latestBlobGasUsdPrice} />
+          <EthFiatDisplay amount={latestBlobGasUsdPrice} />
         ),
     },
     {
@@ -179,7 +180,7 @@ export function NetworkIndicators() {
         </span>
       ),
       secondaryValue: isMainnet === true && blobUsdPrice !== undefined && (
-        <FiatDisplay amount={blobUsdPrice} />
+        <EthFiatDisplay amount={blobUsdPrice} />
       ),
     }
   );

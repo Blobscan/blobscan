@@ -4,8 +4,7 @@ import { formatEther } from "viem";
 import type { FormatOptions } from "@blobscan/eth-format";
 import { formatWei } from "@blobscan/eth-format";
 
-import { formatEthFiatPrice, formatFullEthFiatPrice } from "~/utils";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../Tooltip";
+import { EthFiatDisplay } from "./EthFiatDisplay";
 
 type EtherDisplayProps = {
   weiAmount: bigint;
@@ -32,35 +31,11 @@ export const EtherDisplay: FC<EtherDisplayProps> = ({
   return (
     <div className="flex items-center justify-start gap-1 max-sm:flex-col max-sm:items-start max-sm:gap-0">
       {formatWei(weiAmount, { toUnit: "ether", ...opts })}
-      {displayedUsdAmount != null && <UsdAmount amount={displayedUsdAmount} />}
+      {displayedUsdAmount != null && (
+        <span className="text-contentTertiary-light dark:text-contentTertiary-dark">
+          (<EthFiatDisplay amount={displayedUsdAmount} />)
+        </span>
+      )}
     </div>
-  );
-};
-
-const USD_AMOUNT_CLASS_NAME =
-  "text-contentTertiary-light dark:text-contentTertiary-dark";
-
-/**
- * Shows the rounded USD amount. When the rounded amount is not the full
- * amount, a tooltip shows the full amount, as FiatDisplay shows more
- * decimals on hover.
- */
-const UsdAmount: FC<{ amount: string }> = ({ amount }) => {
-  const roundedAmount = formatEthFiatPrice(amount);
-  const fullAmount = formatFullEthFiatPrice(amount);
-
-  if (roundedAmount === fullAmount) {
-    return <span className={USD_AMOUNT_CLASS_NAME}>({roundedAmount})</span>;
-  }
-
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button type="button" className={USD_AMOUNT_CLASS_NAME}>
-          ({roundedAmount})
-        </button>
-      </TooltipTrigger>
-      <TooltipContent>{fullAmount}</TooltipContent>
-    </Tooltip>
   );
 };
