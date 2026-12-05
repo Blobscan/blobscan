@@ -106,10 +106,9 @@ hour_fork_blocks AS (
 ),
 -- The blob gas limit and target of each hour. Each one is the limit (or the
 -- target) of each block of the hour, added together. A block counts with or
--- without blobs. A slot with
--- no block (a missed slot) is not counted. The values are NULL when a
--- boundary of the hour is missing, for example in the in-progress hour or
--- before the indexer sends boundaries.
+-- without blobs. A slot with no block (a missed slot) is not counted. The
+-- values are NULL when a boundary of the hour is missing, for example in the
+-- in-progress hour or before the indexer sends boundaries.
 blob_capacity AS (
   SELECT
     period_start,

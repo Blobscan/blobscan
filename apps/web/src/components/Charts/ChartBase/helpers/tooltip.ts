@@ -62,8 +62,7 @@ export type TooltipTotalOptions = {
   /**
    * The dataset column to show in the tooltip for a series, by the metric of
    * the series. The tooltip shows this value in place of the series value.
-   * Use it to show
-   * the counts of a chart that draws shares.
+   * Use it to show the counts of a chart that draws shares.
    */
   valueColumns?: Record<string, string>;
   /**

@@ -15,8 +15,7 @@ const TOGGLE_OPTIONS: readonly [FeeUnit, FeeUnit] = ["eth", "usd"];
 
 /**
  * For each toggle variant, the function that gives the text of each unit.
- * etherUnit is the unit of the Ether values (e.g.
- * "Gwei").
+ * etherUnit is the unit of the Ether values (e.g. "Gwei").
  */
 const LABEL_BUILDERS: Record<
   SlideToggleVariant,

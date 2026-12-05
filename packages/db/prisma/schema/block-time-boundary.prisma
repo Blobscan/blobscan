@@ -1,9 +1,9 @@
 /// The last block before a boundary time. The indexer sends one for each full
 /// UTC hour and for each fork activation time. It sends it when it processes
-/// the first block at or after that time. The number of blocks between two boundary
-/// times is the difference of their block numbers, because block numbers are
-/// consecutive. These blocks can have no blobs, so they are not in the block
-/// table.
+/// the first block at or after that time. The number of blocks between two
+/// boundary times is the difference of their block numbers, because block
+/// numbers are consecutive. These blocks can have no blobs, so they are not in
+/// the block table.
 /// @zod.import(["import { blockHashSchema, decodedFieldsSchema, nonNegativeDecimalSchema } from '../zod-utils';"])
 model BlockTimeBoundary {
   boundaryTime   DateTime @id @map("boundary_time")

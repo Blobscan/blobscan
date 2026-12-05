@@ -7,6 +7,7 @@ import {
   BLOB_USAGE_RANGES,
   BLOB_USAGE_TOTAL_METRICS,
 } from "./blob-usage-ranges";
+import type { BlobUsageRange } from "./blob-usage-ranges";
 import { createTimeseriesChart } from "./factories";
 import type { TimeseriesChartComponent } from "./factories";
 
@@ -84,8 +85,6 @@ const MODE_CONFIGS = {
     componentName: string;
   }
 >;
-
-type BlobUsageRange = (typeof BLOB_USAGE_RANGES)[number];
 
 // The chart needs at least one series, so the first range is separate.
 const [firstRange, ...otherRanges] = BLOB_USAGE_RANGES;

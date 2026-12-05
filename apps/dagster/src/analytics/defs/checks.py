@@ -81,9 +81,6 @@ FRESHNESS_LOOKBACK = timedelta(days=2)
 # The number of mismatching rows that a check result shows.
 MAX_REPORTED_MISMATCHES = 20
 
-# The columns that aggregate.sql sums, and that have an exact type (INTEGER,
-# BIGINT or DECIMAL). The DOUBLE PRECISION columns (ETH prices, USD fees) are
-# left out, because their sums are rounded.
 # The blob usage size range counts. A period has them only when each of its
 # source rows with blobs has them (see aggregate.sql). Their sum is
 # total_blobs.
@@ -94,6 +91,9 @@ BLOB_USAGE_COLUMNS = (
     "total_blobs_usage_75_100",
 )
 
+# The columns that aggregate.sql sums, and that have an exact type (INTEGER,
+# BIGINT or DECIMAL). The DOUBLE PRECISION columns (ETH prices, USD fees) are
+# left out, because their sums are rounded.
 ROLLUP_COLUMNS = (
     "total_blob_gas_price",
     "total_blocks",

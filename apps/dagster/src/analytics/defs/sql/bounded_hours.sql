@@ -3,7 +3,7 @@
 -- after it processed all the slots of the hour. Thus the two boundaries show
 -- that the hour has all its transactions.
 --
--- The SQL that includes this part must have a hour_window CTE with the
+-- The SQL that includes this part must have an hour_window CTE with the
 -- window_start and window_end columns, as UTC timestamps.
 SELECT start_b.boundary_time AS period_start
 FROM hour_window w

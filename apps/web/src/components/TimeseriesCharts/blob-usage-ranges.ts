@@ -36,11 +36,12 @@ export const BLOB_USAGE_TOTAL_METRICS = BLOB_USAGE_RANGES.map(
   ({ totalMetric }) => totalMetric
 );
 
-type BlobUsageRange = (typeof BLOB_USAGE_RANGES)[number];
+export type BlobUsageRange = (typeof BLOB_USAGE_RANGES)[number];
 
 // The derived share metric of each range: the number of blobs in the range
 // divided by the number of all the blobs. The mapped type keeps the literal
-// metric names.
+// metric names. TypeScript does not check the cast, thus the map must make
+// one entry for each range, as the type tells.
 export const BLOB_USAGE_SHARE_METRICS = Object.fromEntries(
   BLOB_USAGE_RANGES.map(({ shareMetric, totalMetric }) => [
     shareMetric,
