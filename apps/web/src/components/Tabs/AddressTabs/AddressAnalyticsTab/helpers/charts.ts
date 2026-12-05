@@ -33,11 +33,6 @@ export const NETWORK_LINE_COLOR: ThemeColor = {
   dark: "#7D80AB",
 };
 const AVG_LINE_COLOR: ThemeColor = { light: "#404040", dark: "#E5E5E5" };
-// The color of a ratio line on the right y-axis.
-export const LINE_ACCENT_COLOR: ThemeColor = {
-  light: "#D97706",
-  dark: "#FBBF24",
-};
 
 type Column = (string | number | null)[];
 

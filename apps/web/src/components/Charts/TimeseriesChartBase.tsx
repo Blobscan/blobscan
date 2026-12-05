@@ -19,28 +19,29 @@ import type { Axis, ChartBaseProps } from "./ChartBase";
 type Timeseries = Pick<
   BarSeriesOption | LineSeriesOption,
   "name" | "id" | "stack" | "z"
-> & {
-  type: "bar" | "line";
-  /**
-   * A metric of the dataset, or a derived metric that the chart calculates
-   * from the dataset (see DERIVED_METRICS).
-   */
-  metric: ChartMetric;
-  /**
-   * The color of the series. Without it, the series gets the color of its
-   * dimension (see getDimensionColor).
-   */
-  color?: ThemeColor;
-  /**
-   * Fill the area under the series. The default is true. Set it to false
-   * when the areas of the series cover each other.
-   */
-  showArea?: boolean;
-  lineStyle?: Pick<
-    NonNullable<LineSeriesOption["lineStyle"]>,
-    "type" | "width"
-  >;
-};
+> &
+  Pick<LineSeriesOption, "showSymbol"> & {
+    type: "bar" | "line";
+    /**
+     * A metric of the dataset, or a derived metric that the chart calculates
+     * from the dataset (see DERIVED_METRICS).
+     */
+    metric: ChartMetric;
+    /**
+     * The color of the series. Without it, the series gets the color of its
+     * dimension (see getDimensionColor).
+     */
+    color?: ThemeColor;
+    /**
+     * Fill the area under the series. The default is true. Set it to false
+     * when the areas of the series cover each other.
+     */
+    showArea?: boolean;
+    lineStyle?: Pick<
+      NonNullable<LineSeriesOption["lineStyle"]>,
+      "type" | "width"
+    >;
+  };
 
 type ThemeColor = Record<ThemeMode, string>;
 

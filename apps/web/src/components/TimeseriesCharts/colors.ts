@@ -8,3 +8,7 @@ export const GLOBAL_SECONDARY_SERIES_COLOR = {
   light: "#C8AEFA",
   dark: "#5D25D4",
 };
+
+// The color of a line that must stand out from the primary color series
+// (amber 600 in light mode, amber 400 in dark mode).
+export const LINE_ACCENT_COLOR = { light: "#D97706", dark: "#FBBF24" };

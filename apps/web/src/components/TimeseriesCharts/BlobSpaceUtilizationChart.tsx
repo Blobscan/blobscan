@@ -1,8 +1,5 @@
 import { BLOB_SPACE_CAPACITY_METRICS } from "./blob-space-capacity";
-import {
-  GLOBAL_MAIN_SERIES_COLOR,
-  GLOBAL_SECONDARY_SERIES_COLOR,
-} from "./colors";
+import { GLOBAL_MAIN_SERIES_COLOR, LINE_ACCENT_COLOR } from "./colors";
 import { createTimeseriesChart } from "./factories";
 
 export const BlobSpaceUtilizationChart = createTimeseriesChart({
@@ -26,9 +23,11 @@ export const BlobSpaceUtilizationChart = createTimeseriesChart({
         name: "Target",
         type: "line",
         metric: "blobSpaceUtilizationAtTarget",
-        color: GLOBAL_SECONDARY_SERIES_COLOR,
+        color: LINE_ACCENT_COLOR,
         showArea: false,
-        lineStyle: { type: "dashed", width: 2 },
+        // Only the point of the current period shows.
+        showSymbol: false,
+        lineStyle: { width: 2 },
         z: 3,
       },
     ],
