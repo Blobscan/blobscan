@@ -35,7 +35,9 @@ const Stats: NextPage = function () {
       "totalBlobSize",
       "totalBlobUsageSize",
       "totalBlobBaseFee",
-      ...(isMainnet ? (["totalBlobBaseFeeUsd"] as const) : []),
+      ...(isMainnet
+        ? (["totalBlobBaseFeeUsd", "totalUsdPricedTransactions"] as const)
+        : []),
       "totalTransactions",
       "totalUniqueReceivers",
       "totalUniqueSenders",
@@ -54,10 +56,7 @@ const Stats: NextPage = function () {
       "maxBlobGasPrice",
       "avgBlobGasPrice",
       "minBlobGasPrice",
-      "avgBlobBaseFee",
-      ...(isMainnet ? (["totalUsdPricedTransactions"] as const) : []),
       "avgBlobMaxFee",
-      ...(isMainnet ? (["totalBlobBaseFeeUsd"] as const) : []),
       "totalTransactions",
       "totalBlocks",
       "totalUniqueReceivers",

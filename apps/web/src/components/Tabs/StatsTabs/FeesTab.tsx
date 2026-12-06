@@ -2,12 +2,10 @@ import type { FC } from "react";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
-import { AvgBlobBaseFeeChart } from "~/components/TimeseriesCharts/AvgBlobBaseFeeChart";
-import { AvgBlobBaseFeeUsdChart } from "~/components/TimeseriesCharts/AvgBlobBaseFeeUsdChart";
+import { BlobBaseFeesChart } from "~/components/TimeseriesCharts/BlobBaseFeesChart";
+import { BlobBaseFeesUsdChart } from "~/components/TimeseriesCharts/BlobBaseFeesUsdChart";
 import { BlobGasPriceChart } from "~/components/TimeseriesCharts/BlobGasPriceChart";
 import { FeeUnitChart } from "~/components/TimeseriesCharts/FeeUnitChart";
-import { TotalBlobBaseFeesChart } from "~/components/TimeseriesCharts/TotalBlobBaseFeesChart";
-import { TotalBlobBaseFeesUsdChart } from "~/components/TimeseriesCharts/TotalBlobBaseFeesUsdChart";
 import { buildChartControls, CHART_PROPS, networkWideCard } from "./helpers";
 import type { StatsSectionProps } from "./types";
 
@@ -134,27 +132,13 @@ export const FeesTab: FC<StatsSectionProps> = function (props) {
     <MetricsSectionLayout cards={getFeesCards(props)}>
       <FeeUnitChart
         {...CHART_PROPS}
-        ethChart={TotalBlobBaseFeesChart}
-        usdChart={isMainnet ? TotalBlobBaseFeesUsdChart : undefined}
+        ethChart={BlobBaseFeesChart}
+        usdChart={isMainnet ? BlobBaseFeesUsdChart : undefined}
         defaultUnit="usd"
         dataset={categorizedDatasets}
         isLoading={isCategorizedLoading}
         headerControls={(unit) =>
           buildChartControls("total-blob-base-fees", { unit })
-        }
-      />
-      <FeeUnitChart
-        {...CHART_PROPS}
-        ethChart={AvgBlobBaseFeeChart}
-        usdChart={isMainnet ? AvgBlobBaseFeeUsdChart : undefined}
-        defaultUnit="usd"
-        dataset={globalDatasets}
-        isLoading={isGlobalLoading}
-        headerControls={(unit) =>
-          buildChartControls("avg-blob-base-fee", {
-            unit,
-            isNetworkWide: isFiltered,
-          })
         }
       />
       <BlobGasPriceChart
