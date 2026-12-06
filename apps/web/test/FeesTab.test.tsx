@@ -58,8 +58,13 @@ describe("getFeesCards", () => {
       expect(marked).toEqual([
         "Max. Blob Gas Price",
         "Avg. Blob Gas Price",
-        "Min. Blob Gas Price",
       ]);
+    });
+  });
+
+  describe("when the tab shows the blob gas price cards", () => {
+    it("should not show a min. blob gas price card", () => {
+      expect(card(PROPS, "Min. Blob Gas Price")).toBeUndefined();
     });
   });
 

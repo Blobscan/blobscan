@@ -92,21 +92,6 @@ export function getFeesCards({
       },
       isFiltered
     ),
-    networkWideCard(
-      {
-        name: "Min. Blob Gas Price",
-        description:
-          "The lowest price per unit of blob gas in the selected scope.",
-        metric: {
-          primary: {
-            value: metrics?.minBlobGasPrice,
-            type: "ethereum",
-            numberFormatOpts: GAS_PRICE_FORMAT,
-          },
-        },
-      },
-      isFiltered
-    ),
     {
       name: "Avg. Max Blob Gas Fee",
       description:
