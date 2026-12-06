@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     projects: [
       "apps/rest-api-server/vitest.config.ts",
+      "apps/web/vitest.config.ts",
       "clis/*/vitest.config.ts",
       "packages/*/vitest.config.ts",
     ],

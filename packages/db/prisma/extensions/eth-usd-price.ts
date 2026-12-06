@@ -3,11 +3,7 @@ import { Prisma } from "@prisma/client";
 
 import { curryPrismaExtensionFnSpan } from "../instrumentation";
 import type { BlockId, BlockIdField } from "../zod-utils";
-import {
-  blobCommitmentSchema,
-  blobVersionedHashSchema,
-  parsedBlockIdSchema,
-} from "../zod-utils";
+import { parsedBlockIdSchema } from "../zod-utils";
 
 const startExtensionFnSpan = curryPrismaExtensionFnSpan("eth-usd-price");
 
@@ -17,32 +13,6 @@ export const ethUsdPriceExtension = Prisma.defineExtension((prisma) =>
   prisma.$extends({
     name: "Eth Usd Price",
     model: {
-      blob: {
-        findEthUsdPrices(blobId: string) {
-          let whereClause: Prisma.Sql;
-          const isCommitment = blobCommitmentSchema.safeParse(blobId);
-          const isVersionedHash = blobVersionedHashSchema.safeParse(blobId);
-
-          if (!isCommitment || !isVersionedHash) {
-            throw new Error(
-              `Couldn't retrieve ETH/USD price for blob: id "${blobId}" is not a valid versioned hash nor commitment.`
-            );
-          }
-
-          if (isCommitment) {
-            whereClause = Prisma.sql`b.versioned_hash = ${blobId}`;
-          } else {
-            whereClause = Prisma.sql`b.commitment = ${blobId}`;
-          }
-
-          return prisma.$queryRaw<EthUsdPrice[]>`
-            SELECT p.id, p.price, p.timestamp
-            FROM blob b join blobs_on_transactions btx on b.versioned_hash = btx.blob_hash join eth_usd_price p on DATE_TRUNC('minute', btx.block_timestamp) = p.timestamp
-            WHERE ${whereClause}
-            ORDER BY btx.block_timestamp DESC
-          `;
-        },
-      },
       block: {
         findEthUsdPrice(blockIdOrBlockIdField: BlockId | BlockIdField) {
           let blockIdField: BlockIdField;

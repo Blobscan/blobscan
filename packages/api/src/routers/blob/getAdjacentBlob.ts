@@ -1,12 +1,19 @@
 import { TRPCError } from "@trpc/server";
 
+import { Prisma } from "@blobscan/db";
 import { z } from "@blobscan/zod";
 
 import { withBlobSignedUrls } from "../../middlewares/withBlobSignedUrls";
+import { withCursorPaginationSchema } from "../../middlewares/withCursorPagination";
 import {
   createExpandsSchema,
   withExpands,
 } from "../../middlewares/withExpands";
+import {
+  createBlockTypeFilter,
+  withSortFilterSchema,
+  withTypeFilterSchema,
+} from "../../middlewares/withFilters";
 import { publicProcedure } from "../../procedures";
 import {
   adjacentDirectionSchema,
@@ -14,24 +21,38 @@ import {
   normalize,
 } from "../../utils";
 import { senderAdjacentTxSql } from "../tx/helpers";
-import { findResponseBlob, responseBlobSchema } from "./helpers";
+import { findResponseBlobV2, responseBlobV2Schema } from "./helpers";
 
-const blobPositionSchema = z.object({
+// The key of a position: the transaction and the index of the blob in it.
+const positionKeySchema = z.object({
   txHash: z.string(),
   index: z.number().int().nonnegative(),
 });
 
-const inputSchema = blobPositionSchema
+const inputSchema = positionKeySchema
   .extend({
     direction: adjacentDirectionSchema,
+    // The versioned hash of the blob at the position. If you give it, and the
+    // position has a different blob, the request fails. Thus, a wrong position
+    // (for example, from a URL) does not give the neighbour of a different blob.
+    versionedHash: z.string().optional(),
   })
-  .merge(createExpandsSchema(["transaction", "block"]));
+  // The page size of the first page of the blob. Give the `ps` of the
+  // `blob.getByBlobIdV2` request of the client, so that the result matches its
+  // cache entry.
+  .merge(withCursorPaginationSchema.pick({ ps: true }));
 
-const outputSchema = blobPositionSchema
+const outputSchema = positionKeySchema
   .extend({
-    blob: responseBlobSchema.transform(normalize),
+    blob: responseBlobV2Schema.transform(normalize),
   })
   .nullable();
+
+// The default sort and type of `blob.getByBlobIdV2`. The page of the blob
+// does not send them, so the adjacent blob must have its first page with these
+// values to match the cache entry of the page.
+const { sort: DEFAULT_SORT } = withSortFilterSchema.parse({});
+const { type: DEFAULT_TYPE } = withTypeFilterSchema.parse({});
 
 type AdjacentBlobRow = {
   txHash: string | null;
@@ -50,9 +71,11 @@ type AdjacentBlobRow = {
  * transactions of reorged blocks. Returns `null` if there is no blob in that
  * direction.
  *
- * The blob has the format of `blob.getByBlobId` with the same `expand`. Thus
- * the client can put it in the `getByBlobId` cache, and the page of the blob
- * does not send a second request.
+ * The blob has the format of `blob.getByBlobIdV2` with the same `expand` and
+ * the given `ps` (the first page of the canonical transactions, newest first,
+ * with `ps` rows). Thus the client can
+ * put it in the cache of that query, and the page of the blob does not request
+ * it again.
  *
  * One statement gets the adjacent position in the requested direction. Each
  * `LATERAL` subquery gets the values of the current position as parameters,
@@ -65,15 +88,19 @@ type AdjacentBlobRow = {
  */
 export const getAdjacentBlob = publicProcedure
   .input(inputSchema)
+  .input(createExpandsSchema(["transaction", "block"]))
   .use(withExpands)
   .output(outputSchema)
   .use(withBlobSignedUrls)
   .query(
     async ({
       ctx: { expands, prisma },
-      input: { txHash, index, direction },
+      input: { txHash, index, direction, versionedHash, ps },
     }) => {
       const { operator, order } = adjacentSqlParts(direction);
+      const blobCondition = versionedHash
+        ? Prisma.sql`AND bot.blob_hash = ${versionedHash}`
+        : Prisma.empty;
 
       const [adjacent] = await prisma.$queryRaw<AdjacentBlobRow[]>`
         SELECT
@@ -85,7 +112,7 @@ export const getAdjacentBlob = publicProcedure
           SELECT bot.tx_hash, bot.index, t.from_id, t.block_timestamp, t.index AS tx_index
           FROM blobs_on_transactions bot
           JOIN transaction t ON t.hash = bot.tx_hash
-          WHERE bot.tx_hash = ${txHash} AND bot.index = ${index}
+          WHERE bot.tx_hash = ${txHash} AND bot.index = ${index} ${blobCondition}
         ) cur
         LEFT JOIN LATERAL (
           SELECT bot.tx_hash, bot.index, bot.blob_hash
@@ -115,7 +142,9 @@ export const getAdjacentBlob = publicProcedure
       if (!adjacent) {
         throw new TRPCError({
           code: "NOT_FOUND",
-          message: `No blob at index ${index} of transaction '${txHash}'.`,
+          message: versionedHash
+            ? `No blob '${versionedHash}' at index ${index} of transaction '${txHash}'.`
+            : `No blob at index ${index} of transaction '${txHash}'.`,
         });
       }
 
@@ -127,11 +156,12 @@ export const getAdjacentBlob = publicProcedure
         return null;
       }
 
-      const blob = await findResponseBlob(
-        prisma,
+      const blob = await findResponseBlobV2(prisma, adjacent.versionedHash, {
         expands,
-        adjacent.versionedHash
-      );
+        blockType: createBlockTypeFilter(DEFAULT_TYPE),
+        sort: DEFAULT_SORT,
+        limit: ps,
+      });
 
       if (!blob) {
         throw new TRPCError({

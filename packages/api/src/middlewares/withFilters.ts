@@ -79,6 +79,12 @@ export const withTypeFilterSchema = z.object({
   type: typeSchema.default("canonical"),
 });
 
+export function createBlockTypeFilter(
+  type: z.infer<typeof typeSchema>
+): Filters["blockType"] {
+  return type === "reorged" ? { some: {} } : { none: {} };
+}
+
 export const withDateRangeFilterSchema = z.object({
   startDate: z.date().optional(),
   endDate: z.date().optional(),
@@ -214,7 +220,7 @@ export const withFilters = t.middleware(
       };
     }
 
-    filters.blockType = type === "reorged" ? { some: {} } : { none: {} };
+    filters.blockType = createBlockTypeFilter(type);
 
     if (Object.keys(blockFilters).length) {
       filters.blockFilters = blockFilters;
