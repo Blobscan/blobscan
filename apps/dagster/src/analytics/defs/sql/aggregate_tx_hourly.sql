@@ -24,7 +24,18 @@ WITH base AS (
     -- is exact, so the very small fees (1 wei per blob gas) are not lost.
     (tx.blob_gas_used * b.blob_gas_price * p.price * 1e-18)             AS blob_base_fee_usd,
     (tx.blob_as_calldata_gas_used * tx.gas_price * p.price * 1e-18)     AS blob_as_calldata_fee_usd,
-    (tx.blob_gas_used * tx.max_fee_per_blob_gas * p.price * 1e-18)      AS blob_max_fee_usd
+    (tx.blob_gas_used * tx.max_fee_per_blob_gas * p.price * 1e-18)      AS blob_max_fee_usd,
+    -- The execution fees are NULL when the transaction or its block has no
+    -- execution fee data. The backfill and the indexer fill these columns.
+    (
+      tx.gas_used IS NOT NULL
+      AND tx.effective_gas_price IS NOT NULL
+      AND b.base_fee_per_gas IS NOT NULL
+    )                                                                   AS has_execution_fees,
+    (tx.gas_used * b.base_fee_per_gas)                                  AS execution_base_fee,
+    (tx.gas_used * (tx.effective_gas_price - b.base_fee_per_gas))       AS priority_fee,
+    (tx.gas_used * b.base_fee_per_gas * p.price * 1e-18)                AS execution_base_fee_usd,
+    (tx.gas_used * (tx.effective_gas_price - b.base_fee_per_gas) * p.price * 1e-18) AS priority_fee_usd
   FROM transaction tx
     JOIN block b ON b.hash = tx.block_hash
     JOIN address f ON f.address = tx.from_id
@@ -154,9 +165,13 @@ INSERT INTO hourly_metrics (
   total_blob_as_calldata_fee,
   total_blob_as_calldata_max_fee,
   total_max_blob_gas_fee,
+  total_execution_base_fee,
+  total_priority_fee,
   total_blob_base_fee_usd,
   total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd,
+  total_execution_base_fee_usd,
+  total_priority_fee_usd,
   total_usd_priced_transactions,
 
   -- Block range
@@ -222,12 +237,29 @@ SELECT
   COALESCE(SUM(blob_as_calldata_fee)::DECIMAL, 0) AS total_blob_as_calldata_fee,
   COALESCE(SUM(blob_as_calldata_max_fee)::DECIMAL, 0) AS total_blob_as_calldata_max_fee,
   COALESCE(SUM(max_fee_per_blob_gas)::DECIMAL, 0) AS total_max_blob_gas_fee,
+  -- The execution fees are NULL when one or more transactions of the row
+  -- have no execution fee data. A partial sum is not written. See
+  -- docs/adr/0002-null-execution-fees-for-incomplete-periods.md. An hour
+  -- without blob transactions has a single row with no transaction, and its
+  -- execution fees are 0.
+  CASE WHEN COUNT(hash) = 0 OR BOOL_AND(has_execution_fees)
+    THEN COALESCE(SUM(execution_base_fee)::DECIMAL, 0)
+  END AS total_execution_base_fee,
+  CASE WHEN COUNT(hash) = 0 OR BOOL_AND(has_execution_fees)
+    THEN COALESCE(SUM(priority_fee)::DECIMAL, 0)
+  END AS total_priority_fee,
   -- No COALESCE: the USD fees stay NULL when no transaction has a price.
   -- SUM skips the transactions without a price, so the total is partial when
   -- some minutes have no price.
   SUM(blob_base_fee_usd) AS total_blob_base_fee_usd,
   SUM(blob_as_calldata_fee_usd) AS total_blob_as_calldata_fee_usd,
   SUM(blob_max_fee_usd) AS total_blob_max_fee_usd,
+  CASE WHEN COUNT(hash) = 0 OR BOOL_AND(has_execution_fees)
+    THEN SUM(execution_base_fee_usd)
+  END AS total_execution_base_fee_usd,
+  CASE WHEN COUNT(hash) = 0 OR BOOL_AND(has_execution_fees)
+    THEN SUM(priority_fee_usd)
+  END AS total_priority_fee_usd,
   -- The divisor of a USD average. total_transactions also counts the
   -- transactions without a price, and these are not in the USD totals.
   COUNT(blob_base_fee_usd)::INT AS total_usd_priced_transactions,
@@ -284,9 +316,13 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   total_blob_as_calldata_fee = EXCLUDED.total_blob_as_calldata_fee,
   total_blob_as_calldata_max_fee = EXCLUDED.total_blob_as_calldata_max_fee,
   total_max_blob_gas_fee = EXCLUDED.total_max_blob_gas_fee,
+  total_execution_base_fee = EXCLUDED.total_execution_base_fee,
+  total_priority_fee = EXCLUDED.total_priority_fee,
   total_blob_base_fee_usd = EXCLUDED.total_blob_base_fee_usd,
   total_blob_as_calldata_fee_usd = EXCLUDED.total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd = EXCLUDED.total_blob_max_fee_usd,
+  total_execution_base_fee_usd = EXCLUDED.total_execution_base_fee_usd,
+  total_priority_fee_usd = EXCLUDED.total_priority_fee_usd,
   total_usd_priced_transactions = EXCLUDED.total_usd_priced_transactions,
 
   -- Block range

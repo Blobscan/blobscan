@@ -49,6 +49,10 @@ unioned AS (
     y.total_blobs_usage_25_50,
     y.total_blobs_usage_50_75,
     y.total_blobs_usage_75_100,
+    y.total_execution_base_fee,
+    y.total_priority_fee,
+    y.total_execution_base_fee_usd,
+    y.total_priority_fee_usd,
 
     -- Block range
     y.first_block_number,
@@ -105,6 +109,10 @@ unioned AS (
     m.total_blobs_usage_25_50,
     m.total_blobs_usage_50_75,
     m.total_blobs_usage_75_100,
+    m.total_execution_base_fee,
+    m.total_priority_fee,
+    m.total_execution_base_fee_usd,
+    m.total_priority_fee_usd,
 
     -- Block range
     m.first_block_number,
@@ -162,6 +170,10 @@ unioned AS (
     d.total_blobs_usage_25_50,
     d.total_blobs_usage_50_75,
     d.total_blobs_usage_75_100,
+    d.total_execution_base_fee,
+    d.total_priority_fee,
+    d.total_execution_base_fee_usd,
+    d.total_priority_fee_usd,
 
     -- Block range
     d.first_block_number,
@@ -219,6 +231,10 @@ unioned AS (
     h.total_blobs_usage_25_50,
     h.total_blobs_usage_50_75,
     h.total_blobs_usage_75_100,
+    h.total_execution_base_fee,
+    h.total_priority_fee,
+    h.total_execution_base_fee_usd,
+    h.total_priority_fee_usd,
 
     -- Block range
     h.first_block_number,
@@ -292,6 +308,21 @@ aggregated AS (
       THEN SUM(u.total_blobs_usage_50_75) END AS total_blobs_usage_50_75,
     CASE WHEN COUNT(u.total_blobs) = COUNT(u.total_blobs_usage_75_100)
       THEN SUM(u.total_blobs_usage_75_100) END AS total_blobs_usage_75_100,
+    -- The execution fees are NULL when one or more source rows are NULL. A
+    -- partial sum is not written. See
+    -- docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
+    CASE WHEN COUNT(u.total_execution_base_fee) = COUNT(*)
+      THEN SUM(u.total_execution_base_fee)
+    END                                     AS total_execution_base_fee,
+    CASE WHEN COUNT(u.total_priority_fee) = COUNT(*)
+      THEN SUM(u.total_priority_fee)
+    END                                     AS total_priority_fee,
+    CASE WHEN COUNT(u.total_execution_base_fee) = COUNT(*)
+      THEN SUM(u.total_execution_base_fee_usd)
+    END                                     AS total_execution_base_fee_usd,
+    CASE WHEN COUNT(u.total_priority_fee) = COUNT(*)
+      THEN SUM(u.total_priority_fee_usd)
+    END                                     AS total_priority_fee_usd,
 
     -- Block range
     MIN(u.first_block_number)               AS first_block_number,
@@ -347,6 +378,10 @@ INSERT INTO all_time_metrics (
   total_blobs_usage_25_50,
   total_blobs_usage_50_75,
   total_blobs_usage_75_100,
+  total_execution_base_fee,
+  total_priority_fee,
+  total_execution_base_fee_usd,
+  total_priority_fee_usd,
 
   -- Block range
   first_block_number,
@@ -398,6 +433,10 @@ SELECT
   total_blobs_usage_25_50,
   total_blobs_usage_50_75,
   total_blobs_usage_75_100,
+  total_execution_base_fee,
+  total_priority_fee,
+  total_execution_base_fee_usd,
+  total_priority_fee_usd,
 
   -- Block range
   first_block_number,
@@ -450,6 +489,10 @@ DO UPDATE SET
   total_blobs_usage_25_50 = EXCLUDED.total_blobs_usage_25_50,
   total_blobs_usage_50_75 = EXCLUDED.total_blobs_usage_50_75,
   total_blobs_usage_75_100 = EXCLUDED.total_blobs_usage_75_100,
+  total_execution_base_fee = EXCLUDED.total_execution_base_fee,
+  total_priority_fee = EXCLUDED.total_priority_fee,
+  total_execution_base_fee_usd = EXCLUDED.total_execution_base_fee_usd,
+  total_priority_fee_usd = EXCLUDED.total_priority_fee_usd,
 
   -- Block range
   first_block_number = EXCLUDED.first_block_number,

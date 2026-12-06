@@ -75,7 +75,11 @@ describe("getOverall", () => {
             "totalBlocks": null,
             "totalEthPrice": null,
             "totalEthPriceCount": null,
+            "totalExecutionBaseFee": null,
+            "totalExecutionBaseFeeUsd": null,
             "totalMaxBlobGasFee": 910n,
+            "totalPriorityFee": null,
+            "totalPriorityFeeUsd": null,
             "totalTransactions": 9,
             "totalUniqueBlobs": 4,
             "totalUniqueReceivers": 2,
@@ -129,7 +133,11 @@ describe("getOverall", () => {
             "totalBlocks": null,
             "totalEthPrice": null,
             "totalEthPriceCount": null,
+            "totalExecutionBaseFee": null,
+            "totalExecutionBaseFeeUsd": null,
             "totalMaxBlobGasFee": 720n,
+            "totalPriorityFee": null,
+            "totalPriorityFeeUsd": null,
             "totalTransactions": 7,
             "totalUniqueBlobs": 7,
             "totalUniqueReceivers": 2,
@@ -183,7 +191,11 @@ describe("getOverall", () => {
             "totalBlocks": null,
             "totalEthPrice": null,
             "totalEthPriceCount": null,
+            "totalExecutionBaseFee": null,
+            "totalExecutionBaseFeeUsd": null,
             "totalMaxBlobGasFee": 100n,
+            "totalPriorityFee": null,
+            "totalPriorityFeeUsd": null,
             "totalTransactions": 1,
             "totalUniqueBlobs": 0,
             "totalUniqueReceivers": 0,
@@ -237,7 +249,11 @@ describe("getOverall", () => {
             "totalBlocks": null,
             "totalEthPrice": null,
             "totalEthPriceCount": null,
+            "totalExecutionBaseFee": null,
+            "totalExecutionBaseFeeUsd": null,
             "totalMaxBlobGasFee": 200n,
+            "totalPriorityFee": null,
+            "totalPriorityFeeUsd": null,
             "totalTransactions": 2,
             "totalUniqueBlobs": 4,
             "totalUniqueReceivers": 1,
@@ -291,7 +307,11 @@ describe("getOverall", () => {
             "totalBlocks": null,
             "totalEthPrice": null,
             "totalEthPriceCount": null,
+            "totalExecutionBaseFee": null,
+            "totalExecutionBaseFeeUsd": null,
             "totalMaxBlobGasFee": 420n,
+            "totalPriorityFee": null,
+            "totalPriorityFeeUsd": null,
             "totalTransactions": 4,
             "totalUniqueBlobs": 3,
             "totalUniqueReceivers": 1,
@@ -344,7 +364,11 @@ describe("getOverall", () => {
             "totalBlocks": 8,
             "totalEthPrice": null,
             "totalEthPriceCount": null,
+            "totalExecutionBaseFee": null,
+            "totalExecutionBaseFeeUsd": null,
             "totalMaxBlobGasFee": 1630n,
+            "totalPriorityFee": null,
+            "totalPriorityFeeUsd": null,
             "totalTransactions": 16,
             "totalUniqueBlobs": 9,
             "totalUniqueReceivers": 4,
@@ -354,6 +378,85 @@ describe("getOverall", () => {
         },
       ]
     `);
+  });
+
+  describe("when the transactions have execution fee data", () => {
+    // Each transaction pays 21000 × 7 wei of execution base fee and
+    // 21000 × (10 − 7) wei of priority fee.
+    const GAS_USED = 21000;
+    const EFFECTIVE_GAS_PRICE = 10;
+    const BASE_FEE_PER_GAS = 7;
+    const EXECUTION_BASE_FEE = GAS_USED * BASE_FEE_PER_GAS;
+    const PRIORITY_FEE = GAS_USED * (EFFECTIVE_GAS_PRICE - BASE_FEE_PER_GAS);
+
+    beforeEach(async () => {
+      await ctx.prisma.$transaction([
+        ctx.prisma.transaction.updateMany({
+          data: { gasUsed: GAS_USED, effectiveGasPrice: EFFECTIVE_GAS_PRICE },
+        }),
+        ctx.prisma.block.updateMany({
+          data: { baseFeePerGas: BASE_FEE_PER_GAS },
+        }),
+      ]);
+    });
+
+    it("should return the execution fee totals of each dimension", async () => {
+      await aggregateMetrics(ctx.prisma);
+
+      const { data } = await caller.getOverall();
+
+      expect(data.length).toBeGreaterThan(0);
+
+      for (const { metrics } of data) {
+        const totalTransactions = BigInt(metrics.totalTransactions ?? 0);
+
+        expect(metrics.totalExecutionBaseFee).toBe(
+          totalTransactions * BigInt(EXECUTION_BASE_FEE)
+        );
+        expect(metrics.totalPriorityFee).toBe(
+          totalTransactions * BigInt(PRIORITY_FEE)
+        );
+      }
+    });
+
+    it("should return null execution fees for the dimensions of a transaction with no execution fee data", async () => {
+      const incompleteTx = await ctx.prisma.transaction.findFirstOrThrow({
+        where: { from: { rollup: null } },
+        orderBy: { hash: "asc" },
+      });
+
+      await ctx.prisma.transaction.update({
+        where: { hash: incompleteTx.hash },
+        data: { gasUsed: null },
+      });
+      await aggregateMetrics(ctx.prisma);
+
+      const { data } = await caller.getOverall();
+      const metricsOf = (type: string) =>
+        data.find(({ dimension }) => dimension.type === type)?.metrics;
+      const rollupCategory = data.find(
+        ({ dimension }) =>
+          dimension.type === "category" && dimension.name === "rollup"
+      )?.metrics;
+
+      for (const metrics of [
+        metricsOf("global"),
+        data.find(
+          ({ dimension }) =>
+            dimension.type === "category" && dimension.name === "other"
+        )?.metrics,
+      ]) {
+        expect(metrics).toMatchObject({
+          totalExecutionBaseFee: null,
+          totalPriorityFee: null,
+          totalExecutionBaseFeeUsd: null,
+          totalPriorityFeeUsd: null,
+        });
+      }
+
+      expect(rollupCategory?.totalExecutionBaseFee).not.toBeNull();
+      expect(rollupCategory?.totalPriorityFee).not.toBeNull();
+    });
   });
 
   it("should return the ETH price metrics in the global dimension only", async () => {

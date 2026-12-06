@@ -42,6 +42,10 @@ INSERT INTO {{target_table}} (
   total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd,
   total_usd_priced_transactions,
+  total_execution_base_fee,
+  total_priority_fee,
+  total_execution_base_fee_usd,
+  total_priority_fee_usd,
 
   -- Block range
   first_block_number,
@@ -120,6 +124,21 @@ SELECT
   SUM(total_blob_as_calldata_fee_usd) AS total_blob_as_calldata_fee_usd,
   SUM(total_blob_max_fee_usd) AS total_blob_max_fee_usd,
   SUM(total_usd_priced_transactions) AS total_usd_priced_transactions,
+  -- The execution fees are NULL when one or more source rows are NULL. A
+  -- partial sum is not written. See
+  -- docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
+  CASE WHEN COUNT(total_execution_base_fee) = COUNT(*)
+    THEN SUM(total_execution_base_fee)
+  END AS total_execution_base_fee,
+  CASE WHEN COUNT(total_priority_fee) = COUNT(*)
+    THEN SUM(total_priority_fee)
+  END AS total_priority_fee,
+  CASE WHEN COUNT(total_execution_base_fee) = COUNT(*)
+    THEN SUM(total_execution_base_fee_usd)
+  END AS total_execution_base_fee_usd,
+  CASE WHEN COUNT(total_priority_fee) = COUNT(*)
+    THEN SUM(total_priority_fee_usd)
+  END AS total_priority_fee_usd,
 
   -- Block range
   MIN(first_block_number) AS first_block_number,
@@ -173,6 +192,10 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   total_blob_as_calldata_fee_usd = EXCLUDED.total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd = EXCLUDED.total_blob_max_fee_usd,
   total_usd_priced_transactions = EXCLUDED.total_usd_priced_transactions,
+  total_execution_base_fee = EXCLUDED.total_execution_base_fee,
+  total_priority_fee = EXCLUDED.total_priority_fee,
+  total_execution_base_fee_usd = EXCLUDED.total_execution_base_fee_usd,
+  total_priority_fee_usd = EXCLUDED.total_priority_fee_usd,
 
   -- Block range
   first_block_number = EXCLUDED.first_block_number,
