@@ -1,5 +1,36 @@
 # @blobscan/api
 
+## 0.48.0
+
+### Minor Changes
+
+- [#1170](https://github.com/Blobscan/blobscan/pull/1170) [`89b9005`](https://github.com/Blobscan/blobscan/commit/89b90054768a1ac78b68facfc863a812503ec7a8) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the `PUT /indexer/block-time-boundaries` endpoint, and the new blob space metrics in the stats endpoints. The indexer must send the past block time boundaries after the deploy.
+
+- [#1167](https://github.com/Blobscan/blobscan/pull/1167) [`c8902ae`](https://github.com/Blobscan/blobscan/commit/c8902aedc6c8c7adf0ba72e6f23b77f532cb19a9) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - **Breaking:** limited the transactions that `GET /blobs/{id}` (`blob.getByBlobId`) returns. Before, a blob in 38,624 transactions made a 54 MB response.
+
+  The route returns only the transactions in canonical blocks (before, it also returned those in reorged blocks), at most `transactionsLimit` of them (default 100, maximum 1000), newest first, and adds `transactionCount` with the number of its transactions in canonical blocks. The transactions are in the order of `getTransactionsByBlobId`: newest first, then by transaction index and by blob index, from high to low.
+
+- [#1167](https://github.com/Blobscan/blobscan/pull/1167) [`c8902ae`](https://github.com/Blobscan/blobscan/commit/c8902aedc6c8c7adf0ba72e6f23b77f532cb19a9) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - Moved the cursor-paginated routes to `/v2` and added routes that return the transactions of a blob page by page.
+
+  - Renamed `/v1/blocks`, `/v1/blobs` and `/v1/transactions` to `/v2/...` (`/v1` was never announced, so no alias is kept). The `/v2` routes are tagged `beta` in the OpenAPI document, so that they are grouped together in the Swagger UI, and can still change.
+  - Added `GET /v2/blobs/{id}` (`blob.getByBlobIdV2`): the blob and the first page of its positions in transactions (`transactions` and `pagination`). It takes `ps` (default 50), `sort`, `type` and `expand` (`transaction`, `block`), but not `cursor` and not `count`.
+  - Added `GET /v2/blobs/{id}/transactions` (`blob.getTransactionsByBlobId`): each page of the positions of a blob, with cursor pagination (`ps`, `cursor`, `count`, `sort`, `type`, `expand`). The `nextCursor` of `GET /v2/blobs/{id}` continues here, and the rows do not repeat the blob. With `count=true`, `totalTransactions` has the total. Only this route counts, because the total depends on the list parameters and is not a field of the blob.
+  - The rows of both routes have the format of the items of `GET /v2/blobs` without the blob fields: the position (`txHash`, `index`, `txIndex` and the block fields), `transaction` with `expand=transaction` and `block` with `expand=block`.
+  - `blob.getAdjacentBlob` returns the blob in the `getByBlobIdV2` format (with the first page for the given `expand` and `ps`), and takes an optional `versionedHash`: if the position has a different blob, it returns `NOT_FOUND`.
+
+- [#1182](https://github.com/Blobscan/blobscan/pull/1182) [`bc2d646`](https://github.com/Blobscan/blobscan/commit/bc2d64635be79097d2b3ce3ffe40f16453c4ac7f) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the time of each maximum and minimum value to the metrics tables: `max_blob_gas_price_at`, `min_blob_gas_price_at`, `max_eth_price_at` and `min_eth_price_at`. A blob gas price gets the timestamp of its block, and an ETH price gets the timestamp of its price row. When many rows have the same value, the time is the earliest one. The Dagster aggregation fills these columns at each level, and `stats.getOverall` and `stats.getTimeseries` return them. The columns stay `NULL` for the old rows until you backfill `hourly_metrics` in Dagster.
+
+### Patch Changes
+
+- [#1167](https://github.com/Blobscan/blobscan/pull/1167) [`c8902ae`](https://github.com/Blobscan/blobscan/commit/c8902aedc6c8c7adf0ba72e6f23b77f532cb19a9) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - Fixed the ETH/USD prices of the transactions of a blob. The prices are matched by minute: a transaction without a price no longer shifts the prices of the later transactions, and a blob found by KZG commitment gets its prices too.
+
+  Removed `prisma.blob.findEthUsdPrices` from `@blobscan/db`. Nothing calls it now.
+
+- [#1167](https://github.com/Blobscan/blobscan/pull/1167) [`c8902ae`](https://github.com/Blobscan/blobscan/commit/c8902aedc6c8c7adf0ba72e6f23b77f532cb19a9) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - Fixed `GET /blobs/{id}` with `expand=transaction,block`: the block values replaced the transaction values with the same names (for example `blobGasUsed`). The block is now in `block`.
+- Updated dependencies [[`c8902ae`](https://github.com/Blobscan/blobscan/commit/c8902aedc6c8c7adf0ba72e6f23b77f532cb19a9), [`89b9005`](https://github.com/Blobscan/blobscan/commit/89b90054768a1ac78b68facfc863a812503ec7a8), [`c8902ae`](https://github.com/Blobscan/blobscan/commit/c8902aedc6c8c7adf0ba72e6f23b77f532cb19a9), [`bc2d646`](https://github.com/Blobscan/blobscan/commit/bc2d64635be79097d2b3ce3ffe40f16453c4ac7f)]:
+  - @blobscan/db@0.37.0
+  - @blobscan/blob-storage-manager@0.15.7
+
 ## 0.47.0
 
 ### Minor Changes

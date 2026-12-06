@@ -1,5 +1,39 @@
 # @blobscan/web
 
+## 0.66.0
+
+### Minor Changes
+
+- [#1170](https://github.com/Blobscan/blobscan/pull/1170) [`89b9005`](https://github.com/Blobscan/blobscan/commit/89b90054768a1ac78b68facfc863a812503ec7a8) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the Blob Space Utilization and Blob Usage Size Distribution charts and cards to the stats page, with full-view pages for the charts.
+
+- [#1167](https://github.com/Blobscan/blobscan/pull/1167) [`c8902ae`](https://github.com/Blobscan/blobscan/commit/c8902aedc6c8c7adf0ba72e6f23b77f532cb19a9) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - Show the transactions of a blob in a table, in a card under the blob details.
+
+  - The blob page gets the blob and its first 10 transactions from `getByBlobIdV2`. A blob in more than one transaction shows its transactions in the table (rollup icon, transaction hash, block, age and position), with 10 rows in each page.
+  - The card has the cursor pagination of the other tables in its header, and gets the other pages from `getTransactionsByBlobId`. The page is in the URL (`cursor`, `page` and `ps`), as in the other tables, so that a link can open it. Only a blob with more than one page sends a separate `count=true` request for the total.
+  - The details show the newest transaction of the blob (block, transaction, timestamp, category and position), also when the blob is in more than one transaction.
+
+- [#1171](https://github.com/Blobscan/blobscan/pull/1171) [`20aaed7`](https://github.com/Blobscan/blobscan/commit/20aaed74d6fafa17339009ef5e5d0b779c0ee053) Thanks [@PJColombo](https://github.com/PJColombo)! - Added a toggle to the block and transaction pages that changes the USD values between the ETH price at block time and the current ETH price.
+
+### Patch Changes
+
+- [#1166](https://github.com/Blobscan/blobscan/pull/1166) [`593eb09`](https://github.com/Blobscan/blobscan/commit/593eb09b2e8458dcb6b6938abeaad2ee49a4ea1a) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - Stopped crawlers from requesting blob position URLs (`?tx=&index=`). `robots.txt` blocks blob URLs that have a query, and blob links with a position use `rel="nofollow"`. The blob page also declares `/blob/<versioned hash>` as its canonical URL.
+
+- [#1172](https://github.com/Blobscan/blobscan/pull/1172) [`84b4750`](https://github.com/Blobscan/blobscan/commit/84b475035fd569bbacadd7dd5715811a97ab8062) Thanks [@PJColombo](https://github.com/PJColombo)! - Updated Next.js from 16.4.3 to 16.5.0. This version fixes the security advisories that affect Next.js 16.4.4 and earlier (GHSA-f3mh-rxg3-f5g2, GHSA-7qx7-33qx-rqx2, GHSA-pc58-hwjq-p385, GHSA-rhh4-g77r-r9qj, GHSA-vvgp-ww4w-46vf, GHSA-vc7v-qv4w-wrv8, GHSA-mfr8-8qww-v76h).
+
+- [#1170](https://github.com/Blobscan/blobscan/pull/1170) [`89b9005`](https://github.com/Blobscan/blobscan/commit/89b90054768a1ac78b68facfc863a812503ec7a8) Thanks [@PJColombo](https://github.com/PJColombo)! - Registered the ECharts mark line component. Before this change, the charts did not draw their mark lines, for example the network reference line in the Network tab of the address page. The label of that line is now at the start of the line, so it does not cover the chart toolbox.
+
+- [#1170](https://github.com/Blobscan/blobscan/pull/1170) [`89b9005`](https://github.com/Blobscan/blobscan/commit/89b90054768a1ac78b68facfc863a812503ec7a8) Thanks [@PJColombo](https://github.com/PJColombo)! - Fixed the height of the metric card skeletons, so that a card keeps its height when its value loads.
+
+- [#1175](https://github.com/Blobscan/blobscan/pull/1175) [`dcc23f4`](https://github.com/Blobscan/blobscan/commit/dcc23f44b7c87eff8e2386d321bb96b62c5e0c99) Thanks [@PJColombo](https://github.com/PJColombo)! - Removed nested buttons from the sidebar menu, the expandable table rows and the blob transaction card. `Rotable` now only rotates its content and does not render a button. The click handler is now on the real button. This stops the React `validateDOMNesting` warning on all pages.
+
+- [#1173](https://github.com/Blobscan/blobscan/pull/1173) [`cb82e1a`](https://github.com/Blobscan/blobscan/commit/cb82e1a0783a9e032aca73efedc0287a588cacac) Thanks [@PJColombo](https://github.com/PJColombo)! - Show the release tag in the footer when the build has one. Show the commit only when the build has no release.
+
+- [#1174](https://github.com/Blobscan/blobscan/pull/1174) [`1342fc7`](https://github.com/Blobscan/blobscan/commit/1342fc72ebf194f528237afc0bbafe3ac96d0f81) Thanks [@PJColombo](https://github.com/PJColombo)! - Changed the precision of the USD amounts on the block and transaction pages, and of the blob gas price and blob price in the header. Amounts of $0.01 or more show 2 decimals. Smaller amounts show 2 significant digits. A tooltip shows the full amount.
+- Updated dependencies [[`c8902ae`](https://github.com/Blobscan/blobscan/commit/c8902aedc6c8c7adf0ba72e6f23b77f532cb19a9), [`c8902ae`](https://github.com/Blobscan/blobscan/commit/c8902aedc6c8c7adf0ba72e6f23b77f532cb19a9), [`89b9005`](https://github.com/Blobscan/blobscan/commit/89b90054768a1ac78b68facfc863a812503ec7a8), [`89b9005`](https://github.com/Blobscan/blobscan/commit/89b90054768a1ac78b68facfc863a812503ec7a8), [`c8902ae`](https://github.com/Blobscan/blobscan/commit/c8902aedc6c8c7adf0ba72e6f23b77f532cb19a9), [`c8902ae`](https://github.com/Blobscan/blobscan/commit/c8902aedc6c8c7adf0ba72e6f23b77f532cb19a9), [`c8902ae`](https://github.com/Blobscan/blobscan/commit/c8902aedc6c8c7adf0ba72e6f23b77f532cb19a9), [`bc2d646`](https://github.com/Blobscan/blobscan/commit/bc2d64635be79097d2b3ce3ffe40f16453c4ac7f)]:
+  - @blobscan/api@0.48.0
+  - @blobscan/db@0.37.0
+  - @blobscan/blob-storage-manager@0.15.7
+
 ## 0.65.0
 
 ### Minor Changes
