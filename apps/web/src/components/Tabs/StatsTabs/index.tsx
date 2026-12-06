@@ -7,12 +7,10 @@ import {
   GlobeAltIcon,
 } from "@heroicons/react/24/outline";
 
-import { z } from "@blobscan/zod";
-
 import { BlobIcon } from "~/components/BlobIcon";
-import { TabsBase } from "~/components/Tabs/TabsBase";
-import { useUrlState } from "~/hooks/useUrlState";
-import type { RenderableIcon } from "~/types/icons";
+import { SectionTabs } from "~/components/Tabs/SectionTabs";
+import type { SectionConfig } from "~/components/Tabs/SectionTabs";
+import { useSectionParam } from "~/hooks/useSectionParam";
 import { BlobUsageTab } from "./BlobUsageTab";
 import { BlobsTab } from "./BlobsTab";
 import { EthPriceTab } from "./EthPriceTab";
@@ -37,10 +35,7 @@ export type StatsSection = (typeof STATS_SECTIONS)[number];
 const DEFAULT_SECTION: StatsSection = "blobs";
 
 /** The label, the icon and the component of each section. */
-const SECTIONS: Record<
-  StatsSection,
-  { label: string; icon: RenderableIcon; Component: FC<StatsSectionProps> }
-> = {
+const SECTIONS: Record<StatsSection, SectionConfig<StatsSectionProps>> = {
   blobs: { label: "Blobs", icon: BlobIcon, Component: BlobsTab },
   usage: {
     label: "Blob Usage",
@@ -61,33 +56,20 @@ const SECTIONS: Record<
   },
 };
 
-// An unknown value, for example a section of the old page, selects the
-// first section. Without the catch, the URL state is never ready.
-const sectionParamsSchema = z.object({
-  section: z.enum(STATS_SECTIONS).optional().catch(undefined),
-});
-
 /** Gives the sections that the network has: only mainnet has an ETH price. */
 export function getStatsSections(isMainnet?: boolean): StatsSection[] {
   return STATS_SECTIONS.filter((s) => s !== "price" || isMainnet === true);
 }
 
-/** The selected section of the stats page, from the URL. */
+/**
+ * The selected section of the stats page, from the URL. An unknown value,
+ * for example a section of the old page, selects the first section.
+ */
 export function useStatsSection(isMainnet?: boolean) {
-  const { state, updateState, isReady } = useUrlState(sectionParamsSchema);
-  const requested = state?.section ?? DEFAULT_SECTION;
-  const section = getStatsSections(isMainnet).includes(requested)
-    ? requested
-    : DEFAULT_SECTION;
-
-  return {
-    section,
-    setSection: (value: StatsSection) =>
-      updateState({
-        section: value !== DEFAULT_SECTION ? value : undefined,
-      }),
-    isReady,
-  };
+  return useSectionParam(STATS_SECTIONS, {
+    defaultSection: DEFAULT_SECTION,
+    available: getStatsSections(isMainnet),
+  });
 }
 
 /** The tabs of the stats page: one section for each group of metrics. */
@@ -100,15 +82,12 @@ export const StatsTabs: FC<StatsSectionProps> = function (props) {
   }
 
   return (
-    <TabsBase
-      fullWidth
+    <SectionTabs
+      sections={getStatsSections(props.isMainnet)}
+      config={SECTIONS}
       selected={section}
       onChange={setSection}
-      tabs={getStatsSections(props.isMainnet).map((value) => {
-        const { label, icon, Component } = SECTIONS[value];
-
-        return { value, label, icon, content: <Component {...props} /> };
-      })}
+      sectionProps={props}
     />
   );
 };
