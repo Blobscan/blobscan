@@ -1,8 +1,11 @@
+import { useMemo } from "react";
+
 import { BLOB_SPACE_CAPACITY_METRICS } from "~/components/TimeseriesCharts/blob-space-capacity";
 import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
 import { combineDatasets } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesMetric } from "~/types";
+import type { StatsQuery, StatsSectionProps } from "../types";
 
 /** The metrics of the filtered query that the blob space charts use. */
 export const SELECTION_BLOB_SPACE_METRICS = [
@@ -84,4 +87,78 @@ export function addSelectionUtilization(
       blobSpaceUtilization: utilization,
     },
   } as TimeseriesDataset;
+}
+
+function toSingle(datasets?: TimeseriesDataset | TimeseriesDataset[]) {
+  return Array.isArray(datasets) ? datasets[0] : datasets;
+}
+
+/**
+ * The data of the blob usage size distribution chart. Without a filter, it is
+ * the network-wide data. With a filter, it adds up the usage ranges of the
+ * selected rows.
+ */
+export function useDistributionQuery({
+  categorized,
+  global,
+  isFiltered,
+}: StatsSectionProps): StatsQuery {
+  const { datasets: categorizedDatasets, isLoading: isCategorizedLoading } =
+    categorized;
+  const { datasets: globalDatasets, isLoading: isGlobalLoading } = global;
+
+  return useMemo(
+    () =>
+      isFiltered
+        ? {
+            datasets: combineSelection(categorizedDatasets),
+            isLoading: isCategorizedLoading,
+          }
+        : { datasets: globalDatasets, isLoading: isGlobalLoading },
+    [
+      categorizedDatasets,
+      isCategorizedLoading,
+      globalDatasets,
+      isGlobalLoading,
+      isFiltered,
+    ]
+  );
+}
+
+/**
+ * The data of the blob space utilization chart. Without a filter, it is the
+ * network-wide data. With a filter, it divides the blob gas used of the
+ * selected rows by the blob gas limit of the network.
+ */
+export function useUtilizationQuery({
+  categorized,
+  global,
+  isFiltered,
+}: StatsSectionProps): StatsQuery {
+  const { datasets: categorizedDatasets, isLoading: isCategorizedLoading } =
+    categorized;
+  const { datasets: globalDatasets, isLoading: isGlobalLoading } = global;
+
+  return useMemo(() => {
+    if (!isFiltered) {
+      return { datasets: globalDatasets, isLoading: isGlobalLoading };
+    }
+
+    const selection = combineSelection(categorizedDatasets);
+    const globalDataset = toSingle(globalDatasets);
+
+    return {
+      datasets:
+        selection && globalDataset
+          ? addSelectionUtilization(selection, globalDataset)
+          : undefined,
+      isLoading: isCategorizedLoading || isGlobalLoading,
+    };
+  }, [
+    categorizedDatasets,
+    isCategorizedLoading,
+    globalDatasets,
+    isGlobalLoading,
+    isFiltered,
+  ]);
 }

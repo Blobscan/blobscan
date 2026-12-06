@@ -1,17 +1,11 @@
 import type { FC } from "react";
-import { useMemo } from "react";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import {
   MetricDistribution,
   MetricDistributionSkeleton,
 } from "~/components/Cards/MetricDistribution";
-import {
-  MetricProgressBar,
-  MetricProgressBarSkeleton,
-} from "~/components/Cards/MetricProgressBar";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
-import { BlobSpaceUtilizationChart } from "~/components/TimeseriesCharts/BlobSpaceUtilizationChart";
 import { BlobUsageSizeDistributionChart } from "~/components/TimeseriesCharts/BlobUsageSizeDistributionChart";
 import { TotalBlobSizeChart } from "~/components/TimeseriesCharts/TotalBlobSizeChart";
 import { TotalBlobUsageSizeChart } from "~/components/TimeseriesCharts/TotalBlobUsageSizeChart";
@@ -24,51 +18,8 @@ import { TooltipContent } from "~/components/Tooltip";
 import type { AggregatedMetrics } from "~/hooks/useAggregateOverallStats";
 import { calculatePercentage, formatShare } from "~/utils";
 import { buildChartProps } from "./helpers/charts";
-import { addSelectionUtilization, combineSelection } from "./helpers/datasets";
+import { useDistributionQuery } from "./helpers/datasets";
 import type { StatsSectionProps } from "./types";
-
-function toBlobCount(blobGas: bigint | undefined, gasPerBlob: bigint) {
-  return blobGas === undefined ? undefined : Number(blobGas / gasPerBlob);
-}
-
-function toPercentage(share: number | undefined) {
-  return share !== undefined
-    ? calculatePercentage(share, 1, { decimals: 2 })
-    : undefined;
-}
-
-/** A bar with the blobs of the blob space that were used, and the target. */
-function BlobSpaceProgress({
-  metrics,
-  gasPerBlob,
-}: {
-  metrics?: AggregatedMetrics;
-  gasPerBlob?: bigint;
-}) {
-  if (!metrics || !gasPerBlob) {
-    return <MetricProgressBarSkeleton hasMarker />;
-  }
-
-  const used = toBlobCount(metrics.totalBlobGasUsed, gasPerBlob);
-  const limit = toBlobCount(metrics.totalBlobGasLimit, gasPerBlob);
-  const target = toBlobCount(metrics.totalBlobGasTarget, gasPerBlob);
-
-  if (used === undefined || !limit) {
-    return null;
-  }
-
-  return (
-    <MetricProgressBar
-      value={used}
-      total={limit}
-      unit="blobs"
-      marker={
-        target !== undefined ? { label: "Target", value: target } : undefined
-      }
-      ariaLabel="Blob space"
-    />
-  );
-}
 
 /** A bar with the blobs in each usage size range, and the average. */
 function BlobUsageDistribution({
@@ -147,11 +98,9 @@ function BlobUsageDistribution({
 function getBlobUsageCards({
   metrics,
   blobSize,
-  gasPerBlob,
   isFiltered,
 }: StatsSectionProps): MetricCardProps[] {
   const avgBlobUsageSize = metrics?.avgBlobUsageSize;
-  const targetUtilization = toPercentage(metrics?.blobSpaceTargetUtilization);
 
   return [
     {
@@ -185,26 +134,6 @@ function getBlobUsageCards({
       },
     },
     {
-      name: "Blob Space Utilization",
-      description:
-        "The blob gas used as a percentage of the blob gas limit of all the blocks. The second value compares the blob gas used with the blob gas target. With a filter, it is the part of the blob space that the selection used.",
-      metric: {
-        primary: {
-          value: toPercentage(metrics?.blobSpaceUtilization),
-          type: "percentage",
-        },
-        secondary:
-          targetUtilization !== undefined
-            ? {
-                value: targetUtilization,
-                type: "percentage",
-                label: "of target",
-              }
-            : undefined,
-      },
-      footer: <BlobSpaceProgress metrics={metrics} gasPerBlob={gasPerBlob} />,
-    },
-    {
       name: "Blob Usage Distribution",
       description:
         "The number of blobs in each usage size range, and their share of all the blobs. The usage size shows how full a blob is, not how much of its data is useful to an application. The marker shows the average usage size.",
@@ -217,58 +146,9 @@ function getBlobUsageCards({
   ];
 }
 
-/**
- * The datasets of the blob space charts. Without a filter, the charts use the
- * network-wide data. With a filter, they use the data of the selection: the
- * blob usage ranges add up the selected rows, and the utilization divides
- * their blob gas used by the blob gas limit of the network.
- */
-function useBlobSpaceQueries({
-  categorized,
-  global,
-  isFiltered,
-}: StatsSectionProps) {
-  const { datasets: categorizedDatasets, isLoading: isCategorizedLoading } =
-    categorized;
-  const { datasets: globalDatasets, isLoading: isGlobalLoading } = global;
-
-  return useMemo(() => {
-    const globalQuery = {
-      datasets: globalDatasets,
-      isLoading: isGlobalLoading,
-    };
-
-    if (!isFiltered) {
-      return { distribution: globalQuery, utilization: globalQuery };
-    }
-
-    const selection = combineSelection(categorizedDatasets);
-    const globalDataset = Array.isArray(globalDatasets)
-      ? globalDatasets[0]
-      : globalDatasets;
-
-    return {
-      distribution: { datasets: selection, isLoading: isCategorizedLoading },
-      utilization: {
-        datasets:
-          selection && globalDataset
-            ? addSelectionUtilization(selection, globalDataset)
-            : undefined,
-        isLoading: isCategorizedLoading || isGlobalLoading,
-      },
-    };
-  }, [
-    categorizedDatasets,
-    isCategorizedLoading,
-    globalDatasets,
-    isGlobalLoading,
-    isFiltered,
-  ]);
-}
-
 export const BlobUsageTab: FC<StatsSectionProps> = function (props) {
   const { categorized } = props;
-  const { distribution, utilization } = useBlobSpaceQueries(props);
+  const distribution = useDistributionQuery(props);
 
   return (
     <MetricsSectionLayout cards={getBlobUsageCards(props)}>
@@ -277,9 +157,6 @@ export const BlobUsageTab: FC<StatsSectionProps> = function (props) {
       />
       <TotalBlobUsageSizeChart
         {...buildChartProps(categorized, "total-blob-usage-size")}
-      />
-      <BlobSpaceUtilizationChart
-        {...buildChartProps(utilization, "blob-space-utilization")}
       />
       <BlobUsageSizeDistributionChart
         {...buildChartProps(distribution, "blob-usage-size-distribution")}
