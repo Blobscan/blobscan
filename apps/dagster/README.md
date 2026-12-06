@@ -85,6 +85,29 @@ rolls it up into `daily_metrics`, `weekly_metrics`, `monthly_metrics`,
   Divide a USD total by it, not by `total_transactions`. The price syncer must
   write one price each minute. Backfill `eth_usd_price` before you backfill
   the metrics.
+- `total_blob_gas_limit` and `total_blob_gas_target` are the blob space of
+  the network: the blob gas limit (or target) of each block of the period,
+  with or without blobs, added together. A missed slot is not counted. The
+  block count of an hour comes from the `block_time_boundary` rows that the indexer
+  sends: the last block before each full hour and before each fork
+  activation time. The values of an hour are `NULL` when one of its
+  boundaries is missing, for example in the in-progress hour. Dagster gets the blob limits of each fork from
+  `chain_forks.json`, for the chain of `CHAIN_ID`. `packages/chains` makes
+  this file: do not edit it. After a change to `packages/chains`, run
+  `pnpm --filter @blobscan/chains export:chain-forks`. A test in
+  `packages/chains` fails when the file is not up to date. For a chain that is
+  not in `chain_forks.json`, the values are `NULL`. An hour without blob
+  transactions gets a global row with zero usage and the blob space of its
+  blocks, when it has a boundary at its start and at its end. The indexer
+  sends the boundary at the end of an hour only after it processed all the
+  slots of the hour, so the hour has all its transactions.
+  Thus the daily and higher levels count the blob space of these hours too.
+  Only the global row has values. `blob_space_utilization` and
+  `blob_space_target_utilization` are generated columns: the blob gas used
+  divided by these values.
+- The `total_blobs_usage_*` columns are the blob usage size distribution: the
+  number of blobs whose usage size is in 0-25%, 25-50%, 50-75% or 75-100% of
+  the blob size. A value at a limit goes in the higher range.
 
 ### Address metrics
 

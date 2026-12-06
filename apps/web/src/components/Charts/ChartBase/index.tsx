@@ -29,6 +29,7 @@ import {
   getDatasetColumnValue,
   getDimensionColor,
   getMainSeriesIndex,
+  getMetricColumn,
   getSeriesMetricValue,
   hasCurrentPeriodValue,
   hasValueUnits,
@@ -243,16 +244,28 @@ export const ChartBase: FC<ChartBaseProps> = function ({
   chartSeriesRef.current = chartSeries;
   chartDatasetRef.current = chartDataset;
 
+  const valueColumns = tooltipOpts?.valueColumns;
   const getSeriesValue = useCallback(
-    (seriesIndex: number, dataIndex: number) =>
-      currentPeriodTimestamp
-        ? getSeriesMetricValue(
-            chartSeriesRef.current?.[seriesIndex] as ChartSeries | undefined,
-            chartDatasetRef.current,
-            dataIndex
-          )
-        : undefined,
-    [currentPeriodTimestamp]
+    (seriesIndex: number, dataIndex: number) => {
+      const series = chartSeriesRef.current?.[seriesIndex] as
+        | ChartSeries
+        | undefined;
+      const column = series?.encode?.y;
+      const valueColumn = column && valueColumns?.[getMetricColumn(column)];
+
+      if (series && valueColumn) {
+        return getSeriesMetricValue(
+          { ...series, encode: { ...series.encode, y: valueColumn } },
+          chartDatasetRef.current,
+          dataIndex
+        );
+      }
+
+      return currentPeriodTimestamp
+        ? getSeriesMetricValue(series, chartDatasetRef.current, dataIndex)
+        : undefined;
+    },
+    [currentPeriodTimestamp, valueColumns]
   );
   const getSeriesYAxisIndex = useCallback(
     (seriesIndex: number) =>

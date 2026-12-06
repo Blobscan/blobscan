@@ -98,6 +98,16 @@ export function formatNumber(
   );
 }
 
+/**
+ * Formats a value as a percentage of a total, with at most one fraction
+ * digit. For example, 1 of 3 gives "33.3%". A total of 0 gives "0%".
+ */
+export function formatShare(value: number, total: number): string {
+  return `${formatNumber(total > 0 ? (value / total) * 100 : 0, "standard", {
+    maximumFractionDigits: 1,
+  })}%`;
+}
+
 export function removeCommas(formattedNumber: string): string {
   return formattedNumber.trim().replace(/,/g, "");
 }

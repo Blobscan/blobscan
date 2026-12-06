@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
+import { useMemo } from "react";
 
 import { SeoMetaTags } from "~/components/SeoMetaTags";
+import { useChain } from "~/hooks/useChain";
 import { useTimeseriesQuery } from "~/hooks/useTimeseriesQuery";
 import { useUrlState } from "~/hooks/useUrlState";
 import { feeUnitParamsSchema } from "~/schemas/feeUnit";
@@ -22,6 +24,7 @@ import { Header } from "./Header";
 import { DEFAULT_CHART_TIME_FRAME } from "./Selectors";
 import type { ChartTimeFrame } from "./Selectors";
 import type { TimeseriesChartComponent } from "./TimeseriesCharts/factories";
+import { getForkMarkers } from "./TimeseriesCharts/fork-markers";
 
 export type TimeseriesChartPageProps = {
   chart: TimeseriesChartComponent;
@@ -37,6 +40,11 @@ export type TimeseriesChartPageProps = {
   enableControls?: boolean;
   title: ReactNode;
   isCategorizedTimeseries?: boolean;
+  /**
+   * Mark the fork activations of the network with vertical lines. Use it
+   * when a fork changes the values of the chart (e.g. the blob gas limit).
+   */
+  showForkMarkers?: boolean;
 };
 
 const SKELETON_ITEM_COUNTS = [
@@ -83,7 +91,13 @@ export const TimeseriesChartPage = function ({
   title,
   description,
   isCategorizedTimeseries,
+  showForkMarkers,
 }: TimeseriesChartPageProps) {
+  const chain = useChain();
+  const markers = useMemo(
+    () => (showForkMarkers && chain ? getForkMarkers(chain.forks) : undefined),
+    [showForkMarkers, chain]
+  );
   const { state, isReady } = useUrlState(controlQueryParamsSchema);
   const queryParamsExists = Boolean(
     state?.categories?.length || state?.rollups?.length
@@ -146,6 +160,7 @@ export const TimeseriesChartPage = function ({
         <Chart
           dataset={chartDatasets}
           isLoading={isLoading}
+          markers={markers}
           size="2xl"
           skeletonOpts={{
             chart: {

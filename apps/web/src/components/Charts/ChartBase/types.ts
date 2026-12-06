@@ -5,7 +5,7 @@ import type { ByteUnit } from "~/utils";
 
 export type AxisType = "count" | "average" | "time";
 
-export type AxisUnitType = "ether" | "byte" | "fiat";
+export type AxisUnitType = "ether" | "byte" | "fiat" | "percentage";
 
 export type FiatUnit = "USD";
 
@@ -59,7 +59,23 @@ export interface FiatAxis extends AxisBase {
   displayUnit?: never;
 }
 
-export type Axis = TimeAxis | UnitlessAxis | EtherAxis | BytesAxis | FiatAxis;
+/**
+ * An axis of ratios. A value of 1 shows as "100%".
+ */
+export interface PercentageAxis extends AxisBase {
+  type: Exclude<AxisType, "time">;
+  unitType: "percentage";
+  unit?: never;
+  displayUnit?: never;
+}
+
+export type Axis =
+  | TimeAxis
+  | UnitlessAxis
+  | EtherAxis
+  | BytesAxis
+  | FiatAxis
+  | PercentageAxis;
 
 export type Axes = {
   x: Axis;

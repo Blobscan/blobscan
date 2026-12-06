@@ -6,11 +6,11 @@ outage of the indexer, the hours of the outage keep the metrics of the time
 when they had no transactions, also after the indexer catches up.
 
 ``metrics_late_data_sensor`` compares, for each hour, the time when the
-indexer last wrote a transaction or a fork of the hour (``inserted_at`` and
-``updated_at``) with the time when hourly_metrics last aggregated the hour
-(``hourly_metrics.updated_at``). It starts hourly_metrics runs for the hours
-that changed, and the automation conditions of the rollup levels update the
-days, weeks, months and years that contain them.
+indexer last wrote a transaction, a fork or a block time boundary of the hour
+(``inserted_at`` and ``updated_at``) with the time when hourly_metrics last
+aggregated the hour (``hourly_metrics.updated_at``). It starts hourly_metrics
+runs for the hours that changed, and the automation conditions of the rollup
+levels update the days, weeks, months and years that contain them.
 
 Both times are written by ``now()`` of the database, so they are compared in
 SQL, not with the clock of the Dagster process. They are UTC times without a
@@ -29,6 +29,7 @@ from sqlalchemy import text
 
 from analytics.defs.alerts import send_alert
 from analytics.defs.assets import hourly_partitions
+from analytics.defs.helpers import BOUNDED_HOURS_SQL
 from analytics.defs.jobs import hourly_metrics_job
 from analytics.defs.resources.postgres import PostgresResource
 from analytics.defs.schedules import CATCH_UP_HOURS
@@ -68,15 +69,24 @@ _HOUR = timedelta(hours=1)
 
 # A transaction counts only when it is not forked, as in aggregate_tx_hourly.sql.
 # A fork changes the hour of its block. An hour that was never aggregated is
-# late only when it has transactions that are not forked: an hour whose
-# transactions are all forked has no metrics rows.
-LATE_HOURS_SQL = text(
-    """
-WITH changes AS (
+# late only when it gets metrics rows (has_rows). An hour gets metrics rows when
+# it has transactions that are not forked, or when it is a bounded hour (see
+# bounded_hours.sql). An hour whose transactions are all forked has no metrics
+# rows.
+_LATE_HOURS_SQL_TEMPLATE = """
+WITH hour_window AS (
+  SELECT
+    CAST(:from AS TIMESTAMP) AS window_start,
+    CAST(:to AS TIMESTAMP) AS window_end
+),
+bounded_hours AS (
+{{bounded_hours}}
+),
+changes AS (
   SELECT
     DATE_TRUNC('hour', tx.block_timestamp) AS period_start,
     MAX(GREATEST(tx.inserted_at, tx.updated_at)) AS changed_at,
-    TRUE AS has_transactions
+    TRUE AS has_rows
   FROM transaction tx
   WHERE tx.block_timestamp >= :from AND tx.block_timestamp < :to
     AND NOT EXISTS (
@@ -88,17 +98,34 @@ WITH changes AS (
   SELECT
     DATE_TRUNC('hour', b.timestamp) AS period_start,
     MAX(GREATEST(tx_f.inserted_at, tx_f.updated_at)) AS changed_at,
-    FALSE AS has_transactions
+    FALSE AS has_rows
   FROM transaction_fork tx_f
     JOIN block b ON b.hash = tx_f.block_hash
   WHERE b.timestamp >= :from AND b.timestamp < :to
+  GROUP BY 1
+  UNION ALL
+  -- A boundary changes the hour that it starts and the hour that it ends. A
+  -- boundary at a fork activation time is inside one hour, so both are that
+  -- hour. A bounded hour gets a row, also without transactions.
+  SELECT
+    h.period_start,
+    MAX(GREATEST(bb.inserted_at, bb.updated_at)) AS changed_at,
+    h.period_start IN (SELECT period_start FROM bounded_hours) AS has_rows
+  FROM block_time_boundary bb
+    CROSS JOIN LATERAL (
+      VALUES
+        (DATE_TRUNC('hour', bb.boundary_time)),
+        (DATE_TRUNC('hour', bb.boundary_time - INTERVAL '1 millisecond'))
+    ) AS h(period_start)
+  WHERE bb.boundary_time >= :from AND bb.boundary_time <= :to
+    AND h.period_start >= :from AND h.period_start < :to
   GROUP BY 1
 ),
 hours AS (
   SELECT
     period_start,
     MAX(changed_at) AS changed_at,
-    BOOL_OR(has_transactions) AS has_transactions
+    BOOL_OR(has_rows) AS has_rows
   FROM changes
   GROUP BY period_start
 ),
@@ -113,11 +140,13 @@ FROM hours h
   LEFT JOIN aggregated a USING (period_start)
 WHERE h.changed_at < (now() AT TIME ZONE 'UTC') - :settle
   AND CASE
-    WHEN a.aggregated_at IS NULL THEN h.has_transactions
+    WHEN a.aggregated_at IS NULL THEN h.has_rows
     ELSE h.changed_at > a.aggregated_at - :margin
   END
 ORDER BY h.period_start
-""",
+"""
+LATE_HOURS_SQL = text(
+    _LATE_HOURS_SQL_TEMPLATE.replace("{{bounded_hours}}", BOUNDED_HOURS_SQL),
 )
 
 
