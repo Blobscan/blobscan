@@ -198,12 +198,23 @@ export const MetricDistributionSkeleton: FC<{
   return (
     <div className="flex flex-col">
       {hasMarker && <div className="h-5" />}
-      <Skeleton height={8} />
+      {/* Each skeleton container has the height of the content that it
+          replaces. The skeleton adds a line break, which is otherwise as
+          high as a line of text. */}
+      <Skeleton height={8} containerClassName="flex h-2" />
       <div className="mt-2 flex justify-between gap-1">
         {Array.from({ length: partCount }, (_, i) => (
           <div key={i} className="flex flex-col px-1 py-0.5">
-            <Skeleton width={48} height={12} />
-            <Skeleton width={32} height={14} />
+            <Skeleton
+              width={48}
+              height={12}
+              containerClassName="flex h-4 items-center"
+            />
+            <Skeleton
+              width={32}
+              height={12}
+              containerClassName="flex h-4 items-center"
+            />
           </div>
         ))}
       </div>

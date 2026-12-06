@@ -165,10 +165,15 @@ export const MetricProgressBarSkeleton: FC<{ hasMarker?: boolean }> =
     return (
       <div className="flex flex-col">
         {hasMarker && <div className="h-5" />}
-        <Skeleton height={8} />
-        <div className="mt-1.5">
-          <Skeleton width={120} height={16} />
-        </div>
+        {/* Each skeleton container has the height of the content that it
+            replaces. The skeleton adds a line break, which is otherwise as
+            high as a line of text. */}
+        <Skeleton height={8} containerClassName="flex h-2" />
+        <Skeleton
+          width={120}
+          height={14}
+          containerClassName="mt-1.5 flex h-[18px] items-center"
+        />
       </div>
     );
   };

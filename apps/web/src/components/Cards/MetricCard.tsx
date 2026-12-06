@@ -261,7 +261,11 @@ function Metric({
           )}
         </div>
       ) : (
-        <Skeleton height={20} width={skeletonWidth} />
+        // The skeleton has the line height of the value, so that the card
+        // keeps its height when the value loads.
+        <MetricLayout compact={compact}>
+          <Skeleton height={20} width={skeletonWidth} />
+        </MetricLayout>
       )}
     </ContentReveal>
   );
