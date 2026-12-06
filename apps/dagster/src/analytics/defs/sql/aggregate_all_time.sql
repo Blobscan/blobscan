@@ -43,6 +43,12 @@ unioned AS (
     y.total_blob_as_calldata_fee_usd,
     y.total_blob_max_fee_usd,
     y.total_usd_priced_transactions,
+    y.total_blob_gas_limit,
+    y.total_blob_gas_target,
+    y.total_blobs_usage_0_25,
+    y.total_blobs_usage_25_50,
+    y.total_blobs_usage_50_75,
+    y.total_blobs_usage_75_100,
 
     -- Block range
     y.first_block_number,
@@ -93,6 +99,12 @@ unioned AS (
     m.total_blob_as_calldata_fee_usd,
     m.total_blob_max_fee_usd,
     m.total_usd_priced_transactions,
+    m.total_blob_gas_limit,
+    m.total_blob_gas_target,
+    m.total_blobs_usage_0_25,
+    m.total_blobs_usage_25_50,
+    m.total_blobs_usage_50_75,
+    m.total_blobs_usage_75_100,
 
     -- Block range
     m.first_block_number,
@@ -144,6 +156,12 @@ unioned AS (
     d.total_blob_as_calldata_fee_usd,
     d.total_blob_max_fee_usd,
     d.total_usd_priced_transactions,
+    d.total_blob_gas_limit,
+    d.total_blob_gas_target,
+    d.total_blobs_usage_0_25,
+    d.total_blobs_usage_25_50,
+    d.total_blobs_usage_50_75,
+    d.total_blobs_usage_75_100,
 
     -- Block range
     d.first_block_number,
@@ -195,6 +213,12 @@ unioned AS (
     h.total_blob_as_calldata_fee_usd,
     h.total_blob_max_fee_usd,
     h.total_usd_priced_transactions,
+    h.total_blob_gas_limit,
+    h.total_blob_gas_target,
+    h.total_blobs_usage_0_25,
+    h.total_blobs_usage_25_50,
+    h.total_blobs_usage_50_75,
+    h.total_blobs_usage_75_100,
 
     -- Block range
     h.first_block_number,
@@ -257,6 +281,17 @@ aggregated AS (
     SUM(u.total_blob_as_calldata_fee_usd)   AS total_blob_as_calldata_fee_usd,
     SUM(u.total_blob_max_fee_usd)           AS total_blob_max_fee_usd,
     SUM(u.total_usd_priced_transactions)    AS total_usd_priced_transactions,
+    SUM(u.total_blob_gas_limit)    AS total_blob_gas_limit,
+    SUM(u.total_blob_gas_target)   AS total_blob_gas_target,
+    -- No range counts when a row with blobs has none (see aggregate.sql).
+    CASE WHEN COUNT(u.total_blobs) = COUNT(u.total_blobs_usage_0_25)
+      THEN SUM(u.total_blobs_usage_0_25) END AS total_blobs_usage_0_25,
+    CASE WHEN COUNT(u.total_blobs) = COUNT(u.total_blobs_usage_25_50)
+      THEN SUM(u.total_blobs_usage_25_50) END AS total_blobs_usage_25_50,
+    CASE WHEN COUNT(u.total_blobs) = COUNT(u.total_blobs_usage_50_75)
+      THEN SUM(u.total_blobs_usage_50_75) END AS total_blobs_usage_50_75,
+    CASE WHEN COUNT(u.total_blobs) = COUNT(u.total_blobs_usage_75_100)
+      THEN SUM(u.total_blobs_usage_75_100) END AS total_blobs_usage_75_100,
 
     -- Block range
     MIN(u.first_block_number)               AS first_block_number,
@@ -306,6 +341,12 @@ INSERT INTO all_time_metrics (
   total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd,
   total_usd_priced_transactions,
+  total_blob_gas_limit,
+  total_blob_gas_target,
+  total_blobs_usage_0_25,
+  total_blobs_usage_25_50,
+  total_blobs_usage_50_75,
+  total_blobs_usage_75_100,
 
   -- Block range
   first_block_number,
@@ -351,6 +392,12 @@ SELECT
   total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd,
   total_usd_priced_transactions,
+  total_blob_gas_limit,
+  total_blob_gas_target,
+  total_blobs_usage_0_25,
+  total_blobs_usage_25_50,
+  total_blobs_usage_50_75,
+  total_blobs_usage_75_100,
 
   -- Block range
   first_block_number,
@@ -397,6 +444,12 @@ DO UPDATE SET
   total_blob_as_calldata_fee_usd = EXCLUDED.total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd = EXCLUDED.total_blob_max_fee_usd,
   total_usd_priced_transactions = EXCLUDED.total_usd_priced_transactions,
+  total_blob_gas_limit = EXCLUDED.total_blob_gas_limit,
+  total_blob_gas_target = EXCLUDED.total_blob_gas_target,
+  total_blobs_usage_0_25 = EXCLUDED.total_blobs_usage_0_25,
+  total_blobs_usage_25_50 = EXCLUDED.total_blobs_usage_25_50,
+  total_blobs_usage_50_75 = EXCLUDED.total_blobs_usage_50_75,
+  total_blobs_usage_75_100 = EXCLUDED.total_blobs_usage_75_100,
 
   -- Block range
   first_block_number = EXCLUDED.first_block_number,

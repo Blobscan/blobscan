@@ -1,0 +1,110 @@
+// @vitest-environment happy-dom
+import { act } from "react-dom/test-utils";
+import { describe, expect, it } from "vitest";
+
+import { MetricDistribution } from "~/components/Cards/MetricDistribution";
+import { setupReducedMotionRoot } from "./helpers/reduced-motion-root";
+
+const COLOR = { light: "#000000", dark: "#FFFFFF" };
+
+const PARTS = [
+  { label: "0-25%", value: 5_500_000, color: COLOR },
+  { label: "25-50%", value: 2_200_000, color: COLOR },
+  { label: "50-75%", value: 1_300_000, color: COLOR },
+  { label: "75-100%", value: 1_000_000, color: COLOR },
+];
+
+const { container, render: renderNode } = setupReducedMotionRoot();
+
+async function render(
+  props: Partial<Parameters<typeof MetricDistribution>[0]>
+) {
+  await renderNode(
+    <MetricDistribution
+      parts={PARTS}
+      unit="blobs"
+      ariaLabel="Blobs in each usage size range"
+      {...props}
+    />
+  );
+}
+
+function segment(label: string) {
+  return container.querySelector<HTMLElement>(
+    `[role="group"] button[aria-label="${label}"]`
+  );
+}
+
+function legendItem(label: string) {
+  return [...container.querySelectorAll<HTMLElement>("button")].find(
+    (button) =>
+      !button.hasAttribute("aria-label") &&
+      button.textContent?.startsWith(label)
+  );
+}
+
+describe("MetricDistribution", () => {
+  describe("when it shows the parts", () => {
+    it("should give each segment its share of the sum", async () => {
+      await render({});
+
+      expect(parseFloat(segment("0-25%")?.style.width ?? "")).toBeCloseTo(55);
+      expect(parseFloat(segment("75-100%")?.style.width ?? "")).toBeCloseTo(10);
+    });
+
+    it("should show only the name and the share of each part", async () => {
+      await render({});
+
+      expect(legendItem("0-25%")?.textContent).toBe("0-25%55%");
+      expect(legendItem("50-75%")?.textContent).toBe("50-75%13%");
+    });
+  });
+
+  describe("when the sum is 0", () => {
+    it("should show no segments", async () => {
+      await render({
+        parts: PARTS.map((part) => ({ ...part, value: 0 })),
+      });
+
+      expect(segment("0-25%")).toBeNull();
+    });
+  });
+
+  describe("when the pointer is on a legend item", () => {
+    it("should make the segment of that part grow", async () => {
+      await render({});
+
+      await act(async () => {
+        legendItem("25-50%")?.dispatchEvent(
+          new MouseEvent("mouseover", { bubbles: true })
+        );
+      });
+
+      const grownSegment = segment("25-50%")?.querySelector("[data-active]");
+      const otherSegment = segment("0-25%")?.querySelector("[data-active]");
+
+      expect(grownSegment?.getAttribute("data-active")).toBe("true");
+      expect(otherSegment?.getAttribute("data-active")).toBe("false");
+    });
+  });
+
+  describe("when a segment has the focus", () => {
+    it("should show only the full value of its part", async () => {
+      await render({});
+
+      await act(async () => segment("50-75%")?.focus());
+
+      const tooltip = document.querySelector('[role="tooltip"]');
+
+      expect(tooltip?.textContent).toBe("50-75%1,300,000 blobs");
+    });
+  });
+
+  describe("when it has a marker", () => {
+    it("should show the label of the marker", async () => {
+      await render({ marker: { label: "Avg. 31%", position: 0.6 } });
+
+      expect(container.textContent).toContain("Avg. 31%");
+    });
+  });
+});

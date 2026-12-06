@@ -1,7 +1,8 @@
-// The avg* fields are Postgres stored generated columns. Each one is the total
-// divided by the count of the same row. The
-// 20261016000000_generate_metrics_averages and
-// 20261102000000_add_eth_price_metrics migrations define them.
+// The avg* and *Utilization fields are Postgres stored generated columns. Each
+// one is the total divided by the count of the same row. The
+// 20261016000000_generate_metrics_averages,
+// 20261102000000_add_eth_price_metrics and
+// 20261202000000_add_blob_space_metrics migrations define them.
 // Prisma does not support generated columns. @default(dbgenerated()) makes the
 // fields optional in create inputs and stops `migrate` from changing them.
 // The Prisma Client types still accept these fields in create and update
@@ -61,6 +62,19 @@ model AllTimeMetrics {
   minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
   minEthPriceAt     DateTime? @map("min_eth_price_at")
 
+  // Blob space. The sum of the blob gas limit (or target) of each block of
+  // the period. NULL when Dagster does not know the forks of the chain. The
+  // utilizations are the blob gas used divided by these values.
+
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalBlobGasTarget         Decimal? @map("total_blob_gas_target") @db.Decimal(100, 0)
+  /// @zod.number.nonnegative()
+  blobSpaceUtilization       Float?   @default(dbgenerated()) @map("blob_space_utilization")
+  /// @zod.number.nonnegative()
+  blobSpaceTargetUtilization Float?   @default(dbgenerated()) @map("blob_space_target_utilization")
+
   // ------------- DIMENSIONAL METRICS -------------
 
   // Averages
@@ -94,16 +108,32 @@ model AllTimeMetrics {
   totalBlobSize              BigInt?  @map("total_blob_size")
   /// @zod.bigint.nonnegative()
   totalBlobUsageSize         BigInt?  @map("total_blob_usage_size")
+
+  // Blob usage size distribution. The number of blobs whose usage size is in
+  // a range of the blob size: [0%, 25%), [25%, 50%), [50%, 75%) and
+  // [75%, 100%]. The four values add up to totalBlobs. They are NULL when a
+  // source row of the period has blobs but no range counts, for example a row
+  // from before the range columns existed.
+
   /// @zod.number.int().nonnegative()
-  totalTransactions          Int?     @map("total_transactions")
+  totalBlobsUsage0To25   Int? @map("total_blobs_usage_0_25")
   /// @zod.number.int().nonnegative()
-  totalUniqueBlobs           Int?     @map("total_unique_blobs")
+  totalBlobsUsage25To50  Int? @map("total_blobs_usage_25_50")
   /// @zod.number.int().nonnegative()
-  totalUniqueReceivers       Int?     @map("total_unique_receivers")
+  totalBlobsUsage50To75  Int? @map("total_blobs_usage_50_75")
   /// @zod.number.int().nonnegative()
-  totalUniqueSenders         Int?     @map("total_unique_senders")
+  totalBlobsUsage75To100 Int? @map("total_blobs_usage_75_100")
+
+  /// @zod.number.int().nonnegative()
+  totalTransactions    Int?     @map("total_transactions")
+  /// @zod.number.int().nonnegative()
+  totalUniqueBlobs     Int?     @map("total_unique_blobs")
+  /// @zod.number.int().nonnegative()
+  totalUniqueReceivers Int?     @map("total_unique_receivers")
+  /// @zod.number.int().nonnegative()
+  totalUniqueSenders   Int?     @map("total_unique_senders")
   /// @zod.custom.use(nonNegativeDecimalSchema)
-  totalMaxBlobGasFee         Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
+  totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
   // USD counters. Each transaction fee is converted at the ETH/USD price of
   // the minute of its block, and then added. A transaction with no price for
@@ -199,6 +229,19 @@ model HourlyMetrics {
   minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
   minEthPriceAt     DateTime? @map("min_eth_price_at")
 
+  // Blob space. The sum of the blob gas limit (or target) of each block of
+  // the period. NULL when Dagster does not know the forks of the chain. The
+  // utilizations are the blob gas used divided by these values.
+
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalBlobGasTarget         Decimal? @map("total_blob_gas_target") @db.Decimal(100, 0)
+  /// @zod.number.nonnegative()
+  blobSpaceUtilization       Float?   @default(dbgenerated()) @map("blob_space_utilization")
+  /// @zod.number.nonnegative()
+  blobSpaceTargetUtilization Float?   @default(dbgenerated()) @map("blob_space_target_utilization")
+
   // ------------- DIMENSIONAL METRICS -------------
 
   /// @zod.number.nonnegative()
@@ -228,16 +271,32 @@ model HourlyMetrics {
   totalBlobSize              BigInt?  @map("total_blob_size")
   /// @zod.bigint.nonnegative()
   totalBlobUsageSize         BigInt?  @map("total_blob_usage_size")
+
+  // Blob usage size distribution. The number of blobs whose usage size is in
+  // a range of the blob size: [0%, 25%), [25%, 50%), [50%, 75%) and
+  // [75%, 100%]. The four values add up to totalBlobs. They are NULL when a
+  // source row of the period has blobs but no range counts, for example a row
+  // from before the range columns existed.
+
   /// @zod.number.int().nonnegative()
-  totalTransactions          Int?     @map("total_transactions")
+  totalBlobsUsage0To25   Int? @map("total_blobs_usage_0_25")
   /// @zod.number.int().nonnegative()
-  totalUniqueBlobs           Int?     @map("total_unique_blobs")
+  totalBlobsUsage25To50  Int? @map("total_blobs_usage_25_50")
   /// @zod.number.int().nonnegative()
-  totalUniqueReceivers       Int?     @map("total_unique_receivers")
+  totalBlobsUsage50To75  Int? @map("total_blobs_usage_50_75")
   /// @zod.number.int().nonnegative()
-  totalUniqueSenders         Int?     @map("total_unique_senders")
+  totalBlobsUsage75To100 Int? @map("total_blobs_usage_75_100")
+
+  /// @zod.number.int().nonnegative()
+  totalTransactions    Int?     @map("total_transactions")
+  /// @zod.number.int().nonnegative()
+  totalUniqueBlobs     Int?     @map("total_unique_blobs")
+  /// @zod.number.int().nonnegative()
+  totalUniqueReceivers Int?     @map("total_unique_receivers")
+  /// @zod.number.int().nonnegative()
+  totalUniqueSenders   Int?     @map("total_unique_senders")
   /// @zod.custom.use(nonNegativeDecimalSchema)
-  totalMaxBlobGasFee         Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
+  totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
   // USD counters. Each transaction fee is converted at the ETH/USD price of
   // the minute of its block, and then added. A transaction with no price for
@@ -333,6 +392,19 @@ model DailyMetrics {
   minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
   minEthPriceAt     DateTime? @map("min_eth_price_at")
 
+  // Blob space. The sum of the blob gas limit (or target) of each block of
+  // the period. NULL when Dagster does not know the forks of the chain. The
+  // utilizations are the blob gas used divided by these values.
+
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalBlobGasTarget         Decimal? @map("total_blob_gas_target") @db.Decimal(100, 0)
+  /// @zod.number.nonnegative()
+  blobSpaceUtilization       Float?   @default(dbgenerated()) @map("blob_space_utilization")
+  /// @zod.number.nonnegative()
+  blobSpaceTargetUtilization Float?   @default(dbgenerated()) @map("blob_space_target_utilization")
+
   // ------------- DIMENSIONAL METRICS -------------
 
   // Averages
@@ -366,16 +438,32 @@ model DailyMetrics {
   totalBlobSize              BigInt?  @map("total_blob_size")
   /// @zod.bigint.nonnegative()
   totalBlobUsageSize         BigInt?  @map("total_blob_usage_size")
+
+  // Blob usage size distribution. The number of blobs whose usage size is in
+  // a range of the blob size: [0%, 25%), [25%, 50%), [50%, 75%) and
+  // [75%, 100%]. The four values add up to totalBlobs. They are NULL when a
+  // source row of the period has blobs but no range counts, for example a row
+  // from before the range columns existed.
+
   /// @zod.number.int().nonnegative()
-  totalTransactions          Int?     @map("total_transactions")
+  totalBlobsUsage0To25   Int? @map("total_blobs_usage_0_25")
   /// @zod.number.int().nonnegative()
-  totalUniqueBlobs           Int?     @map("total_unique_blobs")
+  totalBlobsUsage25To50  Int? @map("total_blobs_usage_25_50")
   /// @zod.number.int().nonnegative()
-  totalUniqueReceivers       Int?     @map("total_unique_receivers")
+  totalBlobsUsage50To75  Int? @map("total_blobs_usage_50_75")
   /// @zod.number.int().nonnegative()
-  totalUniqueSenders         Int?     @map("total_unique_senders")
+  totalBlobsUsage75To100 Int? @map("total_blobs_usage_75_100")
+
+  /// @zod.number.int().nonnegative()
+  totalTransactions    Int?     @map("total_transactions")
+  /// @zod.number.int().nonnegative()
+  totalUniqueBlobs     Int?     @map("total_unique_blobs")
+  /// @zod.number.int().nonnegative()
+  totalUniqueReceivers Int?     @map("total_unique_receivers")
+  /// @zod.number.int().nonnegative()
+  totalUniqueSenders   Int?     @map("total_unique_senders")
   /// @zod.custom.use(nonNegativeDecimalSchema)
-  totalMaxBlobGasFee         Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
+  totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
   // USD counters. Each transaction fee is converted at the ETH/USD price of
   // the minute of its block, and then added. A transaction with no price for
@@ -470,6 +558,19 @@ model WeeklyMetrics {
   minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
   minEthPriceAt     DateTime? @map("min_eth_price_at")
 
+  // Blob space. The sum of the blob gas limit (or target) of each block of
+  // the period. NULL when Dagster does not know the forks of the chain. The
+  // utilizations are the blob gas used divided by these values.
+
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalBlobGasTarget         Decimal? @map("total_blob_gas_target") @db.Decimal(100, 0)
+  /// @zod.number.nonnegative()
+  blobSpaceUtilization       Float?   @default(dbgenerated()) @map("blob_space_utilization")
+  /// @zod.number.nonnegative()
+  blobSpaceTargetUtilization Float?   @default(dbgenerated()) @map("blob_space_target_utilization")
+
   // ------------- DIMENSIONAL METRICS -------------
 
   // Averages
@@ -503,16 +604,32 @@ model WeeklyMetrics {
   totalBlobSize              BigInt?  @map("total_blob_size")
   /// @zod.bigint.nonnegative()
   totalBlobUsageSize         BigInt?  @map("total_blob_usage_size")
+
+  // Blob usage size distribution. The number of blobs whose usage size is in
+  // a range of the blob size: [0%, 25%), [25%, 50%), [50%, 75%) and
+  // [75%, 100%]. The four values add up to totalBlobs. They are NULL when a
+  // source row of the period has blobs but no range counts, for example a row
+  // from before the range columns existed.
+
   /// @zod.number.int().nonnegative()
-  totalTransactions          Int?     @map("total_transactions")
+  totalBlobsUsage0To25   Int? @map("total_blobs_usage_0_25")
   /// @zod.number.int().nonnegative()
-  totalUniqueBlobs           Int?     @map("total_unique_blobs")
+  totalBlobsUsage25To50  Int? @map("total_blobs_usage_25_50")
   /// @zod.number.int().nonnegative()
-  totalUniqueReceivers       Int?     @map("total_unique_receivers")
+  totalBlobsUsage50To75  Int? @map("total_blobs_usage_50_75")
   /// @zod.number.int().nonnegative()
-  totalUniqueSenders         Int?     @map("total_unique_senders")
+  totalBlobsUsage75To100 Int? @map("total_blobs_usage_75_100")
+
+  /// @zod.number.int().nonnegative()
+  totalTransactions    Int?     @map("total_transactions")
+  /// @zod.number.int().nonnegative()
+  totalUniqueBlobs     Int?     @map("total_unique_blobs")
+  /// @zod.number.int().nonnegative()
+  totalUniqueReceivers Int?     @map("total_unique_receivers")
+  /// @zod.number.int().nonnegative()
+  totalUniqueSenders   Int?     @map("total_unique_senders")
   /// @zod.custom.use(nonNegativeDecimalSchema)
-  totalMaxBlobGasFee         Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
+  totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
   // USD counters. Each transaction fee is converted at the ETH/USD price of
   // the minute of its block, and then added. A transaction with no price for
@@ -608,6 +725,19 @@ model MonthlyMetrics {
   minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
   minEthPriceAt     DateTime? @map("min_eth_price_at")
 
+  // Blob space. The sum of the blob gas limit (or target) of each block of
+  // the period. NULL when Dagster does not know the forks of the chain. The
+  // utilizations are the blob gas used divided by these values.
+
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalBlobGasTarget         Decimal? @map("total_blob_gas_target") @db.Decimal(100, 0)
+  /// @zod.number.nonnegative()
+  blobSpaceUtilization       Float?   @default(dbgenerated()) @map("blob_space_utilization")
+  /// @zod.number.nonnegative()
+  blobSpaceTargetUtilization Float?   @default(dbgenerated()) @map("blob_space_target_utilization")
+
   // ------------- DIMENSIONAL METRICS -------------
 
   // Averages
@@ -641,16 +771,32 @@ model MonthlyMetrics {
   totalBlobSize              BigInt?  @map("total_blob_size")
   /// @zod.bigint.nonnegative()
   totalBlobUsageSize         BigInt?  @map("total_blob_usage_size")
+
+  // Blob usage size distribution. The number of blobs whose usage size is in
+  // a range of the blob size: [0%, 25%), [25%, 50%), [50%, 75%) and
+  // [75%, 100%]. The four values add up to totalBlobs. They are NULL when a
+  // source row of the period has blobs but no range counts, for example a row
+  // from before the range columns existed.
+
   /// @zod.number.int().nonnegative()
-  totalTransactions          Int?     @map("total_transactions")
+  totalBlobsUsage0To25   Int? @map("total_blobs_usage_0_25")
   /// @zod.number.int().nonnegative()
-  totalUniqueBlobs           Int?     @map("total_unique_blobs")
+  totalBlobsUsage25To50  Int? @map("total_blobs_usage_25_50")
   /// @zod.number.int().nonnegative()
-  totalUniqueReceivers       Int?     @map("total_unique_receivers")
+  totalBlobsUsage50To75  Int? @map("total_blobs_usage_50_75")
   /// @zod.number.int().nonnegative()
-  totalUniqueSenders         Int?     @map("total_unique_senders")
+  totalBlobsUsage75To100 Int? @map("total_blobs_usage_75_100")
+
+  /// @zod.number.int().nonnegative()
+  totalTransactions    Int?     @map("total_transactions")
+  /// @zod.number.int().nonnegative()
+  totalUniqueBlobs     Int?     @map("total_unique_blobs")
+  /// @zod.number.int().nonnegative()
+  totalUniqueReceivers Int?     @map("total_unique_receivers")
+  /// @zod.number.int().nonnegative()
+  totalUniqueSenders   Int?     @map("total_unique_senders")
   /// @zod.custom.use(nonNegativeDecimalSchema)
-  totalMaxBlobGasFee         Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
+  totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
   // USD counters. Each transaction fee is converted at the ETH/USD price of
   // the minute of its block, and then added. A transaction with no price for
@@ -746,6 +892,19 @@ model YearlyMetrics {
   minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
   minEthPriceAt     DateTime? @map("min_eth_price_at")
 
+  // Blob space. The sum of the blob gas limit (or target) of each block of
+  // the period. NULL when Dagster does not know the forks of the chain. The
+  // utilizations are the blob gas used divided by these values.
+
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalBlobGasTarget         Decimal? @map("total_blob_gas_target") @db.Decimal(100, 0)
+  /// @zod.number.nonnegative()
+  blobSpaceUtilization       Float?   @default(dbgenerated()) @map("blob_space_utilization")
+  /// @zod.number.nonnegative()
+  blobSpaceTargetUtilization Float?   @default(dbgenerated()) @map("blob_space_target_utilization")
+
   // ------------- DIMENSIONAL METRICS -------------
 
   // Averages
@@ -778,16 +937,32 @@ model YearlyMetrics {
   totalBlobSize              BigInt?  @map("total_blob_size")
   /// @zod.bigint.nonnegative()
   totalBlobUsageSize         BigInt?  @map("total_blob_usage_size")
+
+  // Blob usage size distribution. The number of blobs whose usage size is in
+  // a range of the blob size: [0%, 25%), [25%, 50%), [50%, 75%) and
+  // [75%, 100%]. The four values add up to totalBlobs. They are NULL when a
+  // source row of the period has blobs but no range counts, for example a row
+  // from before the range columns existed.
+
   /// @zod.number.int().nonnegative()
-  totalTransactions          Int?     @map("total_transactions")
+  totalBlobsUsage0To25   Int? @map("total_blobs_usage_0_25")
   /// @zod.number.int().nonnegative()
-  totalUniqueBlobs           Int?     @map("total_unique_blobs")
+  totalBlobsUsage25To50  Int? @map("total_blobs_usage_25_50")
   /// @zod.number.int().nonnegative()
-  totalUniqueReceivers       Int?     @map("total_unique_receivers")
+  totalBlobsUsage50To75  Int? @map("total_blobs_usage_50_75")
   /// @zod.number.int().nonnegative()
-  totalUniqueSenders         Int?     @map("total_unique_senders")
+  totalBlobsUsage75To100 Int? @map("total_blobs_usage_75_100")
+
+  /// @zod.number.int().nonnegative()
+  totalTransactions    Int?     @map("total_transactions")
+  /// @zod.number.int().nonnegative()
+  totalUniqueBlobs     Int?     @map("total_unique_blobs")
+  /// @zod.number.int().nonnegative()
+  totalUniqueReceivers Int?     @map("total_unique_receivers")
+  /// @zod.number.int().nonnegative()
+  totalUniqueSenders   Int?     @map("total_unique_senders")
   /// @zod.custom.use(nonNegativeDecimalSchema)
-  totalMaxBlobGasFee         Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
+  totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
   // USD counters. Each transaction fee is converted at the ETH/USD price of
   // the minute of its block, and then added. A transaction with no price for

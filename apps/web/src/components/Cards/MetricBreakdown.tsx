@@ -4,7 +4,7 @@ import cn from "classnames";
 import Skeleton from "react-loading-skeleton";
 
 import { useAnimatedPercentage } from "~/hooks/useAnimatedPercentage";
-import { formatNumber } from "~/utils";
+import { formatShare } from "~/utils";
 
 export type MetricBreakdownPart = {
   label: string;
@@ -22,12 +22,6 @@ export type MetricBreakdownProps = {
   ariaLabel: string;
 };
 
-function formatShare(share: number) {
-  return `${formatNumber(share * 100, "standard", {
-    maximumFractionDigits: 1,
-  })}%`;
-}
-
 const BreakdownSegment: FC<{
   part: MetricBreakdownPart;
   total: number;
@@ -39,7 +33,8 @@ const BreakdownSegment: FC<{
       className={cn("h-full", part.colorClassName)}
       style={{ width: percentage.value.to((value) => `${value * 100}%`) }}
       title={`${part.label}: ${part.displayValue} (${formatShare(
-        part.value / total
+        part.value,
+        total
       )})`}
     />
   );

@@ -31,6 +31,7 @@ from analytics.defs.assets import (
     yearly_metrics,
 )
 from analytics.defs.checks import (
+    BLOB_USAGE_COLUMNS,
     CONSISTENCY_CHECK_KEYS,
     DEFAULT_MAX_LAG_MINUTES,
     FRESHNESS_CHECK_KEY,
@@ -254,6 +255,33 @@ class TestRollupChecks:
             },
         ]
 
+    def test_expects_no_range_counts_for_a_day_with_an_hour_without_them(
+        self, conn,
+    ):
+        # An hourly row with blobs and no range counts, as from before the
+        # range columns existed
+        _execute(
+            conn,
+            "UPDATE hourly_metrics SET total_blobs_usage_0_25 = NULL,"
+            " total_blobs_usage_25_50 = NULL, total_blobs_usage_50_75 = NULL,"
+            " total_blobs_usage_75_100 = NULL"
+            " WHERE category IS NULL AND rollup IS NULL AND period_start = ("
+            "   SELECT MIN(period_start) FROM hourly_metrics"
+            "   WHERE period_start >= :day AND period_start < :next_day"
+            " )",
+            day=datetime(2025, 2, 5, tzinfo=UTC),
+            next_day=datetime(2025, 2, 6, tzinfo=UTC),
+        )
+        assert self._daily_mismatches(conn) == [
+            {
+                "period_start": _naive(2025, 2, 5),
+                "category": None,
+                "rollup": None,
+                "problem": "differs",
+                "columns": list(BLOB_USAGE_COLUMNS),
+            },
+        ]
+
     def test_reports_a_missing_row(self, conn):
         _execute(
             conn,
@@ -382,7 +410,7 @@ class TestDimensionCheck:
     def test_reports_a_changed_rollup_row(self, conn):
         _execute(
             conn,
-            "UPDATE hourly_metrics SET total_blobs = total_blobs + 1"
+            "UPDATE hourly_metrics SET total_blob_size = total_blob_size + 1"
             " WHERE period_start = :ps AND rollup IS NOT NULL",
             ps=HOUR,
         )
@@ -390,7 +418,24 @@ class TestDimensionCheck:
             {
                 "period_start": NAIVE_HOUR,
                 "comparison": "rollups add up to the rollup category row",
-                "columns": ["total_blobs"],
+                "columns": ["total_blob_size"],
+            },
+        ]
+
+    def test_reports_usage_ranges_that_do_not_add_up(self, conn):
+        _execute(
+            conn,
+            "UPDATE hourly_metrics SET total_blobs_usage_0_25 = NULL,"
+            " total_blobs_usage_25_50 = NULL, total_blobs_usage_50_75 = NULL,"
+            " total_blobs_usage_75_100 = NULL"
+            " WHERE period_start = :ps",
+            ps=HOUR,
+        )
+        assert find_dimension_mismatches(conn, EARLIEST_HOUR) == [
+            {
+                "period_start": NAIVE_HOUR,
+                "comparison": "blob usage ranges add up to total_blobs",
+                "columns": list(BLOB_USAGE_COLUMNS),
             },
         ]
 
@@ -408,7 +453,7 @@ class TestDimensionCheck:
     def test_ignores_hours_before_the_window(self, conn):
         _execute(
             conn,
-            "UPDATE hourly_metrics SET total_blobs = total_blobs + 1"
+            "UPDATE hourly_metrics SET total_blob_size = total_blob_size + 1"
             " WHERE period_start = :ps AND rollup IS NOT NULL",
             ps=NAIVE_HOUR,
         )

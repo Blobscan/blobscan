@@ -8,3 +8,11 @@ export const GLOBAL_SECONDARY_SERIES_COLOR = {
   light: "#C8AEFA",
   dark: "#5D25D4",
 };
+
+// The color of a line that must stand out from the primary color series
+// (amber 600 in light mode, amber 400 in dark mode).
+export const LINE_ACCENT_COLOR = { light: "#D97706", dark: "#FBBF24" };
+
+// The color of a reference line that is not a value of the chart, for
+// example the network value or a fork activation (neutral 400 in light mode).
+export const REFERENCE_LINE_COLOR = { light: "#A3A3A3", dark: "#7D80AB" };

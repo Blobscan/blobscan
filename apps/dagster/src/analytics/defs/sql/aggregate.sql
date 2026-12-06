@@ -16,6 +16,8 @@ INSERT INTO {{target_table}} (
   min_blob_gas_price_at,
   max_eth_price_at,
   min_eth_price_at,
+  total_blob_gas_limit,
+  total_blob_gas_target,
 
   -- ------------- DIMENSIONAL METRICS -------------
   total_transactions,
@@ -32,6 +34,10 @@ INSERT INTO {{target_table}} (
   total_unique_blobs,
   total_blob_size,
   total_blob_usage_size,
+  total_blobs_usage_0_25,
+  total_blobs_usage_25_50,
+  total_blobs_usage_50_75,
+  total_blobs_usage_75_100,
   total_blob_base_fee_usd,
   total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd,
@@ -79,6 +85,8 @@ SELECT
     AS max_eth_price_at,
   (ARRAY_AGG(min_eth_price_at ORDER BY min_eth_price ASC NULLS LAST, min_eth_price_at ASC NULLS FIRST))[1]
     AS min_eth_price_at,
+  SUM(total_blob_gas_limit) AS total_blob_gas_limit,
+  SUM(total_blob_gas_target) AS total_blob_gas_target,
 
   -- ------------- DIMENSIONAL METRICS -------------
 
@@ -96,6 +104,18 @@ SELECT
   SUM(total_unique_blobs) AS total_unique_blobs,
   SUM(total_blob_size) AS total_blob_size,
   SUM(total_blob_usage_size) AS total_blob_usage_size,
+  -- A source row with blobs and no range counts was aggregated before the
+  -- range columns existed. Then the period has no range counts, because a
+  -- part of its blobs is not in them. A row without blobs has no counts too,
+  -- and does not make the period incomplete.
+  CASE WHEN COUNT(total_blobs) = COUNT(total_blobs_usage_0_25)
+    THEN SUM(total_blobs_usage_0_25) END AS total_blobs_usage_0_25,
+  CASE WHEN COUNT(total_blobs) = COUNT(total_blobs_usage_25_50)
+    THEN SUM(total_blobs_usage_25_50) END AS total_blobs_usage_25_50,
+  CASE WHEN COUNT(total_blobs) = COUNT(total_blobs_usage_50_75)
+    THEN SUM(total_blobs_usage_50_75) END AS total_blobs_usage_50_75,
+  CASE WHEN COUNT(total_blobs) = COUNT(total_blobs_usage_75_100)
+    THEN SUM(total_blobs_usage_75_100) END AS total_blobs_usage_75_100,
   SUM(total_blob_base_fee_usd) AS total_blob_base_fee_usd,
   SUM(total_blob_as_calldata_fee_usd) AS total_blob_as_calldata_fee_usd,
   SUM(total_blob_max_fee_usd) AS total_blob_max_fee_usd,
@@ -128,6 +148,8 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   min_blob_gas_price_at = EXCLUDED.min_blob_gas_price_at,
   max_eth_price_at = EXCLUDED.max_eth_price_at,
   min_eth_price_at = EXCLUDED.min_eth_price_at,
+  total_blob_gas_limit = EXCLUDED.total_blob_gas_limit,
+  total_blob_gas_target = EXCLUDED.total_blob_gas_target,
 
   total_transactions = EXCLUDED.total_transactions,
   total_unique_receivers = EXCLUDED.total_unique_receivers,
@@ -143,6 +165,10 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   total_unique_blobs = EXCLUDED.total_unique_blobs,
   total_blob_size = EXCLUDED.total_blob_size,
   total_blob_usage_size = EXCLUDED.total_blob_usage_size,
+  total_blobs_usage_0_25 = EXCLUDED.total_blobs_usage_0_25,
+  total_blobs_usage_25_50 = EXCLUDED.total_blobs_usage_25_50,
+  total_blobs_usage_50_75 = EXCLUDED.total_blobs_usage_50_75,
+  total_blobs_usage_75_100 = EXCLUDED.total_blobs_usage_75_100,
   total_blob_base_fee_usd = EXCLUDED.total_blob_base_fee_usd,
   total_blob_as_calldata_fee_usd = EXCLUDED.total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd = EXCLUDED.total_blob_max_fee_usd,

@@ -62,6 +62,71 @@ block_metric AS (
     FROM base
   ) deduped_blocks
   GROUP BY period_start
+),
+-- The forks of the chain. Dagster puts them here (see
+-- build_chain_forks_sql in helpers.py). It has no rows when Dagster does not
+-- know the chain.
+chain_forks AS (
+{{chain_forks}}
+),
+hour_window AS (
+  SELECT
+    CAST(:from AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS window_start,
+    CAST(:to AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS window_end
+),
+-- The hours of the window with a block time boundary at their start and at
+-- their end (see bounded_hours.sql).
+bounded_hours AS (
+{{bounded_hours}}
+),
+-- The hours of the window that get metrics rows: each hour with blob
+-- transactions, and each bounded hour. An hour without blob transactions gets
+-- a global row too, so its blob space is in the totals.
+hours AS (
+  SELECT DISTINCT period_start FROM base
+  UNION
+  SELECT period_start FROM bounded_hours
+),
+-- Each part of an hour that has one fork: the full hour, or the part before
+-- or after a fork activation. Its blocks are the difference of the block
+-- numbers of the boundaries at its start and at its end. A block number is
+-- NULL when its boundary is missing.
+hour_fork_blocks AS (
+  SELECT
+    p.period_start,
+    f.blob_gas_limit,
+    f.blob_gas_target,
+    end_b.block_number - start_b.block_number AS blocks
+  FROM hours p
+  CROSS JOIN chain_forks f
+  CROSS JOIN LATERAL (
+    SELECT
+      GREATEST(p.period_start, f.starts_at) AS window_start,
+      LEAST(
+        p.period_start + INTERVAL '1 hour',
+        COALESCE(f.ends_at, 'infinity'::TIMESTAMP)
+      ) AS window_end
+  ) w
+  LEFT JOIN block_time_boundary start_b ON start_b.boundary_time = w.window_start
+  LEFT JOIN block_time_boundary end_b ON end_b.boundary_time = w.window_end
+  WHERE w.window_end > w.window_start
+),
+-- The blob gas limit and target of each hour. Each one is the limit (or the
+-- target) of each block of the hour, added together. A block counts with or
+-- without blobs. A slot with no block (a missed slot) is not counted. The
+-- values are NULL when a boundary of the hour is missing, for example in the
+-- in-progress hour or before the indexer sends boundaries.
+blob_capacity AS (
+  SELECT
+    period_start,
+    CASE WHEN COUNT(*) = COUNT(blocks)
+      THEN SUM(blocks * blob_gas_limit)
+    END AS total_blob_gas_limit,
+    CASE WHEN COUNT(*) = COUNT(blocks)
+      THEN SUM(blocks * blob_gas_target)
+    END AS total_blob_gas_target
+  FROM hour_fork_blocks
+  GROUP BY period_start
 )
 INSERT INTO hourly_metrics (
   period_start,
@@ -75,6 +140,8 @@ INSERT INTO hourly_metrics (
   min_blob_gas_price,
   max_blob_gas_price_at,
   min_blob_gas_price_at,
+  total_blob_gas_limit,
+  total_blob_gas_target,
 
   -- ------------- DIMENSIONAL METRICS -------------
   total_transactions,
@@ -105,7 +172,7 @@ INSERT INTO hourly_metrics (
   updated_at
 )
 SELECT
-  base.period_start,
+  hours.period_start,
   category,
   rollup,
 
@@ -129,6 +196,12 @@ SELECT
   CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
     THEN ANY_VALUE(min_blob_gas_price_at)
   END AS min_blob_gas_price_at,
+  CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
+    THEN ANY_VALUE(total_blob_gas_limit)
+  END AS total_blob_gas_limit,
+  CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
+    THEN ANY_VALUE(total_blob_gas_target)
+  END AS total_blob_gas_target,
 
   -- ------------- DIMENSIONAL METRICS -------------
   COUNT(hash)::INT AS total_transactions,
@@ -172,15 +245,24 @@ SELECT
   MAX(block_timestamp) AS last_block_timestamp,
 
   now()
-FROM base JOIN block_metric ON base.period_start = block_metric.period_start
+-- An hour without blob transactions has no base rows. It gets only the
+-- global row, with zero usage and the blob space of its blocks.
+FROM hours
+  LEFT JOIN base ON base.period_start = hours.period_start
+  LEFT JOIN block_metric ON block_metric.period_start = hours.period_start
+  LEFT JOIN blob_capacity ON blob_capacity.period_start = hours.period_start
 GROUP BY GROUPING SETS (
-  (base.period_start, category),
-  (base.period_start, rollup),
-  (base.period_start)
+  (hours.period_start, category),
+  (hours.period_start, rollup),
+  (hours.period_start)
 )
 HAVING NOT (
   GROUPING(rollup) = 0 AND
   rollup IS NULL
+)
+AND NOT (
+  GROUPING(category) = 0 AND
+  category IS NULL
 )
 ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   total_blob_gas_price = EXCLUDED.total_blob_gas_price,
@@ -189,6 +271,8 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   min_blob_gas_price = EXCLUDED.min_blob_gas_price,
   max_blob_gas_price_at = EXCLUDED.max_blob_gas_price_at,
   min_blob_gas_price_at = EXCLUDED.min_blob_gas_price_at,
+  total_blob_gas_limit = EXCLUDED.total_blob_gas_limit,
+  total_blob_gas_target = EXCLUDED.total_blob_gas_target,
 
   total_transactions = EXCLUDED.total_transactions,
   total_unique_receivers = EXCLUDED.total_unique_receivers,
