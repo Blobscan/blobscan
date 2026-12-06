@@ -81,6 +81,16 @@ FRESHNESS_LOOKBACK = timedelta(days=2)
 # The number of mismatching rows that a check result shows.
 MAX_REPORTED_MISMATCHES = 20
 
+# The blob usage size range counts. A period has them only when each of its
+# source rows with blobs has them (see aggregate.sql). Their sum is
+# total_blobs.
+BLOB_USAGE_COLUMNS = (
+    "total_blobs_usage_0_25",
+    "total_blobs_usage_25_50",
+    "total_blobs_usage_50_75",
+    "total_blobs_usage_75_100",
+)
+
 # The columns that aggregate.sql sums, and that have an exact type (INTEGER,
 # BIGINT or DECIMAL). The DOUBLE PRECISION columns (ETH prices, USD fees) are
 # left out, because their sums are rounded.
@@ -102,7 +112,10 @@ ROLLUP_COLUMNS = (
     "total_unique_blobs",
     "total_blob_size",
     "total_blob_usage_size",
+    *BLOB_USAGE_COLUMNS,
     "total_usd_priced_transactions",
+    "total_blob_gas_limit",
+    "total_blob_gas_target",
 )
 
 # The columns whose category rows add up to the global row, and whose rollup
@@ -110,8 +123,8 @@ ROLLUP_COLUMNS = (
 # - total_unique_receivers and total_unique_blobs: a receiver or a blob that
 #   first appears in transactions of two categories (or rollups) is counted
 #   once in each of them, and once in the global row.
-# - the global-only columns (blocks, blob gas price, ETH price), which only
-#   the global row has.
+# - the global-only columns (blocks, blob gas price, ETH price, blob gas
+#   limit and target), which only the global row has.
 # total_unique_senders adds up: the category and the rollup of a transaction
 # are the ones of its sender.
 DIMENSION_COLUMNS = (
@@ -127,6 +140,7 @@ DIMENSION_COLUMNS = (
     "total_blobs",
     "total_blob_size",
     "total_blob_usage_size",
+    *BLOB_USAGE_COLUMNS,
     "total_usd_priced_transactions",
 )
 
@@ -173,6 +187,16 @@ def _differing_columns_sql(
     return f"ARRAY_REMOVE(ARRAY[\n      {cases}\n    ]::TEXT[], NULL)"
 
 
+def _rollup_sum_sql(column: str) -> str:
+    """Return the SQL that adds up ``column`` the same as the rollup SQL."""
+    if column in BLOB_USAGE_COLUMNS:
+        return (
+            f"CASE WHEN COUNT(total_blobs) = COUNT({column})"
+            f" THEN SUM({column}) END"
+        )
+    return f"SUM({column})"
+
+
 def build_rollup_check_sql(source: str, target: str, trunc: str) -> TextClause:
     """Return the rows of ``target`` that are not the sum of ``source``.
 
@@ -181,7 +205,7 @@ def build_rollup_check_sql(source: str, target: str, trunc: str) -> TextClause:
     ``target`` is "extra". The table names and ``trunc`` are internal
     constants.
     """
-    sums = ",\n    ".join(f"SUM({c}) AS {c}" for c in ROLLUP_COLUMNS)
+    sums = ",\n    ".join(f"{_rollup_sum_sql(c)} AS {c}" for c in ROLLUP_COLUMNS)
     columns = ", ".join(ROLLUP_COLUMNS)
     differing = _differing_columns_sql(ROLLUP_COLUMNS, "e", "a")
     # The rollup tables store period_start as a DATE. DATE_TRUNC of a DATE
@@ -241,13 +265,17 @@ def build_dimension_check_sql() -> TextClause:
 
     Two comparisons for each hour: the category rows against the global row,
     and the rollup rows against the "rollup" category row. A missing row
-    counts as zeros. Only the hours from ``:from`` are compared.
+    counts as zeros. A third comparison finds the rows whose blob usage
+    ranges do not add up to total_blobs. Only the hours from ``:from`` are
+    compared.
     """
     columns = ", ".join(DIMENSION_COLUMNS)
     sums = ", ".join(f"SUM({c}) AS {c}" for c in DIMENSION_COLUMNS)
     total_vs_parts = _differing_columns_sql(
         DIMENSION_COLUMNS, "t", "p", missing_as_zero=True,
     )
+    usage_names = ", ".join(f"'{c}'" for c in BLOB_USAGE_COLUMNS)
+    usage_sum = " + ".join(BLOB_USAGE_COLUMNS)
     return text(
         f"""
 WITH global_rows AS (
@@ -280,6 +308,14 @@ compared AS (
     'rollups add up to the rollup category row' AS comparison,
     {total_vs_parts} AS columns
   FROM rollup_category_rows t FULL JOIN rollup_sums p USING (period_start)
+  UNION ALL
+  SELECT DISTINCT
+    period_start,
+    'blob usage ranges add up to total_blobs' AS comparison,
+    ARRAY[{usage_names}]::TEXT[] AS columns
+  FROM hourly_metrics
+  WHERE period_start >= :from
+    AND ({usage_sum}) IS DISTINCT FROM total_blobs
 )
 SELECT period_start, comparison, columns
 FROM compared
@@ -671,7 +707,8 @@ def dimension_check_result(rows: Sequence[Mapping[str, Any]]) -> dg.AssetCheckRe
     description=(
         f"For each of the last {DIMENSION_CHECK_HOURS} hours, the category rows"
         " add up to the global row, and the rollup rows add up to the rollup"
-        " category row."
+        " category row. In each row, the blob usage ranges add up to"
+        " total_blobs."
     ),
     automation_condition=_on_cron(CONSISTENCY_CHECKS_CRON),
 )

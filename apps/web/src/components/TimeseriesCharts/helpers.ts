@@ -10,6 +10,7 @@ import type {
 } from "~/types";
 import type { Numerish } from "~/utils";
 import type { Axis } from "../Charts/ChartBase";
+import { BLOB_USAGE_SHARE_METRICS } from "./blob-usage-ranges";
 
 /**
  * Aggregates the values of the series at one timestamp. A missing value
@@ -170,6 +171,15 @@ export const DERIVED_METRICS = {
     numerator: "totalBlobBaseFee",
     denominator: "totalTransactions",
   },
+  // The blob space utilization when the blob gas used is equal to the target:
+  // the blob gas target divided by the blob gas limit. It changes only when a
+  // fork changes the blob limits.
+  blobSpaceUtilizationAtTarget: {
+    numerator: "totalBlobGasTarget",
+    denominator: "totalBlobGasLimit",
+  },
+  // The share of the blobs in each usage size range.
+  ...BLOB_USAGE_SHARE_METRICS,
 } as const satisfies Record<
   string,
   { numerator: TimeseriesMetric; denominator: TimeseriesMetric }

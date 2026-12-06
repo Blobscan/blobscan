@@ -4,6 +4,8 @@ import type { BlobPosition } from "./types";
 export type StatPageName =
   | "avg-blob-base-fee"
   | "blob-gas-price"
+  | "blob-space-utilization"
+  | "blob-usage-size-distribution"
   | "eth-price"
   | "total-blob-base-fees"
   | "total-blob-gas-used"

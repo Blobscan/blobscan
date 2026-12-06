@@ -33,6 +33,8 @@ type Metric = {
   value?: bigint | number | null;
   numberFormatOpts?: Intl.NumberFormatOptions;
   type?: MetricType;
+  /** A text after the value, for example "of target". */
+  label?: string;
 };
 
 export type MetricProp = {
@@ -62,6 +64,11 @@ export type MetricCardProps = Partial<{
    * used and the unused space.
    */
   breakdown: MetricBreakdownProps;
+  /**
+   * Any content under the value, for example a bar. The card shows it also
+   * when it has no value.
+   */
+  footer: ReactNode;
   /** Classes of the card, for example its place in a grid. */
   className: string;
   /** A small mark after the name, for example the scope of the value. */
@@ -248,14 +255,19 @@ function Metric({
               {secondary && (
                 <div className="relative bottom-1 text-xs text-contentTertiary-light dark:text-contentTertiary-dark">
                   ({secondary.value}
-                  {secondary.type === "percentage" ? "%" : ""})
+                  {secondary.type === "percentage" ? "%" : ""}
+                  {secondary.label ? ` ${secondary.label}` : ""})
                 </div>
               )}
             </div>
           )}
         </div>
       ) : (
-        <Skeleton height={20} width={skeletonWidth} />
+        // The skeleton has the line height of the value, so that the card
+        // keeps its height when the value loads.
+        <MetricLayout compact={compact}>
+          <Skeleton height={20} width={skeletonWidth} />
+        </MetricLayout>
       )}
     </ContentReveal>
   );
@@ -270,6 +282,7 @@ export const MetricCard: FC<MetricCardProps> = function ({
   skeletonOpts,
   description,
   breakdown,
+  footer,
   className,
   badge,
 }) {
@@ -338,6 +351,7 @@ export const MetricCard: FC<MetricCardProps> = function ({
               <MetricBreakdownSkeleton />
             </div>
           ))}
+        {footer && <div>{footer}</div>}
       </div>
     </Card>
   );

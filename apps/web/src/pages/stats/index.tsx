@@ -4,6 +4,8 @@ import { StatsFilterBar } from "~/components/ControlBars/StatsFilterBar";
 import { Header } from "~/components/Header";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { StatsTabs } from "~/components/Tabs/StatsTabs";
+import { BLOB_SPACE_CAPACITY_METRICS } from "~/components/TimeseriesCharts/blob-space-capacity";
+import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
 import { api } from "~/api-client";
 import { useAggregateOverallStats } from "~/hooks/useAggregateOverallStats";
 import { useChain } from "~/hooks/useChain";
@@ -57,6 +59,10 @@ const Stats: NextPage = function () {
       ...(hasEthPrice
         ? (["maxEthPrice", "avgEthPrice", "minEthPrice"] as const)
         : []),
+      "blobSpaceUtilization",
+      ...BLOB_SPACE_CAPACITY_METRICS,
+      "totalBlobs",
+      ...BLOB_USAGE_TOTAL_METRICS,
     ],
     timeFrame: "15d",
   });
@@ -73,6 +79,7 @@ const Stats: NextPage = function () {
     ? chain.latestFork.blobParams.bytesPerFieldElement *
       chain.latestFork.blobParams.fieldElementsPerBlob
     : undefined;
+  const gasPerBlob = chain?.latestFork.blobParams.gasPerBlob;
 
   const error = categorizedError || globalError || overallStatsError;
 
@@ -99,6 +106,7 @@ const Stats: NextPage = function () {
           global={{ datasets: globalDatasets, isLoading: isGlobalLoading }}
           hasEthPrice={hasEthPrice}
           blobSize={blobSize}
+          gasPerBlob={gasPerBlob}
           isFiltered={isFiltered}
         />
       </div>

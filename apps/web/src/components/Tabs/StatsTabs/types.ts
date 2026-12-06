@@ -19,6 +19,8 @@ export type StatsSectionProps = {
   hasEthPrice?: boolean;
   /** The size of a blob in bytes. Undefined while it loads. */
   blobSize?: number;
+  /** The blob gas of one blob. Undefined while it loads. */
+  gasPerBlob?: bigint;
   /** True when a category or rollup filter is set. */
   isFiltered: boolean;
 };

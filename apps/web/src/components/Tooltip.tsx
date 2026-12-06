@@ -27,21 +27,24 @@ import {
   useMergeRefs,
   useTransitionStyles,
 } from "@floating-ui/react";
+import type { Placement } from "@floating-ui/react";
 import { useReducedMotion } from "@react-spring/web";
 import classNames from "classnames";
 
 type TooltipOptions = {
   children: ReactNode;
   onChange?: (isOpen: boolean) => void;
+  /** The side of the trigger where the tooltip opens. The default is "top". */
+  placement?: Placement;
 };
 
-function useTooltip({ onChange }: TooltipOptions) {
+function useTooltip({ onChange, placement = "top" }: TooltipOptions) {
   const [isOpen, setIsOpen] = useState(false);
 
   const arrowRef = useRef(null);
 
   const data = useFloating({
-    placement: "top",
+    placement,
     open: isOpen,
     onOpenChange: setIsOpen,
     whileElementsMounted: autoUpdate,
