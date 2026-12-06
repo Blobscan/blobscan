@@ -1635,6 +1635,90 @@ class TestRangesOfIncompletePeriods:
                 assert sum(row[c] for c in BLOB_USAGE_COLUMNS) == row["total_blobs"]
 
 
+def _hourly_rows_of_day(postgres: PostgresResource, day: datetime) -> list[dict]:
+    with postgres.get_connection() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT * FROM hourly_metrics"
+                " WHERE period_start >= :start AND period_start < :end",
+            ),
+            {"start": day, "end": day + timedelta(days=1)},
+        ).mappings().fetchall()
+    return [dict(row) for row in rows]
+
+
+@pytest.mark.integration
+class TestRangesOfUnequalHours:
+    """A period adds up the range counts of its hours.
+
+    The hours of a day have different numbers of blobs, and a dimension can
+    have no blobs in some hours. The range counts of the day are the sums of
+    the counts of the hours, not an average of the shares of the hours.
+    """
+
+    @pytest.fixture(scope="class", autouse=True)
+    def setup_metrics(self, postgres, clean_metrics):  # noqa: ARG002
+        _seed_hourly(postgres)
+        _seed_daily(postgres)
+
+    def _days(self) -> list[datetime]:
+        return [
+            datetime.fromisoformat(key).replace(tzinfo=UTC)
+            for key in _unique_daily_partition_keys()
+        ]
+
+    def test_fixture_has_a_day_with_hours_of_unequal_blob_counts(self, postgres):
+        def blob_counts(day):
+            return {
+                row["total_blobs"]
+                for row in _hourly_rows_of_day(postgres, day)
+                if row["category"] is None and row["rollup"] is None
+            }
+
+        assert any(len(blob_counts(day)) > 1 for day in self._days())
+
+    def test_day_ranges_are_the_sums_of_the_hour_ranges(self, postgres):
+        for day in self._days():
+            expected: dict = {}
+            for row in _hourly_rows_of_day(postgres, day):
+                if row["total_blobs"] is None:
+                    continue
+                counts = expected.setdefault(
+                    (row["category"], row["rollup"]),
+                    dict.fromkeys(BLOB_USAGE_COLUMNS, 0),
+                )
+                for column in BLOB_USAGE_COLUMNS:
+                    counts[column] += row[column]
+
+            rows = _query_metrics_table(postgres, "daily_metrics", day)
+
+            for key, counts in expected.items():
+                assert _range_counts(rows[key]) == counts, (day, key)
+
+    def test_dimension_without_blobs_in_an_hour_keeps_its_day_ranges(
+        self,
+        postgres,
+    ):
+        found = False
+        for day in self._days():
+            hours = _hourly_rows_of_day(postgres, day)
+            hour_count = len({row["period_start"] for row in hours})
+            keys_per_hour: dict = {}
+            for row in hours:
+                key = (row["category"], row["rollup"])
+                keys_per_hour[key] = keys_per_hour.get(key, 0) + 1
+            rows = _query_metrics_table(postgres, "daily_metrics", day)
+            for key, count in keys_per_hour.items():
+                if count < hour_count:
+                    found = True
+                    row = rows[key]
+                    assert sum(row[c] for c in BLOB_USAGE_COLUMNS) == (
+                        row["total_blobs"]
+                    ), (day, key)
+
+        assert found
+
+
 # ---------------------------------------------------------------------------
 # Blob usage range limits
 # ---------------------------------------------------------------------------
