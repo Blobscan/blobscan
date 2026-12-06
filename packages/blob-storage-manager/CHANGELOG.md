@@ -1,5 +1,12 @@
 # @blobscan/blob-storage-manager
 
+## 0.15.7
+
+### Patch Changes
+
+- Updated dependencies [[`c8902ae`](https://github.com/Blobscan/blobscan/commit/c8902aedc6c8c7adf0ba72e6f23b77f532cb19a9), [`89b9005`](https://github.com/Blobscan/blobscan/commit/89b90054768a1ac78b68facfc863a812503ec7a8), [`c8902ae`](https://github.com/Blobscan/blobscan/commit/c8902aedc6c8c7adf0ba72e6f23b77f532cb19a9), [`bc2d646`](https://github.com/Blobscan/blobscan/commit/bc2d64635be79097d2b3ce3ffe40f16453c4ac7f)]:
+  - @blobscan/db@0.37.0
+
 ## 0.15.6
 
 ### Patch Changes
