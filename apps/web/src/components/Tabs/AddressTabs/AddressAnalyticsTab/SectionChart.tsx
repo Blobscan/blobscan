@@ -1,6 +1,7 @@
 import type { FC } from "react";
 import { useTheme } from "next-themes";
 
+import { Card } from "~/components/Cards/Card";
 import { ChartBase } from "~/components/Charts/ChartBase";
 import type { ThemeMode } from "~/types";
 import type { ChartSpec, buildDataset } from "./helpers/charts";
@@ -22,7 +23,7 @@ export type SectionChartProps = {
   isLoading?: boolean;
 };
 
-/** Shows one chart of a section. */
+/** Shows one chart of a section in its own card. */
 export const SectionChart: FC<SectionChartProps> = function ({
   chart: {
     title,
@@ -49,28 +50,33 @@ export const SectionChart: FC<SectionChartProps> = function ({
   );
 
   return (
-    <ChartBase
-      title={mainRoleOnly ? `${title} (${ROLE_TITLE_LABELS[mainRole]})` : title}
-      description={description}
-      isLoading={isLoading}
-      dataset={dataset}
-      series={chartSeries}
-      axes={{
-        x: { type: "time", granularity: data?.granularity },
-        y: yAxis,
-        y2: y2Axis,
-      }}
-      tooltipOpts={tooltipOpts}
-      sortSeries={sortSeries}
-      legendPosition="bottom"
-      size="lg"
-      skeletonOpts={{
-        chart: { variant: "bar", itemCount: 90 },
-        legend: {
-          itemCount:
-            Math.max(chartSeries.length, 1) + (chartSeries.length > 1 ? 1 : 0),
-        },
-      }}
-    />
+    <Card>
+      <ChartBase
+        title={
+          mainRoleOnly ? `${title} (${ROLE_TITLE_LABELS[mainRole]})` : title
+        }
+        description={description}
+        isLoading={isLoading}
+        dataset={dataset}
+        series={chartSeries}
+        axes={{
+          x: { type: "time", granularity: data?.granularity },
+          y: yAxis,
+          y2: y2Axis,
+        }}
+        tooltipOpts={tooltipOpts}
+        sortSeries={sortSeries}
+        legendPosition="bottom"
+        size="lg"
+        skeletonOpts={{
+          chart: { variant: "bar", itemCount: 90 },
+          legend: {
+            itemCount:
+              Math.max(chartSeries.length, 1) +
+              (chartSeries.length > 1 ? 1 : 0),
+          },
+        }}
+      />
+    </Card>
   );
 };
