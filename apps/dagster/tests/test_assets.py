@@ -1439,6 +1439,19 @@ class TestExtremeTimesInRollups:
         assert row["max_blob_gas_price"] is None
         assert row["max_eth_price"] == pytest.approx(3350.25)
 
+    def test_eth_only_hour_has_zero_execution_fees(self, postgres):
+        # The hour has no blob transactions, so no transaction has missing
+        # execution fee data.
+        start = datetime(2025, 2, 1, 4, 0, tzinfo=UTC)
+        row = _query_metrics_table(postgres, "hourly_metrics", start)[(None, None)]
+        assert row["total_execution_base_fee"] == 0
+        assert row["total_priority_fee"] == 0
+
+    def test_daily_execution_fees_are_not_null_with_eth_only_hours(self, postgres):
+        row = self._daily_row(postgres)
+        assert row["total_execution_base_fee"] is not None
+        assert row["total_priority_fee"] is not None
+
     def test_daily_max_blob_gas_price_at_skips_eth_only_hours(self, postgres):
         row = self._daily_row(postgres)
         assert row["max_blob_gas_price"] == 560
