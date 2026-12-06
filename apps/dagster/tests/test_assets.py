@@ -589,7 +589,7 @@ class _TxMetricsMixin:
         )
 
     def test_min_blob_gas_price_at(self, postgres):
-        # Many fixture blocks have the minimum price. The earliest one is used.
+        # Many fixture blocks have the minimum price. The query uses the earliest one.
         expected = _extreme_at(_block_price_rows(self._blocks), highest=False)
         assert (
             self._result(postgres)[(None, None)]["min_blob_gas_price_at"] == expected
@@ -1103,6 +1103,113 @@ class TestAllTimeEthPriceMetricsCalculation(_AllTimeEthPriceMetricsMixin):
         _seed_monthly(postgres)
         _seed_yearly(postgres)
         all_time_metrics(postgres=postgres)
+
+
+# ---------------------------------------------------------------------------
+# Time of the maximum and minimum values in the rollups
+# ---------------------------------------------------------------------------
+
+
+def _naive_utc(*args: int) -> datetime:
+    """Return a UTC time without a time zone, as the database gives it."""
+    return datetime(*args, tzinfo=UTC).replace(tzinfo=None)
+
+
+# Prices added to the fixtures in 2 hours of 2025-02-01 that have no blocks.
+# Thus, the global hourly rows of these hours have ETH prices, but a NULL blob
+# gas price. Each price is equal to a fixture maximum or minimum price:
+# - 3350.25 is the all-time maximum (2024-12-31T23:30).
+# - 2300.5 is the all-time minimum (2024-01-01T00:00).
+# Each price occurs in the 2 hours. Thus, the daily SQL and the all-time SQL
+# must choose the earliest of many source rows with the same value.
+_ETH_ONLY_PRICES = [
+    (_naive_utc(2025, 2, 1, 4, 0), Decimal("2300.5")),
+    (_naive_utc(2025, 2, 1, 4, 30), Decimal("3350.25")),
+    (_naive_utc(2025, 2, 1, 13, 0), Decimal("3350.25")),
+    (_naive_utc(2025, 2, 1, 13, 30), Decimal("2300.5")),
+]
+_ETH_ONLY_HOURLY_PARTITION_KEYS = ["2025-02-01T04:00", "2025-02-01T13:00"]
+
+
+@pytest.mark.integration
+class TestExtremeTimesInRollups:
+    """The rollups take the time of the earliest source row with the value."""
+
+    @pytest.fixture(scope="class", autouse=True)
+    def setup_metrics(self, postgres, clean_metrics):  # noqa: ARG002
+        with postgres.get_connection() as conn:
+            for ts, price in _ETH_ONLY_PRICES:
+                conn.execute(
+                    text(
+                        "INSERT INTO eth_usd_price (timestamp, price) "
+                        "VALUES (:ts, :price)",
+                    ),
+                    {"ts": ts, "price": price},
+                )
+            conn.commit()
+
+        for key in _ETH_ONLY_HOURLY_PARTITION_KEYS:
+            _run_asset(postgres, key, hourly_metrics)
+        _seed_hourly(postgres)
+        _seed_daily(postgres)
+        _seed_monthly(postgres)
+        _seed_yearly(postgres)
+        all_time_metrics(postgres=postgres)
+
+        yield
+
+        with postgres.get_connection() as conn:
+            conn.execute(
+                text("DELETE FROM eth_usd_price WHERE timestamp = ANY(:ts)"),
+                {"ts": [ts for ts, _ in _ETH_ONLY_PRICES]},
+            )
+            conn.commit()
+
+    def _daily_row(self, postgres):
+        return _query_metrics_table(postgres, "daily_metrics", DAILY_PERIOD_START)[
+            (None, None)
+        ]
+
+    def _all_time_row(self, postgres):
+        return _query_all_time_metrics(postgres)[(None, None)]
+
+    def test_eth_only_hour_has_null_blob_gas_price(self, postgres):
+        start = datetime(2025, 2, 1, 4, 0, tzinfo=UTC)
+        row = _query_metrics_table(postgres, "hourly_metrics", start)[(None, None)]
+        assert row["max_blob_gas_price"] is None
+        assert row["max_eth_price"] == pytest.approx(3350.25)
+
+    def test_daily_max_blob_gas_price_at_skips_eth_only_hours(self, postgres):
+        row = self._daily_row(postgres)
+        assert row["max_blob_gas_price"] == 560
+        assert row["max_blob_gas_price_at"] == _naive_utc(2025, 2, 1, 12, 5)
+
+    def test_daily_min_blob_gas_price_at_skips_eth_only_hours(self, postgres):
+        row = self._daily_row(postgres)
+        assert row["min_blob_gas_price"] == 150
+        assert row["min_blob_gas_price_at"] == _naive_utc(2025, 2, 1, 23, 59, 59)
+
+    def test_daily_max_eth_price_at_is_earliest_hour(self, postgres):
+        row = self._daily_row(postgres)
+        assert row["max_eth_price"] == pytest.approx(3350.25)
+        assert row["max_eth_price_at"] == _naive_utc(2025, 2, 1, 4, 30)
+
+    def test_daily_min_eth_price_at_is_earliest_hour(self, postgres):
+        row = self._daily_row(postgres)
+        assert row["min_eth_price"] == pytest.approx(2300.5)
+        assert row["min_eth_price_at"] == _naive_utc(2025, 2, 1, 4, 0)
+
+    def test_all_time_max_eth_price_at_is_earliest_period(self, postgres):
+        # The fixture price in 2024 is earlier than the added prices.
+        row = self._all_time_row(postgres)
+        assert row["max_eth_price"] == pytest.approx(3350.25)
+        assert row["max_eth_price_at"] == _naive_utc(2024, 12, 31, 23, 30)
+
+    def test_all_time_min_eth_price_at_is_earliest_period(self, postgres):
+        # The fixture price in 2024 is earlier than the added prices.
+        row = self._all_time_row(postgres)
+        assert row["min_eth_price"] == pytest.approx(2300.5)
+        assert row["min_eth_price_at"] == _naive_utc(2024, 1, 1, 0, 0)
 
 
 # ---------------------------------------------------------------------------

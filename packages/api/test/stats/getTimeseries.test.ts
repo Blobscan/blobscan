@@ -123,6 +123,66 @@ describe("getTimeseriesStats", () => {
     expect(seriesB?.metrics.totalBlocks).toEqual([null, null, null]);
   });
 
+  describe("when a series with a time metric has a gap", () => {
+    // Dagster writes the time metrics only in the global rows, and the global
+    // series has no gaps. This test writes the rows directly, to check the gap
+    // value of a time metric.
+    it("should give null, not zero, for the time metric in the gap", async () => {
+      const uncachedCaller = createStatsCaller(await createTestContext());
+      const [rollupA, rollupB] = [Rollup.ARBITRUM, Rollup.BASE];
+      const lastClosedDay = dayjs
+        .utc(fixtures.systemDate)
+        .startOf("day")
+        .subtract(1, "day");
+      const days = [2, 1, 0].map((daysAgo) =>
+        lastClosedDay.subtract(daysAgo, "day").toDate()
+      );
+      const [firstDay, , lastDay] = days as [Date, Date, Date];
+      const firstMaxAt = dayjs.utc(firstDay).add(3, "hour").toDate();
+      const lastMaxAt = dayjs.utc(lastDay).add(5, "hour").toDate();
+
+      // Rollup B has no row on the second day, so its series has a gap there.
+      await ctx.prisma.dailyMetrics.deleteMany();
+      await ctx.prisma.dailyMetrics.createMany({
+        data: [
+          ...days.map((periodStart) => ({
+            periodStart,
+            rollup: rollupA,
+            totalBlobs: 1,
+          })),
+          {
+            periodStart: firstDay,
+            rollup: rollupB,
+            totalBlobs: 2,
+            maxBlobGasPriceAt: firstMaxAt,
+          },
+          {
+            periodStart: lastDay,
+            rollup: rollupB,
+            totalBlobs: 2,
+            maxBlobGasPriceAt: lastMaxAt,
+          },
+        ],
+      });
+
+      const result = await uncachedCaller.getTimeseries({
+        ...input,
+        sort: "asc",
+        rollups: "arbitrum,base",
+      });
+      // The series have the order of the requested rollups.
+      const seriesB = result.data.series[1];
+
+      expect(result.data.timestamps).toEqual(days);
+      expect(seriesB?.metrics.totalBlobs).toEqual([2, 0, 2]);
+      expect(seriesB?.metrics.maxBlobGasPriceAt).toEqual([
+        firstMaxAt,
+        null,
+        lastMaxAt,
+      ]);
+    });
+  });
+
   describe("when getting the periods of a time frame", () => {
     it.each([
       ["1d", "hour", "hour"],

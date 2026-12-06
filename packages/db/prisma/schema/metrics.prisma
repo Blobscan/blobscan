@@ -52,9 +52,9 @@ model AllTimeMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
-  // The time of each extreme. A blob gas price gets the timestamp of its
-  // block, and an ETH price gets the timestamp of its price row. When many
-  // rows have the extreme value, the time is the earliest one.
+  // The time of each maximum and minimum value. A blob gas price gets the
+  // timestamp of its block, and an ETH price gets the timestamp of its price
+  // row. When many rows have the same value, the time is the earliest one.
 
   maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
   maxEthPriceAt     DateTime? @map("max_eth_price_at")
@@ -190,9 +190,9 @@ model HourlyMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
-  // The time of each extreme. A blob gas price gets the timestamp of its
-  // block, and an ETH price gets the timestamp of its price row. When many
-  // rows have the extreme value, the time is the earliest one.
+  // The time of each maximum and minimum value. A blob gas price gets the
+  // timestamp of its block, and an ETH price gets the timestamp of its price
+  // row. When many rows have the same value, the time is the earliest one.
 
   maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
   maxEthPriceAt     DateTime? @map("max_eth_price_at")
@@ -324,9 +324,9 @@ model DailyMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
-  // The time of each extreme. A blob gas price gets the timestamp of its
-  // block, and an ETH price gets the timestamp of its price row. When many
-  // rows have the extreme value, the time is the earliest one.
+  // The time of each maximum and minimum value. A blob gas price gets the
+  // timestamp of its block, and an ETH price gets the timestamp of its price
+  // row. When many rows have the same value, the time is the earliest one.
 
   maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
   maxEthPriceAt     DateTime? @map("max_eth_price_at")
@@ -461,9 +461,9 @@ model WeeklyMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
-  // The time of each extreme. A blob gas price gets the timestamp of its
-  // block, and an ETH price gets the timestamp of its price row. When many
-  // rows have the extreme value, the time is the earliest one.
+  // The time of each maximum and minimum value. A blob gas price gets the
+  // timestamp of its block, and an ETH price gets the timestamp of its price
+  // row. When many rows have the same value, the time is the earliest one.
 
   maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
   maxEthPriceAt     DateTime? @map("max_eth_price_at")
@@ -599,9 +599,9 @@ model MonthlyMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
-  // The time of each extreme. A blob gas price gets the timestamp of its
-  // block, and an ETH price gets the timestamp of its price row. When many
-  // rows have the extreme value, the time is the earliest one.
+  // The time of each maximum and minimum value. A blob gas price gets the
+  // timestamp of its block, and an ETH price gets the timestamp of its price
+  // row. When many rows have the same value, the time is the earliest one.
 
   maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
   maxEthPriceAt     DateTime? @map("max_eth_price_at")
@@ -737,9 +737,9 @@ model YearlyMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
-  // The time of each extreme. A blob gas price gets the timestamp of its
-  // block, and an ETH price gets the timestamp of its price row. When many
-  // rows have the extreme value, the time is the earliest one.
+  // The time of each maximum and minimum value. A blob gas price gets the
+  // timestamp of its block, and an ETH price gets the timestamp of its price
+  // row. When many rows have the same value, the time is the earliest one.
 
   maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
   maxEthPriceAt     DateTime? @map("max_eth_price_at")

@@ -225,8 +225,8 @@ aggregated AS (
     SUM(u.total_eth_price_count)          AS total_eth_price_count,
     MAX(u.max_eth_price)                    AS max_eth_price,
     MIN(u.min_eth_price)                    AS min_eth_price,
-    -- The time of each extreme comes from the source row with the extreme
-    -- value. When many rows have the extreme value, use the earliest time.
+    -- The time of each maximum and minimum value comes from the source row
+    -- with that value. When many rows have the same value, use the earliest time.
     -- NULLS LAST: a row without a value must not give its NULL time.
     (ARRAY_AGG(u.max_blob_gas_price_at ORDER BY u.max_blob_gas_price DESC NULLS LAST, u.max_blob_gas_price_at ASC NULLS LAST))[1]
                                             AS max_blob_gas_price_at,

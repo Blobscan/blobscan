@@ -343,39 +343,42 @@ describe("getOverall", () => {
     }
   });
 
-  it("should return the earliest time of each extreme ETH price", async () => {
-    // The max. and the min. prices occur two times each, on different days.
-    await ctx.prisma.ethUsdPrice.createMany({
-      data: [
-        { price: 1650.25, timestamp: "2023-08-29T08:00:00Z" },
-        { price: 1800.5, timestamp: "2023-08-30T10:15:00Z" },
-        { price: 1725, timestamp: "2023-08-31T11:00:00Z" },
-        { price: 1800.5, timestamp: "2023-08-31T12:00:00Z" },
-        { price: 1650.25, timestamp: "2023-08-31T13:00:00Z" },
-      ],
-    });
-    await aggregateMetrics(ctx.prisma);
-
-    const { data } = await caller.getOverall();
-    const globalStats = data.find(
-      ({ dimension }) => dimension.type === "global"
-    );
-    const otherStats = data.filter(
-      ({ dimension }) => dimension.type !== "global"
-    );
-
-    expect(globalStats?.metrics).toMatchObject({
-      maxEthPrice: 1800.5,
-      maxEthPriceAt: new Date("2023-08-30T10:15:00Z"),
-      minEthPrice: 1650.25,
-      minEthPriceAt: new Date("2023-08-29T08:00:00Z"),
-    });
-
-    for (const { metrics } of otherStats) {
-      expect(metrics).toMatchObject({
-        maxEthPriceAt: null,
-        minEthPriceAt: null,
+  describe("when many ETH price rows have the same maximum or minimum price", () => {
+    it("should return the earliest time of each maximum and minimum ETH price", async () => {
+      // The maximum and the minimum prices occur two times each, on different
+      // days.
+      await ctx.prisma.ethUsdPrice.createMany({
+        data: [
+          { price: 1650.25, timestamp: "2023-08-29T08:00:00Z" },
+          { price: 1800.5, timestamp: "2023-08-30T10:15:00Z" },
+          { price: 1725, timestamp: "2023-08-31T11:00:00Z" },
+          { price: 1800.5, timestamp: "2023-08-31T12:00:00Z" },
+          { price: 1650.25, timestamp: "2023-08-31T13:00:00Z" },
+        ],
       });
-    }
+      await aggregateMetrics(ctx.prisma);
+
+      const { data } = await caller.getOverall();
+      const globalStats = data.find(
+        ({ dimension }) => dimension.type === "global"
+      );
+      const otherStats = data.filter(
+        ({ dimension }) => dimension.type !== "global"
+      );
+
+      expect(globalStats?.metrics).toMatchObject({
+        maxEthPrice: 1800.5,
+        maxEthPriceAt: new Date("2023-08-30T10:15:00Z"),
+        minEthPrice: 1650.25,
+        minEthPriceAt: new Date("2023-08-29T08:00:00Z"),
+      });
+
+      for (const { metrics } of otherStats) {
+        expect(metrics).toMatchObject({
+          maxEthPriceAt: null,
+          minEthPriceAt: null,
+        });
+      }
+    });
   });
 });

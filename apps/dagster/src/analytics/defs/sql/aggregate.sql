@@ -63,8 +63,8 @@ SELECT
   SUM(total_eth_price_count) AS total_eth_price_count,
   MAX(max_eth_price) AS max_eth_price,
   MIN(min_eth_price) AS min_eth_price,
-  -- The time of each extreme comes from the source row with the extreme
-  -- value. When many rows have the extreme value, use the earliest time.
+  -- The time of each maximum and minimum value comes from the source row
+  -- with that value. When many rows have the same value, use the earliest time.
   -- NULLS LAST: a row without a value (for example, an hour with ETH prices
   -- but no blocks) must not give its NULL time.
   (ARRAY_AGG(max_blob_gas_price_at ORDER BY max_blob_gas_price DESC NULLS LAST, max_blob_gas_price_at ASC NULLS LAST))[1]
