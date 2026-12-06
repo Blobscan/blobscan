@@ -4,6 +4,7 @@ import { StatsFilterBar } from "~/components/ControlBars/StatsFilterBar";
 import { Header } from "~/components/Header";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { StatsTabs } from "~/components/Tabs/StatsTabs";
+import { SELECTION_BLOB_SPACE_METRICS } from "~/components/Tabs/StatsTabs/helpers/datasets";
 import { BLOB_SPACE_CAPACITY_METRICS } from "~/components/TimeseriesCharts/blob-space-capacity";
 import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
 import { api } from "~/api-client";
@@ -37,6 +38,7 @@ const Stats: NextPage = function () {
         ? (["totalBlobBaseFeeUsd", "totalUsdPricedTransactions"] as const)
         : []),
       "totalTransactions",
+      ...SELECTION_BLOB_SPACE_METRICS,
     ],
     categories: isFiltered ? filters.categories : ["other"],
     rollups: isFiltered ? filters.rollups : ["all"],

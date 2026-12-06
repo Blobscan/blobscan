@@ -1,4 +1,5 @@
 import type { FC } from "react";
+import { useMemo } from "react";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import {
@@ -23,6 +24,7 @@ import { TooltipContent } from "~/components/Tooltip";
 import type { AggregatedMetrics } from "~/hooks/useAggregateOverallStats";
 import { calculatePercentage, formatShare } from "~/utils";
 import { buildChartProps } from "./helpers/charts";
+import { addSelectionUtilization, combineSelection } from "./helpers/datasets";
 import type { StatsSectionProps } from "./types";
 
 function toBlobCount(blobGas: bigint | undefined, gasPerBlob: bigint) {
@@ -215,8 +217,58 @@ function getBlobUsageCards({
   ];
 }
 
+/**
+ * The datasets of the blob space charts. Without a filter, the charts use the
+ * network-wide data. With a filter, they use the data of the selection: the
+ * blob usage ranges add up the selected rows, and the utilization divides
+ * their blob gas used by the blob gas limit of the network.
+ */
+function useBlobSpaceQueries({
+  categorized,
+  global,
+  isFiltered,
+}: StatsSectionProps) {
+  const { datasets: categorizedDatasets, isLoading: isCategorizedLoading } =
+    categorized;
+  const { datasets: globalDatasets, isLoading: isGlobalLoading } = global;
+
+  return useMemo(() => {
+    const globalQuery = {
+      datasets: globalDatasets,
+      isLoading: isGlobalLoading,
+    };
+
+    if (!isFiltered) {
+      return { distribution: globalQuery, utilization: globalQuery };
+    }
+
+    const selection = combineSelection(categorizedDatasets);
+    const globalDataset = Array.isArray(globalDatasets)
+      ? globalDatasets[0]
+      : globalDatasets;
+
+    return {
+      distribution: { datasets: selection, isLoading: isCategorizedLoading },
+      utilization: {
+        datasets:
+          selection && globalDataset
+            ? addSelectionUtilization(selection, globalDataset)
+            : undefined,
+        isLoading: isCategorizedLoading || isGlobalLoading,
+      },
+    };
+  }, [
+    categorizedDatasets,
+    isCategorizedLoading,
+    globalDatasets,
+    isGlobalLoading,
+    isFiltered,
+  ]);
+}
+
 export const BlobUsageTab: FC<StatsSectionProps> = function (props) {
-  const { categorized, global, isFiltered } = props;
+  const { categorized } = props;
+  const { distribution, utilization } = useBlobSpaceQueries(props);
 
   return (
     <MetricsSectionLayout cards={getBlobUsageCards(props)}>
@@ -227,14 +279,10 @@ export const BlobUsageTab: FC<StatsSectionProps> = function (props) {
         {...buildChartProps(categorized, "total-blob-usage-size")}
       />
       <BlobSpaceUtilizationChart
-        {...buildChartProps(global, "blob-space-utilization", {
-          isNetworkWide: isFiltered,
-        })}
+        {...buildChartProps(utilization, "blob-space-utilization")}
       />
       <BlobUsageSizeDistributionChart
-        {...buildChartProps(global, "blob-usage-size-distribution", {
-          isNetworkWide: isFiltered,
-        })}
+        {...buildChartProps(distribution, "blob-usage-size-distribution")}
       />
     </MetricsSectionLayout>
   );
