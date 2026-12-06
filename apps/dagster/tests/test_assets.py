@@ -8,10 +8,13 @@ database seeded with the standard fixture data.
 Run with: pytest -m integration
 """
 
+from __future__ import annotations
+
 import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING, NamedTuple
 
 import dagster as dg
 import pytest
@@ -26,6 +29,9 @@ from analytics.defs.assets import (
     yearly_metrics,
 )
 from analytics.defs.resources.postgres import PostgresResource
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 # ---------------------------------------------------------------------------
 # Partition constants derived from the seeded test data
@@ -169,13 +175,20 @@ def get_enriched_blocks(
     return result
 
 
+class PricePoint(NamedTuple):
+    """A price (an ETH price or a blob gas price) and its timestamp."""
+
+    timestamp: datetime
+    price: Decimal | int
+
+
 def get_eth_prices(
     start: datetime | None = None,
     end: datetime | None = None,
-) -> list[tuple[datetime, Decimal]]:
+) -> list[PricePoint]:
     """Return the fixture ETH prices whose timestamp falls in [start, end).
 
-    Each item is the price timestamp (without a time zone, as the database
+    Each item has the price timestamp (without a time zone, as the database
     gives it) and the price.
     """
     result = []
@@ -185,21 +198,26 @@ def get_eth_prices(
             continue
         if end is not None and ts >= end:
             continue
-        result.append((ts.replace(tzinfo=None), Decimal(price["price"])))
+        result.append(PricePoint(ts.replace(tzinfo=None), Decimal(price["price"])))
     return result
 
 
-def _extreme_at(rows: list[tuple[datetime, Decimal | int]], *, highest: bool):
-    """Return the earliest timestamp of the rows with the extreme value."""
-    values = [value for _, value in rows]
-    extreme = max(values) if highest else min(values)
-    return min(ts for ts, value in rows if value == extreme)
+def _earliest_at(
+    points: list[PricePoint],
+    pick: Callable[[list[Decimal | int]], Decimal | int],
+) -> datetime:
+    """Return the earliest timestamp of the points with the picked price.
+
+    Give max to get the time of the maximum price, or min for the minimum.
+    """
+    picked = pick([point.price for point in points])
+    return min(point.timestamp for point in points if point.price == picked)
 
 
-def _block_price_rows(blocks: list[dict]) -> list[tuple[datetime, int]]:
+def _block_price_points(blocks: list[dict]) -> list[PricePoint]:
     """Return the timestamp (without a time zone) and blob gas price of each block."""
     return [
-        (
+        PricePoint(
             datetime.fromisoformat(b["timestamp"]).replace(tzinfo=None),
             b["blobGasPrice"],
         )
@@ -583,14 +601,14 @@ class _TxMetricsMixin:
         assert self._result(postgres)[(None, None)]["min_blob_gas_price"] == expected
 
     def test_max_blob_gas_price_at(self, postgres):
-        expected = _extreme_at(_block_price_rows(self._blocks), highest=True)
+        expected = _earliest_at(_block_price_points(self._blocks), max)
         assert (
             self._result(postgres)[(None, None)]["max_blob_gas_price_at"] == expected
         )
 
     def test_min_blob_gas_price_at(self, postgres):
         # Many fixture blocks have the minimum price. The query uses the earliest one.
-        expected = _extreme_at(_block_price_rows(self._blocks), highest=False)
+        expected = _earliest_at(_block_price_points(self._blocks), min)
         assert (
             self._result(postgres)[(None, None)]["min_blob_gas_price_at"] == expected
         )
@@ -746,12 +764,12 @@ class _EthPriceMetricsMixin:
     Subclasses must define:
         _table        (str)           — metrics table to query
         _period_start (datetime)      — period_start value to assert against
-        _prices       (list[tuple[datetime, Decimal]]) — fixture ETH price
+        _prices       (list[PricePoint]) — fixture ETH price
                       timestamps and prices in the window
         _seed_metrics(self, postgres) — runs all prerequisite + target assets
     """
 
-    _prices: list[tuple[datetime, Decimal]]
+    _prices: list[PricePoint]
     _table: str
     _period_start: datetime
 
@@ -791,7 +809,7 @@ class _EthPriceMetricsMixin:
                     )
 
     def _price_values(self) -> list[Decimal]:
-        return [price for _, price in self._prices]
+        return [point.price for point in self._prices]
 
     def test_max_eth_price(self, postgres):
         expected = float(max(self._price_values()))
@@ -802,11 +820,11 @@ class _EthPriceMetricsMixin:
         assert self._global_row(postgres)["min_eth_price"] == pytest.approx(expected)
 
     def test_max_eth_price_at(self, postgres):
-        expected = _extreme_at(self._prices, highest=True)
+        expected = _earliest_at(self._prices, max)
         assert self._global_row(postgres)["max_eth_price_at"] == expected
 
     def test_min_eth_price_at(self, postgres):
-        expected = _extreme_at(self._prices, highest=False)
+        expected = _earliest_at(self._prices, min)
         assert self._global_row(postgres)["min_eth_price_at"] == expected
 
     def test_total_eth_price(self, postgres):
@@ -1123,12 +1141,36 @@ def _naive_utc(*args: int) -> datetime:
 # Each price occurs in the 2 hours. Thus, the daily SQL and the all-time SQL
 # must choose the earliest of many source rows with the same value.
 _ETH_ONLY_PRICES = [
-    (_naive_utc(2025, 2, 1, 4, 0), Decimal("2300.5")),
-    (_naive_utc(2025, 2, 1, 4, 30), Decimal("3350.25")),
-    (_naive_utc(2025, 2, 1, 13, 0), Decimal("3350.25")),
-    (_naive_utc(2025, 2, 1, 13, 30), Decimal("2300.5")),
+    PricePoint(_naive_utc(2025, 2, 1, 4, 0), Decimal("2300.5")),
+    PricePoint(_naive_utc(2025, 2, 1, 4, 30), Decimal("3350.25")),
+    PricePoint(_naive_utc(2025, 2, 1, 13, 0), Decimal("3350.25")),
+    PricePoint(_naive_utc(2025, 2, 1, 13, 30), Decimal("2300.5")),
 ]
 _ETH_ONLY_HOURLY_PARTITION_KEYS = ["2025-02-01T04:00", "2025-02-01T13:00"]
+
+
+@pytest.fixture(scope="class")
+def eth_only_prices(postgres):
+    """Add _ETH_ONLY_PRICES to eth_usd_price for a test class, then remove them."""
+    with postgres.get_connection() as conn:
+        for point in _ETH_ONLY_PRICES:
+            conn.execute(
+                text(
+                    "INSERT INTO eth_usd_price (timestamp, price) "
+                    "VALUES (:ts, :price)",
+                ),
+                {"ts": point.timestamp, "price": point.price},
+            )
+        conn.commit()
+
+    yield
+
+    with postgres.get_connection() as conn:
+        conn.execute(
+            text("DELETE FROM eth_usd_price WHERE timestamp = ANY(:ts)"),
+            {"ts": [point.timestamp for point in _ETH_ONLY_PRICES]},
+        )
+        conn.commit()
 
 
 @pytest.mark.integration
@@ -1136,18 +1178,7 @@ class TestExtremeTimesInRollups:
     """The rollups take the time of the earliest source row with the value."""
 
     @pytest.fixture(scope="class", autouse=True)
-    def setup_metrics(self, postgres, clean_metrics):  # noqa: ARG002
-        with postgres.get_connection() as conn:
-            for ts, price in _ETH_ONLY_PRICES:
-                conn.execute(
-                    text(
-                        "INSERT INTO eth_usd_price (timestamp, price) "
-                        "VALUES (:ts, :price)",
-                    ),
-                    {"ts": ts, "price": price},
-                )
-            conn.commit()
-
+    def setup_metrics(self, postgres, clean_metrics, eth_only_prices):  # noqa: ARG002
         for key in _ETH_ONLY_HOURLY_PARTITION_KEYS:
             _run_asset(postgres, key, hourly_metrics)
         _seed_hourly(postgres)
@@ -1155,15 +1186,6 @@ class TestExtremeTimesInRollups:
         _seed_monthly(postgres)
         _seed_yearly(postgres)
         all_time_metrics(postgres=postgres)
-
-        yield
-
-        with postgres.get_connection() as conn:
-            conn.execute(
-                text("DELETE FROM eth_usd_price WHERE timestamp = ANY(:ts)"),
-                {"ts": [ts for ts, _ in _ETH_ONLY_PRICES]},
-            )
-            conn.commit()
 
     def _daily_row(self, postgres):
         return _query_metrics_table(postgres, "daily_metrics", DAILY_PERIOD_START)[
@@ -1210,6 +1232,51 @@ class TestExtremeTimesInRollups:
         row = self._all_time_row(postgres)
         assert row["min_eth_price"] == pytest.approx(2300.5)
         assert row["min_eth_price_at"] == _naive_utc(2024, 1, 1, 0, 0)
+
+
+@pytest.mark.integration
+class TestUnknownTimeBeforeBackfill:
+    """A source row with a value but no time gives NULL on a tie.
+
+    Before the backfill, the rows that Dagster aggregated before the time
+    columns were added have a value but no time. Such a row can be earlier
+    than the other rows with the same value. Thus, the rollup gives NULL,
+    not a time that can be wrong.
+    """
+
+    @pytest.fixture(scope="class", autouse=True)
+    def setup_metrics(self, postgres, clean_metrics, eth_only_prices):  # noqa: ARG002
+        for key in [*_ETH_ONLY_HOURLY_PARTITION_KEYS, *_unique_hourly_partition_keys()]:
+            _run_asset(postgres, key, hourly_metrics)
+
+        # The 04:00 hour has the daily maximum ETH price, the same as the 13:00
+        # hour. Remove its time, as in a row from before the time columns.
+        with postgres.get_connection() as conn:
+            conn.execute(
+                text(
+                    "UPDATE hourly_metrics SET max_eth_price_at = NULL "
+                    "WHERE period_start = :ps "
+                    "AND category IS NULL AND rollup IS NULL",
+                ),
+                {"ps": _naive_utc(2025, 2, 1, 4, 0)},
+            )
+            conn.commit()
+
+        _run_asset(postgres, DAILY_PARTITION_KEY, daily_metrics)
+
+    def _daily_row(self, postgres):
+        return _query_metrics_table(postgres, "daily_metrics", DAILY_PERIOD_START)[
+            (None, None)
+        ]
+
+    def test_max_eth_price_at_is_null_on_a_tie_with_an_unknown_time(self, postgres):
+        row = self._daily_row(postgres)
+        assert row["max_eth_price"] == pytest.approx(3350.25)
+        assert row["max_eth_price_at"] is None
+
+    def test_min_eth_price_at_is_kept_when_its_time_is_known(self, postgres):
+        row = self._daily_row(postgres)
+        assert row["min_eth_price_at"] == _naive_utc(2025, 2, 1, 4, 0)
 
 
 # ---------------------------------------------------------------------------

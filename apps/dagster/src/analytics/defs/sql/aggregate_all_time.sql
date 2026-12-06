@@ -227,14 +227,17 @@ aggregated AS (
     MIN(u.min_eth_price)                    AS min_eth_price,
     -- The time of each maximum and minimum value comes from the source row
     -- with that value. When many rows have the same value, use the earliest time.
-    -- NULLS LAST: a row without a value must not give its NULL time.
-    (ARRAY_AGG(u.max_blob_gas_price_at ORDER BY u.max_blob_gas_price DESC NULLS LAST, u.max_blob_gas_price_at ASC NULLS LAST))[1]
+    -- The value sorts NULLS LAST: a row without a value must not give its
+    -- NULL time. The time sorts NULLS FIRST: a row that has the value but no
+    -- time was aggregated before the time columns were added. Its time is not
+    -- known, so the result is NULL until the backfill.
+    (ARRAY_AGG(u.max_blob_gas_price_at ORDER BY u.max_blob_gas_price DESC NULLS LAST, u.max_blob_gas_price_at ASC NULLS FIRST))[1]
                                             AS max_blob_gas_price_at,
-    (ARRAY_AGG(u.min_blob_gas_price_at ORDER BY u.min_blob_gas_price ASC NULLS LAST, u.min_blob_gas_price_at ASC NULLS LAST))[1]
+    (ARRAY_AGG(u.min_blob_gas_price_at ORDER BY u.min_blob_gas_price ASC NULLS LAST, u.min_blob_gas_price_at ASC NULLS FIRST))[1]
                                             AS min_blob_gas_price_at,
-    (ARRAY_AGG(u.max_eth_price_at ORDER BY u.max_eth_price DESC NULLS LAST, u.max_eth_price_at ASC NULLS LAST))[1]
+    (ARRAY_AGG(u.max_eth_price_at ORDER BY u.max_eth_price DESC NULLS LAST, u.max_eth_price_at ASC NULLS FIRST))[1]
                                             AS max_eth_price_at,
-    (ARRAY_AGG(u.min_eth_price_at ORDER BY u.min_eth_price ASC NULLS LAST, u.min_eth_price_at ASC NULLS LAST))[1]
+    (ARRAY_AGG(u.min_eth_price_at ORDER BY u.min_eth_price ASC NULLS LAST, u.min_eth_price_at ASC NULLS FIRST))[1]
                                             AS min_eth_price_at,
 
     SUM(u.total_blob_as_calldata_fee)       AS total_blob_as_calldata_fee,

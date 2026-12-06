@@ -30,6 +30,22 @@ const METRIC_NAMES = Object.keys(timeseriesMetricsSchema.shape);
 // example periodStart and updatedAt.
 const METRIC_NAME_SET = new Set(METRIC_NAMES);
 
+function isDateSchema(schema: z.ZodType): boolean {
+  if (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable) {
+    return isDateSchema(schema.unwrap() as z.ZodType);
+  }
+
+  return schema instanceof z.ZodDate;
+}
+
+// The metrics that hold a time, for example maxBlobGasPriceAt. The schema
+// gives them, so that a new time metric does not need a change here.
+const TIME_METRIC_NAME_SET = new Set(
+  Object.entries(timeseriesMetricsSchema.shape)
+    .filter(([, schema]) => isDateSchema(schema as z.ZodType))
+    .map(([name]) => name)
+);
+
 const inputSchema = withStatFiltersSchema.merge(withSortFilterSchema).merge(
   z.object({
     // Do not use z.boolean() here. The OpenAPI adapter changes a z.boolean()
@@ -181,11 +197,15 @@ function getMetricEntries(row: Record<string, unknown>) {
  * Returns the value of a period with no row: zero, or null for a metric that
  * the series does not have or for a time metric.
  */
-function getGapValue(value: unknown) {
+function getGapValue(metricName: string, value: unknown) {
   // A metric with no value in a row (for example, a global-only metric in a
   // rollup row) has no value in the gaps either. A time metric (for example,
   // the time of the maximum blob gas price) has no zero value.
-  if (value === null || value === undefined || value instanceof Date) {
+  if (
+    value === null ||
+    value === undefined ||
+    TIME_METRIC_NAME_SET.has(metricName)
+  ) {
     return null;
   }
   if (Prisma.Decimal.isDecimal(value)) {
@@ -204,10 +224,13 @@ function getGapValue(value: unknown) {
  */
 function addMetricValue(
   values: unknown[],
+  metricName: string,
   value: unknown,
   { gap, position }: { gap: number; position: "end" | "start" }
 ) {
-  const gapValues = Array<unknown>(Math.max(gap, 0)).fill(getGapValue(value));
+  const gapValues = Array<unknown>(Math.max(gap, 0)).fill(
+    getGapValue(metricName, value)
+  );
 
   if (position === "end") {
     values.push(...gapValues, value);
@@ -337,7 +360,7 @@ async function buildClosedPeriodsTimeseries({
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         currTimeseries.metrics[metricName] = [metricValue] as any;
       } else {
-        addMetricValue(timeseriesMetric as unknown[], metricValue, {
+        addMetricValue(timeseriesMetric as unknown[], metricName, metricValue, {
           gap:
             currTimestampIdx -
             (timeseriesMetric.length + currTimeseries.startTimestampIdx),
@@ -484,7 +507,10 @@ function addCurrentPeriod(
             ([metricName, values]) =>
               [
                 metricName,
-                getGapValue(values?.find((v) => v !== null && v !== undefined)),
+                getGapValue(
+                  metricName,
+                  values?.find((v) => v !== null && v !== undefined)
+                ),
               ] as const
           );
 
@@ -494,7 +520,7 @@ function addCurrentPeriod(
       // For a descending sort, the current period moves the closed periods
       // one index forward. The periods before the first period of the series
       // get gap values.
-      addMetricValue(values, metricValue, {
+      addMetricValue(values, metricName, metricValue, {
         gap: isAscending
           ? currentIdx - (startTimestampIdx + values.length)
           : startTimestampIdx,

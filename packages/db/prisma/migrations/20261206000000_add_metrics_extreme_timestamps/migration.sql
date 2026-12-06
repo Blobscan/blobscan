@@ -1,9 +1,10 @@
--- Add the time of each extreme value to the metrics tables. The
+-- Add the time of each maximum and minimum value to the metrics tables. The
 -- max_blob_gas_price_at and min_blob_gas_price_at columns get the timestamp of
--- the block with the extreme blob gas price. The max_eth_price_at and
--- min_eth_price_at columns get the timestamp of the eth_usd_price row with the
--- extreme price. When many rows have the extreme value, the column gets the
--- earliest time. These are global-only metrics, the same as their values.
+-- the block with the maximum or minimum blob gas price. The max_eth_price_at
+-- and min_eth_price_at columns get the timestamp of the eth_usd_price row with
+-- the maximum or minimum price. When many rows have the same value, the column
+-- gets the earliest time. Only the global row (no category and no rollup) gets
+-- these times, the same as the maximum and minimum values.
 --
 -- The new columns are nullable and have no default. Thus, Postgres does not
 -- rewrite the tables.

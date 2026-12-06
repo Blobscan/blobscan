@@ -65,15 +65,19 @@ SELECT
   MIN(min_eth_price) AS min_eth_price,
   -- The time of each maximum and minimum value comes from the source row
   -- with that value. When many rows have the same value, use the earliest time.
-  -- NULLS LAST: a row without a value (for example, an hour with ETH prices
-  -- but no blocks) must not give its NULL time.
-  (ARRAY_AGG(max_blob_gas_price_at ORDER BY max_blob_gas_price DESC NULLS LAST, max_blob_gas_price_at ASC NULLS LAST))[1]
+  -- The value sorts NULLS LAST: a row without a value (for example, an hour
+  -- with ETH prices but no blocks) must not give its NULL time.
+  -- The time sorts NULLS FIRST: a row that has the value but no time was
+  -- aggregated before the time columns were added. Its time is not known,
+  -- and it can be earlier than the other rows. Thus, the result is NULL until
+  -- the backfill, not a time that can be wrong.
+  (ARRAY_AGG(max_blob_gas_price_at ORDER BY max_blob_gas_price DESC NULLS LAST, max_blob_gas_price_at ASC NULLS FIRST))[1]
     AS max_blob_gas_price_at,
-  (ARRAY_AGG(min_blob_gas_price_at ORDER BY min_blob_gas_price ASC NULLS LAST, min_blob_gas_price_at ASC NULLS LAST))[1]
+  (ARRAY_AGG(min_blob_gas_price_at ORDER BY min_blob_gas_price ASC NULLS LAST, min_blob_gas_price_at ASC NULLS FIRST))[1]
     AS min_blob_gas_price_at,
-  (ARRAY_AGG(max_eth_price_at ORDER BY max_eth_price DESC NULLS LAST, max_eth_price_at ASC NULLS LAST))[1]
+  (ARRAY_AGG(max_eth_price_at ORDER BY max_eth_price DESC NULLS LAST, max_eth_price_at ASC NULLS FIRST))[1]
     AS max_eth_price_at,
-  (ARRAY_AGG(min_eth_price_at ORDER BY min_eth_price ASC NULLS LAST, min_eth_price_at ASC NULLS LAST))[1]
+  (ARRAY_AGG(min_eth_price_at ORDER BY min_eth_price ASC NULLS LAST, min_eth_price_at ASC NULLS FIRST))[1]
     AS min_eth_price_at,
 
   -- ------------- DIMENSIONAL METRICS -------------
