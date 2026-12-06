@@ -179,12 +179,13 @@ function getMetricEntries(row: Record<string, unknown>) {
 
 /**
  * Returns the value of a period with no row: zero, or null for a metric that
- * the series does not have.
+ * the series does not have or for a time metric.
  */
 function getGapValue(value: unknown) {
   // A metric with no value in a row (for example, a global-only metric in a
-  // rollup row) has no value in the gaps either.
-  if (value === null || value === undefined) {
+  // rollup row) has no value in the gaps either. A time metric (for example,
+  // the time of the maximum blob gas price) has no zero value.
+  if (value === null || value === undefined || value instanceof Date) {
     return null;
   }
   if (Prisma.Decimal.isDecimal(value)) {

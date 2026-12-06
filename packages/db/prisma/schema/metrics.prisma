@@ -52,6 +52,15 @@ model AllTimeMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
+  // The time of each extreme. A blob gas price gets the timestamp of its
+  // block, and an ETH price gets the timestamp of its price row. When many
+  // rows have the extreme value, the time is the earliest one.
+
+  maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
+  maxEthPriceAt     DateTime? @map("max_eth_price_at")
+  minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
+  minEthPriceAt     DateTime? @map("min_eth_price_at")
+
   // ------------- DIMENSIONAL METRICS -------------
 
   // Averages
@@ -181,6 +190,15 @@ model HourlyMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
+  // The time of each extreme. A blob gas price gets the timestamp of its
+  // block, and an ETH price gets the timestamp of its price row. When many
+  // rows have the extreme value, the time is the earliest one.
+
+  maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
+  maxEthPriceAt     DateTime? @map("max_eth_price_at")
+  minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
+  minEthPriceAt     DateTime? @map("min_eth_price_at")
+
   // ------------- DIMENSIONAL METRICS -------------
 
   /// @zod.number.nonnegative()
@@ -305,6 +323,15 @@ model DailyMetrics {
   minBlobGasPrice Decimal? @map("min_blob_gas_price") @db.Decimal(100, 0)
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
+
+  // The time of each extreme. A blob gas price gets the timestamp of its
+  // block, and an ETH price gets the timestamp of its price row. When many
+  // rows have the extreme value, the time is the earliest one.
+
+  maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
+  maxEthPriceAt     DateTime? @map("max_eth_price_at")
+  minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
+  minEthPriceAt     DateTime? @map("min_eth_price_at")
 
   // ------------- DIMENSIONAL METRICS -------------
 
@@ -433,6 +460,15 @@ model WeeklyMetrics {
   minBlobGasPrice Decimal? @map("min_blob_gas_price") @db.Decimal(100, 0)
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
+
+  // The time of each extreme. A blob gas price gets the timestamp of its
+  // block, and an ETH price gets the timestamp of its price row. When many
+  // rows have the extreme value, the time is the earliest one.
+
+  maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
+  maxEthPriceAt     DateTime? @map("max_eth_price_at")
+  minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
+  minEthPriceAt     DateTime? @map("min_eth_price_at")
 
   // ------------- DIMENSIONAL METRICS -------------
 
@@ -563,6 +599,15 @@ model MonthlyMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
+  // The time of each extreme. A blob gas price gets the timestamp of its
+  // block, and an ETH price gets the timestamp of its price row. When many
+  // rows have the extreme value, the time is the earliest one.
+
+  maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
+  maxEthPriceAt     DateTime? @map("max_eth_price_at")
+  minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
+  minEthPriceAt     DateTime? @map("min_eth_price_at")
+
   // ------------- DIMENSIONAL METRICS -------------
 
   // Averages
@@ -691,6 +736,15 @@ model YearlyMetrics {
   minBlobGasPrice Decimal? @map("min_blob_gas_price") @db.Decimal(100, 0)
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
+
+  // The time of each extreme. A blob gas price gets the timestamp of its
+  // block, and an ETH price gets the timestamp of its price row. When many
+  // rows have the extreme value, the time is the earliest one.
+
+  maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
+  maxEthPriceAt     DateTime? @map("max_eth_price_at")
+  minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
+  minEthPriceAt     DateTime? @map("min_eth_price_at")
 
   // ------------- DIMENSIONAL METRICS -------------
 

@@ -172,8 +172,12 @@ def get_enriched_blocks(
 def get_eth_prices(
     start: datetime | None = None,
     end: datetime | None = None,
-) -> list[Decimal]:
-    """Return the fixture ETH prices whose timestamp falls in [start, end)."""
+) -> list[tuple[datetime, Decimal]]:
+    """Return the fixture ETH prices whose timestamp falls in [start, end).
+
+    Each item is the price timestamp (without a time zone, as the database
+    gives it) and the price.
+    """
     result = []
     for price in _FIXTURES["ethUsdPrices"]:
         ts = datetime.fromisoformat(price["timestamp"])
@@ -181,8 +185,26 @@ def get_eth_prices(
             continue
         if end is not None and ts >= end:
             continue
-        result.append(Decimal(price["price"]))
+        result.append((ts.replace(tzinfo=None), Decimal(price["price"])))
     return result
+
+
+def _extreme_at(rows: list[tuple[datetime, Decimal | int]], *, highest: bool):
+    """Return the earliest timestamp of the rows with the extreme value."""
+    values = [value for _, value in rows]
+    extreme = max(values) if highest else min(values)
+    return min(ts for ts, value in rows if value == extreme)
+
+
+def _block_price_rows(blocks: list[dict]) -> list[tuple[datetime, int]]:
+    """Return the timestamp (without a time zone) and blob gas price of each block."""
+    return [
+        (
+            datetime.fromisoformat(b["timestamp"]).replace(tzinfo=None),
+            b["blobGasPrice"],
+        )
+        for b in blocks
+    ]
 
 
 def get_enriched_blobs(txs_in_window: list[dict]) -> list[dict]:
@@ -523,6 +545,8 @@ class _TxMetricsMixin:
             "avg_blob_gas_price",
             "max_blob_gas_price",
             "min_blob_gas_price",
+            "max_blob_gas_price_at",
+            "min_blob_gas_price_at",
             "total_blob_gas_price",
             "total_blocks",
         ]
@@ -557,6 +581,19 @@ class _TxMetricsMixin:
     def test_min_blob_gas_price(self, postgres):
         expected = min(b["blobGasPrice"] for b in self._blocks)
         assert self._result(postgres)[(None, None)]["min_blob_gas_price"] == expected
+
+    def test_max_blob_gas_price_at(self, postgres):
+        expected = _extreme_at(_block_price_rows(self._blocks), highest=True)
+        assert (
+            self._result(postgres)[(None, None)]["max_blob_gas_price_at"] == expected
+        )
+
+    def test_min_blob_gas_price_at(self, postgres):
+        # Many fixture blocks have the minimum price. The earliest one is used.
+        expected = _extreme_at(_block_price_rows(self._blocks), highest=False)
+        assert (
+            self._result(postgres)[(None, None)]["min_blob_gas_price_at"] == expected
+        )
 
     def test_avg_blob_base_fee(self, postgres):
         expected = sum(tx["blob_base_fee"] for tx in self._txs) / len(self._txs)
@@ -709,11 +746,12 @@ class _EthPriceMetricsMixin:
     Subclasses must define:
         _table        (str)           — metrics table to query
         _period_start (datetime)      — period_start value to assert against
-        _prices       (list[Decimal]) — fixture ETH prices in the window
+        _prices       (list[tuple[datetime, Decimal]]) — fixture ETH price
+                      timestamps and prices in the window
         _seed_metrics(self, postgres) — runs all prerequisite + target assets
     """
 
-    _prices: list[Decimal]
+    _prices: list[tuple[datetime, Decimal]]
     _table: str
     _period_start: datetime
 
@@ -739,6 +777,8 @@ class _EthPriceMetricsMixin:
             "avg_eth_price",
             "max_eth_price",
             "min_eth_price",
+            "max_eth_price_at",
+            "min_eth_price_at",
             "total_eth_price",
             "total_eth_price_count",
         ]
@@ -750,16 +790,27 @@ class _EthPriceMetricsMixin:
                         f"(category={cat!r}, rollup={rollup!r})"
                     )
 
+    def _price_values(self) -> list[Decimal]:
+        return [price for _, price in self._prices]
+
     def test_max_eth_price(self, postgres):
-        expected = float(max(self._prices))
+        expected = float(max(self._price_values()))
         assert self._global_row(postgres)["max_eth_price"] == pytest.approx(expected)
 
     def test_min_eth_price(self, postgres):
-        expected = float(min(self._prices))
+        expected = float(min(self._price_values()))
         assert self._global_row(postgres)["min_eth_price"] == pytest.approx(expected)
 
+    def test_max_eth_price_at(self, postgres):
+        expected = _extreme_at(self._prices, highest=True)
+        assert self._global_row(postgres)["max_eth_price_at"] == expected
+
+    def test_min_eth_price_at(self, postgres):
+        expected = _extreme_at(self._prices, highest=False)
+        assert self._global_row(postgres)["min_eth_price_at"] == expected
+
     def test_total_eth_price(self, postgres):
-        expected = float(sum(self._prices))
+        expected = float(sum(self._price_values()))
         assert self._global_row(postgres)["total_eth_price"] == pytest.approx(expected)
 
     def test_total_eth_price_count(self, postgres):
@@ -767,7 +818,7 @@ class _EthPriceMetricsMixin:
         assert self._global_row(postgres)["total_eth_price_count"] == expected
 
     def test_avg_eth_price(self, postgres):
-        expected = float(sum(self._prices) / len(self._prices))
+        expected = float(sum(self._price_values()) / len(self._prices))
         assert self._global_row(postgres)["avg_eth_price"] == pytest.approx(expected)
 
 

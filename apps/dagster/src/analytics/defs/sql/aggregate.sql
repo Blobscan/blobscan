@@ -12,6 +12,10 @@ INSERT INTO {{target_table}} (
   total_eth_price_count,
   max_eth_price,
   min_eth_price,
+  max_blob_gas_price_at,
+  min_blob_gas_price_at,
+  max_eth_price_at,
+  min_eth_price_at,
 
   -- ------------- DIMENSIONAL METRICS -------------
   total_transactions,
@@ -59,6 +63,18 @@ SELECT
   SUM(total_eth_price_count) AS total_eth_price_count,
   MAX(max_eth_price) AS max_eth_price,
   MIN(min_eth_price) AS min_eth_price,
+  -- The time of each extreme comes from the source row with the extreme
+  -- value. When many rows have the extreme value, use the earliest time.
+  -- NULLS LAST: a row without a value (for example, an hour with ETH prices
+  -- but no blocks) must not give its NULL time.
+  (ARRAY_AGG(max_blob_gas_price_at ORDER BY max_blob_gas_price DESC NULLS LAST, max_blob_gas_price_at ASC NULLS LAST))[1]
+    AS max_blob_gas_price_at,
+  (ARRAY_AGG(min_blob_gas_price_at ORDER BY min_blob_gas_price ASC NULLS LAST, min_blob_gas_price_at ASC NULLS LAST))[1]
+    AS min_blob_gas_price_at,
+  (ARRAY_AGG(max_eth_price_at ORDER BY max_eth_price DESC NULLS LAST, max_eth_price_at ASC NULLS LAST))[1]
+    AS max_eth_price_at,
+  (ARRAY_AGG(min_eth_price_at ORDER BY min_eth_price ASC NULLS LAST, min_eth_price_at ASC NULLS LAST))[1]
+    AS min_eth_price_at,
 
   -- ------------- DIMENSIONAL METRICS -------------
 
@@ -104,6 +120,10 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   total_eth_price_count = EXCLUDED.total_eth_price_count,
   max_eth_price = EXCLUDED.max_eth_price,
   min_eth_price = EXCLUDED.min_eth_price,
+  max_blob_gas_price_at = EXCLUDED.max_blob_gas_price_at,
+  min_blob_gas_price_at = EXCLUDED.min_blob_gas_price_at,
+  max_eth_price_at = EXCLUDED.max_eth_price_at,
+  min_eth_price_at = EXCLUDED.min_eth_price_at,
 
   total_transactions = EXCLUDED.total_transactions,
   total_unique_receivers = EXCLUDED.total_unique_receivers,
