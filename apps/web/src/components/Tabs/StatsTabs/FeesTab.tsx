@@ -6,18 +6,19 @@ import { BlobBaseFeesChart } from "~/components/TimeseriesCharts/BlobBaseFeesCha
 import { BlobBaseFeesUsdChart } from "~/components/TimeseriesCharts/BlobBaseFeesUsdChart";
 import { BlobGasPriceChart } from "~/components/TimeseriesCharts/BlobGasPriceChart";
 import { FeeUnitChart } from "~/components/TimeseriesCharts/FeeUnitChart";
-import { buildChartControls, CHART_PROPS, networkWideCard } from "./helpers";
+import { buildFeeMetric, difference, markNetworkWide } from "./helpers/cards";
+import {
+  buildChartControls,
+  buildChartDataProps,
+  buildChartProps,
+} from "./helpers/charts";
 import type { StatsSectionProps } from "./types";
 
 const GAS_PRICE_FORMAT = { maximumFractionDigits: 9 };
 
-function difference<T extends bigint | number>(a?: T, b?: T) {
-  return a !== undefined && b !== undefined ? ((a - b) as T) : undefined;
-}
-
-export function getFeesCards({
+function getFeesCards({
   metrics,
-  isMainnet,
+  hasEthPrice,
   isFiltered,
 }: StatsSectionProps): MetricCardProps[] {
   return [
@@ -26,15 +27,10 @@ export function getFeesCards({
       description:
         "The total blob base fees. These fees exclude execution gas fees.",
       metric: {
-        // Use native fees when the network has no ETH price.
-        primary:
-          isMainnet === true
-            ? { value: metrics?.totalBlobBaseFeeUsd, type: "fiat" }
-            : {
-                value:
-                  isMainnet === false ? metrics?.totalBlobBaseFee : undefined,
-                type: "ethereum",
-              },
+        primary: buildFeeMetric(hasEthPrice, {
+          usd: metrics?.totalBlobBaseFeeUsd,
+          eth: metrics?.totalBlobBaseFee,
+        }),
       },
     },
     {
@@ -42,28 +38,19 @@ export function getFeesCards({
       description:
         "The estimated cost to send blob data as calldata, minus the blob base fees.",
       metric: {
-        primary:
-          isMainnet === true
-            ? {
-                value: difference(
-                  metrics?.totalBlobAsCalldataFeeUsd,
-                  metrics?.totalBlobBaseFeeUsd
-                ),
-                type: "fiat",
-              }
-            : {
-                value:
-                  isMainnet === false
-                    ? difference(
-                        metrics?.totalBlobAsCalldataFee,
-                        metrics?.totalBlobBaseFee
-                      )
-                    : undefined,
-                type: "ethereum",
-              },
+        primary: buildFeeMetric(hasEthPrice, {
+          usd: difference(
+            metrics?.totalBlobAsCalldataFeeUsd,
+            metrics?.totalBlobBaseFeeUsd
+          ),
+          eth: difference(
+            metrics?.totalBlobAsCalldataFee,
+            metrics?.totalBlobBaseFee
+          ),
+        }),
       },
     },
-    networkWideCard(
+    markNetworkWide(
       {
         name: "Max. Blob Gas Price",
         description:
@@ -78,7 +65,7 @@ export function getFeesCards({
       },
       isFiltered
     ),
-    networkWideCard(
+    markNetworkWide(
       {
         name: "Avg. Blob Gas Price",
         description: "The average price per unit of blob gas.",
@@ -104,33 +91,21 @@ export function getFeesCards({
 }
 
 export const FeesTab: FC<StatsSectionProps> = function (props) {
-  const {
-    categorizedDatasets,
-    isCategorizedLoading,
-    globalDatasets,
-    isGlobalLoading,
-    isMainnet,
-    isFiltered,
-  } = props;
+  const { categorized, global, hasEthPrice, isFiltered } = props;
 
   return (
     <MetricsSectionLayout cards={getFeesCards(props)}>
       <FeeUnitChart
-        {...CHART_PROPS}
+        {...buildChartDataProps(categorized)}
         ethChart={BlobBaseFeesChart}
-        usdChart={isMainnet ? BlobBaseFeesUsdChart : undefined}
+        usdChart={hasEthPrice ? BlobBaseFeesUsdChart : undefined}
         defaultUnit="usd"
-        dataset={categorizedDatasets}
-        isLoading={isCategorizedLoading}
         headerControls={(unit) =>
           buildChartControls("total-blob-base-fees", { unit })
         }
       />
       <BlobGasPriceChart
-        {...CHART_PROPS}
-        dataset={globalDatasets}
-        isLoading={isGlobalLoading}
-        headerControls={buildChartControls("blob-gas-price", {
+        {...buildChartProps(global, "blob-gas-price", {
           isNetworkWide: isFiltered,
         })}
       />

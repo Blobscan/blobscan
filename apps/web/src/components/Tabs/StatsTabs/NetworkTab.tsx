@@ -4,10 +4,11 @@ import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import { TotalBlobGasComparisonChart } from "~/components/TimeseriesCharts/TotalBlobGasComparisonChart";
 import { TotalBlocksChart } from "~/components/TimeseriesCharts/TotalBlocksChart";
-import { buildChartControls, CHART_PROPS, networkWideCard } from "./helpers";
+import { difference, markNetworkWide } from "./helpers/cards";
+import { buildChartProps } from "./helpers/charts";
 import type { StatsSectionProps } from "./types";
 
-export function getNetworkCards({
+function getNetworkCards({
   metrics,
   isFiltered,
 }: StatsSectionProps): MetricCardProps[] {
@@ -15,7 +16,7 @@ export function getNetworkCards({
   const blobGasUsed = metrics?.totalBlobGasUsed;
 
   return [
-    networkWideCard(
+    markNetworkWide(
       {
         name: "Total Blocks",
         description: "The number of blocks that contain blob transactions.",
@@ -35,10 +36,7 @@ export function getNetworkCards({
         "The estimated gas needed to send blob data as calldata, minus the blob gas used.",
       metric: {
         primary: {
-          value:
-            calldataGasUsed !== undefined && blobGasUsed !== undefined
-              ? calldataGasUsed - blobGasUsed
-              : undefined,
+          value: difference(calldataGasUsed, blobGasUsed),
         },
       },
     },
@@ -46,23 +44,17 @@ export function getNetworkCards({
 }
 
 export const NetworkTab: FC<StatsSectionProps> = function (props) {
-  const { globalDatasets, isGlobalLoading, isFiltered } = props;
+  const { global, isFiltered } = props;
 
   return (
     <MetricsSectionLayout cards={getNetworkCards(props)}>
       <TotalBlocksChart
-        {...CHART_PROPS}
-        dataset={globalDatasets}
-        isLoading={isGlobalLoading}
-        headerControls={buildChartControls("total-blocks", {
+        {...buildChartProps(global, "total-blocks", {
           isNetworkWide: isFiltered,
         })}
       />
       <TotalBlobGasComparisonChart
-        {...CHART_PROPS}
-        dataset={globalDatasets}
-        isLoading={isGlobalLoading}
-        headerControls={buildChartControls("total-blob-gas-used-comparison", {
+        {...buildChartProps(global, "total-blob-gas-used-comparison", {
           isNetworkWide: isFiltered,
         })}
       />

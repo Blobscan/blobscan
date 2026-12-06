@@ -3,26 +3,22 @@ import type { NextPage } from "next";
 import { StatsFilterBar } from "~/components/ControlBars/StatsFilterBar";
 import { Header } from "~/components/Header";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
-import { StatsTabs, useStatsSection } from "~/components/Tabs/StatsTabs";
+import { StatsTabs } from "~/components/Tabs/StatsTabs";
 import { api } from "~/api-client";
 import { useAggregateOverallStats } from "~/hooks/useAggregateOverallStats";
 import { useChain } from "~/hooks/useChain";
 import { useIsMainnet } from "~/hooks/useIsMainnet";
+import { useStatsFilters } from "~/hooks/useStatsFilters";
+import { useStatsSection } from "~/hooks/useStatsSection";
 import { useTimeseriesQuery } from "~/hooks/useTimeseriesQuery";
-import { useUrlState } from "~/hooks/useUrlState";
 import ErrorPage from "~/pages/_error";
-import { categoriesParamSchema, rollupsSchema } from "~/schemas/filters";
-
-const filterParamsSchema = categoriesParamSchema.merge(rollupsSchema);
 
 const Stats: NextPage = function () {
   const chain = useChain();
-  const isMainnet = useIsMainnet();
-  const { section } = useStatsSection(isMainnet);
-  const { state } = useUrlState(filterParamsSchema);
-  const filterCategories = state?.categories;
-  const filterRollups = state?.rollups;
-  const isFiltered = Boolean(filterCategories?.length || filterRollups?.length);
+  // Only mainnet has an ETH price.
+  const hasEthPrice = useIsMainnet();
+  const { section } = useStatsSection(hasEthPrice);
+  const { filters, isFiltered } = useStatsFilters();
 
   // Without a filter, the charts show each rollup and the "other" category.
   const {
@@ -35,16 +31,13 @@ const Stats: NextPage = function () {
       "totalBlobSize",
       "totalBlobUsageSize",
       "totalBlobBaseFee",
-      ...(isMainnet
+      ...(hasEthPrice
         ? (["totalBlobBaseFeeUsd", "totalUsdPricedTransactions"] as const)
         : []),
       "totalTransactions",
-      "totalUniqueReceivers",
-      "totalUniqueSenders",
-      "totalBlobAsCalldataGasUsed",
     ],
-    categories: isFiltered ? filterCategories : ["other"],
-    rollups: isFiltered ? filterRollups : ["all"],
+    categories: isFiltered ? filters.categories : ["other"],
+    rollups: isFiltered ? filters.rollups : ["all"],
     timeFrame: "15d",
   });
   const {
@@ -56,14 +49,12 @@ const Stats: NextPage = function () {
       "maxBlobGasPrice",
       "avgBlobGasPrice",
       "minBlobGasPrice",
-      "avgBlobMaxFee",
-      "totalTransactions",
       "totalBlocks",
       "totalUniqueReceivers",
       "totalUniqueSenders",
       "totalBlobAsCalldataGasUsed",
       "totalBlobGasUsed",
-      ...(isMainnet
+      ...(hasEthPrice
         ? (["maxEthPrice", "avgEthPrice", "minEthPrice"] as const)
         : []),
     ],
@@ -76,10 +67,7 @@ const Stats: NextPage = function () {
       refetchOnWindowFocus: false,
       select: ({ data }) => data,
     });
-  const metrics = useAggregateOverallStats(
-    { categories: filterCategories, rollups: filterRollups },
-    overallStats
-  );
+  const metrics = useAggregateOverallStats(filters, overallStats);
 
   const blobSize = chain
     ? chain.latestFork.blobParams.bytesPerFieldElement *
@@ -104,11 +92,12 @@ const Stats: NextPage = function () {
         {section !== "price" && <StatsFilterBar />}
         <StatsTabs
           metrics={metrics}
-          categorizedDatasets={categorizedDatasets}
-          isCategorizedLoading={isCategorizedLoading}
-          globalDatasets={globalDatasets}
-          isGlobalLoading={isGlobalLoading}
-          isMainnet={isMainnet}
+          categorized={{
+            datasets: categorizedDatasets,
+            isLoading: isCategorizedLoading,
+          }}
+          global={{ datasets: globalDatasets, isLoading: isGlobalLoading }}
+          hasEthPrice={hasEthPrice}
           blobSize={blobSize}
           isFiltered={isFiltered}
         />

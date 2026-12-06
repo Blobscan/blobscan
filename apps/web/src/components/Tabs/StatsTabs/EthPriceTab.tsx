@@ -3,14 +3,12 @@ import type { FC } from "react";
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import { EthPriceChart } from "~/components/TimeseriesCharts/EthPriceChart";
-import { buildChartControls, CHART_PROPS } from "./helpers";
+import { buildChartProps } from "./helpers/charts";
 import type { StatsSectionProps } from "./types";
 
 // The page hides the filters on this section: the ETH price is the same for
 // all the network.
-export function getEthPriceCards({
-  metrics,
-}: StatsSectionProps): MetricCardProps[] {
+function getEthPriceCards({ metrics }: StatsSectionProps): MetricCardProps[] {
   return [
     {
       name: "Max. ETH Price",
@@ -33,12 +31,7 @@ export function getEthPriceCards({
 export const EthPriceTab: FC<StatsSectionProps> = function (props) {
   return (
     <MetricsSectionLayout cards={getEthPriceCards(props)}>
-      <EthPriceChart
-        {...CHART_PROPS}
-        dataset={props.globalDatasets}
-        isLoading={props.isGlobalLoading}
-        headerControls={buildChartControls("eth-price")}
-      />
+      <EthPriceChart {...buildChartProps(props.global, "eth-price")} />
     </MetricsSectionLayout>
   );
 };

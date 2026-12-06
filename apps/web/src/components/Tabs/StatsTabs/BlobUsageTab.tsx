@@ -5,10 +5,10 @@ import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout"
 import { TotalBlobSizeChart } from "~/components/TimeseriesCharts/TotalBlobSizeChart";
 import { TotalBlobUsageSizeChart } from "~/components/TimeseriesCharts/TotalBlobUsageSizeChart";
 import { calculatePercentage } from "~/utils";
-import { buildChartControls, CHART_PROPS } from "./helpers";
+import { buildChartProps } from "./helpers/charts";
 import type { StatsSectionProps } from "./types";
 
-export function getBlobUsageCards({
+function getBlobUsageCards({
   metrics,
   blobSize,
 }: StatsSectionProps): MetricCardProps[] {
@@ -49,21 +49,15 @@ export function getBlobUsageCards({
 }
 
 export const BlobUsageTab: FC<StatsSectionProps> = function (props) {
-  const { categorizedDatasets, isCategorizedLoading } = props;
+  const { categorized } = props;
 
   return (
     <MetricsSectionLayout cards={getBlobUsageCards(props)}>
       <TotalBlobSizeChart
-        {...CHART_PROPS}
-        dataset={categorizedDatasets}
-        isLoading={isCategorizedLoading}
-        headerControls={buildChartControls("total-blob-size")}
+        {...buildChartProps(categorized, "total-blob-size")}
       />
       <TotalBlobUsageSizeChart
-        {...CHART_PROPS}
-        dataset={categorizedDatasets}
-        isLoading={isCategorizedLoading}
-        headerControls={buildChartControls("total-blob-usage-size")}
+        {...buildChartProps(categorized, "total-blob-usage-size")}
       />
     </MetricsSectionLayout>
   );

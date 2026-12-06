@@ -36,8 +36,10 @@ describe("aggregateOverallStats", () => {
           ?.totalBlobs
       ).toBe(70);
     });
+  });
 
-    it("should add all the rollup rows for the all value", () => {
+  describe("when all the rollups are selected", () => {
+    it("should add all the rollup rows", () => {
       expect(
         aggregateOverallStats({ rollups: ["all"] }, STATS)?.totalBlobs
       ).toBe(70);

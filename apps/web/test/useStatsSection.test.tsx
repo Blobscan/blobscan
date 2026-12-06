@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { act } from "react-dom/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getStatsSections, useStatsSection } from "~/components/Tabs/StatsTabs";
+import { useStatsSection } from "~/hooks/useStatsSection";
 
 const { router } = vi.hoisted(() => ({
   router: {
@@ -16,11 +16,11 @@ const { router } = vi.hoisted(() => ({
 
 vi.mock("next/compat/router", () => ({ useRouter: () => router }));
 
-function renderSection(isMainnet?: boolean) {
+function renderSection(hasEthPrice?: boolean) {
   let result: ReturnType<typeof useStatsSection> | undefined;
 
   function Harness() {
-    result = useStatsSection(isMainnet);
+    result = useStatsSection(hasEthPrice);
 
     return null;
   }
@@ -37,24 +37,22 @@ beforeEach(() => {
   router.query = {};
 });
 
-describe("getStatsSections", () => {
-  describe("when the network is mainnet", () => {
-    it("should include the ETH price section", () => {
-      expect(getStatsSections(true)).toContain("price");
+describe("useStatsSection", () => {
+  describe("when the network has an ETH price", () => {
+    it("should show the ETH price section", () => {
+      expect(renderSection(true).sections).toContain("price");
     });
   });
 
-  describe("when the network is not mainnet or is not known yet", () => {
+  describe("when the network has no ETH price or it is not known yet", () => {
     it.each([false, undefined])(
-      "should not include the ETH price section (%s)",
-      (isMainnet) => {
-        expect(getStatsSections(isMainnet)).not.toContain("price");
+      "should not show the ETH price section (%s)",
+      (hasEthPrice) => {
+        expect(renderSection(hasEthPrice).sections).not.toContain("price");
       }
     );
   });
-});
 
-describe("useStatsSection", () => {
   describe("when the URL has no section", () => {
     it("should select the blobs section", () => {
       expect(renderSection(true).section).toBe("blobs");

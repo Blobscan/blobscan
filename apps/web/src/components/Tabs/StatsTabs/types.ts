@@ -1,20 +1,22 @@
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import type { AggregatedMetrics } from "~/hooks/useAggregateOverallStats";
 
-export type StatsDatasets = TimeseriesDataset | TimeseriesDataset[];
+/** The datasets of one timeseries query, and its loading state. */
+export type StatsQuery = {
+  datasets?: TimeseriesDataset | TimeseriesDataset[];
+  isLoading: boolean;
+};
 
 /** The props that the stats page gives to each of its sections. */
 export type StatsSectionProps = {
   /** The overall metrics of the selected categories and rollups. */
   metrics?: AggregatedMetrics;
   /** The datasets of the metrics that the filters change. */
-  categorizedDatasets?: StatsDatasets;
-  isCategorizedLoading: boolean;
+  categorized: StatsQuery;
   /** The datasets of the metrics for all the network. */
-  globalDatasets?: StatsDatasets;
-  isGlobalLoading: boolean;
+  global: StatsQuery;
   /** True when the network has an ETH price. Undefined while it loads. */
-  isMainnet?: boolean;
+  hasEthPrice?: boolean;
   /** The size of a blob in bytes. Undefined while it loads. */
   blobSize?: number;
   /** True when a category or rollup filter is set. */

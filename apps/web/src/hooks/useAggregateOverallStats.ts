@@ -1,7 +1,9 @@
 import { useMemo } from "react";
 
-import type { Category, OverallStats, Rollup } from "~/types";
+import type { OverallStats } from "~/types";
 import { performDiv } from "~/utils";
+import { withoutCoveredRollups } from "./useStatsFilters";
+import type { StatsFilters } from "./useStatsFilters";
 
 type Metrics = OverallStats["metrics"];
 
@@ -101,31 +103,18 @@ function avg(total: bigint | undefined, count: number | undefined) {
   return performDiv(total, BigInt(count));
 }
 
-export type OverallStatsFilters = {
-  categories?: (Category | "all")[];
-  rollups?: (Rollup | "all")[];
-};
+export type OverallStatsFilters = StatsFilters;
 
 function isSelectedRow(
   dimension: OverallStats["dimension"],
-  filters: OverallStatsFilters
+  { categories = [], rollups = [] }: OverallStatsFilters
 ) {
-  const categories = filters.categories ?? [];
-  const rollups = filters.rollups ?? [];
-  const allCategories = categories.includes("all");
-  // The "rollup" category row has the values of all the rollup rows. Do not
-  // also count the rows of the rollups.
-  const hasRollupCategory = allCategories || categories.includes("rollup");
-
   if (dimension.type === "category") {
-    return allCategories || categories.includes(dimension.name);
+    return categories.includes("all") || categories.includes(dimension.name);
   }
 
   if (dimension.type === "rollup") {
-    return (
-      !hasRollupCategory &&
-      (rollups.includes("all") || rollups.includes(dimension.name))
-    );
+    return rollups.includes("all") || rollups.includes(dimension.name);
   }
 
   return false;
@@ -152,8 +141,9 @@ export function aggregateOverallStats(
     return globalMetrics ? toAggregatedMetrics(globalMetrics) : undefined;
   }
 
+  const selectedFilters = withoutCoveredRollups(filters);
   const selectedMetrics = overallStats
-    .filter(({ dimension }) => isSelectedRow(dimension, filters))
+    .filter(({ dimension }) => isSelectedRow(dimension, selectedFilters))
     .map(({ metrics }) => metrics);
 
   const aggregations = {} as AggregatedMetrics;
