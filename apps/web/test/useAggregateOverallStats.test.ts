@@ -78,6 +78,19 @@ describe("aggregateOverallStats", () => {
         aggregateOverallStats({ rollups: ["base"] }, STATS)?.totalBlocks
       ).toBe(40);
     });
+
+    it("should keep the global dates of the max. and min. values", () => {
+      const maxBlobGasPriceAt = new Date("2026-03-14T22:30:00Z");
+      const stats = STATS.map((s) =>
+        s.dimension.type === "global"
+          ? { ...s, metrics: { ...s.metrics, maxBlobGasPriceAt } }
+          : s
+      );
+
+      expect(
+        aggregateOverallStats({ rollups: ["base"] }, stats)?.maxBlobGasPriceAt
+      ).toEqual(maxBlobGasPriceAt);
+    });
   });
 
   describe("when the stats are not loaded", () => {

@@ -6,7 +6,12 @@ import { BlobBaseFeesChart } from "~/components/TimeseriesCharts/BlobBaseFeesCha
 import { BlobBaseFeesUsdChart } from "~/components/TimeseriesCharts/BlobBaseFeesUsdChart";
 import { BlobGasPriceChart } from "~/components/TimeseriesCharts/BlobGasPriceChart";
 import { FeeUnitChart } from "~/components/TimeseriesCharts/FeeUnitChart";
-import { buildFeeMetric, difference, markNetworkWide } from "./helpers/cards";
+import {
+  buildFeeMetric,
+  difference,
+  formatExtremeDate,
+  markNetworkWide,
+} from "./helpers/cards";
 import {
   buildChartControls,
   buildChartDataProps,
@@ -62,6 +67,7 @@ function getFeesCards({
             numberFormatOpts: GAS_PRICE_FORMAT,
           },
         },
+        secondaryValue: formatExtremeDate(metrics?.maxBlobGasPriceAt),
       },
       isFiltered
     ),

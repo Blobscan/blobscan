@@ -3,6 +3,7 @@ import type { FC } from "react";
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import { EthPriceChart } from "~/components/TimeseriesCharts/EthPriceChart";
+import { formatExtremeDate } from "./helpers/cards";
 import { buildChartProps } from "./helpers/charts";
 import type { StatsSectionProps } from "./types";
 
@@ -14,6 +15,7 @@ function getEthPriceCards({ metrics }: StatsSectionProps): MetricCardProps[] {
       name: "Max. ETH Price",
       description: "The highest ETH price in USD in the selected scope.",
       metric: { primary: { value: metrics?.maxEthPrice, type: "fiat" } },
+      secondaryValue: formatExtremeDate(metrics?.maxEthPriceAt),
     },
     {
       name: "Avg. ETH Price",

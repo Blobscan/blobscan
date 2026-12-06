@@ -57,6 +57,32 @@ beforeEach(() => {
 });
 
 describe("FeesTab", () => {
+  describe("when the max. blob gas price has a date", () => {
+    it("should show the date under the max. blob gas price", () => {
+      const cards = renderCards({
+        metrics: {
+          ...PROPS.metrics,
+          maxBlobGasPrice: BigInt(9),
+          maxBlobGasPriceAt: new Date("2026-03-14T22:30:00Z"),
+        },
+      });
+
+      expect(card(cards, "Max. Blob Gas Price")?.secondaryValue).toBe(
+        "on Mar 14, 2026"
+      );
+    });
+  });
+
+  describe("when the max. blob gas price has no date", () => {
+    it("should show no date", () => {
+      const cards = renderCards();
+
+      expect(
+        card(cards, "Max. Blob Gas Price")?.secondaryValue
+      ).toBeUndefined();
+    });
+  });
+
   describe("when the network has an ETH price", () => {
     it("should show the fees in USD", () => {
       const cards = renderCards({ hasEthPrice: true });
