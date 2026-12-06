@@ -96,6 +96,17 @@ model AllTimeMetrics {
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalMaxBlobGasFee         Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
+  // Execution fee counters. NULL when one or more transactions of the row
+  // have no execution fee data (gas used, effective gas price or block base
+  // fee). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
+  // follow the same rule. See
+  // docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
+
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalExecutionBaseFee      Decimal? @map("total_execution_base_fee") @db.Decimal(100, 0)
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalPriorityFee           Decimal? @map("total_priority_fee") @db.Decimal(100, 0)
+
   // USD counters. Each transaction fee is converted at the ETH/USD price of
   // the minute of its block, and then added. A transaction with no price for
   // its minute is not included. NULL when no transaction has a price.
@@ -110,6 +121,10 @@ model AllTimeMetrics {
   totalBlobAsCalldataFeeUsd  Float? @map("total_blob_as_calldata_fee_usd")
   /// @zod.number.nonnegative()
   totalBlobMaxFeeUsd         Float? @map("total_blob_max_fee_usd")
+  /// @zod.number.nonnegative()
+  totalExecutionBaseFeeUsd   Float? @map("total_execution_base_fee_usd")
+  /// @zod.number.nonnegative()
+  totalPriorityFeeUsd        Float? @map("total_priority_fee_usd")
   /// @zod.number.int().nonnegative()
   totalUsdPricedTransactions Int?   @map("total_usd_priced_transactions")
 
@@ -221,6 +236,17 @@ model HourlyMetrics {
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalMaxBlobGasFee         Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
+  // Execution fee counters. NULL when one or more transactions of the row
+  // have no execution fee data (gas used, effective gas price or block base
+  // fee). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
+  // follow the same rule. See
+  // docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
+
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalExecutionBaseFee      Decimal? @map("total_execution_base_fee") @db.Decimal(100, 0)
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalPriorityFee           Decimal? @map("total_priority_fee") @db.Decimal(100, 0)
+
   // USD counters. Each transaction fee is converted at the ETH/USD price of
   // the minute of its block, and then added. A transaction with no price for
   // its minute is not included. NULL when no transaction has a price.
@@ -235,6 +261,10 @@ model HourlyMetrics {
   totalBlobAsCalldataFeeUsd  Float? @map("total_blob_as_calldata_fee_usd")
   /// @zod.number.nonnegative()
   totalBlobMaxFeeUsd         Float? @map("total_blob_max_fee_usd")
+  /// @zod.number.nonnegative()
+  totalExecutionBaseFeeUsd   Float? @map("total_execution_base_fee_usd")
+  /// @zod.number.nonnegative()
+  totalPriorityFeeUsd        Float? @map("total_priority_fee_usd")
   /// @zod.number.int().nonnegative()
   totalUsdPricedTransactions Int?   @map("total_usd_priced_transactions")
 
@@ -350,6 +380,17 @@ model DailyMetrics {
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalMaxBlobGasFee         Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
+  // Execution fee counters. NULL when one or more transactions of the row
+  // have no execution fee data (gas used, effective gas price or block base
+  // fee). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
+  // follow the same rule. See
+  // docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
+
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalExecutionBaseFee      Decimal? @map("total_execution_base_fee") @db.Decimal(100, 0)
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalPriorityFee           Decimal? @map("total_priority_fee") @db.Decimal(100, 0)
+
   // USD counters. Each transaction fee is converted at the ETH/USD price of
   // the minute of its block, and then added. A transaction with no price for
   // its minute is not included. NULL when no transaction has a price.
@@ -364,6 +405,10 @@ model DailyMetrics {
   totalBlobAsCalldataFeeUsd  Float? @map("total_blob_as_calldata_fee_usd")
   /// @zod.number.nonnegative()
   totalBlobMaxFeeUsd         Float? @map("total_blob_max_fee_usd")
+  /// @zod.number.nonnegative()
+  totalExecutionBaseFeeUsd   Float? @map("total_execution_base_fee_usd")
+  /// @zod.number.nonnegative()
+  totalPriorityFeeUsd        Float? @map("total_priority_fee_usd")
   /// @zod.number.int().nonnegative()
   totalUsdPricedTransactions Int?   @map("total_usd_priced_transactions")
 
@@ -478,6 +523,17 @@ model WeeklyMetrics {
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalMaxBlobGasFee         Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
+  // Execution fee counters. NULL when one or more transactions of the row
+  // have no execution fee data (gas used, effective gas price or block base
+  // fee). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
+  // follow the same rule. See
+  // docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
+
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalExecutionBaseFee      Decimal? @map("total_execution_base_fee") @db.Decimal(100, 0)
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalPriorityFee           Decimal? @map("total_priority_fee") @db.Decimal(100, 0)
+
   // USD counters. Each transaction fee is converted at the ETH/USD price of
   // the minute of its block, and then added. A transaction with no price for
   // its minute is not included. NULL when no transaction has a price.
@@ -492,6 +548,10 @@ model WeeklyMetrics {
   totalBlobAsCalldataFeeUsd  Float? @map("total_blob_as_calldata_fee_usd")
   /// @zod.number.nonnegative()
   totalBlobMaxFeeUsd         Float? @map("total_blob_max_fee_usd")
+  /// @zod.number.nonnegative()
+  totalExecutionBaseFeeUsd   Float? @map("total_execution_base_fee_usd")
+  /// @zod.number.nonnegative()
+  totalPriorityFeeUsd        Float? @map("total_priority_fee_usd")
   /// @zod.number.int().nonnegative()
   totalUsdPricedTransactions Int?   @map("total_usd_priced_transactions")
 
@@ -607,6 +667,17 @@ model MonthlyMetrics {
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalMaxBlobGasFee         Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
+  // Execution fee counters. NULL when one or more transactions of the row
+  // have no execution fee data (gas used, effective gas price or block base
+  // fee). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
+  // follow the same rule. See
+  // docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
+
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalExecutionBaseFee      Decimal? @map("total_execution_base_fee") @db.Decimal(100, 0)
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalPriorityFee           Decimal? @map("total_priority_fee") @db.Decimal(100, 0)
+
   // USD counters. Each transaction fee is converted at the ETH/USD price of
   // the minute of its block, and then added. A transaction with no price for
   // its minute is not included. NULL when no transaction has a price.
@@ -621,6 +692,10 @@ model MonthlyMetrics {
   totalBlobAsCalldataFeeUsd  Float? @map("total_blob_as_calldata_fee_usd")
   /// @zod.number.nonnegative()
   totalBlobMaxFeeUsd         Float? @map("total_blob_max_fee_usd")
+  /// @zod.number.nonnegative()
+  totalExecutionBaseFeeUsd   Float? @map("total_execution_base_fee_usd")
+  /// @zod.number.nonnegative()
+  totalPriorityFeeUsd        Float? @map("total_priority_fee_usd")
   /// @zod.number.int().nonnegative()
   totalUsdPricedTransactions Int?   @map("total_usd_priced_transactions")
 
@@ -735,6 +810,17 @@ model YearlyMetrics {
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalMaxBlobGasFee         Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
+  // Execution fee counters. NULL when one or more transactions of the row
+  // have no execution fee data (gas used, effective gas price or block base
+  // fee). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
+  // follow the same rule. See
+  // docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
+
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalExecutionBaseFee      Decimal? @map("total_execution_base_fee") @db.Decimal(100, 0)
+  /// @zod.custom.use(nonNegativeDecimalSchema)
+  totalPriorityFee           Decimal? @map("total_priority_fee") @db.Decimal(100, 0)
+
   // USD counters. Each transaction fee is converted at the ETH/USD price of
   // the minute of its block, and then added. A transaction with no price for
   // its minute is not included. NULL when no transaction has a price.
@@ -749,6 +835,10 @@ model YearlyMetrics {
   totalBlobAsCalldataFeeUsd  Float? @map("total_blob_as_calldata_fee_usd")
   /// @zod.number.nonnegative()
   totalBlobMaxFeeUsd         Float? @map("total_blob_max_fee_usd")
+  /// @zod.number.nonnegative()
+  totalExecutionBaseFeeUsd   Float? @map("total_execution_base_fee_usd")
+  /// @zod.number.nonnegative()
+  totalPriorityFeeUsd        Float? @map("total_priority_fee_usd")
   /// @zod.number.int().nonnegative()
   totalUsdPricedTransactions Int?   @map("total_usd_priced_transactions")
 
