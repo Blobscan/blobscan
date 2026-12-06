@@ -71,6 +71,8 @@ export type MetricCardProps = Partial<{
   footer: ReactNode;
   /** Classes of the card, for example its place in a grid. */
   className: string;
+  /** A small mark after the name, for example the scope of the value. */
+  badge: ReactNode;
 }>;
 
 /**
@@ -282,6 +284,7 @@ export const MetricCard: FC<MetricCardProps> = function ({
   breakdown,
   footer,
   className,
+  badge,
 }) {
   const isValueSet = metric?.primary.value !== undefined;
 
@@ -311,6 +314,7 @@ export const MetricCard: FC<MetricCardProps> = function ({
           {name !== undefined && description && (
             <HelpIcon description={description} />
           )}
+          {name !== undefined && badge}
         </div>
         {metric && (
           <Metric

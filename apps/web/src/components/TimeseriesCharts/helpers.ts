@@ -47,7 +47,15 @@ type MetricDefinitionOf<
   K extends keyof MetricDefinitions<T>
 > = MetricDefinitions<T>[K];
 
-export type DatasetId = "global" | `category-${Category}` | `rollup-${Rollup}`;
+/**
+ * "combined" is the dataset that adds the values of all the datasets of a
+ * chart (see combineDatasets).
+ */
+export type DatasetId =
+  | "global"
+  | "combined"
+  | `category-${Category}`
+  | `rollup-${Rollup}`;
 
 export type TimeseriesDataset<T extends TimeseriesData = TimeseriesData> =
   Prettify<{
@@ -157,6 +165,12 @@ export const DERIVED_METRICS = {
     numerator: "totalBlobBaseFeeUsd",
     denominator: "totalUsdPricedTransactions",
   },
+  // The API has avgBlobBaseFee only for the global dataset. This average
+  // also works for the combined dataset of the categories and rollups.
+  blobBaseFeePerTx: {
+    numerator: "totalBlobBaseFee",
+    denominator: "totalTransactions",
+  },
   // The blob space utilization when the blob gas used is equal to the target:
   // the blob gas target divided by the blob gas limit. It changes only when a
   // fork changes the blob limits.
@@ -211,5 +225,53 @@ export function addDerivedColumns(
   return {
     ...dataset,
     source: { ...dataset.source, ...columns },
+  } as TimeseriesDataset;
+}
+
+/** The dataset columns that a chart metric needs. */
+export function getMetricColumns(metric: ChartMetric): TimeseriesMetric[] {
+  if (isDerivedMetric(metric)) {
+    const { numerator, denominator } = DERIVED_METRICS[metric];
+
+    return [numerator, denominator];
+  }
+
+  return [metric];
+}
+
+/**
+ * Makes one dataset that adds the values of the given columns of all the
+ * datasets at each timestamp. A missing value counts as zero, but a column
+ * with no value in any dataset stays null.
+ */
+export function combineDatasets(
+  datasets: TimeseriesDataset[],
+  columns: TimeseriesMetric[]
+): TimeseriesDataset {
+  const [first] = datasets;
+  const timestamps = first?.source.timestamp ?? [];
+  const sources = datasets.map(
+    (d) => d.source as Record<string, unknown[] | undefined>
+  );
+  const combinedColumns = Object.fromEntries(
+    [...new Set(columns)].map((column) => [
+      column,
+      timestamps.map((_, i) => {
+        const values = sources
+          .map((source) => source[column]?.[i])
+          .filter((value) => value !== null && value !== undefined);
+
+        return values.length
+          ? values.reduce<number>((acc, value) => acc + Number(value), 0)
+          : null;
+      }),
+    ])
+  );
+
+  return {
+    id: "combined",
+    granularity: first?.granularity,
+    currentPeriod: first?.currentPeriod,
+    source: { timestamp: timestamps, ...combinedColumns },
   } as TimeseriesDataset;
 }

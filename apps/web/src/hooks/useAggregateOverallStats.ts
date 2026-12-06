@@ -2,8 +2,10 @@ import { useMemo } from "react";
 
 import { BLOB_SPACE_CAPACITY_METRICS } from "~/components/TimeseriesCharts/blob-space-capacity";
 import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
-import type { OverallStats, Rollup } from "~/types";
+import type { OverallStats } from "~/types";
 import { performDiv } from "~/utils";
+import { withoutCoveredRollups } from "./useStatsFilters";
+import type { StatsFilters } from "./useStatsFilters";
 
 type Metrics = OverallStats["metrics"];
 
@@ -117,102 +119,131 @@ function avg(total: bigint | undefined, count: number | undefined) {
   return performDiv(total, BigInt(count));
 }
 
-export function useAggregateOverallStats(
-  selectedRollups: Rollup[],
+export type OverallStatsFilters = StatsFilters;
+
+function isSelectedRow(
+  dimension: OverallStats["dimension"],
+  { categories = [], rollups = [] }: OverallStatsFilters
+) {
+  if (dimension.type === "category") {
+    return categories.includes("all") || categories.includes(dimension.name);
+  }
+
+  if (dimension.type === "rollup") {
+    return rollups.includes("all") || rollups.includes(dimension.name);
+  }
+
+  return false;
+}
+
+/**
+ * Adds the overall stats of the selected categories and rollups. Without a
+ * filter, it gives the global row. The metrics that only the global row has
+ * are always the global values.
+ */
+export function aggregateOverallStats(
+  filters: OverallStatsFilters,
   overallStats?: OverallStats[]
 ): AggregatedMetrics | undefined {
-  return useMemo(() => {
-    if (!overallStats) {
-      return;
+  if (!overallStats) {
+    return;
+  }
+
+  const globalMetrics = overallStats.find(
+    (s) => s.dimension.type === "global"
+  )?.metrics;
+
+  if (!filters.categories?.length && !filters.rollups?.length) {
+    return globalMetrics ? toAggregatedMetrics(globalMetrics) : undefined;
+  }
+
+  const selectedFilters = withoutCoveredRollups(filters);
+  const selectedMetrics = overallStats
+    .filter(({ dimension }) => isSelectedRow(dimension, selectedFilters))
+    .map(({ metrics }) => metrics);
+
+  const aggregations = {} as AggregatedMetrics;
+
+  for (const name of NUMBER_TOTALS) {
+    aggregations[name] = sumNumbers(selectedMetrics.map((m) => m[name]));
+  }
+
+  for (const name of BIGINT_TOTALS) {
+    aggregations[name] = sumBigInts(selectedMetrics.map((m) => m[name]));
+  }
+
+  // A row with blobs but no range counts has an hour without them (see
+  // aggregate.sql). A sum without that row is too small. Thus the range
+  // counts of the selection are unknown.
+  const hasIncompleteRanges = selectedMetrics.some(
+    (m) =>
+      m.totalBlobs != null &&
+      BLOB_USAGE_TOTAL_METRICS.some((name) => m[name] == null)
+  );
+
+  if (hasIncompleteRanges) {
+    for (const name of BLOB_USAGE_TOTAL_METRICS) {
+      aggregations[name] = undefined;
     }
+  }
 
-    const globalMetrics = overallStats.find(
-      (s) => s.dimension.type === "global"
-    )?.metrics;
+  const globalAggregations = globalMetrics
+    ? toAggregatedMetrics(globalMetrics)
+    : {};
 
-    if (!selectedRollups.length) {
-      return globalMetrics ? toAggregatedMetrics(globalMetrics) : undefined;
-    }
+  for (const name of GLOBAL_ONLY_METRICS) {
+    copyMetric(aggregations, globalAggregations, name);
+  }
 
-    const selectedMetrics = overallStats
-      .filter(({ dimension }) =>
-        dimension.type === "rollup" && dimension.name
-          ? selectedRollups.includes(dimension.name as Rollup)
-          : false
-      )
-      .map(({ metrics }) => metrics);
+  // Same denominators as the generated average columns in the database
+  const { totalTransactions, totalBlobs } = aggregations;
 
-    const aggregations = {} as AggregatedMetrics;
+  aggregations.avgBlobBaseFee = avg(
+    aggregations.totalBlobBaseFee,
+    totalTransactions
+  );
+  aggregations.avgBlobMaxFee = avg(
+    aggregations.totalBlobMaxFee,
+    totalTransactions
+  );
+  aggregations.avgBlobAsCalldataFee = avg(
+    aggregations.totalBlobAsCalldataFee,
+    totalTransactions
+  );
+  aggregations.avgBlobAsCalldataMaxFee = avg(
+    aggregations.totalBlobAsCalldataMaxFee,
+    totalTransactions
+  );
+  aggregations.avgMaxBlobGasFee = avg(
+    aggregations.totalMaxBlobGasFee,
+    totalTransactions
+  );
+  aggregations.avgBlobUsageSize = avg(
+    aggregations.totalBlobUsageSize,
+    totalBlobs
+  );
+  // The blob space of the network is global. Thus the utilization of the
+  // selected rows is their part of the blob space of the network.
+  aggregations.blobSpaceUtilization = utilization(
+    aggregations.totalBlobGasUsed,
+    aggregations.totalBlobGasLimit
+  );
+  aggregations.blobSpaceTargetUtilization = utilization(
+    aggregations.totalBlobGasUsed,
+    aggregations.totalBlobGasTarget
+  );
 
-    for (const name of NUMBER_TOTALS) {
-      aggregations[name] = sumNumbers(selectedMetrics.map((m) => m[name]));
-    }
+  return aggregations;
+}
 
-    for (const name of BIGINT_TOTALS) {
-      aggregations[name] = sumBigInts(selectedMetrics.map((m) => m[name]));
-    }
+export function useAggregateOverallStats(
+  filters: OverallStatsFilters,
+  overallStats?: OverallStats[]
+): AggregatedMetrics | undefined {
+  const { categories, rollups } = filters;
 
-    // A row with blobs but no range counts has an hour without them (see
-    // aggregate.sql). A sum without that row is too small. Thus the range
-    // counts of the selection are unknown.
-    const hasIncompleteRanges = selectedMetrics.some(
-      (m) =>
-        m.totalBlobs != null &&
-        BLOB_USAGE_TOTAL_METRICS.some((name) => m[name] == null)
-    );
-
-    if (hasIncompleteRanges) {
-      for (const name of BLOB_USAGE_TOTAL_METRICS) {
-        aggregations[name] = undefined;
-      }
-    }
-
-    const globalAggregations = globalMetrics
-      ? toAggregatedMetrics(globalMetrics)
-      : {};
-
-    for (const name of GLOBAL_ONLY_METRICS) {
-      copyMetric(aggregations, globalAggregations, name);
-    }
-
-    // Same denominators as the generated average columns in the database
-    const { totalTransactions, totalBlobs } = aggregations;
-
-    aggregations.avgBlobBaseFee = avg(
-      aggregations.totalBlobBaseFee,
-      totalTransactions
-    );
-    aggregations.avgBlobMaxFee = avg(
-      aggregations.totalBlobMaxFee,
-      totalTransactions
-    );
-    aggregations.avgBlobAsCalldataFee = avg(
-      aggregations.totalBlobAsCalldataFee,
-      totalTransactions
-    );
-    aggregations.avgBlobAsCalldataMaxFee = avg(
-      aggregations.totalBlobAsCalldataMaxFee,
-      totalTransactions
-    );
-    aggregations.avgMaxBlobGasFee = avg(
-      aggregations.totalMaxBlobGasFee,
-      totalTransactions
-    );
-    aggregations.avgBlobUsageSize = avg(
-      aggregations.totalBlobUsageSize,
-      totalBlobs
-    );
-    // The blob space of the network is global. Thus the utilization of the
-    // selected rollups is their part of the blob space of the network.
-    aggregations.blobSpaceUtilization = utilization(
-      aggregations.totalBlobGasUsed,
-      aggregations.totalBlobGasLimit
-    );
-    aggregations.blobSpaceTargetUtilization = utilization(
-      aggregations.totalBlobGasUsed,
-      aggregations.totalBlobGasTarget
-    );
-
-    return aggregations;
-  }, [overallStats, selectedRollups]);
+  return useMemo(
+    () => aggregateOverallStats({ categories, rollups }, overallStats),
+    [categories, rollups, overallStats]
+  );
 }

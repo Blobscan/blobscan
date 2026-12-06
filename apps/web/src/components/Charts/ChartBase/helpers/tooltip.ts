@@ -143,6 +143,9 @@ type SeriesRowContent = {
   value?: Numerish;
   total?: Numerish;
   isBold?: boolean;
+  /** The axis that formats the value. The default is the left y-axis. */
+  axis?: Axis;
+  markerColor?: string;
 };
 
 /**
@@ -442,8 +445,15 @@ function createTooltipFormater({
         // hovered bar, from the largest value to the smallest value. A chart
         // with a fixed series order (sortSeries false) keeps that order and
         // all its series, for example its average lines.
+        // A sorted list shows only some series. A series on the right
+        // y-axis has another scale, so it shows under the total, not in the
+        // sorted list.
+        const secondAxisParams = sortSeries
+          ? paramOrParams.filter((p) => isOnSecondYAxis(p.seriesIndex))
+          : [];
         const sortedSeries = sortSeries
           ? paramOrParams
+              .filter((p) => !isOnSecondYAxis(p.seriesIndex))
               .map((p) => ({ param: p, value: getValue(p, getSeriesValue) }))
               .filter(({ value }) => hasDisplayableValue(value))
               .sort((a, b) => Number(b.value) - Number(a.value))
@@ -466,6 +476,15 @@ function createTooltipFormater({
         }
 
         summaryRows.push({ name: totalLabel, value: dailyTotal, isBold: true });
+
+        secondAxisParams.forEach((p) => {
+          summaryRows.push({
+            name: formatSeriesName(p.seriesName),
+            value: getValue(p, getSeriesValue),
+            axis: axes.y2,
+            markerColor: typeof p.color === "string" ? p.color : undefined,
+          });
+        });
 
         columnWidths = getSeriesColumnWidths(
           [
@@ -536,13 +555,14 @@ function createTooltipFormater({
         );
       });
 
-      summaryRows.forEach(({ name, value, total }) => {
+      summaryRows.forEach(({ name, value, total, axis, markerColor }) => {
         totalSeriesHTMLElements.push(
           buildSeriesHTMLElement({
             name,
             value,
             total,
-            axis: leftValueAxis,
+            axis: axis ?? leftValueAxis,
+            markerColor,
             themeMode,
             columnWidths,
           })
