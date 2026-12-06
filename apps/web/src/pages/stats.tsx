@@ -1,12 +1,21 @@
 import type { ReactNode } from "react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type { NextPage } from "next";
+import cn from "classnames";
 
 import { z } from "@blobscan/zod";
 
 import { Card } from "~/components/Cards/Card";
 import { MetricCard } from "~/components/Cards/MetricCard";
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
+import {
+  MetricDistribution,
+  MetricDistributionSkeleton,
+} from "~/components/Cards/MetricDistribution";
+import {
+  MetricProgressBar,
+  MetricProgressBarSkeleton,
+} from "~/components/Cards/MetricProgressBar";
 import type { ChartBaseProps } from "~/components/Charts/ChartBase";
 import { Header } from "~/components/Header";
 import { Link } from "~/components/Link";
@@ -43,10 +52,17 @@ import { TotalBlocksChart } from "~/components/TimeseriesCharts/TotalBlocksChart
 import { TotalTransactionsChart } from "~/components/TimeseriesCharts/TotalTransactionsChart";
 import { TotalUniqueAddressesChart } from "~/components/TimeseriesCharts/TotalUniqueAddressesChart";
 import { BLOB_SPACE_CAPACITY_METRICS } from "~/components/TimeseriesCharts/blob-space-capacity";
-import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
+import {
+  BLOB_USAGE_RANGES,
+  BLOB_USAGE_TOTAL_METRICS,
+  getUsagePositionOnDistribution,
+  getUsageRangeIndex,
+} from "~/components/TimeseriesCharts/blob-usage-ranges";
 import type { FeeUnit } from "~/components/Toggles";
+import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
 import { api } from "~/api-client";
 import { useAggregateOverallStats } from "~/hooks/useAggregateOverallStats";
+import type { AggregatedMetrics } from "~/hooks/useAggregateOverallStats";
 import { useChain } from "~/hooks/useChain";
 import { useIsMainnet } from "~/hooks/useIsMainnet";
 import { useTimeseriesQuery } from "~/hooks/useTimeseriesQuery";
@@ -54,10 +70,30 @@ import { useUrlState } from "~/hooks/useUrlState";
 import ErrorPage from "~/pages/_error";
 import { routes } from "~/routes";
 import { categoriesParamSchema, rollupsSchema } from "~/schemas/filters";
-import { calculatePercentage } from "~/utils";
+import { calculatePercentage, formatShare } from "~/utils";
 
-function buildViewLink(metricName: string, unit?: FeeUnit) {
+// A mark on a network-wide chart. The rollup selection does not apply to the
+// chart, so the mark shows when rollups are selected.
+function NetworkWideMark() {
   return (
+    <Tooltip>
+      <TooltipTrigger className="cursor-default whitespace-nowrap rounded bg-neutral-100 px-1.5 py-0.5 text-xs text-contentSecondary-light dark:bg-neutral-800 dark:text-contentSecondary-dark">
+        Network-wide
+      </TooltipTrigger>
+      <TooltipContent>
+        The rollup selection does not apply to this chart. It shows all the
+        blobs of the network.
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function buildViewLink(
+  metricName: string,
+  unit?: FeeUnit,
+  isNetworkWide = false
+) {
+  const link = (
     <Link
       href={`${routes.stat(metricName)}${
         unit && unit !== "eth" ? `?unit=${unit}` : ""
@@ -65,6 +101,15 @@ function buildViewLink(metricName: string, unit?: FeeUnit) {
     >
       <span className="text-sm">Full View</span>
     </Link>
+  );
+
+  return isNetworkWide ? (
+    <div className="flex items-center gap-3">
+      <NetworkWideMark />
+      {link}
+    </div>
+  ) : (
+    link
   );
 }
 
@@ -81,6 +126,131 @@ const statsSectionSchema = z.object({
 const controlQueryParamsSchema = statsSectionSchema
   .merge(categoriesParamSchema)
   .merge(rollupsSchema);
+
+// A card with a distribution needs more width for its legend.
+type CardWidth = "standard" | "wide";
+
+type StatsMetric = MetricCardProps & { width?: CardWidth };
+
+// In the grid of all the stats, the cards of a column take the width of its
+// widest card. Thus a card has a minimum width there, and a fixed width in
+// the other layouts.
+const CARD_WIDTH_CLASS_NAMES: Record<
+  CardWidth,
+  { grid: string; other: string }
+> = {
+  standard: { grid: "sm:w-full sm:min-w-[260px]", other: "sm:w-[260px]" },
+  wide: { grid: "sm:w-full sm:min-w-[440px]", other: "sm:w-[440px]" },
+};
+
+function toBlobCount(blobGas: bigint | undefined, gasPerBlob: bigint) {
+  return blobGas === undefined ? undefined : Number(blobGas / gasPerBlob);
+}
+
+function BlobSpaceProgress({
+  metrics,
+  gasPerBlob,
+}: {
+  metrics?: AggregatedMetrics;
+  gasPerBlob?: bigint;
+}) {
+  if (!metrics || !gasPerBlob) {
+    return <MetricProgressBarSkeleton hasMarker />;
+  }
+
+  const used = toBlobCount(metrics.totalBlobGasUsed, gasPerBlob);
+  const limit = toBlobCount(metrics.totalBlobGasLimit, gasPerBlob);
+  const target = toBlobCount(metrics.totalBlobGasTarget, gasPerBlob);
+
+  if (used === undefined || !limit) {
+    return null;
+  }
+
+  return (
+    <MetricProgressBar
+      value={used}
+      total={limit}
+      unit="blobs"
+      marker={
+        target !== undefined ? { label: "Target", value: target } : undefined
+      }
+      ariaLabel="Blob space"
+    />
+  );
+}
+
+function BlobUsageDistribution({
+  metrics,
+  hasSelectedRollups,
+}: {
+  metrics?: AggregatedMetrics;
+  hasSelectedRollups: boolean;
+}) {
+  if (!metrics) {
+    return (
+      <MetricDistributionSkeleton
+        partCount={BLOB_USAGE_RANGES.length}
+        hasMarker
+      />
+    );
+  }
+
+  const counts = BLOB_USAGE_RANGES.map(
+    ({ totalMetric }) => metrics[totalMetric]
+  );
+
+  // The ranges of a selection are unknown when a selected rollup has blobs
+  // with no range counts (see useAggregateOverallStats). Without a selection,
+  // the ranges are unknown until the backfill of the range counts is done.
+  if (counts.some((count) => count === undefined)) {
+    return (
+      <div className="text-sm text-contentTertiary-light dark:text-contentTertiary-dark">
+        {hasSelectedRollups ? "No data for the selected rollups" : "No data"}
+      </div>
+    );
+  }
+
+  const rangeCounts = counts.map((count) => count ?? 0);
+  const { totalBlobUsageSize, totalBlobSize } = metrics;
+  const avgUsage =
+    totalBlobUsageSize !== undefined && totalBlobSize
+      ? Number(totalBlobUsageSize) / Number(totalBlobSize)
+      : undefined;
+  const avgPosition =
+    avgUsage !== undefined
+      ? getUsagePositionOnDistribution(rangeCounts, avgUsage)
+      : undefined;
+
+  return (
+    <MetricDistribution
+      ariaLabel="Blobs in each usage size range"
+      unit="blobs"
+      parts={BLOB_USAGE_RANGES.map(({ label, color }, i) => ({
+        label,
+        value: rangeCounts[i] ?? 0,
+        color,
+      }))}
+      marker={
+        avgUsage !== undefined && avgPosition !== undefined
+          ? {
+              label: `Avg. ${formatShare(avgUsage, 1)}`,
+              position: avgPosition,
+              // The bar has no usage axis. The tooltip tells where the marker
+              // is, so that a reader does not read the bar as a usage scale.
+              tooltip: (
+                <TooltipContent heading="Avg. usage size">
+                  {formatShare(avgUsage, 1)} of the blob size. The marker is in
+                  the segment of the{" "}
+                  {BLOB_USAGE_RANGES[getUsageRangeIndex(avgUsage)]?.label}{" "}
+                  range.
+                </TooltipContent>
+              ),
+            }
+          : undefined
+      }
+    />
+  );
+}
 
 const Stats: NextPage = function () {
   const chain = useChain();
@@ -175,12 +345,16 @@ const Stats: NextPage = function () {
     ? chain.latestFork.blobParams.bytesPerFieldElement *
       chain.latestFork.blobParams.fieldElementsPerBlob
     : undefined;
+  const gasPerBlob = chain?.latestFork.blobParams.gasPerBlob;
+  // The rollup selection does not apply to the charts of global data. These
+  // charts show a network-wide mark when rollups are selected.
+  const hasSelectedRollups = selectedRollups.length > 0;
 
   const sections = useMemo<
     {
       id: SectionName;
       title: string;
-      metrics: MetricCardProps[];
+      metrics: StatsMetric[];
       charts: ReactNode[];
     }[]
   >(
@@ -279,31 +453,28 @@ const Stats: NextPage = function () {
                         { decimals: 2 }
                       ),
                       type: "percentage",
+                      label: "of target",
                     }
                   : undefined,
             },
+            footer: (
+              <BlobSpaceProgress
+                metrics={aggregatedMetrics}
+                gasPerBlob={gasPerBlob}
+              />
+            ),
           },
           {
-            name: "Blobs Over 75% Used",
+            name: "Blob Usage Distribution",
             description:
-              "The number of blobs whose usage size is 75% or more of the blob size. The percentage compares this number with the total blobs. The usage size shows how full a blob is, not how much of its data is useful to an application.",
-            metric: {
-              primary: {
-                value: aggregatedMetrics?.totalBlobsUsage75To100,
-              },
-              secondary:
-                aggregatedMetrics?.totalBlobsUsage75To100 !== undefined &&
-                aggregatedMetrics.totalBlobs
-                  ? {
-                      value: calculatePercentage(
-                        aggregatedMetrics.totalBlobsUsage75To100,
-                        aggregatedMetrics.totalBlobs,
-                        { decimals: 2 }
-                      ),
-                      type: "percentage",
-                    }
-                  : undefined,
-            },
+              "The number of blobs in each usage size range, and their share of all the blobs. The usage size shows how full a blob is, not how much of its data is useful to an application. The marker shows the average usage size.",
+            footer: (
+              <BlobUsageDistribution
+                metrics={aggregatedMetrics}
+                hasSelectedRollups={hasSelectedRollups}
+              />
+            ),
+            width: "wide",
           },
         ],
         charts: [
@@ -334,7 +505,11 @@ const Stats: NextPage = function () {
           <BlobSpaceUtilizationChart
             key="blob-space-utilization"
             dataset={globalChartDatasets}
-            headerControls={buildViewLink("blob-space-utilization")}
+            headerControls={buildViewLink(
+              "blob-space-utilization",
+              undefined,
+              hasSelectedRollups
+            )}
             isLoading={globalDatasetsLoading}
             skeletonOpts={SKELETON_OPTS}
             compact
@@ -342,7 +517,11 @@ const Stats: NextPage = function () {
           <BlobUsageSizeDistributionChart
             key="blob-usage-size-distribution"
             dataset={globalChartDatasets}
-            headerControls={buildViewLink("blob-usage-size-distribution")}
+            headerControls={buildViewLink(
+              "blob-usage-size-distribution",
+              undefined,
+              hasSelectedRollups
+            )}
             isLoading={globalDatasetsLoading}
             skeletonOpts={SKELETON_OPTS}
             compact
@@ -367,7 +546,11 @@ const Stats: NextPage = function () {
           <TotalBlocksChart
             key="total-blocks"
             dataset={globalChartDatasets}
-            headerControls={buildViewLink("total-blocks")}
+            headerControls={buildViewLink(
+              "total-blocks",
+              undefined,
+              hasSelectedRollups
+            )}
             isLoading={globalDatasetsLoading}
             skeletonOpts={SKELETON_OPTS}
             compact
@@ -470,7 +653,11 @@ const Stats: NextPage = function () {
           <BlobGasPriceChart
             key="blob-gas-price"
             dataset={globalChartDatasets}
-            headerControls={buildViewLink("blob-gas-price")}
+            headerControls={buildViewLink(
+              "blob-gas-price",
+              undefined,
+              hasSelectedRollups
+            )}
             isLoading={globalDatasetsLoading}
             skeletonOpts={SKELETON_OPTS}
             compact
@@ -478,7 +665,11 @@ const Stats: NextPage = function () {
           <TotalBlobGasComparisonChart
             key="total-blob-gas-used-comparison"
             dataset={globalChartDatasets}
-            headerControls={buildViewLink("total-blob-gas-used-comparison")}
+            headerControls={buildViewLink(
+              "total-blob-gas-used-comparison",
+              undefined,
+              hasSelectedRollups
+            )}
             isLoading={globalDatasetsLoading}
             skeletonOpts={SKELETON_OPTS}
             compact
@@ -584,7 +775,9 @@ const Stats: NextPage = function () {
             usdChart={isMainnet ? AvgBlobBaseFeeUsdChart : undefined}
             defaultUnit="usd"
             dataset={globalChartDatasets}
-            headerControls={(unit) => buildViewLink("avg-blob-base-fee", unit)}
+            headerControls={(unit) =>
+              buildViewLink("avg-blob-base-fee", unit, hasSelectedRollups)
+            }
             isLoading={globalDatasetsLoading}
             skeletonOpts={SKELETON_OPTS}
             compact
@@ -637,7 +830,11 @@ const Stats: NextPage = function () {
           <TotalUniqueAddressesChart
             key="total-unique-addresses"
             dataset={globalChartDatasets}
-            headerControls={buildViewLink("total-unique-addresses")}
+            headerControls={buildViewLink(
+              "total-unique-addresses",
+              undefined,
+              hasSelectedRollups
+            )}
             isLoading={globalDatasetsLoading}
             skeletonOpts={SKELETON_OPTS}
             compact
@@ -683,7 +880,11 @@ const Stats: NextPage = function () {
           <EthPriceChart
             key="eth-price"
             dataset={globalChartDatasets}
-            headerControls={buildViewLink("eth-price")}
+            headerControls={buildViewLink(
+              "eth-price",
+              undefined,
+              hasSelectedRollups
+            )}
             isLoading={globalDatasetsLoading}
             skeletonOpts={SKELETON_OPTS}
             compact
@@ -694,7 +895,9 @@ const Stats: NextPage = function () {
     [
       aggregatedMetrics,
       blobSize,
+      gasPerBlob,
       isMainnet,
+      hasSelectedRollups,
       selectedCategorizedChartDatasets,
       globalChartDatasets,
       categorizedDatasetsLoading,
@@ -773,15 +976,25 @@ const Stats: NextPage = function () {
             <div
               className={
                 currentSectionOption === "all"
-                  ? "grid grid-flow-col grid-rows-3 gap-6"
+                  ? "grid grid-flow-col grid-rows-[repeat(3,auto)] gap-6 sm:auto-cols-min"
                   : "flex flex-wrap gap-6"
               }
             >
               {displayedSections
                 .flatMap((s) => s.metrics)
-                .map((p) => (
-                  <div key={p.name} className="w-screen sm:w-[260px]">
-                    <MetricCard {...p} />
+                .map(({ width = "standard", ...p }) => (
+                  <div
+                    key={p.name}
+                    // In the grid, the cards of a row take the height of its
+                    // highest card.
+                    className={cn(
+                      "w-screen",
+                      CARD_WIDTH_CLASS_NAMES[width][
+                        currentSectionOption === "all" ? "grid" : "other"
+                      ]
+                    )}
+                  >
+                    <MetricCard {...p} className="h-full" />
                   </div>
                 ))}
             </div>

@@ -1,0 +1,174 @@
+import type { FC } from "react";
+import { animated } from "@react-spring/web";
+import cn from "classnames";
+import Skeleton from "react-loading-skeleton";
+
+import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
+import { useAnimatedPercentage } from "~/hooks/useAnimatedPercentage";
+import { formatNumber, formatShare } from "~/utils";
+import { BarMarkerLabel, BarMarkerLine } from "./BarMarker";
+import {
+  ACTIVE_ITEM_CLASS_NAME,
+  ACTIVE_SEGMENT_CLASS_NAME,
+  SEGMENT_BUTTON_CLASS_NAME,
+  SEGMENT_CLASS_NAME,
+  useActivePart,
+} from "./bar-segments";
+
+export type MetricProgressBarProps = {
+  /** The amount used. */
+  value: number;
+  /** The amount available. The bar is full when the value is equal to it. */
+  total: number;
+  /** The unit of the amounts, for example "blobs". */
+  unit: string;
+  /**
+   * A reference amount that a marker shows, for example a target. The label
+   * of the marker shows its share of the total.
+   */
+  marker?: { label: string; value: number };
+  /** The text that a screen reader reads for the bar. */
+  ariaLabel: string;
+};
+
+type Segment = "used" | "unused";
+
+// The unused segment ends at the total. Thus the total amount under the bar
+// makes the unused segment active.
+const TOTAL_AMOUNT_SEGMENT: Segment = "unused";
+
+/**
+ * A bar of two segments: the used part and the unused part of a total. Under
+ * the bar is the amount used out of the total. When the pointer is on a
+ * segment or on its amount, only that segment grows a little. A tooltip then
+ * shows the full amount.
+ */
+export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
+  value,
+  total,
+  unit,
+  marker,
+  ariaLabel,
+}) {
+  const { activePart, activeProps } = useActivePart<Segment>();
+  const unused = Math.max(total - value, 0);
+  const usedPercentage = useAnimatedPercentage(value, total);
+  const markerPosition =
+    marker && total > 0 ? Math.min(marker.value / total, 1) : undefined;
+
+  const amountTooltip = (heading: string, amount: number, withShare = true) => (
+    <TooltipContent heading={heading}>
+      <span className="text-content-light dark:text-content-dark">
+        {formatNumber(amount)} {unit}
+      </span>
+      {withShare && ` (${formatShare(amount, total)})`}
+    </TooltipContent>
+  );
+  const usedTooltip = amountTooltip("Used", value);
+
+  const segmentClassName = (segment: Segment) =>
+    cn(
+      SEGMENT_CLASS_NAME,
+      segment === "used"
+        ? "rounded-l-md bg-primary-700 dark:bg-primary-500"
+        : "rounded-r-md bg-primary-200 dark:bg-primary-800",
+      {
+        "rounded-r-md": segment === "used" && unused === 0,
+        "rounded-l-md": segment === "unused" && value === 0,
+        [ACTIVE_SEGMENT_CLASS_NAME]: activePart === segment,
+      }
+    );
+
+  const amountClassName = (segment: Segment) =>
+    cn(
+      "cursor-default rounded px-1 py-px text-content-light transition-colors dark:text-warmGray-50",
+      { [ACTIVE_ITEM_CLASS_NAME]: activePart === segment }
+    );
+
+  return (
+    <div className="flex flex-col">
+      {marker && markerPosition !== undefined && (
+        <BarMarkerLabel
+          label={`${marker.label} ${formatShare(marker.value, total)}`}
+          position={markerPosition}
+          tooltip={amountTooltip(marker.label, marker.value, false)}
+        />
+      )}
+      <div
+        className="relative flex h-2 w-full"
+        role="group"
+        aria-label={ariaLabel}
+      >
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <animated.button
+              type="button"
+              aria-label="Used"
+              className={cn(SEGMENT_BUTTON_CLASS_NAME, "shrink-0")}
+              style={{ width: usedPercentage.value.to((v) => `${v * 100}%`) }}
+              {...activeProps("used")}
+            >
+              <span
+                data-active={activePart === "used"}
+                className={segmentClassName("used")}
+              />
+            </animated.button>
+          </TooltipTrigger>
+          {usedTooltip}
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger
+            aria-label="Unused"
+            className={cn(SEGMENT_BUTTON_CLASS_NAME, "min-w-0 flex-1")}
+            {...activeProps("unused")}
+          >
+            <span
+              data-active={activePart === "unused"}
+              className={segmentClassName("unused")}
+            />
+          </TooltipTrigger>
+          {amountTooltip("Unused", unused)}
+        </Tooltip>
+        {markerPosition !== undefined && (
+          <BarMarkerLine position={markerPosition} />
+        )}
+      </div>
+      <div className="mt-1.5 flex items-center gap-0.5 whitespace-nowrap text-xs text-contentSecondary-light dark:text-contentSecondary-dark">
+        <Tooltip placement="bottom">
+          <TooltipTrigger
+            className={amountClassName("used")}
+            {...activeProps("used")}
+          >
+            {formatNumber(value, "compact")}
+          </TooltipTrigger>
+          {usedTooltip}
+        </Tooltip>
+        /
+        <Tooltip placement="bottom">
+          <TooltipTrigger
+            className={amountClassName(TOTAL_AMOUNT_SEGMENT)}
+            {...activeProps(TOTAL_AMOUNT_SEGMENT)}
+          >
+            {formatNumber(total, "compact")}
+          </TooltipTrigger>
+          {amountTooltip("Total", total, false)}
+        </Tooltip>
+        {unit}
+      </div>
+    </div>
+  );
+};
+
+/** The skeleton of a progress bar while the data loads. */
+export const MetricProgressBarSkeleton: FC<{ hasMarker?: boolean }> =
+  function ({ hasMarker = false }) {
+    return (
+      <div className="flex flex-col">
+        {hasMarker && <div className="h-5" />}
+        <Skeleton height={8} />
+        <div className="mt-1.5">
+          <Skeleton width={120} height={16} />
+        </div>
+      </div>
+    );
+  };
