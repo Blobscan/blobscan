@@ -111,7 +111,8 @@ rolls it up into `daily_metrics`, `weekly_metrics`, `monthly_metrics`,
 - The execution fee columns (`total_execution_base_fee`, `total_priority_fee`
   and their `*_usd` columns) are `NULL` for a row when one or more of its
   transactions have no execution fee data (gas used, effective gas price or
-  block base fee). The rollups and the all-time row follow the same rule: one
+  base fee per gas of the block). The rollups and the all-time row follow the
+  same rule: one
   `NULL` source row gives `NULL`. See
   `docs/adr/0002-null-execution-fees-for-incomplete-periods.md`. Run the
   transaction backfill (`pnpm --filter @blobscan/db backfill:transactions`)

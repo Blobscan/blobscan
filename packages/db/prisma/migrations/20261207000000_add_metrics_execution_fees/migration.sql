@@ -1,7 +1,7 @@
 -- Add the execution fee counters to the metrics tables. The columns are NULL
 -- until Dagster aggregates their partitions again. They are also NULL for a
 -- row when one or more of its transactions have no execution fee data (gas
--- used, effective gas price or block base fee). See
+-- used, effective gas price or base fee per gas of the block). See
 -- docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
 
 -- all_time_metrics

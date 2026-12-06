@@ -39,16 +39,23 @@ WITH base AS (
       tx.gas_used IS NOT NULL
       AND tx.effective_gas_price IS NOT NULL
       AND b.base_fee_per_gas IS NOT NULL
-    )                                                                   AS has_execution_fees,
-    (tx.gas_used * b.base_fee_per_gas)                                  AS execution_base_fee,
-    (tx.gas_used * (tx.effective_gas_price - b.base_fee_per_gas))       AS priority_fee,
-    (tx.gas_used * b.base_fee_per_gas * p.price * 1e-18)                AS execution_base_fee_usd,
-    (tx.gas_used * (tx.effective_gas_price - b.base_fee_per_gas) * p.price * 1e-18) AS priority_fee_usd
+    )                                                                   AS has_execution_fee_data,
+    fee.execution_base_fee,
+    fee.priority_fee,
+    (fee.execution_base_fee * p.price * 1e-18)                          AS execution_base_fee_usd,
+    (fee.priority_fee * p.price * 1e-18)                                AS priority_fee_usd
   FROM transaction tx
     JOIN block b ON b.hash = tx.block_hash
     JOIN address f ON f.address = tx.from_id
     JOIN address t ON t.address = tx.to_id
     LEFT JOIN eth_usd_price p ON p.timestamp = DATE_TRUNC('minute', tx.block_timestamp)
+    -- The execution fees of the transaction, in wei. They are NULL when the
+    -- transaction or its block has no execution fee data.
+    CROSS JOIN LATERAL (
+      SELECT
+        tx.gas_used * b.base_fee_per_gas                            AS execution_base_fee,
+        tx.gas_used * (tx.effective_gas_price - b.base_fee_per_gas) AS priority_fee
+    ) fee
   WHERE tx.block_timestamp < $1::timestamp
     AND NOT EXISTS (
       SELECT 1 FROM transaction_fork tx_f
@@ -146,14 +153,14 @@ SELECT
   SUM(blob_as_calldata_fee_usd),
   SUM(blob_max_fee_usd),
   COUNT(blob_base_fee_usd)::INT,
-  CASE WHEN BOOL_AND(has_execution_fees)
+  CASE WHEN BOOL_AND(has_execution_fee_data)
     THEN COALESCE(SUM(execution_base_fee)::DECIMAL, 0)
   END,
-  CASE WHEN BOOL_AND(has_execution_fees)
+  CASE WHEN BOOL_AND(has_execution_fee_data)
     THEN COALESCE(SUM(priority_fee)::DECIMAL, 0)
   END,
-  CASE WHEN BOOL_AND(has_execution_fees) THEN SUM(execution_base_fee_usd) END,
-  CASE WHEN BOOL_AND(has_execution_fees) THEN SUM(priority_fee_usd) END
+  CASE WHEN BOOL_AND(has_execution_fee_data) THEN SUM(execution_base_fee_usd) END,
+  CASE WHEN BOOL_AND(has_execution_fee_data) THEN SUM(priority_fee_usd) END
 FROM base JOIN block_metric ON base.period_start = block_metric.period_start
 GROUP BY GROUPING SETS (
   (base.period_start, category),
@@ -388,6 +395,34 @@ function buildMetricsSql(
  * Fills the hourly, daily, weekly, monthly, yearly and all-time metrics tables from the data in
  * the database. It only uses the data before `to`.
  */
+// The execution fee data that setExecutionFeeData gives to each transaction
+// and each block. Each transaction then pays 21000 × 7 wei of execution base
+// fee and 21000 × (10 − 7) wei of priority fee.
+const EXECUTION_FEE_DATA = {
+  gasUsed: 21000,
+  effectiveGasPrice: 10,
+  baseFeePerGas: 7,
+};
+
+export const TX_EXECUTION_BASE_FEE = BigInt(
+  EXECUTION_FEE_DATA.gasUsed * EXECUTION_FEE_DATA.baseFeePerGas
+);
+export const TX_PRIORITY_FEE = BigInt(
+  EXECUTION_FEE_DATA.gasUsed *
+    (EXECUTION_FEE_DATA.effectiveGasPrice - EXECUTION_FEE_DATA.baseFeePerGas)
+);
+
+// The fixtures have no execution fee data. This function gives the same data
+// to all the transactions and blocks.
+export async function setExecutionFeeData(prisma: BlobscanPrismaClient) {
+  const { gasUsed, effectiveGasPrice, baseFeePerGas } = EXECUTION_FEE_DATA;
+
+  await prisma.$transaction([
+    prisma.transaction.updateMany({ data: { gasUsed, effectiveGasPrice } }),
+    prisma.block.updateMany({ data: { baseFeePerGas } }),
+  ]);
+}
+
 export async function aggregateMetrics(
   prisma: BlobscanPrismaClient,
   { to = MAX_DATE }: { to?: string } = {}

@@ -4,7 +4,12 @@ import { omitDBTimestampFields } from "@blobscan/test";
 
 import type { TRPCContext } from "../../src";
 import { createTestContext } from "../helpers";
-import { aggregateMetrics } from "../metrics";
+import {
+  aggregateMetrics,
+  setExecutionFeeData,
+  TX_EXECUTION_BASE_FEE,
+  TX_PRIORITY_FEE,
+} from "../metrics";
 import { createStatsCaller } from "./caller";
 import type { StatsCaller } from "./caller";
 
@@ -380,82 +385,128 @@ describe("getOverall", () => {
     `);
   });
 
-  describe("when the transactions have execution fee data", () => {
-    // Each transaction pays 21000 × 7 wei of execution base fee and
-    // 21000 × (10 − 7) wei of priority fee.
-    const GAS_USED = 21000;
-    const EFFECTIVE_GAS_PRICE = 10;
-    const BASE_FEE_PER_GAS = 7;
-    const EXECUTION_BASE_FEE = GAS_USED * BASE_FEE_PER_GAS;
-    const PRIORITY_FEE = GAS_USED * (EFFECTIVE_GAS_PRICE - BASE_FEE_PER_GAS);
-
+  describe("when getting the execution fees", () => {
     beforeEach(async () => {
-      await ctx.prisma.$transaction([
-        ctx.prisma.transaction.updateMany({
-          data: { gasUsed: GAS_USED, effectiveGasPrice: EFFECTIVE_GAS_PRICE },
-        }),
-        ctx.prisma.block.updateMany({
-          data: { baseFeePerGas: BASE_FEE_PER_GAS },
-        }),
-      ]);
+      await setExecutionFeeData(ctx.prisma);
     });
 
-    it("should return the execution fee totals of each dimension", async () => {
-      await aggregateMetrics(ctx.prisma);
+    describe("when all the transactions have execution fee data", () => {
+      it("should return the execution fee totals of each dimension", async () => {
+        await aggregateMetrics(ctx.prisma);
 
-      const { data } = await caller.getOverall();
+        const { data } = await caller.getOverall();
 
-      expect(data.length).toBeGreaterThan(0);
+        expect(data.length).toBeGreaterThan(0);
 
-      for (const { metrics } of data) {
-        const totalTransactions = BigInt(metrics.totalTransactions ?? 0);
+        for (const { metrics } of data) {
+          const totalTransactions = BigInt(metrics.totalTransactions ?? 0);
 
-        expect(metrics.totalExecutionBaseFee).toBe(
-          totalTransactions * BigInt(EXECUTION_BASE_FEE)
-        );
-        expect(metrics.totalPriorityFee).toBe(
-          totalTransactions * BigInt(PRIORITY_FEE)
-        );
-      }
-    });
-
-    it("should return null execution fees for the dimensions of a transaction with no execution fee data", async () => {
-      const incompleteTx = await ctx.prisma.transaction.findFirstOrThrow({
-        where: { from: { rollup: null } },
-        orderBy: { hash: "asc" },
+          expect(metrics.totalExecutionBaseFee).toBe(
+            totalTransactions * TX_EXECUTION_BASE_FEE
+          );
+          expect(metrics.totalPriorityFee).toBe(
+            totalTransactions * TX_PRIORITY_FEE
+          );
+        }
       });
 
-      await ctx.prisma.transaction.update({
-        where: { hash: incompleteTx.hash },
-        data: { gasUsed: null },
-      });
-      await aggregateMetrics(ctx.prisma);
-
-      const { data } = await caller.getOverall();
-      const metricsOf = (type: string) =>
-        data.find(({ dimension }) => dimension.type === type)?.metrics;
-      const rollupCategory = data.find(
-        ({ dimension }) =>
-          dimension.type === "category" && dimension.name === "rollup"
-      )?.metrics;
-
-      for (const metrics of [
-        metricsOf("global"),
-        data.find(
-          ({ dimension }) =>
-            dimension.type === "category" && dimension.name === "other"
-        )?.metrics,
-      ]) {
-        expect(metrics).toMatchObject({
-          totalExecutionBaseFee: null,
-          totalPriorityFee: null,
-          totalExecutionBaseFeeUsd: null,
-          totalPriorityFeeUsd: null,
+      it("should return the USD execution fees of each dimension", async () => {
+        const ETH_PRICE = 2000;
+        const blocks = await ctx.prisma.block.findMany({
+          select: { timestamp: true },
         });
-      }
+        const minutes = new Set(
+          blocks.map(({ timestamp }) => {
+            const minute = new Date(timestamp);
 
-      expect(rollupCategory?.totalExecutionBaseFee).not.toBeNull();
-      expect(rollupCategory?.totalPriorityFee).not.toBeNull();
+            minute.setUTCSeconds(0, 0);
+
+            return minute.toISOString();
+          })
+        );
+
+        await ctx.prisma.ethUsdPrice.createMany({
+          data: [...minutes].map((timestamp) => ({
+            price: ETH_PRICE,
+            timestamp,
+          })),
+          skipDuplicates: true,
+        });
+        await aggregateMetrics(ctx.prisma);
+
+        const { data } = await caller.getOverall();
+        const toUsd = (wei?: bigint | null) =>
+          Number(wei ?? 0) * ETH_PRICE * 1e-18;
+
+        expect(data.length).toBeGreaterThan(0);
+
+        for (const { metrics } of data) {
+          const expectedBaseFeeUsd = toUsd(metrics.totalExecutionBaseFee);
+          const expectedPriorityFeeUsd = toUsd(metrics.totalPriorityFee);
+
+          expect(metrics.totalExecutionBaseFeeUsd).not.toBeNull();
+          expect(metrics.totalPriorityFeeUsd).not.toBeNull();
+          expect(metrics.totalExecutionBaseFeeUsd).toBeCloseTo(
+            expectedBaseFeeUsd,
+            20
+          );
+          expect(metrics.totalPriorityFeeUsd).toBeCloseTo(
+            expectedPriorityFeeUsd,
+            20
+          );
+        }
+      });
+    });
+
+    describe("when one transaction has no execution fee data", () => {
+      beforeEach(async () => {
+        const incompleteTx = await ctx.prisma.transaction.findFirstOrThrow({
+          where: { from: { rollup: null } },
+          orderBy: { hash: "asc" },
+        });
+
+        await ctx.prisma.transaction.update({
+          where: { hash: incompleteTx.hash },
+          data: { gasUsed: null },
+        });
+        await aggregateMetrics(ctx.prisma);
+      });
+
+      it("should return null execution fees for the dimensions of the transaction", async () => {
+        const { data } = await caller.getOverall();
+        const metricsOf = (type: string, name?: string) =>
+          data.find(
+            ({ dimension }) =>
+              dimension.type === type &&
+              (name === undefined ||
+                ("name" in dimension && dimension.name === name))
+          )?.metrics;
+
+        for (const metrics of [
+          metricsOf("global"),
+          metricsOf("category", "other"),
+        ]) {
+          expect(metrics).toMatchObject({
+            totalExecutionBaseFee: null,
+            totalPriorityFee: null,
+            totalExecutionBaseFeeUsd: null,
+            totalPriorityFeeUsd: null,
+          });
+        }
+      });
+
+      it("should return the execution fees of the other dimensions", async () => {
+        const { data } = await caller.getOverall();
+        const rollupCategory = data.find(
+          ({ dimension }) =>
+            dimension.type === "category" &&
+            "name" in dimension &&
+            dimension.name === "rollup"
+        )?.metrics;
+
+        expect(rollupCategory?.totalExecutionBaseFee).not.toBeNull();
+        expect(rollupCategory?.totalPriorityFee).not.toBeNull();
+      });
     });
   });
 

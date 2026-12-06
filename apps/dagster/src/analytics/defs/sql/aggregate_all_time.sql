@@ -308,8 +308,8 @@ aggregated AS (
       THEN SUM(u.total_blobs_usage_50_75) END AS total_blobs_usage_50_75,
     CASE WHEN COUNT(u.total_blobs) = COUNT(u.total_blobs_usage_75_100)
       THEN SUM(u.total_blobs_usage_75_100) END AS total_blobs_usage_75_100,
-    -- The execution fees are NULL when one or more source rows are NULL. A
-    -- partial sum is not written. See
+    -- The execution fees are NULL when one or more source rows are NULL.
+    -- Dagster does not write a partial sum. See
     -- docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
     CASE WHEN COUNT(u.total_execution_base_fee) = COUNT(*)
       THEN SUM(u.total_execution_base_fee)

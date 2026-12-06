@@ -124,8 +124,8 @@ SELECT
   SUM(total_blob_as_calldata_fee_usd) AS total_blob_as_calldata_fee_usd,
   SUM(total_blob_max_fee_usd) AS total_blob_max_fee_usd,
   SUM(total_usd_priced_transactions) AS total_usd_priced_transactions,
-  -- The execution fees are NULL when one or more source rows are NULL. A
-  -- partial sum is not written. See
+  -- The execution fees are NULL when one or more source rows are NULL.
+  -- Dagster does not write a partial sum. See
   -- docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
   CASE WHEN COUNT(total_execution_base_fee) = COUNT(*)
     THEN SUM(total_execution_base_fee)

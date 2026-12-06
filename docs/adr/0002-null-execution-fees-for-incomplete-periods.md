@@ -6,7 +6,7 @@ A metrics row (one period and one dimension) gets NULL in the four execution fee
 
 The reason is that the clients put the execution fees next to the blob fee, which is always complete. A partial execution fee next to a complete blob fee gives a total fee that is too low and a blob fee share that is too high, with no sign that the values are wrong. A NULL value shows as a gap in a chart and as "not available" on a card. A gap is correct. A wrong number is not.
 
-The USD columns also follow the price rule of the other USD fees: a transaction with no ETH/USD price for the minute of its block adds nothing to the USD total. Thus a USD execution fee can be NULL when the wei value is not NULL. A USD execution fee is never a sum over transactions with missing execution fee data.
+The USD columns also follow the price rule of the other USD fees: a transaction with no ETH/USD price for the minute of its block adds nothing to the USD total. Because of this, a USD execution fee can be NULL when the wei value is not NULL. A USD execution fee is never a sum over transactions with missing execution fee data.
 
 We did not use a separate count of the transactions with complete execution fee data. That count would let clients see a partial sum, but every client would then have to check it, and the charts would show partial sums when a client does not.
 

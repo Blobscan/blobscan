@@ -136,8 +136,8 @@ model AllTimeMetrics {
   totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
   // Execution fee counters. NULL when one or more transactions of the row
-  // have no execution fee data (gas used, effective gas price or block base
-  // fee). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
+  // have no execution fee data (gas used, effective gas price or base fee per
+  // gas of the block). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
   // follow the same rule. See
   // docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
 
@@ -314,8 +314,8 @@ model HourlyMetrics {
   totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
   // Execution fee counters. NULL when one or more transactions of the row
-  // have no execution fee data (gas used, effective gas price or block base
-  // fee). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
+  // have no execution fee data (gas used, effective gas price or base fee per
+  // gas of the block). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
   // follow the same rule. See
   // docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
 
@@ -496,8 +496,8 @@ model DailyMetrics {
   totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
   // Execution fee counters. NULL when one or more transactions of the row
-  // have no execution fee data (gas used, effective gas price or block base
-  // fee). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
+  // have no execution fee data (gas used, effective gas price or base fee per
+  // gas of the block). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
   // follow the same rule. See
   // docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
 
@@ -677,8 +677,8 @@ model WeeklyMetrics {
   totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
   // Execution fee counters. NULL when one or more transactions of the row
-  // have no execution fee data (gas used, effective gas price or block base
-  // fee). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
+  // have no execution fee data (gas used, effective gas price or base fee per
+  // gas of the block). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
   // follow the same rule. See
   // docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
 
@@ -859,8 +859,8 @@ model MonthlyMetrics {
   totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
   // Execution fee counters. NULL when one or more transactions of the row
-  // have no execution fee data (gas used, effective gas price or block base
-  // fee). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
+  // have no execution fee data (gas used, effective gas price or base fee per
+  // gas of the block). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
   // follow the same rule. See
   // docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
 
@@ -1040,8 +1040,8 @@ model YearlyMetrics {
   totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
   // Execution fee counters. NULL when one or more transactions of the row
-  // have no execution fee data (gas used, effective gas price or block base
-  // fee). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
+  // have no execution fee data (gas used, effective gas price or base fee per
+  // gas of the block). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
   // follow the same rule. See
   // docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
 
