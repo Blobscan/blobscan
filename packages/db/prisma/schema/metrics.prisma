@@ -53,6 +53,15 @@ model AllTimeMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
+  // The time of each maximum and minimum value. A blob gas price gets the
+  // timestamp of its block, and an ETH price gets the timestamp of its price
+  // row. When many rows have the same value, the time is the earliest one.
+
+  maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
+  maxEthPriceAt     DateTime? @map("max_eth_price_at")
+  minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
+  minEthPriceAt     DateTime? @map("min_eth_price_at")
+
   // Blob space. The sum of the blob gas limit (or target) of each block of
   // the period. NULL when Dagster does not know the forks of the chain. The
   // utilizations are the blob gas used divided by these values.
@@ -211,6 +220,15 @@ model HourlyMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
+  // The time of each maximum and minimum value. A blob gas price gets the
+  // timestamp of its block, and an ETH price gets the timestamp of its price
+  // row. When many rows have the same value, the time is the earliest one.
+
+  maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
+  maxEthPriceAt     DateTime? @map("max_eth_price_at")
+  minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
+  minEthPriceAt     DateTime? @map("min_eth_price_at")
+
   // Blob space. The sum of the blob gas limit (or target) of each block of
   // the period. NULL when Dagster does not know the forks of the chain. The
   // utilizations are the blob gas used divided by these values.
@@ -364,6 +382,15 @@ model DailyMetrics {
   minBlobGasPrice Decimal? @map("min_blob_gas_price") @db.Decimal(100, 0)
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
+
+  // The time of each maximum and minimum value. A blob gas price gets the
+  // timestamp of its block, and an ETH price gets the timestamp of its price
+  // row. When many rows have the same value, the time is the earliest one.
+
+  maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
+  maxEthPriceAt     DateTime? @map("max_eth_price_at")
+  minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
+  minEthPriceAt     DateTime? @map("min_eth_price_at")
 
   // Blob space. The sum of the blob gas limit (or target) of each block of
   // the period. NULL when Dagster does not know the forks of the chain. The
@@ -521,6 +548,15 @@ model WeeklyMetrics {
   minBlobGasPrice Decimal? @map("min_blob_gas_price") @db.Decimal(100, 0)
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
+
+  // The time of each maximum and minimum value. A blob gas price gets the
+  // timestamp of its block, and an ETH price gets the timestamp of its price
+  // row. When many rows have the same value, the time is the earliest one.
+
+  maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
+  maxEthPriceAt     DateTime? @map("max_eth_price_at")
+  minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
+  minEthPriceAt     DateTime? @map("min_eth_price_at")
 
   // Blob space. The sum of the blob gas limit (or target) of each block of
   // the period. NULL when Dagster does not know the forks of the chain. The
@@ -680,6 +716,15 @@ model MonthlyMetrics {
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
 
+  // The time of each maximum and minimum value. A blob gas price gets the
+  // timestamp of its block, and an ETH price gets the timestamp of its price
+  // row. When many rows have the same value, the time is the earliest one.
+
+  maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
+  maxEthPriceAt     DateTime? @map("max_eth_price_at")
+  minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
+  minEthPriceAt     DateTime? @map("min_eth_price_at")
+
   // Blob space. The sum of the blob gas limit (or target) of each block of
   // the period. NULL when Dagster does not know the forks of the chain. The
   // utilizations are the blob gas used divided by these values.
@@ -837,6 +882,15 @@ model YearlyMetrics {
   minBlobGasPrice Decimal? @map("min_blob_gas_price") @db.Decimal(100, 0)
   /// @zod.number.nonnegative()
   minEthPrice     Float?   @map("min_eth_price")
+
+  // The time of each maximum and minimum value. A blob gas price gets the
+  // timestamp of its block, and an ETH price gets the timestamp of its price
+  // row. When many rows have the same value, the time is the earliest one.
+
+  maxBlobGasPriceAt DateTime? @map("max_blob_gas_price_at")
+  maxEthPriceAt     DateTime? @map("max_eth_price_at")
+  minBlobGasPriceAt DateTime? @map("min_blob_gas_price_at")
+  minEthPriceAt     DateTime? @map("min_eth_price_at")
 
   // Blob space. The sum of the blob gas limit (or target) of each block of
   // the period. NULL when Dagster does not know the forks of the chain. The

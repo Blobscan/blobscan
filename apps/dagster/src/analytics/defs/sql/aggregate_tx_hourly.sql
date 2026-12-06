@@ -46,11 +46,18 @@ block_metric AS (
     SUM(blob_gas_price)::DECIMAL AS total_blob_gas_price,
     COUNT(*)::INT            AS total_blocks,
     MAX(blob_gas_price)::DECIMAL AS max_blob_gas_price,
-    MIN(blob_gas_price)::DECIMAL AS min_blob_gas_price
+    MIN(blob_gas_price)::DECIMAL AS min_blob_gas_price,
+    -- The timestamp of the block with the extreme blob gas price. When many
+    -- blocks have the extreme price, use the earliest block.
+    (ARRAY_AGG(block_timestamp ORDER BY blob_gas_price DESC, block_timestamp ASC))[1]
+      AS max_blob_gas_price_at,
+    (ARRAY_AGG(block_timestamp ORDER BY blob_gas_price ASC, block_timestamp ASC))[1]
+      AS min_blob_gas_price_at
   FROM (
     SELECT DISTINCT ON (block_number)
       period_start,
       block_number,
+      block_timestamp,
       blob_gas_price
     FROM base
   ) deduped_blocks
@@ -131,6 +138,8 @@ INSERT INTO hourly_metrics (
   total_blocks,
   max_blob_gas_price,
   min_blob_gas_price,
+  max_blob_gas_price_at,
+  min_blob_gas_price_at,
   total_blob_gas_limit,
   total_blob_gas_target,
 
@@ -181,6 +190,12 @@ SELECT
   CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
     THEN ANY_VALUE(min_blob_gas_price)
   END AS min_blob_gas_price,
+  CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
+    THEN ANY_VALUE(max_blob_gas_price_at)
+  END AS max_blob_gas_price_at,
+  CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
+    THEN ANY_VALUE(min_blob_gas_price_at)
+  END AS min_blob_gas_price_at,
   CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
     THEN ANY_VALUE(total_blob_gas_limit)
   END AS total_blob_gas_limit,
@@ -254,6 +269,8 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   total_blocks = EXCLUDED.total_blocks,
   max_blob_gas_price = EXCLUDED.max_blob_gas_price,
   min_blob_gas_price = EXCLUDED.min_blob_gas_price,
+  max_blob_gas_price_at = EXCLUDED.max_blob_gas_price_at,
+  min_blob_gas_price_at = EXCLUDED.min_blob_gas_price_at,
   total_blob_gas_limit = EXCLUDED.total_blob_gas_limit,
   total_blob_gas_target = EXCLUDED.total_blob_gas_target,
 

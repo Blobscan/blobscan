@@ -18,6 +18,7 @@ WITH base AS (
     CASE WHEN f.rollup IS NOT NULL THEN 'rollup'::category ELSE 'other'::category END AS category,
     f.rollup,
     tx.block_number,
+    tx.block_timestamp,
     tx.hash,
     tx.to_id,
     t.first_block_number_as_receiver                         AS to_first_block_number,
@@ -51,9 +52,11 @@ block_metric AS (
     SUM(blob_gas_price)::DECIMAL AS total_blob_gas_price,
     COUNT(*)::INT AS total_blocks,
     MAX(blob_gas_price)::DECIMAL AS max_blob_gas_price,
-    MIN(blob_gas_price)::DECIMAL AS min_blob_gas_price
+    MIN(blob_gas_price)::DECIMAL AS min_blob_gas_price,
+    (ARRAY_AGG(block_timestamp ORDER BY blob_gas_price DESC, block_timestamp ASC))[1] AS max_blob_gas_price_at,
+    (ARRAY_AGG(block_timestamp ORDER BY blob_gas_price ASC, block_timestamp ASC))[1] AS min_blob_gas_price_at
   FROM (
-    SELECT DISTINCT ON (block_number) period_start, block_number, blob_gas_price
+    SELECT DISTINCT ON (block_number) period_start, block_number, block_timestamp, blob_gas_price
     FROM base
   ) deduped_blocks
   GROUP BY period_start
@@ -66,6 +69,8 @@ INSERT INTO {{table}} (
   total_blocks,
   max_blob_gas_price,
   min_blob_gas_price,
+  max_blob_gas_price_at,
+  min_blob_gas_price_at,
   total_blob_gas_limit,
   total_blob_gas_target,
   total_transactions,
@@ -98,6 +103,12 @@ SELECT
   END,
   CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
     THEN ANY_VALUE(min_blob_gas_price)
+  END,
+  CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
+    THEN ANY_VALUE(max_blob_gas_price_at)
+  END,
+  CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
+    THEN ANY_VALUE(min_blob_gas_price_at)
   END,
   -- A simple blob gas limit and target for the tests: 6 and 3 blobs for each
   -- block. Dagster uses the forks of the chain and all the slots of the
@@ -207,7 +218,9 @@ INSERT INTO {{table}} (
   total_eth_price,
   total_eth_price_count,
   max_eth_price,
-  min_eth_price
+  min_eth_price,
+  max_eth_price_at,
+  min_eth_price_at
 )
 SELECT
   DATE_TRUNC('{{trunc}}', p.timestamp),
@@ -216,7 +229,9 @@ SELECT
   SUM(p.price)::DOUBLE PRECISION,
   COUNT(*)::INT,
   MAX(p.price)::DOUBLE PRECISION,
-  MIN(p.price)::DOUBLE PRECISION
+  MIN(p.price)::DOUBLE PRECISION,
+  (ARRAY_AGG(p.timestamp ORDER BY p.price DESC, p.timestamp ASC))[1],
+  (ARRAY_AGG(p.timestamp ORDER BY p.price ASC, p.timestamp ASC))[1]
 FROM eth_usd_price p
 WHERE p.timestamp < $1::timestamp
 GROUP BY DATE_TRUNC('{{trunc}}', p.timestamp)
@@ -224,7 +239,9 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   total_eth_price = EXCLUDED.total_eth_price,
   total_eth_price_count = EXCLUDED.total_eth_price_count,
   max_eth_price = EXCLUDED.max_eth_price,
-  min_eth_price = EXCLUDED.min_eth_price
+  min_eth_price = EXCLUDED.min_eth_price,
+  max_eth_price_at = EXCLUDED.max_eth_price_at,
+  min_eth_price_at = EXCLUDED.min_eth_price_at
 `;
 
 const AGGREGATE_ALL_TIME_METRICS_SQL = `
@@ -240,6 +257,10 @@ INSERT INTO all_time_metrics (
   total_eth_price_count,
   max_eth_price,
   min_eth_price,
+  max_blob_gas_price_at,
+  min_blob_gas_price_at,
+  max_eth_price_at,
+  min_eth_price_at,
   total_blob_as_calldata_fee,
   total_blob_as_calldata_gas_used,
   total_blob_as_calldata_max_fee,
@@ -276,6 +297,10 @@ SELECT
   SUM(total_eth_price_count),
   MAX(max_eth_price),
   MIN(min_eth_price),
+  (ARRAY_AGG(max_blob_gas_price_at ORDER BY max_blob_gas_price DESC NULLS LAST, max_blob_gas_price_at ASC NULLS FIRST))[1],
+  (ARRAY_AGG(min_blob_gas_price_at ORDER BY min_blob_gas_price ASC NULLS LAST, min_blob_gas_price_at ASC NULLS FIRST))[1],
+  (ARRAY_AGG(max_eth_price_at ORDER BY max_eth_price DESC NULLS LAST, max_eth_price_at ASC NULLS FIRST))[1],
+  (ARRAY_AGG(min_eth_price_at ORDER BY min_eth_price ASC NULLS LAST, min_eth_price_at ASC NULLS FIRST))[1],
   SUM(total_blob_as_calldata_fee),
   SUM(total_blob_as_calldata_gas_used),
   SUM(total_blob_as_calldata_max_fee),

@@ -22,6 +22,10 @@ unioned AS (
     y.total_eth_price_count,
     y.max_eth_price,
     y.min_eth_price,
+    y.max_blob_gas_price_at,
+    y.min_blob_gas_price_at,
+    y.max_eth_price_at,
+    y.min_eth_price_at,
     y.total_blob_as_calldata_fee,
     y.total_blob_as_calldata_gas_used,
     y.total_blob_as_calldata_max_fee,
@@ -74,6 +78,10 @@ unioned AS (
     m.total_eth_price_count,
     m.max_eth_price,
     m.min_eth_price,
+    m.max_blob_gas_price_at,
+    m.min_blob_gas_price_at,
+    m.max_eth_price_at,
+    m.min_eth_price_at,
     m.total_blob_as_calldata_fee,
     m.total_blob_as_calldata_gas_used,
     m.total_blob_as_calldata_max_fee,
@@ -127,6 +135,10 @@ unioned AS (
     d.total_eth_price_count,
     d.max_eth_price,
     d.min_eth_price,
+    d.max_blob_gas_price_at,
+    d.min_blob_gas_price_at,
+    d.max_eth_price_at,
+    d.min_eth_price_at,
     d.total_blob_as_calldata_fee,
     d.total_blob_as_calldata_gas_used,
     d.total_blob_as_calldata_max_fee,
@@ -180,6 +192,10 @@ unioned AS (
     h.total_eth_price_count,
     h.max_eth_price,
     h.min_eth_price,
+    h.max_blob_gas_price_at,
+    h.min_blob_gas_price_at,
+    h.max_eth_price_at,
+    h.min_eth_price_at,
     h.total_blob_as_calldata_fee,
     h.total_blob_as_calldata_gas_used,
     h.total_blob_as_calldata_max_fee,
@@ -233,6 +249,20 @@ aggregated AS (
     SUM(u.total_eth_price_count)          AS total_eth_price_count,
     MAX(u.max_eth_price)                    AS max_eth_price,
     MIN(u.min_eth_price)                    AS min_eth_price,
+    -- The time of each maximum and minimum value comes from the source row
+    -- with that value. When many rows have the same value, use the earliest time.
+    -- The value sorts NULLS LAST: a row without a value must not give its
+    -- NULL time. The time sorts NULLS FIRST: a row that has the value but no
+    -- time was aggregated before the time columns were added. Its time is not
+    -- known, so the result is NULL until the backfill.
+    (ARRAY_AGG(u.max_blob_gas_price_at ORDER BY u.max_blob_gas_price DESC NULLS LAST, u.max_blob_gas_price_at ASC NULLS FIRST))[1]
+                                            AS max_blob_gas_price_at,
+    (ARRAY_AGG(u.min_blob_gas_price_at ORDER BY u.min_blob_gas_price ASC NULLS LAST, u.min_blob_gas_price_at ASC NULLS FIRST))[1]
+                                            AS min_blob_gas_price_at,
+    (ARRAY_AGG(u.max_eth_price_at ORDER BY u.max_eth_price DESC NULLS LAST, u.max_eth_price_at ASC NULLS FIRST))[1]
+                                            AS max_eth_price_at,
+    (ARRAY_AGG(u.min_eth_price_at ORDER BY u.min_eth_price ASC NULLS LAST, u.min_eth_price_at ASC NULLS FIRST))[1]
+                                            AS min_eth_price_at,
 
     SUM(u.total_blob_as_calldata_fee)       AS total_blob_as_calldata_fee,
     SUM(u.total_blob_as_calldata_gas_used)  AS total_blob_as_calldata_gas_used,
@@ -289,6 +319,10 @@ INSERT INTO all_time_metrics (
   total_eth_price_count,
   max_eth_price,
   min_eth_price,
+  max_blob_gas_price_at,
+  min_blob_gas_price_at,
+  max_eth_price_at,
+  min_eth_price_at,
 
   total_blob_as_calldata_fee,
   total_blob_as_calldata_gas_used,
@@ -337,6 +371,10 @@ SELECT
   total_eth_price_count,
   max_eth_price,
   min_eth_price,
+  max_blob_gas_price_at,
+  min_blob_gas_price_at,
+  max_eth_price_at,
+  min_eth_price_at,
 
   total_blob_as_calldata_fee,
   total_blob_as_calldata_gas_used,
@@ -384,6 +422,10 @@ DO UPDATE SET
   total_eth_price_count = EXCLUDED.total_eth_price_count,
   max_eth_price = EXCLUDED.max_eth_price,
   min_eth_price = EXCLUDED.min_eth_price,
+  max_blob_gas_price_at = EXCLUDED.max_blob_gas_price_at,
+  min_blob_gas_price_at = EXCLUDED.min_blob_gas_price_at,
+  max_eth_price_at = EXCLUDED.max_eth_price_at,
+  min_eth_price_at = EXCLUDED.min_eth_price_at,
 
   total_blob_as_calldata_fee = EXCLUDED.total_blob_as_calldata_fee,
   total_blob_as_calldata_gas_used = EXCLUDED.total_blob_as_calldata_gas_used,

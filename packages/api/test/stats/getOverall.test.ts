@@ -46,9 +46,13 @@ describe("getOverall", () => {
             "blobSpaceTargetUtilization": null,
             "blobSpaceUtilization": null,
             "maxBlobGasPrice": null,
+            "maxBlobGasPriceAt": null,
             "maxEthPrice": null,
+            "maxEthPriceAt": null,
             "minBlobGasPrice": null,
+            "minBlobGasPriceAt": null,
             "minEthPrice": null,
+            "minEthPriceAt": null,
             "totalBlobAsCalldataFee": 92100n,
             "totalBlobAsCalldataFeeUsd": null,
             "totalBlobAsCalldataGasUsed": 9100n,
@@ -96,9 +100,13 @@ describe("getOverall", () => {
             "blobSpaceTargetUtilization": null,
             "blobSpaceUtilization": null,
             "maxBlobGasPrice": null,
+            "maxBlobGasPriceAt": null,
             "maxEthPrice": null,
+            "maxEthPriceAt": null,
             "minBlobGasPrice": null,
+            "minBlobGasPriceAt": null,
             "minEthPrice": null,
+            "minEthPriceAt": null,
             "totalBlobAsCalldataFee": 74400n,
             "totalBlobAsCalldataFeeUsd": null,
             "totalBlobAsCalldataGasUsed": 7200n,
@@ -146,9 +154,13 @@ describe("getOverall", () => {
             "blobSpaceTargetUtilization": null,
             "blobSpaceUtilization": null,
             "maxBlobGasPrice": null,
+            "maxBlobGasPriceAt": null,
             "maxEthPrice": null,
+            "maxEthPriceAt": null,
             "minBlobGasPrice": null,
+            "minBlobGasPriceAt": null,
             "minEthPrice": null,
+            "minEthPriceAt": null,
             "totalBlobAsCalldataFee": 10000n,
             "totalBlobAsCalldataFeeUsd": null,
             "totalBlobAsCalldataGasUsed": 1000n,
@@ -196,9 +208,13 @@ describe("getOverall", () => {
             "blobSpaceTargetUtilization": null,
             "blobSpaceUtilization": null,
             "maxBlobGasPrice": null,
+            "maxBlobGasPriceAt": null,
             "maxEthPrice": null,
+            "maxEthPriceAt": null,
             "minBlobGasPrice": null,
+            "minBlobGasPriceAt": null,
             "minEthPrice": null,
+            "minEthPriceAt": null,
             "totalBlobAsCalldataFee": 20000n,
             "totalBlobAsCalldataFeeUsd": null,
             "totalBlobAsCalldataGasUsed": 2000n,
@@ -246,9 +262,13 @@ describe("getOverall", () => {
             "blobSpaceTargetUtilization": null,
             "blobSpaceUtilization": null,
             "maxBlobGasPrice": null,
+            "maxBlobGasPriceAt": null,
             "maxEthPrice": null,
+            "maxEthPriceAt": null,
             "minBlobGasPrice": null,
+            "minBlobGasPriceAt": null,
             "minEthPrice": null,
+            "minEthPriceAt": null,
             "totalBlobAsCalldataFee": 44400n,
             "totalBlobAsCalldataFeeUsd": null,
             "totalBlobAsCalldataGasUsed": 4200n,
@@ -295,9 +315,13 @@ describe("getOverall", () => {
             "blobSpaceTargetUtilization": 1.208333333333333,
             "blobSpaceUtilization": 0.6041666666666666,
             "maxBlobGasPrice": 22n,
+            "maxBlobGasPriceAt": 2022-10-16T12:00:00.000Z,
             "maxEthPrice": null,
+            "maxEthPriceAt": null,
             "minBlobGasPrice": 20n,
+            "minBlobGasPriceAt": 2023-08-28T10:00:00.000Z,
             "minEthPrice": null,
+            "minEthPriceAt": null,
             "totalBlobAsCalldataFee": 166500n,
             "totalBlobAsCalldataFeeUsd": null,
             "totalBlobAsCalldataGasUsed": 16300n,
@@ -365,5 +389,44 @@ describe("getOverall", () => {
         totalEthPriceCount: null,
       });
     }
+  });
+
+  describe("when many ETH price rows have the same maximum or minimum price", () => {
+    it("should return the earliest time of each maximum and minimum ETH price", async () => {
+      // The maximum and the minimum prices occur two times each, on different
+      // days.
+      await ctx.prisma.ethUsdPrice.createMany({
+        data: [
+          { price: 1650.25, timestamp: "2023-08-29T08:00:00Z" },
+          { price: 1800.5, timestamp: "2023-08-30T10:15:00Z" },
+          { price: 1725, timestamp: "2023-08-31T11:00:00Z" },
+          { price: 1800.5, timestamp: "2023-08-31T12:00:00Z" },
+          { price: 1650.25, timestamp: "2023-08-31T13:00:00Z" },
+        ],
+      });
+      await aggregateMetrics(ctx.prisma);
+
+      const { data } = await caller.getOverall();
+      const globalStats = data.find(
+        ({ dimension }) => dimension.type === "global"
+      );
+      const otherStats = data.filter(
+        ({ dimension }) => dimension.type !== "global"
+      );
+
+      expect(globalStats?.metrics).toMatchObject({
+        maxEthPrice: 1800.5,
+        maxEthPriceAt: new Date("2023-08-30T10:15:00Z"),
+        minEthPrice: 1650.25,
+        minEthPriceAt: new Date("2023-08-29T08:00:00Z"),
+      });
+
+      for (const { metrics } of otherStats) {
+        expect(metrics).toMatchObject({
+          maxEthPriceAt: null,
+          minEthPriceAt: null,
+        });
+      }
+    });
   });
 });

@@ -12,6 +12,10 @@ INSERT INTO {{target_table}} (
   total_eth_price_count,
   max_eth_price,
   min_eth_price,
+  max_blob_gas_price_at,
+  min_blob_gas_price_at,
+  max_eth_price_at,
+  min_eth_price_at,
   total_blob_gas_limit,
   total_blob_gas_target,
 
@@ -65,6 +69,22 @@ SELECT
   SUM(total_eth_price_count) AS total_eth_price_count,
   MAX(max_eth_price) AS max_eth_price,
   MIN(min_eth_price) AS min_eth_price,
+  -- The time of each maximum and minimum value comes from the source row
+  -- with that value. When many rows have the same value, use the earliest time.
+  -- The value sorts NULLS LAST: a row without a value (for example, an hour
+  -- with ETH prices but no blocks) must not give its NULL time.
+  -- The time sorts NULLS FIRST: a row that has the value but no time was
+  -- aggregated before the time columns were added. Its time is not known,
+  -- and it can be earlier than the other rows. Thus, the result is NULL until
+  -- the backfill, not a time that can be wrong.
+  (ARRAY_AGG(max_blob_gas_price_at ORDER BY max_blob_gas_price DESC NULLS LAST, max_blob_gas_price_at ASC NULLS FIRST))[1]
+    AS max_blob_gas_price_at,
+  (ARRAY_AGG(min_blob_gas_price_at ORDER BY min_blob_gas_price ASC NULLS LAST, min_blob_gas_price_at ASC NULLS FIRST))[1]
+    AS min_blob_gas_price_at,
+  (ARRAY_AGG(max_eth_price_at ORDER BY max_eth_price DESC NULLS LAST, max_eth_price_at ASC NULLS FIRST))[1]
+    AS max_eth_price_at,
+  (ARRAY_AGG(min_eth_price_at ORDER BY min_eth_price ASC NULLS LAST, min_eth_price_at ASC NULLS FIRST))[1]
+    AS min_eth_price_at,
   SUM(total_blob_gas_limit) AS total_blob_gas_limit,
   SUM(total_blob_gas_target) AS total_blob_gas_target,
 
@@ -124,6 +144,10 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   total_eth_price_count = EXCLUDED.total_eth_price_count,
   max_eth_price = EXCLUDED.max_eth_price,
   min_eth_price = EXCLUDED.min_eth_price,
+  max_blob_gas_price_at = EXCLUDED.max_blob_gas_price_at,
+  min_blob_gas_price_at = EXCLUDED.min_blob_gas_price_at,
+  max_eth_price_at = EXCLUDED.max_eth_price_at,
+  min_eth_price_at = EXCLUDED.min_eth_price_at,
   total_blob_gas_limit = EXCLUDED.total_blob_gas_limit,
   total_blob_gas_target = EXCLUDED.total_blob_gas_target,
 
