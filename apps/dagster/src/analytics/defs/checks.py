@@ -103,6 +103,19 @@ ROLLUP_COLUMNS = (
     "total_blob_size",
     "total_blob_usage_size",
     "total_usd_priced_transactions",
+    "total_execution_base_fee",
+    "total_priority_fee",
+)
+
+# The columns that are NULL when one or more of their source rows are NULL
+# (docs/adr/0002-null-execution-fees-for-incomplete-periods.md). The checks
+# add them with the same rule, so a NULL row is not compared with a partial
+# sum.
+NULL_IF_INCOMPLETE_COLUMNS = frozenset(
+    {
+        "total_execution_base_fee",
+        "total_priority_fee",
+    },
 )
 
 # The columns whose category rows add up to the global row, and whose rollup
@@ -128,6 +141,8 @@ DIMENSION_COLUMNS = (
     "total_blob_size",
     "total_blob_usage_size",
     "total_usd_priced_transactions",
+    "total_execution_base_fee",
+    "total_priority_fee",
 )
 
 SOURCE_CHECK_SQL = text((SQL_DIR / "check_hourly_source.sql").read_text())
@@ -150,6 +165,13 @@ FRESHNESS_SQL = text(
 def _on_cron(cron_schedule: str) -> dg.AutomationCondition[dg.AssetCheckKey]:
     """Return a condition that runs a check once at each tick of ``cron_schedule``."""
     return dg.AutomationCondition.cron_tick_passed(cron_schedule)
+
+
+def _sum_sql(column: str) -> str:
+    """Return the SQL sum of ``column``, with the NULL rule of its metric."""
+    if column in NULL_IF_INCOMPLETE_COLUMNS:
+        return f"CASE WHEN COUNT({column}) = COUNT(*) THEN SUM({column}) END"
+    return f"SUM({column})"
 
 
 def _differing_columns_sql(
@@ -181,7 +203,7 @@ def build_rollup_check_sql(source: str, target: str, trunc: str) -> TextClause:
     ``target`` is "extra". The table names and ``trunc`` are internal
     constants.
     """
-    sums = ",\n    ".join(f"SUM({c}) AS {c}" for c in ROLLUP_COLUMNS)
+    sums = ",\n    ".join(f"{_sum_sql(c)} AS {c}" for c in ROLLUP_COLUMNS)
     columns = ", ".join(ROLLUP_COLUMNS)
     differing = _differing_columns_sql(ROLLUP_COLUMNS, "e", "a")
     # The rollup tables store period_start as a DATE. DATE_TRUNC of a DATE
@@ -244,7 +266,7 @@ def build_dimension_check_sql() -> TextClause:
     counts as zeros. Only the hours from ``:from`` are compared.
     """
     columns = ", ".join(DIMENSION_COLUMNS)
-    sums = ", ".join(f"SUM({c}) AS {c}" for c in DIMENSION_COLUMNS)
+    sums = ", ".join(f"{_sum_sql(c)} AS {c}" for c in DIMENSION_COLUMNS)
     total_vs_parts = _differing_columns_sql(
         DIMENSION_COLUMNS, "t", "p", missing_as_zero=True,
     )

@@ -85,6 +85,15 @@ rolls it up into `daily_metrics`, `weekly_metrics`, `monthly_metrics`,
   Divide a USD total by it, not by `total_transactions`. The price syncer must
   write one price each minute. Backfill `eth_usd_price` before you backfill
   the metrics.
+- The execution fee columns (`total_execution_base_fee`, `total_priority_fee`
+  and their `*_usd` columns) are `NULL` for a row when one or more of its
+  transactions have no execution fee data (gas used, effective gas price or
+  block base fee). The rollups and the all-time row follow the same rule: one
+  `NULL` source row gives `NULL`. See
+  `docs/adr/0002-null-execution-fees-for-incomplete-periods.md`. Run the
+  transaction backfill (`pnpm --filter @blobscan/db backfill:transactions`)
+  before you backfill the metrics. Then backfill all the `hourly_metrics`
+  partitions: the late-data sensor looks back only 30 days.
 
 ### Address metrics
 

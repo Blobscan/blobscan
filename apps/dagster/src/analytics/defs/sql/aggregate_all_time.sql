@@ -39,6 +39,10 @@ unioned AS (
     y.total_blob_as_calldata_fee_usd,
     y.total_blob_max_fee_usd,
     y.total_usd_priced_transactions,
+    y.total_execution_base_fee,
+    y.total_priority_fee,
+    y.total_execution_base_fee_usd,
+    y.total_priority_fee_usd,
 
     -- Block range
     y.first_block_number,
@@ -85,6 +89,10 @@ unioned AS (
     m.total_blob_as_calldata_fee_usd,
     m.total_blob_max_fee_usd,
     m.total_usd_priced_transactions,
+    m.total_execution_base_fee,
+    m.total_priority_fee,
+    m.total_execution_base_fee_usd,
+    m.total_priority_fee_usd,
 
     -- Block range
     m.first_block_number,
@@ -132,6 +140,10 @@ unioned AS (
     d.total_blob_as_calldata_fee_usd,
     d.total_blob_max_fee_usd,
     d.total_usd_priced_transactions,
+    d.total_execution_base_fee,
+    d.total_priority_fee,
+    d.total_execution_base_fee_usd,
+    d.total_priority_fee_usd,
 
     -- Block range
     d.first_block_number,
@@ -179,6 +191,10 @@ unioned AS (
     h.total_blob_as_calldata_fee_usd,
     h.total_blob_max_fee_usd,
     h.total_usd_priced_transactions,
+    h.total_execution_base_fee,
+    h.total_priority_fee,
+    h.total_execution_base_fee_usd,
+    h.total_priority_fee_usd,
 
     -- Block range
     h.first_block_number,
@@ -227,6 +243,21 @@ aggregated AS (
     SUM(u.total_blob_as_calldata_fee_usd)   AS total_blob_as_calldata_fee_usd,
     SUM(u.total_blob_max_fee_usd)           AS total_blob_max_fee_usd,
     SUM(u.total_usd_priced_transactions)    AS total_usd_priced_transactions,
+    -- The execution fees are NULL when one or more source rows are NULL. A
+    -- partial sum is not written. See
+    -- docs/adr/0002-null-execution-fees-for-incomplete-periods.md.
+    CASE WHEN COUNT(u.total_execution_base_fee) = COUNT(*)
+      THEN SUM(u.total_execution_base_fee)
+    END                                     AS total_execution_base_fee,
+    CASE WHEN COUNT(u.total_priority_fee) = COUNT(*)
+      THEN SUM(u.total_priority_fee)
+    END                                     AS total_priority_fee,
+    CASE WHEN COUNT(u.total_execution_base_fee) = COUNT(*)
+      THEN SUM(u.total_execution_base_fee_usd)
+    END                                     AS total_execution_base_fee_usd,
+    CASE WHEN COUNT(u.total_priority_fee) = COUNT(*)
+      THEN SUM(u.total_priority_fee_usd)
+    END                                     AS total_priority_fee_usd,
 
     -- Block range
     MIN(u.first_block_number)               AS first_block_number,
@@ -272,6 +303,10 @@ INSERT INTO all_time_metrics (
   total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd,
   total_usd_priced_transactions,
+  total_execution_base_fee,
+  total_priority_fee,
+  total_execution_base_fee_usd,
+  total_priority_fee_usd,
 
   -- Block range
   first_block_number,
@@ -313,6 +348,10 @@ SELECT
   total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd,
   total_usd_priced_transactions,
+  total_execution_base_fee,
+  total_priority_fee,
+  total_execution_base_fee_usd,
+  total_priority_fee_usd,
 
   -- Block range
   first_block_number,
@@ -355,6 +394,10 @@ DO UPDATE SET
   total_blob_as_calldata_fee_usd = EXCLUDED.total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd = EXCLUDED.total_blob_max_fee_usd,
   total_usd_priced_transactions = EXCLUDED.total_usd_priced_transactions,
+  total_execution_base_fee = EXCLUDED.total_execution_base_fee,
+  total_priority_fee = EXCLUDED.total_priority_fee,
+  total_execution_base_fee_usd = EXCLUDED.total_execution_base_fee_usd,
+  total_priority_fee_usd = EXCLUDED.total_priority_fee_usd,
 
   -- Block range
   first_block_number = EXCLUDED.first_block_number,

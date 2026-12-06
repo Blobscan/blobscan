@@ -33,7 +33,16 @@ WITH base AS (
     (tx.blob_as_calldata_gas_used * tx.max_fee_per_blob_gas) AS blob_as_calldata_max_fee,
     (tx.blob_gas_used * b.blob_gas_price * p.price * 1e-18)             AS blob_base_fee_usd,
     (tx.blob_as_calldata_gas_used * tx.gas_price * p.price * 1e-18)     AS blob_as_calldata_fee_usd,
-    (tx.blob_gas_used * tx.max_fee_per_blob_gas * p.price * 1e-18)      AS blob_max_fee_usd
+    (tx.blob_gas_used * tx.max_fee_per_blob_gas * p.price * 1e-18)      AS blob_max_fee_usd,
+    (
+      tx.gas_used IS NOT NULL
+      AND tx.effective_gas_price IS NOT NULL
+      AND b.base_fee_per_gas IS NOT NULL
+    )                                                                   AS has_execution_fees,
+    (tx.gas_used * b.base_fee_per_gas)                                  AS execution_base_fee,
+    (tx.gas_used * (tx.effective_gas_price - b.base_fee_per_gas))       AS priority_fee,
+    (tx.gas_used * b.base_fee_per_gas * p.price * 1e-18)                AS execution_base_fee_usd,
+    (tx.gas_used * (tx.effective_gas_price - b.base_fee_per_gas) * p.price * 1e-18) AS priority_fee_usd
   FROM transaction tx
     JOIN block b ON b.hash = tx.block_hash
     JOIN address f ON f.address = tx.from_id
@@ -79,7 +88,11 @@ INSERT INTO {{table}} (
   total_blob_base_fee_usd,
   total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd,
-  total_usd_priced_transactions
+  total_usd_priced_transactions,
+  total_execution_base_fee,
+  total_priority_fee,
+  total_execution_base_fee_usd,
+  total_priority_fee_usd
 )
 SELECT
   base.period_start,
@@ -110,7 +123,15 @@ SELECT
   SUM(blob_base_fee_usd),
   SUM(blob_as_calldata_fee_usd),
   SUM(blob_max_fee_usd),
-  COUNT(blob_base_fee_usd)::INT
+  COUNT(blob_base_fee_usd)::INT,
+  CASE WHEN BOOL_AND(has_execution_fees)
+    THEN COALESCE(SUM(execution_base_fee)::DECIMAL, 0)
+  END,
+  CASE WHEN BOOL_AND(has_execution_fees)
+    THEN COALESCE(SUM(priority_fee)::DECIMAL, 0)
+  END,
+  CASE WHEN BOOL_AND(has_execution_fees) THEN SUM(execution_base_fee_usd) END,
+  CASE WHEN BOOL_AND(has_execution_fees) THEN SUM(priority_fee_usd) END
 FROM base JOIN block_metric ON base.period_start = block_metric.period_start
 GROUP BY GROUPING SETS (
   (base.period_start, category),
@@ -229,7 +250,11 @@ INSERT INTO all_time_metrics (
   total_blob_base_fee_usd,
   total_blob_as_calldata_fee_usd,
   total_blob_max_fee_usd,
-  total_usd_priced_transactions
+  total_usd_priced_transactions,
+  total_execution_base_fee,
+  total_priority_fee,
+  total_execution_base_fee_usd,
+  total_priority_fee_usd
 )
 SELECT
   category,
@@ -259,7 +284,19 @@ SELECT
   SUM(total_blob_base_fee_usd),
   SUM(total_blob_as_calldata_fee_usd),
   SUM(total_blob_max_fee_usd),
-  SUM(total_usd_priced_transactions)
+  SUM(total_usd_priced_transactions),
+  CASE WHEN COUNT(total_execution_base_fee) = COUNT(*)
+    THEN SUM(total_execution_base_fee)
+  END,
+  CASE WHEN COUNT(total_priority_fee) = COUNT(*)
+    THEN SUM(total_priority_fee)
+  END,
+  CASE WHEN COUNT(total_execution_base_fee) = COUNT(*)
+    THEN SUM(total_execution_base_fee_usd)
+  END,
+  CASE WHEN COUNT(total_priority_fee) = COUNT(*)
+    THEN SUM(total_priority_fee_usd)
+  END
 FROM daily_metrics
 GROUP BY category, rollup
 `;
