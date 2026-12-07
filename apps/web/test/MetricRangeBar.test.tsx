@@ -173,6 +173,50 @@ describe("MetricRangeBar", () => {
     });
   });
 
+  describe("when the lowest and the highest values are the same", () => {
+    const FLAT_RANGE = {
+      min: { label: "Min", value: 3000, detail: "on Jan 2, 2026" },
+      max: { label: "Max", value: 3000, detail: "on Mar 14, 2026" },
+    };
+
+    it("should show one label for the two ends", async () => {
+      await render({ range: FLAT_RANGE, total: 10_000, value: 3000 });
+
+      expect(label("Min / Max")?.textContent).toBe("Min / Max 3K");
+      expect(label("Max")).toBeUndefined();
+    });
+
+    describe("and the bar has no total", () => {
+      it("should fill the bar and put the dot at its center", async () => {
+        await render({ range: FLAT_RANGE, total: undefined, value: 3000 });
+
+        expect(band()?.style.left).toBe("0%");
+        expect(band()?.style.right).toBe("0%");
+        expect(dot()?.style.left).toBe("50%");
+      });
+
+      it("should show one amount with the dates of the two ends in its tooltip", async () => {
+        await render({
+          range: FLAT_RANGE,
+          total: undefined,
+          value: 3000,
+          type: "fiat",
+        });
+
+        const amount = container.querySelector<HTMLElement>(
+          'button[aria-label="Min / Max"]'
+        );
+
+        await act(async () => amount?.focus());
+
+        expect(amount?.textContent).toBe("$3K");
+        expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+          "Min / Max$3,000.00Min on Jan 2, 2026Max on Mar 14, 2026"
+        );
+      });
+    });
+  });
+
   describe("when a value is out of the scale", () => {
     it("should keep it on the bar", async () => {
       await render({

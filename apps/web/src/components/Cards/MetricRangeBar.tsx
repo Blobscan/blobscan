@@ -9,7 +9,11 @@ import { BarMarkerLabels } from "./BarMarker";
 import { BarScale } from "./BarScale";
 import { formatAmount } from "./MetricProgressBar";
 import type { MetricProgressBarType } from "./MetricProgressBar";
-import { BAR_FILL_CLASS_NAME, BAR_TRACK_CLASS_NAME } from "./bar-segments";
+import {
+  BAR_FILL_CLASS_NAME,
+  BAR_FOOTER_CLASS_NAME,
+  BAR_TRACK_CLASS_NAME,
+} from "./bar-segments";
 
 export type MetricRangeBarEnd = {
   /** The text of the label of the end, for example "Min". */
@@ -80,30 +84,75 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
   ariaLabel,
 }) {
   const isScaledToRange = total === undefined;
+  // The lowest and the highest values are the same. The bar then shows one
+  // amount for the two ends.
+  const isFlat = range !== undefined && range.min.value === range.max.value;
   const start = isScaledToRange ? range?.min.value ?? value : 0;
   const end = isScaledToRange ? range?.max.value ?? value : total;
-  const position = toPosition(value, start, end);
+  // A scale from a value to the same value has no length. The bar is then
+  // full and the dot is at its center.
+  const position =
+    isScaledToRange && isFlat ? 0.5 : toPosition(value, start, end);
   const minPosition = range ? toPosition(range.min.value, start, end) : 0;
   const maxPosition = range ? toPosition(range.max.value, start, end) : 0;
   const dot = useAnimatedPercentage(position, 1);
   const bandStart = useAnimatedPercentage(isScaledToRange ? 0 : minPosition, 1);
   const bandEnd = useAnimatedPercentage(
-    isScaledToRange ? position : maxPosition,
+    isScaledToRange ? (isFlat ? 1 : position) : maxPosition,
     1
   );
 
-  const amountTooltip = (heading: string, amount: number, detail?: string) => (
+  const amountTooltip = (
+    heading: string,
+    amount: number,
+    details: (string | undefined)[] = []
+  ) => (
     <TooltipContent heading={heading}>
       <span className="text-content-light dark:text-content-dark">
         {formatAmount(amount, type, "full", { unit, total: end })}
       </span>
       {!isScaledToRange && ` (${formatShare(amount, end)})`}
-      {detail && <div>{detail}</div>}
+      {details.filter(Boolean).map((detail) => (
+        <div key={detail}>{detail}</div>
+      ))}
     </TooltipContent>
   );
   const endTooltip = (rangeEnd: MetricRangeBarEnd) =>
     rangeEnd.tooltip ??
-    amountTooltip(rangeEnd.label, rangeEnd.value, rangeEnd.detail);
+    amountTooltip(rangeEnd.label, rangeEnd.value, [rangeEnd.detail]);
+  // One end for the two ends of a flat range. Its tooltip shows the details
+  // of the two ends, for example "Min on Jan 2, 2026".
+  const flatEnd = (min: MetricRangeBarEnd, max: MetricRangeBarEnd) => {
+    const label = `${min.label} / ${max.label}`;
+
+    return {
+      label,
+      value: min.value,
+      tooltip: amountTooltip(
+        label,
+        min.value,
+        [min, max].map((e) => e.detail && `${e.label} ${e.detail}`)
+      ),
+    };
+  };
+
+  const flatMarker = (min: MetricRangeBarEnd, max: MetricRangeBarEnd) => {
+    const { label, value: amount, tooltip } = flatEnd(min, max);
+    const align =
+      minPosition < OUTER_LABEL_LIMIT
+        ? ("start" as const)
+        : minPosition > 1 - OUTER_LABEL_LIMIT
+        ? ("end" as const)
+        : ("center" as const);
+
+    return {
+      label,
+      value: formatAmount(amount, type, "short", { total: end }),
+      position: minPosition,
+      tooltip,
+      align,
+    };
+  };
 
   const endMarker = (rangeEnd: MetricRangeBarEnd, isMin: boolean) => {
     const endPosition = isMin ? minPosition : maxPosition;
@@ -121,19 +170,29 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
     };
   };
 
-  const scaleAmount = (rangeEnd: MetricRangeBarEnd, isMin: boolean) => (
+  const scaleAmount = (
+    { label, value: amount, tooltip }: MetricRangeBarEnd,
+    side: "start" | "center" | "end"
+  ) => (
     <Tooltip placement="bottom">
       <TooltipTrigger
-        aria-label={rangeEnd.label}
+        aria-label={label}
         // The negative margin puts the text at the end of the bar. The
         // padding is only for the background of the active amount.
-        className={cn(SCALE_AMOUNT_CLASS_NAME, isMin ? "-ml-1" : "-mr-1")}
+        className={cn(SCALE_AMOUNT_CLASS_NAME, {
+          "-ml-1": side === "start",
+          "-mr-1": side === "end",
+        })}
       >
-        {formatAmount(rangeEnd.value, type, "short", { total: end })}
+        {formatAmount(amount, type, "short", { total: end })}
       </TooltipTrigger>
-      {endTooltip(rangeEnd)}
+      {tooltip}
     </Tooltip>
   );
+  const scaleEnd = (rangeEnd: MetricRangeBarEnd) => ({
+    ...rangeEnd,
+    tooltip: endTooltip(rangeEnd),
+  });
 
   return (
     <div className="flex flex-col">
@@ -141,9 +200,11 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
           same height as the bars of the other cards. */}
       <BarMarkerLabels
         markers={
-          range && !isScaledToRange
-            ? [endMarker(range.min, true), endMarker(range.max, false)]
-            : []
+          !range || isScaledToRange
+            ? []
+            : isFlat
+            ? [flatMarker(range.min, range.max)]
+            : [endMarker(range.min, true), endMarker(range.max, false)]
         }
       />
       <div
@@ -182,12 +243,18 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
         </Tooltip>
       </div>
       {isScaledToRange ? (
-        range && (
+        range &&
+        (isFlat ? (
+          // One amount under the dot, for the two ends.
+          <div className={cn(BAR_FOOTER_CLASS_NAME, "h-[18px] justify-center")}>
+            {scaleAmount(flatEnd(range.min, range.max), "center")}
+          </div>
+        ) : (
           <BarScale
-            start={scaleAmount(range.min, true)}
-            total={scaleAmount(range.max, false)}
+            start={scaleAmount(scaleEnd(range.min), "start")}
+            total={scaleAmount(scaleEnd(range.max), "end")}
           />
-        )
+        ))
       ) : (
         <BarScale
           total={

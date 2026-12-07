@@ -34,11 +34,6 @@ function getEthPriceCards({ metrics }: StatsSectionProps): MetricCardProps[] {
         />
       ),
     },
-    {
-      name: "Min. ETH Price",
-      description: "The lowest ETH price in USD in the selected scope.",
-      metric: { primary: { value: metrics?.minEthPrice, type: "fiat" } },
-    },
   ];
 }
 
