@@ -3,6 +3,14 @@ import { useState } from "react";
 // The shared parts of the bars of the metric cards (MetricProgressBar,
 // MetricRangeBar and MetricDistribution).
 
+/**
+ * Keeps a fraction of a bar between 0 and 1, so that a segment, a dot or a
+ * marker stays in the bar. A value that is not a number gives 0.
+ */
+export function clampFraction(fraction: number) {
+  return Number.isNaN(fraction) ? 0 : Math.min(Math.max(fraction, 0), 1);
+}
+
 /** The classes of the empty part of a bar: the track. */
 export const BAR_TRACK_CLASS_NAME = "bg-primary-200 dark:bg-primary-800";
 
