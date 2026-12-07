@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { NetworkWideBadge } from "~/components/Badges/NetworkWideBadge";
 import type { TimeseriesChartProps } from "~/components/Charts/TimeseriesChartBase";
 import { Link } from "~/components/Link";
 import { routes } from "~/routes";
@@ -23,8 +22,6 @@ export const CHART_COLUMNS = {
 } as const satisfies Record<StatsVariant, 1 | 2>;
 
 export type ChartControlsOpts = {
-  /** The filters do not change the chart. */
-  isNetworkWide?: boolean;
   /** The query of the detail page link, for example the selected metric. */
   query?: Record<string, string | undefined>;
 };
@@ -40,29 +37,22 @@ function toQueryString(query: ChartControlsOpts["query"] = {}) {
 }
 
 /**
- * The header controls of a chart: a network-wide mark when a filter does not
- * change the chart and, on the overview, a link to the detail page.
+ * The header controls of a chart: on the overview, a link to the detail
+ * page.
  */
 export function buildChartControls(
   variant: StatsVariant,
   page: StatPageName,
-  { isNetworkWide, query }: ChartControlsOpts = {}
+  { query }: ChartControlsOpts = {}
 ): ReactNode {
-  const hasLink = variant === "overview";
-
-  if (!isNetworkWide && !hasLink) {
+  if (variant !== "overview") {
     return undefined;
   }
 
   return (
-    <div className="flex items-center gap-3">
-      {isNetworkWide && <NetworkWideBadge />}
-      {hasLink && (
-        <Link href={`${routes.statPage(page)}${toQueryString(query)}`}>
-          <span className="text-sm">Full View</span>
-        </Link>
-      )}
-    </div>
+    <Link href={`${routes.statPage(page)}${toQueryString(query)}`}>
+      <span className="text-sm">Full View</span>
+    </Link>
   );
 }
 

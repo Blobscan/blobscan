@@ -12,7 +12,6 @@ function getTransactionsViews({
   metrics,
   categorized,
   global,
-  isFiltered,
 }: StatsSectionProps): StatsChartView[] {
   return [
     {
@@ -48,9 +47,7 @@ function getTransactionsViews({
       ],
       chart: (
         <TotalUniqueAddressesChart
-          {...buildChartProps(variant, global, "total-unique-addresses", {
-            isNetworkWide: isFiltered,
-          })}
+          {...buildChartProps(variant, global, "total-unique-addresses")}
         />
       ),
     },

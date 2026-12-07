@@ -22,10 +22,9 @@ export const getStaticProps = (async ({ params }) => ({
   props: { page: params?.page as StatPageName },
 })) satisfies GetStaticProps<StatsChartPageProps>;
 
-const StatsChart: NextPage<
-  InferGetStaticPropsType<typeof getStaticProps>
-> = function ({ page }) {
-  return <StatsChartPage page={page} />;
-};
+const StatsChart: NextPage<InferGetStaticPropsType<typeof getStaticProps>> =
+  function ({ page }) {
+    return <StatsChartPage page={page} />;
+  };
 
 export default StatsChart;

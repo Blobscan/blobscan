@@ -58,9 +58,7 @@ function getGasViews(
       ],
       chart: (
         <BlobGasPriceChart
-          {...buildChartProps(variant, global, "blob-gas-price", {
-            isNetworkWide: isFiltered,
-          })}
+          {...buildChartProps(variant, global, "blob-gas-price")}
         />
       ),
     },

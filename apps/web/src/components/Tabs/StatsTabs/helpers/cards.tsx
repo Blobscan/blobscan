@@ -5,13 +5,13 @@ import {
   NetworkWideBadge,
 } from "~/components/Badges/NetworkWideBadge";
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
-import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
 import {
   formatAmount,
   MetricProgressBarSkeleton,
 } from "~/components/Cards/MetricProgressBar";
 import { MetricRangeBar } from "~/components/Cards/MetricRangeBar";
 import { FiatDisplay } from "~/components/Displays/FiatDisplay";
+import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
 import { TooltipContent } from "~/components/Tooltip";
 import type { StatsSectionProps } from "../types";
 import { formatPeriod, getPeriodName } from "./periods";
