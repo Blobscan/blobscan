@@ -134,18 +134,25 @@ hour_ends AS (
 -- also counts the blocks without blobs before that block. The blob gas used
 -- after that block is zero, thus the usage and the blob space cover the same
 -- blocks. A part after that block has no known blocks, and it is not used.
--- When the end boundary comes, the late-data sensor aggregates the hour
--- again, and the values include all the blocks of the hour.
-hour_fork_blocks AS (
+-- When the end boundary comes, the hour is aggregated again (by the catch-up
+-- schedule, or by the late-data sensor for an older hour), and the values
+-- include all the blocks of the hour.
+hour_fork_parts AS (
   SELECT
     p.period_start,
+    p.last_block_number,
     f.blob_gas_limit,
     f.blob_gas_target,
-    CASE
-      WHEN p.has_end_boundary OR w.window_end <= p.last_block_timestamp
-        THEN end_b.block_number
-      ELSE p.last_block_number
-    END - start_b.block_number AS blocks
+    w.window_start,
+    w.window_end,
+    -- The known blocks of the part go up to its end boundary: the hour has
+    -- its end boundary, or the part ends before the last block with blobs.
+    p.has_end_boundary OR w.window_end <= p.last_block_timestamp
+      AS ends_at_boundary,
+    -- The part has known blocks: the hour has its end boundary, or the part
+    -- starts before the last block with blobs.
+    p.has_end_boundary OR w.window_start <= p.last_block_timestamp
+      AS has_known_blocks
   FROM hour_ends p
   CROSS JOIN chain_forks f
   CROSS JOIN LATERAL (
@@ -156,10 +163,21 @@ hour_fork_blocks AS (
         COALESCE(f.ends_at, 'infinity'::TIMESTAMP)
       ) AS window_end
   ) w
-  LEFT JOIN block_time_boundary start_b ON start_b.boundary_time = w.window_start
-  LEFT JOIN block_time_boundary end_b ON end_b.boundary_time = w.window_end
   WHERE w.window_end > w.window_start
-    AND (p.has_end_boundary OR w.window_start <= p.last_block_timestamp)
+),
+hour_fork_blocks AS (
+  SELECT
+    part.period_start,
+    part.blob_gas_limit,
+    part.blob_gas_target,
+    CASE
+      WHEN part.ends_at_boundary THEN end_b.block_number
+      ELSE part.last_block_number
+    END - start_b.block_number AS blocks
+  FROM hour_fork_parts part
+  LEFT JOIN block_time_boundary start_b ON start_b.boundary_time = part.window_start
+  LEFT JOIN block_time_boundary end_b ON end_b.boundary_time = part.window_end
+  WHERE part.has_known_blocks
 ),
 -- The blob gas limit and target of each hour. Each one is the limit (or the
 -- target) of each block of the hour, added together. total_chain_blocks is

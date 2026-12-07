@@ -98,8 +98,11 @@ rolls it up into `daily_metrics`, `weekly_metrics`, `monthly_metrics`,
   blobs before that block count too. The blob gas used after that block is
   zero, so the usage and the blob space cover the same blocks. A fork
   activation after that block is not used yet. When the end boundary comes,
-  the late-data sensor aggregates the hour again with all its blocks. Dagster
-  gets the blob limits of each fork from
+  Dagster aggregates the hour again with all its blocks: the catch-up schedule
+  does this for the last 3 hours, and the late-data sensor for older hours.
+  Until then, the values of the hour are partial, and nothing in the row
+  shows this. An hour whose end boundary never comes keeps these partial
+  values. Dagster gets the blob limits of each fork from
   `chain_forks.json`, for the chain of `CHAIN_ID`. `packages/chains` makes
   this file: do not edit it. After a change to `packages/chains`, run
   `pnpm --filter @blobscan/chains export:chain-forks`. A test in
@@ -122,10 +125,18 @@ rolls it up into `daily_metrics`, `weekly_metrics`, `monthly_metrics`,
   global row has a value, the in-progress hour counts its blocks up to its
   last block with blobs, and the value is `NULL` when a boundary that the
   hour needs is missing. It is also `NULL` for a chain that is not in
-  `chain_forks.json`. Thus the two values always come from the same blocks.
-  Rows from before this column was added are `NULL`. Backfill all the
-  `hourly_metrics` partitions to fill them: the late-data sensor looks back
-  only 30 days.
+  `chain_forks.json`. Thus in each hour, the two values come from the same
+  blocks. The daily and higher levels and the all-time row add the hours. A
+  level is `NULL` when one of its hours has a blob gas limit but no block
+  count, for example an hour from before this column was added. Thus
+  `total_blob_gas_limit / total_chain_blocks` is always correct when it is not
+  `NULL`. An hour with a missing boundary has no limit and no block count, so
+  a level that contains it counts fewer blocks. The blob gas used of that hour
+  is in the level, thus a per-block usage value (for example
+  `total_blob_gas_used / total_chain_blocks`) is then too high, the same as
+  `blob_space_utilization`. Rows from before this column was added are `NULL`.
+  Backfill all the `hourly_metrics` partitions to fill them: the late-data
+  sensor looks back only 30 days.
 - The `total_blobs_usage_*` columns are the blob usage size distribution: the
   number of blobs whose usage size is in 0-25%, 25-50%, 50-75% or 75-100% of
   the blob size. A value at a limit goes in the higher range.

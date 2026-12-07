@@ -2,6 +2,17 @@
 
 The domain terms of Blobscan. For the decisions, see `docs/adr/`.
 
+## Blocks
+
+- **Chain block**: a block of the chain, with or without blobs. A slot with
+  no block (a missed slot) is not a block. The metrics tables store the
+  number of chain blocks of a period as `totalChainBlocks`. It is the
+  divisor of a per-block value, for example the blob gas limit of a block:
+  `totalBlobGasLimit / totalChainBlocks`.
+- **Block with blobs**: a block with one or more blob transactions. The
+  metrics tables store the number of these blocks as `totalBlocks`. Do not
+  use it as the divisor of a per-block limit or target.
+
 ## Fees
 
 All the fee metrics include only blob transactions (type 3), because Blobscan

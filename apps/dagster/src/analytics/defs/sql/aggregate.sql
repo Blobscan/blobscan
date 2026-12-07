@@ -92,7 +92,13 @@ SELECT
     AS min_eth_price_at,
   SUM(total_blob_gas_limit) AS total_blob_gas_limit,
   SUM(total_blob_gas_target) AS total_blob_gas_target,
-  SUM(total_chain_blocks) AS total_chain_blocks,
+  -- The block count is NULL when a source row has a blob gas limit but no
+  -- block count: the row was aggregated before the column was added. Then
+  -- the limit and the block count always come from the same rows, and
+  -- total_blob_gas_limit / total_chain_blocks is correct (see the README).
+  CASE WHEN COUNT(total_chain_blocks) = COUNT(total_blob_gas_limit)
+    THEN SUM(total_chain_blocks)
+  END AS total_chain_blocks,
 
   -- ------------- DIMENSIONAL METRICS -------------
 

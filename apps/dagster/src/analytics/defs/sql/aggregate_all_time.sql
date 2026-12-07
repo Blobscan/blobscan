@@ -303,7 +303,9 @@ aggregated AS (
     SUM(u.total_usd_priced_transactions)    AS total_usd_priced_transactions,
     SUM(u.total_blob_gas_limit)    AS total_blob_gas_limit,
     SUM(u.total_blob_gas_target)   AS total_blob_gas_target,
-    SUM(u.total_chain_blocks)      AS total_chain_blocks,
+    -- No block count when a row with a limit has none (see aggregate.sql).
+    CASE WHEN COUNT(u.total_chain_blocks) = COUNT(u.total_blob_gas_limit)
+      THEN SUM(u.total_chain_blocks) END AS total_chain_blocks,
     -- No range counts when a row with blobs has none (see aggregate.sql).
     CASE WHEN COUNT(u.total_blobs) = COUNT(u.total_blobs_usage_0_25)
       THEN SUM(u.total_blobs_usage_0_25) END AS total_blobs_usage_0_25,

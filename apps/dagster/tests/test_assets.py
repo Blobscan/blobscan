@@ -405,30 +405,54 @@ def _hour_chain_blocks(hour: datetime) -> int:
     )
 
 
-def _insert_boundaries(postgres: PostgresResource, times: set[datetime]):
-    """Insert a block time boundary at each time, as the indexer would."""
+_INSERT_BOUNDARY_SQL = (
+    "INSERT INTO block_time_boundary (boundary_time, block_number, "
+    "block_hash, block_timestamp) VALUES (:boundary_time, "
+    ":block_number, :block_hash, :block_timestamp)"
+)
+
+
+def _write_boundaries(
+    postgres: PostgresResource,
+    block_numbers: dict[datetime, int],
+    on_conflict: str,
+):
+    """Write a block time boundary at each time, with the given block number."""
     rows = [
         {
             "boundary_time": t.astimezone(UTC).replace(tzinfo=None),
-            "block_number": _block_number_before(t),
-            "block_hash": f"0x{_block_number_before(t):064x}",
+            "block_number": number,
+            "block_hash": f"0x{number:064x}",
             "block_timestamp": (t - timedelta(seconds=12))
             .astimezone(UTC)
             .replace(tzinfo=None),
         }
-        for t in sorted(times)
+        for t, number in sorted(block_numbers.items())
     ]
+    # on_conflict is a constant of the callers, not an input.
+    sql = f"{_INSERT_BOUNDARY_SQL} {on_conflict}"
     with postgres.get_connection() as conn:
-        conn.execute(
-            text(
-                "INSERT INTO block_time_boundary (boundary_time, block_number, "
-                "block_hash, block_timestamp) VALUES (:boundary_time, "
-                ":block_number, :block_hash, :block_timestamp) "
-                "ON CONFLICT DO NOTHING",
-            ),
-            rows,
-        )
+        conn.execute(text(sql), rows)
         conn.commit()
+
+
+def _insert_boundaries(postgres: PostgresResource, times: set[datetime]):
+    """Insert a block time boundary at each time, as the indexer would."""
+    _write_boundaries(
+        postgres,
+        {t: _block_number_before(t) for t in times},
+        "ON CONFLICT DO NOTHING",
+    )
+
+
+def _set_boundary(postgres: PostgresResource, time: datetime, block_number: int):
+    """Insert or change the boundary at a time, with the given block number."""
+    _write_boundaries(
+        postgres,
+        {time: block_number},
+        "ON CONFLICT (boundary_time) DO UPDATE SET "
+        "block_number = EXCLUDED.block_number",
+    )
 
 
 def _delete_boundaries(postgres: PostgresResource, times: set[datetime]):
@@ -552,6 +576,45 @@ def _query_metrics_table(
             {"ps": period_start},
         ).mappings().fetchall()
     return {(row["category"], row["rollup"]): dict(row) for row in rows}
+
+
+def _hour_row(postgres: PostgresResource, hour: datetime) -> dict:
+    """Aggregate one hour and return its global row."""
+    _run_asset(postgres, hour.strftime("%Y-%m-%dT%H:%M"), hourly_metrics)
+    return _query_metrics_table(postgres, "hourly_metrics", hour)[(None, None)]
+
+
+def _use_fork_at(
+    monkeypatch: pytest.MonkeyPatch,
+    activation: datetime,
+    max_blobs: int,
+    target_blobs: int,
+):
+    """Add a mainnet fork at the activation time, for the hourly SQL.
+
+    The hourly SQL is made one time, when the module is imported. Thus the
+    test makes it again from the changed forks.
+    """
+    monkeypatch.setitem(
+        CHAIN_FORKS, 1, _with_fork_at(activation, max_blobs, target_blobs),
+    )
+    monkeypatch.setattr(
+        assets_module, "AGGREGATE_TX_HOURLY_SQL", build_tx_hourly_sql(1),
+    )
+
+
+def _with_fork_at(activation: datetime, max_blobs: int, target_blobs: int):
+    """Return the mainnet forks with one more fork at the activation time."""
+    chain = CHAIN_FORKS[1]
+    fork = ChainFork(
+        fork="test",
+        activation_slot=0,
+        activation_date=activation,
+        max_blobs_per_block=max_blobs,
+        target_blobs_per_block=target_blobs,
+    )
+    forks = sorted([*chain.forks, fork], key=lambda f: f.activation_date)
+    return ChainForks(name=chain.name, forks=tuple(forks))
 
 
 def _query_all_time_metrics(postgres: PostgresResource) -> dict:
@@ -1689,14 +1752,102 @@ class TestHoursWithoutBlobTransactions:
         assert sum(row[c] for c in BLOB_USAGE_COLUMNS) == row["total_blobs"]
 
 
+@pytest.mark.integration
+class TestChainBlocksOfRollups:
+    """A rollup has no block count when an hour has a limit but no block count.
+
+    Such an hour was aggregated before total_chain_blocks was added. Then
+    total_blob_gas_limit / total_chain_blocks is never too high.
+    """
+
+    @pytest.fixture(autouse=True)
+    def setup_metrics(self, postgres, clean_metrics):  # noqa: ARG002
+        _insert_boundaries(postgres, _BOUNDARY_DAY_TIMES)
+        for hour in _BOUNDARY_DAY_HOURS:
+            _run_asset(postgres, hour.strftime("%Y-%m-%dT%H:%M"), hourly_metrics)
+        yield
+        _delete_boundaries(postgres, _BOUNDARY_DAY_TIMES - _FIXTURE_BOUNDARY_TIMES)
+        with postgres.get_connection() as conn:
+            _delete_all_tables(conn)
+            conn.commit()
+
+    def _set_null(self, postgres, hour: datetime, columns: list[str]):
+        assignments = ", ".join(f"{c} = NULL" for c in columns)
+        with postgres.get_connection() as conn:
+            conn.execute(
+                text(
+                    f"UPDATE hourly_metrics SET {assignments}"  # noqa: S608
+                    " WHERE period_start = :ps"
+                    " AND category IS NULL AND rollup IS NULL",
+                ),
+                {"ps": hour},
+            )
+            conn.commit()
+
+    def _daily_row(self, postgres) -> dict:
+        _run_asset(postgres, _BOUNDARY_DAY.strftime("%Y-%m-%d"), daily_metrics)
+        return _query_metrics_table(postgres, "daily_metrics", _BOUNDARY_DAY)[
+            (None, None)
+        ]
+
+    def test_hour_with_a_limit_and_no_block_count_gives_null(self, postgres):
+        # As an hour from before the column was added
+        self._set_null(postgres, _BOUNDARY_DAY.replace(hour=10), ["total_chain_blocks"])
+
+        row = self._daily_row(postgres)
+        # The all-time row reads a past year from yearly_metrics.
+        _run_asset(postgres, _BOUNDARY_DAY.strftime("%Y-%m"), monthly_metrics)
+        _run_asset(postgres, _BOUNDARY_DAY.strftime("%Y"), yearly_metrics)
+        all_time_metrics(postgres=postgres)
+        all_time = _query_all_time_metrics(postgres)[(None, None)]
+
+        assert row["total_blob_gas_limit"] is not None
+        assert row["total_chain_blocks"] is None
+        assert all_time["total_blob_gas_limit"] is not None
+        assert all_time["total_chain_blocks"] is None
+
+    def test_hour_without_a_limit_and_a_block_count_does_not_give_null(
+        self, postgres,
+    ):
+        # As an hour with a missing boundary
+        hour = _BOUNDARY_DAY.replace(hour=10)
+        self._set_null(
+            postgres,
+            hour,
+            ["total_blob_gas_limit", "total_blob_gas_target", "total_chain_blocks"],
+        )
+        before = self._sums_without(postgres, hour)
+
+        row = self._daily_row(postgres)
+
+        # The limit and the block count come from the same hours.
+        assert row["total_chain_blocks"] == before["total_chain_blocks"]
+        assert row["total_blob_gas_limit"] == before["total_blob_gas_limit"]
+
+    def _sums_without(self, postgres, hour: datetime) -> dict:
+        with postgres.get_connection() as conn:
+            return dict(
+                conn.execute(
+                    text(
+                        "SELECT SUM(total_chain_blocks) AS total_chain_blocks,"
+                        " SUM(total_blob_gas_limit) AS total_blob_gas_limit"
+                        " FROM hourly_metrics"
+                        " WHERE category IS NULL AND rollup IS NULL"
+                        " AND period_start >= :day AND period_start < :next_day"
+                        " AND period_start <> :hour",
+                    ),
+                    {
+                        "day": _BOUNDARY_DAY,
+                        "next_day": _BOUNDARY_DAY + timedelta(days=1),
+                        "hour": hour,
+                    },
+                ).mappings().one(),
+            )
+
+
 # Pectra activates at 10:05:11 in this hour, so its capacity has two parts.
 _FORK_HOUR = datetime(2025, 5, 7, 10, tzinfo=UTC)
 _FORK_ACTIVATION = CHAIN_FORKS[1].forks[1].activation_date
-
-
-def _fork_hour_metrics(postgres: PostgresResource) -> dict:
-    _run_asset(postgres, _FORK_HOUR.strftime("%Y-%m-%dT%H:%M"), hourly_metrics)
-    return _query_metrics_table(postgres, "hourly_metrics", _FORK_HOUR)
 
 
 @pytest.mark.integration
@@ -1717,7 +1868,7 @@ class TestBlobCapacityBoundaries:
         assert _FORK_ACTIVATION in times
         _insert_boundaries(postgres, times)
 
-        row = _fork_hour_metrics(postgres)[(None, None)]
+        row = _hour_row(postgres, _FORK_HOUR)
 
         limit, target = _hour_blob_capacity(_FORK_HOUR)
         old, new = CHAIN_FORKS[1].forks[0], CHAIN_FORKS[1].forks[1]
@@ -1744,13 +1895,25 @@ class TestBlobCapacityBoundaries:
             postgres, {_FORK_HOUR, _FORK_HOUR + timedelta(hours=1)},
         )
 
-        row = _fork_hour_metrics(postgres)[(None, None)]
+        row = _hour_row(postgres, _FORK_HOUR)
 
         assert row["total_transactions"] == 0
         assert row["total_blob_gas_limit"] is None
         assert row["total_blob_gas_target"] is None
         assert row["total_chain_blocks"] is None
         assert row["blob_space_utilization"] is None
+
+    def test_hour_of_an_unknown_chain_has_null_capacity(self, postgres, monkeypatch):
+        monkeypatch.setattr(
+            assets_module, "AGGREGATE_TX_HOURLY_SQL", build_tx_hourly_sql(9999),
+        )
+
+        row = _hour_row(postgres, HOURLY_PERIOD_START)
+
+        assert row["total_transactions"] == len(_HOUR_TXS)
+        assert row["total_blob_gas_limit"] is None
+        assert row["total_blob_gas_target"] is None
+        assert row["total_chain_blocks"] is None
 
 
 # The fixture boundaries have made-up block numbers, and the fixture blocks
@@ -1759,67 +1922,6 @@ class TestBlobCapacityBoundaries:
 # 2025-02-05 16:00 has blocks 1007 (16:00:00) and 1008 (16:59:59).
 # 2025-02-01 12:00 has block 1005 (12:05:00).
 _EARLY_BLOCK_HOUR = datetime(2025, 2, 1, 12, tzinfo=UTC)
-
-
-def _set_boundary(postgres: PostgresResource, time: datetime, block_number: int):
-    """Insert or change the boundary at a time, with the given block number."""
-    with postgres.get_connection() as conn:
-        conn.execute(
-            text(
-                "INSERT INTO block_time_boundary (boundary_time, block_number, "
-                "block_hash, block_timestamp) VALUES (:boundary_time, "
-                ":block_number, :block_hash, :block_timestamp) "
-                "ON CONFLICT (boundary_time) DO UPDATE SET "
-                "block_number = EXCLUDED.block_number",
-            ),
-            {
-                "boundary_time": time.astimezone(UTC).replace(tzinfo=None),
-                "block_number": block_number,
-                "block_hash": f"0x{block_number:064x}",
-                "block_timestamp": (time - timedelta(seconds=12))
-                .astimezone(UTC)
-                .replace(tzinfo=None),
-            },
-        )
-        conn.commit()
-
-
-def _use_fork_at(
-    monkeypatch: pytest.MonkeyPatch,
-    activation: datetime,
-    max_blobs: int,
-    target_blobs: int,
-):
-    """Add a mainnet fork at the activation time, for the hourly SQL.
-
-    The hourly SQL is made one time, when the module is imported. Thus the
-    test makes it again from the changed forks.
-    """
-    monkeypatch.setitem(
-        CHAIN_FORKS, 1, _with_fork_at(activation, max_blobs, target_blobs),
-    )
-    monkeypatch.setattr(
-        assets_module, "AGGREGATE_TX_HOURLY_SQL", build_tx_hourly_sql(1),
-    )
-
-
-def _with_fork_at(activation: datetime, max_blobs: int, target_blobs: int):
-    """Return the mainnet forks with one more fork at the activation time."""
-    chain = CHAIN_FORKS[1]
-    fork = ChainFork(
-        fork="test",
-        activation_slot=0,
-        activation_date=activation,
-        max_blobs_per_block=max_blobs,
-        target_blobs_per_block=target_blobs,
-    )
-    forks = sorted([*chain.forks, fork], key=lambda f: f.activation_date)
-    return ChainForks(name=chain.name, forks=tuple(forks))
-
-
-def _hour_row(postgres: PostgresResource, hour: datetime) -> dict:
-    _run_asset(postgres, hour.strftime("%Y-%m-%dT%H:%M"), hourly_metrics)
-    return _query_metrics_table(postgres, "hourly_metrics", hour)[(None, None)]
 
 
 @pytest.mark.integration

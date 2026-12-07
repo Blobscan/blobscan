@@ -137,9 +137,11 @@ NULL_IF_INCOMPLETE_COLUMNS = frozenset(
 # NULL, so the check does not compare a NULL row with a partial sum.
 # - The blob usage columns: each row with blobs (see aggregate.sql).
 # - The execution fee columns: each row.
+# - total_chain_blocks: each row with a blob gas limit (see aggregate.sql).
 _REQUIRED_VALUE_COUNTS = {
     **dict.fromkeys(BLOB_USAGE_COLUMNS, "COUNT(total_blobs)"),
     **dict.fromkeys(NULL_IF_INCOMPLETE_COLUMNS, "COUNT(*)"),
+    "total_chain_blocks": "COUNT(total_blob_gas_limit)",
 }
 
 # The columns whose category rows add up to the global row, and whose rollup
@@ -147,8 +149,8 @@ _REQUIRED_VALUE_COUNTS = {
 # - total_unique_receivers and total_unique_blobs: a receiver or a blob that
 #   first appears in transactions of two categories (or rollups) is counted
 #   once in each of them, and once in the global row.
-# - the global-only columns (blocks, blob gas price, ETH price, blob gas
-#   limit and target), which only the global row has.
+# - the global-only columns (blocks, chain blocks, blob gas price, ETH price,
+#   blob gas limit and target), which only the global row has.
 # total_unique_senders adds up: the category and the rollup of a transaction
 # are the ones of its sender.
 DIMENSION_COLUMNS = (

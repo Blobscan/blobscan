@@ -1,6 +1,6 @@
 -- Add total_chain_blocks to the metrics tables.
 --
--- total_chain_blocks is a global-only metric, the same as total_blocks. Only
+-- total_chain_blocks is a global-only metric, the same as total_blob_gas_limit. Only
 -- the row without a category and a rollup has a value. It is the number of
 -- blocks of the period, with or without blobs. A slot with no block (a missed
 -- slot) is not counted. total_blocks counts only the blocks with blob
