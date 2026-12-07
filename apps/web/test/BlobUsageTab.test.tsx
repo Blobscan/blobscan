@@ -94,11 +94,23 @@ beforeEach(() => {
 
 describe("BlobUsageTab", () => {
   describe("when the stats have the usage size and the blob size", () => {
-    it("should show the share of the blob size as the main value", () => {
+    it("should show the usage size as the main value", () => {
       const metric = card("Blob Usage")?.metric;
 
-      expect(metric?.primary).toMatchObject({ value: 25, type: "percentage" });
-      expect(metric?.secondary).toBeUndefined();
+      expect(metric?.primary).toMatchObject({
+        value: BigInt(300),
+        type: "bytes",
+      });
+    });
+
+    it("should show the share of the blob size as the second value", () => {
+      const metric = card("Blob Usage")?.metric;
+
+      expect(metric?.secondary).toMatchObject({
+        value: 25,
+        type: "percentage",
+        label: "of blob size",
+      });
     });
 
     it("should round the share to two decimals", () => {
@@ -109,7 +121,7 @@ describe("BlobUsageTab", () => {
         },
       })?.metric;
 
-      expect(metric?.primary.value).toBe(33.33);
+      expect(metric?.secondary?.value).toBe(33.33);
     });
 
     it("should show a progress bar on the blob usage card", () => {
@@ -125,17 +137,18 @@ describe("BlobUsageTab", () => {
   });
 
   describe("when the stats have no blob size", () => {
-    it("should show that the share is unavailable", () => {
+    it("should show the usage size with no share", () => {
       const metric = card("Blob Usage", {
         metrics: { totalBlobUsageSize: BigInt(300) },
       })?.metric;
 
-      expect(metric?.primary.value).toBeNull();
+      expect(metric?.primary.value).toBe(BigInt(300));
+      expect(metric?.secondary).toBeUndefined();
     });
   });
 
   describe("when the stats are not loaded", () => {
-    it("should load the share", () => {
+    it("should load the usage size", () => {
       const metric = card("Blob Usage", {
         metrics: undefined,
       })?.metric;

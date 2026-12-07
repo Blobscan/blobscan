@@ -209,19 +209,19 @@ function getBlobUsageCards(
     {
       name: "Blob Usage",
       description:
-        "The total size of blob data after trailing zero bytes are removed, as a percentage of the full size of the blobs. The bar shows both sizes.",
+        "The total size of blob data after trailing zero bytes are removed. The second value is its percentage of the full size of the blobs. The bar shows both sizes.",
       metric: {
-        primary: {
-          // Null shows that the share is unavailable. Undefined loads it.
-          value: metrics
-            ? totalBlobUsageSize !== undefined && totalBlobSize
-              ? calculatePercentage(totalBlobUsageSize, totalBlobSize, {
+        primary: { value: totalBlobUsageSize, type: "bytes" },
+        secondary:
+          totalBlobUsageSize !== undefined && totalBlobSize
+            ? {
+                value: calculatePercentage(totalBlobUsageSize, totalBlobSize, {
                   decimals: 2,
-                })
-              : null
+                }),
+                type: "percentage",
+                label: "of blob size",
+              }
             : undefined,
-          type: "percentage",
-        },
       },
       footer: <BlobUsageProgress metrics={metrics} />,
     },
