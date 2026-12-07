@@ -5,7 +5,14 @@ import { MetricCard } from "~/components/Cards/MetricCard";
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 
 /** A card of the section. */
-export type MetricsSectionCard = MetricCardProps;
+export type MetricsSectionCard = MetricCardProps & {
+  /**
+   * In the "fit" layout, gives the card a larger minimum width and a larger
+   * part of the free width of its row. Use it for a card with much content,
+   * for example a range bar.
+   */
+  wide?: boolean;
+};
 
 /**
  * How the cards are placed. "fit" (the default) gives each card at least the
@@ -50,7 +57,7 @@ export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
     <div className="flex flex-col gap-8">
       {cardLayout === "grid" ? (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-          {cards.map((card) => (
+          {cards.map(({ wide: _wide, ...card }) => (
             <MetricCard key={card.name} {...card} />
           ))}
         </div>
@@ -58,8 +65,13 @@ export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
         // The rows have a bottom margin, not a row gap, so that the row of
         // the fillers adds no height.
         <div className="-mb-6 flex flex-wrap gap-x-6">
-          {cards.map((card) => (
-            <div key={card.name} className="mb-6 flex min-w-fit grow basis-60">
+          {cards.map(({ wide, ...card }) => (
+            <div
+              key={card.name}
+              className={`mb-6 flex min-w-fit ${
+                wide ? "grow-[2] basis-96" : "grow basis-60"
+              }`}
+            >
               <MetricCard {...card} isValueFull />
             </div>
           ))}

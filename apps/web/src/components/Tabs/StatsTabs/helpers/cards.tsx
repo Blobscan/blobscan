@@ -217,6 +217,8 @@ export function buildAvgPriceCard({
 
   return {
     name,
+    // The range bar needs more width than a value.
+    wide: true,
     description:
       variant === "detail"
         ? `The average ${subject} in the time frame. ${range} The markers show the lowest and the highest averages of one period of the time frame.`
