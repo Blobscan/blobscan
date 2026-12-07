@@ -6,6 +6,7 @@ import {
   CubeIcon,
   CurrencyDollarIcon,
   FireIcon,
+  Square3Stack3DIcon,
 } from "@heroicons/react/24/outline";
 
 import { BlobIcon } from "~/components/BlobIcon";
@@ -17,6 +18,7 @@ import type { StatPageName } from "~/routes";
 import { BlobSpaceTab } from "./BlobSpaceTab";
 import { BlobUsageTab } from "./BlobUsageTab";
 import { BlobsTab } from "./BlobsTab";
+import { BlocksTab } from "./BlocksTab";
 import { EthPriceTab } from "./EthPriceTab";
 import { FeesTab } from "./FeesTab";
 import { GasTab } from "./GasTab";
@@ -26,7 +28,10 @@ import type { StatsSectionProps } from "./types";
 export type { StatsQuery, StatsSectionProps, StatsVariant } from "./types";
 
 export type StatsSectionConfig = SectionConfig<StatsSectionProps> & {
-  /** The ETH price is the same for all the network: no filters. */
+  /**
+   * The values are the same for all the network, for example the ETH price:
+   * no filters.
+   */
   isNetworkWide?: boolean;
 };
 
@@ -65,7 +70,7 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
       "The number of blobs in each usage size range, in each period. The usage size shows how full a blob is.",
   },
   "total-blocks": {
-    section: "space",
+    section: "blocks",
     label: "Blocks",
     description: "The blocks that contain blob transactions, in each period.",
   },
@@ -132,6 +137,12 @@ export const STATS_SECTION_CONFIG: Record<StatsSection, StatsSectionConfig> = {
     label: "Blob Space",
     icon: CubeIcon,
     Component: BlobSpaceTab,
+  },
+  blocks: {
+    label: "Blocks",
+    icon: Square3Stack3DIcon,
+    Component: BlocksTab,
+    isNetworkWide: true,
   },
   transactions: {
     label: "Transactions",

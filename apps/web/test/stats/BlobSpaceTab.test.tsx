@@ -25,9 +25,6 @@ vi.mock("~/components/Cards/MetricCard", () => ({
     return null;
   },
 }));
-vi.mock("~/components/TimeseriesCharts/TotalBlocksChart", () => ({
-  TotalBlocksChart: () => null,
-}));
 vi.mock("~/components/TimeseriesCharts/TotalBlobGasComparisonChart", () => ({
   TotalBlobGasComparisonChart: () => null,
 }));
@@ -108,13 +105,11 @@ beforeEach(() => {
 
 describe("BlobSpaceTab", () => {
   describe("when the stats have the blob space utilization", () => {
-    it("should show it after the total blocks", () => {
-      const cards = renderCards();
-      const names = cards.map((c) => c.name);
+    it("should show it first, with no total blocks card", () => {
+      const names = renderCards().map((c) => c.name);
 
-      expect(names.indexOf("Blob Space Utilization")).toBe(
-        names.indexOf("Total Blocks") + 1
-      );
+      expect(names[0]).toBe("Blob Space Utilization");
+      expect(names).not.toContain("Total Blocks");
     });
 
     it("should show the blobs used as the main value, with no unit", () => {

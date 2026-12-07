@@ -7,8 +7,7 @@ import {
 import type { AggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
 import { BlobSpaceUtilizationChart } from "~/components/TimeseriesCharts/BlobSpaceUtilizationChart";
 import { TotalBlobGasComparisonChart } from "~/components/TimeseriesCharts/TotalBlobGasComparisonChart";
-import { TotalBlocksChart } from "~/components/TimeseriesCharts/TotalBlocksChart";
-import { difference, markNetworkWide } from "./helpers/cards";
+import { difference } from "./helpers/cards";
 import { buildChartProps } from "./helpers/charts";
 import { useUtilizationQuery } from "./helpers/datasets";
 import { StatsViewsLayout } from "./helpers/views";
@@ -58,29 +57,11 @@ function getBlobSpaceViews(
   props: StatsSectionProps,
   utilization: StatsQuery
 ): StatsChartView[] {
-  const { variant, metrics, gasPerBlob, global, isFiltered, markers } = props;
+  const { variant, metrics, gasPerBlob, global, markers } = props;
   const calldataGasUsed = metrics?.totalBlobAsCalldataGasUsed;
   const blobGasUsed = metrics?.totalBlobGasUsed;
 
   return [
-    {
-      page: "total-blocks",
-      cards: [
-        markNetworkWide(
-          {
-            name: "Total Blocks",
-            description: "The number of blocks that contain blob transactions.",
-            metric: { primary: { value: metrics?.totalBlocks } },
-          },
-          isFiltered
-        ),
-      ],
-      chart: (
-        <TotalBlocksChart
-          {...buildChartProps(variant, global, "total-blocks")}
-        />
-      ),
-    },
     {
       page: "blob-space-utilization",
       cards: [
