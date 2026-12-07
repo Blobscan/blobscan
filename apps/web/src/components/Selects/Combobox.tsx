@@ -177,9 +177,9 @@ export function Combobox<
         onClear={clearAll}
         disabled={disabled}
         optionsPanel={
-          <ComboboxOptions className="h-full">
+          <ComboboxOptions className="h-full focus:outline-none">
             {filtered.length === 0 ? (
-              <div className="px-3 py-2 text-gray-500 dark:text-white/60">
+              <div className="px-2.5 py-1.5 text-hint-light dark:text-hint-dark">
                 No results
               </div>
             ) : (
