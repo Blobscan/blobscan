@@ -7,7 +7,10 @@ import {
 import { CheckIcon, ChevronDownIcon } from "@heroicons/react/20/solid";
 import cn from "classnames";
 
-import { getPopoverCardClassName } from "../PopoverCard";
+import {
+  getPopoverCardClassName,
+  POPOVER_MENU_ITEM_ACTIVE_CLASS_NAME,
+} from "../PopoverCard";
 
 export type ChartMetricOption<T extends string> = {
   value: T;
@@ -73,10 +76,12 @@ export function ChartMetricSelect<T extends string>({
           <ListboxOption
             key={option.value}
             value={option.value}
-            className={cn(
-              "group flex cursor-pointer select-none items-center justify-between gap-3 rounded-md px-2.5 py-1.5",
-              "data-[focus]:bg-black/5 dark:data-[focus]:bg-white/10"
-            )}
+            className={({ focus }) =>
+              cn(
+                "group flex cursor-pointer select-none items-center justify-between gap-3 rounded-md px-2.5 py-1.5",
+                { [POPOVER_MENU_ITEM_ACTIVE_CLASS_NAME]: focus }
+              )
+            }
           >
             <div className="flex flex-col">
               <span

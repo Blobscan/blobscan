@@ -8,7 +8,7 @@ import { BarMarkerLabels, BarMarkerLine } from "./BarMarker";
 import { BarScale } from "./BarScale";
 import { formatAmount } from "./MetricProgressBar";
 import type { MetricProgressBarType } from "./MetricProgressBar";
-import { BAR_TRACK_CLASS_NAME } from "./bar-segments";
+import { BAR_TRACK_CLASS_NAME, clampFraction } from "./bar-segments";
 
 export type MetricRangeBarEnd = {
   /** The text of the end in its tooltip, for example "Min". */
@@ -51,7 +51,7 @@ export type MetricRangeBarProps = {
 };
 
 function toPosition(value: number, start: number, end: number) {
-  return Math.min(Math.max((value - start) / (end - start), 0), 1);
+  return clampFraction((value - start) / (end - start));
 }
 
 // The part of the bar at each end where a marker label goes to the inner side

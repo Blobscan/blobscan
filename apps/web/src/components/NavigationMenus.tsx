@@ -8,6 +8,7 @@ import {
   Transition,
 } from "@headlessui/react";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
+import cn from "classnames";
 
 import { useHover } from "~/hooks/useHover";
 import { useEnv } from "~/providers/Env";
@@ -15,6 +16,7 @@ import type { RenderableIcon } from "~/types/icons";
 import type { ExpandibleNavigationItem, NavigationItem } from "../content";
 import { getNavigationItems, isExpandibleNavigationItem } from "../content";
 import { Icon } from "./Icon";
+import { POPOVER_MENU_ITEM_HOVER_CLASS_NAME, PopoverCard } from "./PopoverCard";
 
 export const NavigationMenus: FC = () => {
   const { env } = useEnv();
@@ -143,18 +145,25 @@ const NavigationLinksMenu: FC<NavigationLinkMenuProps> = function ({
                 className={`${popoverAlignment} top-8 z-10 w-44 md:absolute`}
                 static
               >
-                <div className="overflow-hidden rounded-b-lg border-t-4 border-t-primary-400 bg-surface-light text-contentSecondary-light shadow-xl shadow-primary-400/30 dark:border-t-primary-400 dark:bg-surface-dark dark:text-contentSecondary-dark dark:shadow-lg dark:shadow-primary-800/20">
-                  <div className="2 flex flex-col flex-nowrap">
-                    {items.map(({ href, label, icon }, index) => (
-                      <PopoverButton key={index} as={Link} href={href}>
-                        <div className="flex items-center gap-1 px-4 py-2 transition-all hover:bg-primary-300 hover:text-content-light/60 hover:dark:bg-iconHighlight-dark/80 hover:dark:text-content-dark">
-                          {icon && <Icon src={icon} size="md" />}
-                          <div className="text-xs">{label}</div>
-                        </div>
-                      </PopoverButton>
-                    ))}
-                  </div>
-                </div>
+                <PopoverCard padding="menu" className="flex flex-col">
+                  {items.map(({ href, label, icon }, index) => (
+                    <PopoverButton
+                      key={index}
+                      as={Link}
+                      href={href}
+                      className={cn(
+                        "flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs transition-colors",
+                        POPOVER_MENU_ITEM_HOVER_CLASS_NAME,
+                        "text-contentSecondary-light hover:text-content-light",
+                        "dark:text-contentSecondary-dark dark:hover:text-content-dark",
+                        "focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-light dark:focus-visible:ring-accent-dark"
+                      )}
+                    >
+                      {icon && <Icon src={icon} size="md" />}
+                      {label}
+                    </PopoverButton>
+                  ))}
+                </PopoverCard>
               </PopoverPanel>
             </Transition>
           </>
