@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
+import urllib.parse
 import urllib.request
 from typing import TYPE_CHECKING
 
@@ -48,34 +50,93 @@ _BACKFILLS_PER_EVALUATION = 50
 _PLANNED = AssetCheckExecutionRecordStatus.PLANNED
 
 
-def send_alert(
-    text: str,
-    log: logging.Logger | dg.DagsterLogManager | None = None,
+# ntfy priority for the Slack shortcode an alert starts with. ntfy renders the
+# shortcode itself as an emoji when it is sent as a tag.
+_NTFY_PRIORITIES = {
+    "rotating_light": 4,  # failed run or backfill
+    "warning": 3,  # stale metrics, failed check
+    "arrows_counterclockwise": 2,  # late data re-aggregated
+    "white_check_mark": 2,  # recovered
+}
+_NTFY_DEFAULT_PRIORITY = 3
+_SHORTCODE = re.compile(r"^:([a-z0-9_+-]+):\s*")
+
+
+def _post_json(
+    url: str,
+    payload: dict,
+    logger: logging.Logger | dg.DagsterLogManager,
+    headers: dict[str, str] | None = None,
 ) -> None:
-    """Post ``text`` to DAGSTER_ALERT_WEBHOOK_URL (Slack-compatible payload).
-
-    Always logs the alert; delivery errors are logged and never raised, so a
-    broken webhook doesn't break the sensor that reports the problem.
-    """
-    logger = log or dg.get_dagster_logger()
-    logger.warning(text)
-
-    url = os.getenv("DAGSTER_ALERT_WEBHOOK_URL")
-    if not url:
-        return
-
+    """POST ``payload`` as JSON. Errors are logged, never raised."""
     try:
         # Request() raises ValueError for a malformed URL (e.g. no scheme)
         request = urllib.request.Request(  # noqa: S310 - URL comes from deployment config
             url,
-            data=json.dumps({"text": text}).encode(),
-            headers={"Content-Type": "application/json"},
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json", **(headers or {})},
             method="POST",
         )
         with urllib.request.urlopen(request, timeout=_WEBHOOK_TIMEOUT_SECONDS):  # noqa: S310
             pass
     except (OSError, ValueError):
-        logger.exception("Failed to deliver alert")
+        # The host only: a webhook URL can carry its token in the path
+        host = urllib.parse.urlsplit(url).netloc
+        logger.exception("Failed to deliver alert to %s", host)
+
+
+def ntfy_payload(text: str, topic: str, title: str) -> dict:
+    """Build an ntfy JSON publish body from a Slack-style alert ``text``.
+
+    A leading ``:shortcode:`` becomes the ntfy tag (shown as an emoji) and
+    sets the priority; it is removed from the message.
+    """
+    match = _SHORTCODE.match(text)
+    shortcode = match.group(1) if match else None
+    payload = {
+        "topic": topic,
+        "title": title,
+        "message": text[match.end():] if match else text,
+        "priority": _NTFY_PRIORITIES.get(shortcode, _NTFY_DEFAULT_PRIORITY),
+    }
+    if shortcode:
+        payload["tags"] = [shortcode]
+    return payload
+
+
+def send_alert(
+    text: str,
+    log: logging.Logger | dg.DagsterLogManager | None = None,
+) -> None:
+    """Send ``text`` to every configured alert destination.
+
+    - DAGSTER_ALERT_WEBHOOK_URL: a Slack-compatible ``{"text": ...}`` payload.
+    - NTFY_URL and NTFY_TOKEN: an ntfy publish to NTFY_TOPIC (default
+      ``blobscan-dagster``) titled NTFY_TITLE (default ``Dagster``).
+
+    Always logs the alert. Delivery errors are logged and never raised, so a
+    broken destination doesn't break the sensor that reports the problem, nor
+    the other destination.
+    """
+    logger = log or dg.get_dagster_logger()
+    logger.warning(text)
+
+    if url := os.getenv("DAGSTER_ALERT_WEBHOOK_URL"):
+        _post_json(url, {"text": text}, logger)
+
+    ntfy_url = os.getenv("NTFY_URL")
+    ntfy_token = os.getenv("NTFY_TOKEN")
+    if ntfy_url and ntfy_token:
+        _post_json(
+            ntfy_url,
+            ntfy_payload(
+                text,
+                topic=os.getenv("NTFY_TOPIC") or "blobscan-dagster",
+                title=os.getenv("NTFY_TITLE") or "Dagster",
+            ),
+            logger,
+            headers={"Authorization": f"Bearer {ntfy_token}"},
+        )
 
 
 @dg.run_failure_sensor(

@@ -4,6 +4,7 @@ import json
 import time
 from datetime import UTC, datetime
 from types import SimpleNamespace
+from typing import Self
 from unittest.mock import patch
 
 import dagster as dg
@@ -17,6 +18,7 @@ from analytics.defs.alerts import (
     hourly_metrics_staleness_alert,
     last_live_update,
     metrics_run_failure_alert,
+    ntfy_payload,
     send_alert,
 )
 from analytics.defs.assets import hourly_metrics
@@ -53,6 +55,90 @@ class TestSendAlert:
         # No scheme: urllib.request.Request raises ValueError
         monkeypatch.setenv("DAGSTER_ALERT_WEBHOOK_URL", "hooks.example/x")
         send_alert("boom")
+
+
+class TestNtfy:
+    @pytest.fixture(autouse=True)
+    def _env(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.delenv("DAGSTER_ALERT_WEBHOOK_URL", raising=False)
+        monkeypatch.setenv("NTFY_URL", "https://ntfy.example")
+        monkeypatch.setenv("NTFY_TOKEN", "tk_test")
+        monkeypatch.delenv("NTFY_TOPIC", raising=False)
+        monkeypatch.delenv("NTFY_TITLE", raising=False)
+
+    def test_posts_ntfy_publish_with_token(self):
+        with patch("analytics.defs.alerts.urllib.request.urlopen") as urlopen:
+            send_alert(":rotating_light: Dagster run failed")
+
+        request = urlopen.call_args.args[0]
+        assert request.full_url == "https://ntfy.example"
+        assert request.get_header("Authorization") == "Bearer tk_test"
+        assert json.loads(request.data) == {
+            "topic": "blobscan-dagster",
+            "title": "Dagster",
+            "message": "Dagster run failed",
+            "priority": 4,
+            "tags": ["rotating_light"],
+        }
+
+    def test_topic_and_title_from_env(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv("NTFY_TOPIC", "other")
+        monkeypatch.setenv("NTFY_TITLE", "Dagster mainnet")
+        with patch("analytics.defs.alerts.urllib.request.urlopen") as urlopen:
+            send_alert("boom")
+
+        payload = json.loads(urlopen.call_args.args[0].data)
+        assert (payload["topic"], payload["title"]) == ("other", "Dagster mainnet")
+
+    def test_no_post_without_token(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.delenv("NTFY_TOKEN")
+        with patch("analytics.defs.alerts.urllib.request.urlopen") as urlopen:
+            send_alert("boom")
+
+        urlopen.assert_not_called()
+
+    def test_both_destinations_and_one_failing(self, monkeypatch: pytest.MonkeyPatch):
+        # The Slack webhook failing must not stop the ntfy delivery
+        monkeypatch.setenv("DAGSTER_ALERT_WEBHOOK_URL", "https://hooks.example/x")
+        with patch(
+            "analytics.defs.alerts.urllib.request.urlopen",
+            side_effect=[OSError("down"), _Response()],
+        ) as urlopen:
+            send_alert("boom")
+
+        urls = [c.args[0].full_url for c in urlopen.call_args_list]
+        assert urls == ["https://hooks.example/x", "https://ntfy.example"]
+
+
+class _Response:
+    """What urlopen returns: a context manager."""
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_: object) -> bool:
+        return False
+
+
+class TestNtfyPayload:
+    @pytest.mark.parametrize(
+        ("text", "priority", "tags", "message"),
+        [
+            (":warning: stale", 3, ["warning"], "stale"),
+            (":white_check_mark: ok again", 2, ["white_check_mark"], "ok again"),
+            (":arrows_counterclockwise: re-aggregating", 2,
+             ["arrows_counterclockwise"], "re-aggregating"),
+            (":unknown_code: x", 3, ["unknown_code"], "x"),
+            ("plain text", 3, None, "plain text"),
+        ],
+    )
+    def test_shortcode_sets_priority_and_tag(
+        self, text: str, priority: int, tags: list[str] | None, message: str,
+    ):
+        payload = ntfy_payload(text, topic="t", title="T")
+        assert payload["priority"] == priority
+        assert payload.get("tags") == tags
+        assert payload["message"] == message
 
 
 class TestLastLiveUpdate:

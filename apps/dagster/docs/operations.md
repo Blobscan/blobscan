@@ -192,10 +192,22 @@ schedules: enable them after you enable the schedules and the initial backfill
 completes. For
 `hourly_metrics_staleness_alert`, only updates of the current or the previous
 hour partition count, so a backfill does not hide a stopped live schedule. The
-sensors always log the alert. To also post
-it to Slack (or any service accepting a Slack-compatible `{"text": ...}`
-payload), set `DAGSTER_ALERT_WEBHOOK_URL` on the code location
-(`dagster-blobscan`) container.
+sensors always log the alert, and post it to every destination that is
+configured on the code location (`dagster-blobscan`) container:
+
+- **Slack** (or any service that accepts a Slack-compatible `{"text": ...}`
+  payload): set `DAGSTER_ALERT_WEBHOOK_URL`.
+- **[ntfy](https://docs.ntfy.sh/)**: set `NTFY_URL` (the server, for example
+  `https://ntfy.example.com`) and `NTFY_TOKEN` (an access token with write
+  access to the topic). `NTFY_TOPIC` defaults to `blobscan-dagster` and
+  `NTFY_TITLE` to `Dagster`; set the title to tell environments apart. The
+  emoji code at the start of the alert sets the ntfy tag and priority:
+  `:rotating_light:` (failed run or backfill) is high (4), `:warning:` is
+  default (3), and `:white_check_mark:` and `:arrows_counterclockwise:` are
+  low (2).
+
+The destinations are independent: if one fails, the alert is still sent to the
+other, and the error is logged.
 
 ## Concurrency
 
