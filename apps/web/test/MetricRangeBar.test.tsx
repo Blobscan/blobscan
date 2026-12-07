@@ -31,6 +31,12 @@ function band() {
   return container.querySelector<HTMLElement>('[data-testid="range-band"]');
 }
 
+function label(name: string) {
+  return [...container.querySelectorAll<HTMLElement>("button")].find((b) =>
+    b.textContent?.startsWith(name)
+  );
+}
+
 function dot() {
   return container.querySelector<HTMLElement>(
     '[role="group"] button[aria-label="Average"]'
@@ -55,14 +61,40 @@ describe("MetricRangeBar", () => {
     it("should label the ends with their shares of the total", async () => {
       await render();
 
-      expect(container.textContent).toContain("Min 20%");
-      expect(container.textContent).toContain("Max 60%");
+      expect(label("Min")?.textContent).toBe("Min 20%");
+      expect(label("Max")?.textContent).toBe("Max 60%");
     });
 
-    it("should show the short value out of the total", async () => {
+    it("should put the labels on the outer sides of the band", async () => {
+      await render({
+        range: {
+          min: { label: "Min", value: 40 },
+          max: { label: "Max", value: 60 },
+        },
+      });
+
+      expect(label("Min")?.className).toContain("-translate-x-full");
+      expect(label("Max")?.className).not.toContain("-translate-x-full");
+    });
+
+    it("should show the ends of the scale under the bar", async () => {
       await render();
 
-      expect(container.textContent).toContain("50/100blobs");
+      expect(container.textContent).toContain("0100 blobs");
+    });
+  });
+
+  describe("when an end is near an end of the scale", () => {
+    it("should put its label on the inner side of the band", async () => {
+      await render({
+        range: {
+          min: { label: "Min", value: 5 },
+          max: { label: "Max", value: 95 },
+        },
+      });
+
+      expect(label("Min")?.className).not.toContain("-translate-x-full");
+      expect(label("Max")?.className).toContain("-translate-x-full");
     });
   });
 
