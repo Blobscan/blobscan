@@ -206,6 +206,8 @@ function getFeesViews(
   return [
     {
       page: "fees",
+      // The cards with a bar are in the first row. A card without a bar in
+      // that row would grow to their height.
       cards: [
         {
           name: "Total Fees",
@@ -213,31 +215,6 @@ function getFeesViews(
             "The blob fees and the execution fees of the blob transactions. The bar shows the share of the execution base fee, the priority fee and the blob fee. The execution fees are not known for a period until all its transactions have execution fee data.",
           ...buildFeeValues(hasEthPrice, totals.total, !metrics),
           footer: <FeeDistribution parts={totals.parts} />,
-        },
-        {
-          name: "ETH Burned",
-          description:
-            "The fees that the protocol burns: the blob fees and the execution base fees. The priority fees go to the block proposers.",
-          ...buildFeeValues(hasEthPrice, totals.burned, !metrics),
-        },
-        {
-          name: "Total Blob Fees",
-          description:
-            "The total blob base fees. These fees exclude execution gas fees.",
-          ...buildFeeValues(
-            hasEthPrice,
-            {
-              eth: totals.parts.blob,
-              usd: metrics ? metrics.totalBlobBaseFeeUsd ?? null : undefined,
-            },
-            !metrics
-          ),
-        },
-        {
-          name: "Total Tx Fees Saved",
-          description:
-            "The estimated cost to send blob data as calldata, minus the blob base fees.",
-          ...buildFeeValues(hasEthPrice, totals.calldataSavings, !metrics),
         },
         {
           name: "Wasted Blob Fees",
@@ -250,6 +227,19 @@ function getFeesViews(
               blobFees={totals.parts.blob}
             />
           ),
+          endsRow: true,
+        },
+        {
+          name: "ETH Burned",
+          description:
+            "The fees that the protocol burns: the blob fees and the execution base fees. The priority fees go to the block proposers.",
+          ...buildFeeValues(hasEthPrice, totals.burned, !metrics),
+        },
+        {
+          name: "Total Tx Fees Saved",
+          description:
+            "The estimated cost to send blob data as calldata, minus the blob base fees.",
+          ...buildFeeValues(hasEthPrice, totals.calldataSavings, !metrics),
         },
       ],
       // The total fees by fee type and by rollup are on one page, so the

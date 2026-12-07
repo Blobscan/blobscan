@@ -48,8 +48,11 @@ const PROPS: StatsSectionProps = {
   isFiltered: false,
 };
 
+let container: HTMLDivElement;
+
 function renderCards(props: Partial<StatsSectionProps> = {}) {
-  const root = createRoot(document.createElement("div"));
+  container = document.createElement("div");
+  const root = createRoot(container);
 
   act(() => root.render(<FeesTab {...PROPS} {...props} />));
 
@@ -89,19 +92,15 @@ describe("FeesTab", () => {
     it("should show the fees in ether", () => {
       const cards = renderCards({ hasEthPrice: true });
 
-      expect(card(cards, "Total Blob Fees")?.metric?.primary).toEqual({
-        value: BigInt(100),
+      expect(card(cards, "Total Tx Fees Saved")?.metric?.primary).toEqual({
+        value: BigInt(150),
         type: "ethereum",
       });
-      expect(card(cards, "Total Tx Fees Saved")?.metric?.primary.value).toBe(
-        BigInt(150)
-      );
     });
 
     it("should show the fees in USD under the ether amounts", () => {
       const cards = renderCards({ hasEthPrice: true });
 
-      expect(usd(card(cards, "Total Blob Fees"))).toBe(10);
       expect(usd(card(cards, "Total Tx Fees Saved"))).toBe(15);
     });
   });
@@ -110,13 +109,11 @@ describe("FeesTab", () => {
     it("should show the fees in ether only", () => {
       const cards = renderCards({ hasEthPrice: false });
 
-      expect(card(cards, "Total Blob Fees")?.metric?.primary.value).toBe(
-        BigInt(100)
-      );
-      expect(card(cards, "Total Blob Fees")?.secondaryValue).toBeUndefined();
-      expect(card(cards, "Total Blob Fees")?.isSecondaryValueLoading).toBe(
-        false
-      );
+      const saved = card(cards, "Total Tx Fees Saved");
+
+      expect(saved?.metric?.primary.value).toBe(BigInt(150));
+      expect(saved?.secondaryValue).toBeUndefined();
+      expect(saved?.isSecondaryValueLoading).toBe(false);
     });
   });
 
@@ -124,7 +121,7 @@ describe("FeesTab", () => {
     it("should show the USD amounts as loading", () => {
       const cards = renderCards({ hasEthPrice: undefined });
 
-      expect(card(cards, "Total Blob Fees")?.isSecondaryValueLoading).toBe(
+      expect(card(cards, "Total Tx Fees Saved")?.isSecondaryValueLoading).toBe(
         true
       );
     });
@@ -134,7 +131,7 @@ describe("FeesTab", () => {
     it("should show the USD amounts as loading", () => {
       const cards = renderCards({ hasEthPrice: true, metrics: undefined });
 
-      expect(card(cards, "Total Blob Fees")?.isSecondaryValueLoading).toBe(
+      expect(card(cards, "Total Tx Fees Saved")?.isSecondaryValueLoading).toBe(
         true
       );
     });
@@ -312,10 +309,9 @@ describe("FeesTab", () => {
     it("should show the cards of the total fees and of the fee per transaction", () => {
       expect(names(renderCards())).toEqual([
         "Total Fees",
-        "ETH Burned",
-        "Total Blob Fees",
-        "Total Tx Fees Saved",
         "Wasted Blob Fees",
+        "ETH Burned",
+        "Total Tx Fees Saved",
         "Avg. Fee per Tx",
         "Avg. Max Blob Gas Fee",
       ]);
@@ -326,11 +322,26 @@ describe("FeesTab", () => {
     it("should show only the cards of the total fees", () => {
       expect(names(renderCards({ variant: "detail", page: "fees" }))).toEqual([
         "Total Fees",
-        "ETH Burned",
-        "Total Blob Fees",
-        "Total Tx Fees Saved",
         "Wasted Blob Fees",
+        "ETH Burned",
+        "Total Tx Fees Saved",
       ]);
+    });
+
+    it("should show the cards with a bar in a row of their own", () => {
+      renderCards({ variant: "detail", page: "fees" });
+
+      const rowBreak = container.querySelector("[data-row-break]");
+      const cardsBefore = [];
+
+      for (let el = rowBreak?.previousElementSibling; el; ) {
+        cardsBefore.push(el);
+        el = el.previousElementSibling;
+      }
+
+      expect(container.querySelectorAll("[data-row-break]")).toHaveLength(1);
+      // The two bar cards: Total Fees and Wasted Blob Fees.
+      expect(cardsBefore).toHaveLength(2);
     });
   });
 
