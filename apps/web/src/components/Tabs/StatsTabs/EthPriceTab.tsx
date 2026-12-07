@@ -33,7 +33,6 @@ export const EthPriceTab: FC<StatsSectionProps> = function (props) {
         }),
       ]}
       chartColumns={CHART_COLUMNS[variant]}
-      hasLargeBarCards={variant === "detail"}
     >
       <EthPriceChart {...buildChartProps(variant, global, "eth-price")} />
     </MetricsSectionLayout>

@@ -27,19 +27,14 @@ let container: HTMLDivElement;
 
 function render(
   cards: MetricsSectionCard[],
-  cardLayout?: MetricsSectionCardLayout,
-  hasLargeBarCards?: boolean
+  cardLayout?: MetricsSectionCardLayout
 ) {
   container = document.createElement("div");
   const root = createRoot(container);
 
   act(() =>
     root.render(
-      <MetricsSectionLayout
-        cards={cards}
-        cardLayout={cardLayout}
-        hasLargeBarCards={hasLargeBarCards}
-      >
+      <MetricsSectionLayout cards={cards} cardLayout={cardLayout}>
         {null}
       </MetricsSectionLayout>
     )
@@ -127,27 +122,19 @@ describe("MetricsSectionLayout", () => {
     });
   });
 
-  describe("when the cards with a bar are large", () => {
+  describe("when a card has a bar", () => {
     const cards = [{ name: "Bar", footer: <div /> }, { name: "Value" }];
 
-    it("should give the cards with a bar a larger width", () => {
-      render(cards, undefined, true);
+    it("should give the card the width of two cards", () => {
+      render(cards);
 
-      expect(cardClass("Bar")).toContain("basis-72");
+      expect(cardClass("Bar")).toContain("basis-[31.5rem]");
     });
 
-    it("should give the other cards the usual width", () => {
-      render(cards, undefined, true);
+    it("should give the other cards the width of one card", () => {
+      render(cards);
 
       expect(cardClass("Value")).toContain("basis-60");
-    });
-  });
-
-  describe("when the cards with a bar are not large", () => {
-    it("should give the cards with a bar the usual width", () => {
-      render([{ name: "Bar", footer: <div /> }]);
-
-      expect(cardClass("Bar")).toContain("basis-60");
     });
   });
 
