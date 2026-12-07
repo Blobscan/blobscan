@@ -13,9 +13,11 @@ import type { TimeseriesChartComponent } from "~/components/TimeseriesCharts/fac
 // The charts show their name and their header controls. ECharts does not
 // draw in happy-dom.
 function fakeChart(name: string, yUnit?: string) {
-  const Chart = ({ headerControls }: TimeseriesChartProps) => (
+  const Chart = ({ headerControls, hideTitleUnit }: TimeseriesChartProps) => (
     <div>
-      <span data-testid="chart">{name}</span>
+      <span data-testid="chart" data-hide-title-unit={hideTitleUnit}>
+        {name}
+      </span>
       {headerControls}
     </div>
   );
@@ -56,6 +58,10 @@ function renderChart(usdChart?: TimeseriesChartComponent) {
 
   return {
     chart: () => container.querySelector('[data-testid="chart"]')?.textContent,
+    hidesTitleUnit: () =>
+      container
+        .querySelector('[data-testid="chart"]')
+        ?.getAttribute("data-hide-title-unit") === "true",
     unit: () => container.querySelector('[data-testid="unit"]')?.textContent,
     select: () =>
       container.querySelector<HTMLButtonElement>(
@@ -70,6 +76,18 @@ afterEach(() => {
 });
 
 describe("FeeUnitChart", () => {
+  describe("when the chart shows the unit dropdown", () => {
+    it("should not show the unit after the title", () => {
+      expect(renderChart(USD_CHART).hidesTitleUnit()).toBe(true);
+    });
+  });
+
+  describe("when the chart has no unit dropdown", () => {
+    it("should show the unit after the title", () => {
+      expect(renderChart().hidesTitleUnit()).toBe(false);
+    });
+  });
+
   describe("when the chart has a USD version", () => {
     it("should show the default unit and the unit dropdown", () => {
       const { chart, unit, select } = renderChart(USD_CHART);

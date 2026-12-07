@@ -65,6 +65,8 @@ export function FeeUnitChart({
     <Chart
       {...chartProps}
       isLoading={isLoading}
+      // The dropdown shows the unit, so the title does not.
+      hideTitleUnit
       headerControls={
         <div className="flex items-center gap-3">
           <ChartMetricSelect

@@ -52,6 +52,11 @@ export interface ChartBaseProps {
   description?: ReactNode;
   headerControls?: ReactNode;
   /**
+   * Hide the unit after the title. Use it when a header control shows the
+   * unit, for example a unit dropdown.
+   */
+  hideTitleUnit?: boolean;
+  /**
    * When a dataset includes the current period, which is not complete, the
    * chart draws its point as in progress.
    */
@@ -108,6 +113,7 @@ export const ChartBase: FC<ChartBaseProps> = function ({
   title,
   description,
   headerControls,
+  hideTitleUnit = false,
   dataset,
   axes,
   skeletonOpts,
@@ -145,8 +151,12 @@ export const ChartBase: FC<ChartBaseProps> = function ({
     setChart(null);
   }
 
-  // The title shows the unit only when the values do not show it.
-  const yUnit = hasValueUnits(axes.y) ? undefined : getAxisUnitLabel(axes.y);
+  // The title shows the unit only when the values and the header controls
+  // do not show it.
+  const yUnit =
+    hideTitleUnit || hasValueUnits(axes.y)
+      ? undefined
+      : getAxisUnitLabel(axes.y);
   const chartSkeletonOptions = useMemo(
     () =>
       createChartSkeletonOptions({
