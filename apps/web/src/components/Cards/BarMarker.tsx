@@ -1,4 +1,5 @@
 import type { FC, ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { animated } from "@react-spring/web";
 import cn from "classnames";
 
@@ -25,11 +26,140 @@ export type BarMarkerProps = {
 export type BarMarkerAlign = "center" | "start" | "end";
 
 // With "start" or "end", a small space separates the label from its line.
-const ALIGN_CLASS_NAMES: Record<BarMarkerAlign, string> = {
-  center: "-translate-x-1/2",
+const ALIGN_PADDING_CLASS_NAMES: Record<BarMarkerAlign, string> = {
+  center: "",
   start: "pl-1",
-  end: "-translate-x-full pr-1",
+  end: "pr-1",
 };
+
+// The CSS placement of a label before its size is known.
+const ALIGN_SHIFT_CLASS_NAMES: Record<BarMarkerAlign, string> = {
+  center: "-translate-x-1/2",
+  start: "",
+  end: "-translate-x-full",
+};
+
+// The part of the width of a label that is to the left of its line.
+const ALIGN_SHIFTS: Record<BarMarkerAlign, number> = {
+  center: 0.5,
+  start: 0,
+  end: 1,
+};
+
+// The width of the padding of a "start" or an "end" label (pl-1 or pr-1).
+const ALIGN_PADDING_WIDTH = 4;
+
+// The space between two labels that move apart.
+const LABEL_GAP = 4;
+
+export type MarkerLabelSize = {
+  position: number;
+  align: BarMarkerAlign;
+  /** The width of the label, in pixels. */
+  width: number;
+};
+
+/**
+ * Returns the left side of each label, in pixels from the left end of the
+ * bar. A label is at its line, on its side of the line. A label that does not
+ * fit at its line moves to stay on the bar, and labels that cover each other
+ * move apart.
+ */
+export function placeMarkerLabels(
+  barWidth: number,
+  labels: readonly MarkerLabelSize[]
+): number[] {
+  const lefts = labels.map(({ position, align, width }) =>
+    Math.min(
+      Math.max(position * barWidth - ALIGN_SHIFTS[align] * width, 0),
+      Math.max(barWidth - width, 0)
+    )
+  );
+  const order = labels
+    .map((_, i) => i)
+    .sort((a, b) => (lefts[a] ?? 0) - (lefts[b] ?? 0));
+
+  // From left to right, a label starts after the label before it.
+  order.forEach((i, n) => {
+    const prev = order[n - 1];
+
+    if (prev !== undefined) {
+      const minLeft =
+        (lefts[prev] ?? 0) + (labels[prev]?.width ?? 0) + LABEL_GAP;
+
+      lefts[i] = Math.max(lefts[i] ?? 0, minLeft);
+    }
+  });
+
+  // From right to left, a label ends on the bar and before the next label.
+  [...order].reverse().forEach((i, n, reversed) => {
+    const next = reversed[n - 1];
+    const width = labels[i]?.width ?? 0;
+    const maxLeft =
+      next === undefined
+        ? barWidth - width
+        : (lefts[next] ?? 0) - LABEL_GAP - width;
+
+    lefts[i] = Math.max(Math.min(lefts[i] ?? 0, maxLeft), 0);
+  });
+
+  return lefts;
+}
+
+// useLayoutEffect gives a warning on the server. The labels are measured only
+// in the browser.
+const useBrowserLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+/**
+ * Measures the width of an element and of each label of a list. A width is
+ * undefined until the element has a size, for example before the first
+ * layout.
+ */
+function useLabelWidths(count: number) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const labelRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const [widths, setWidths] = useState<{
+    container: number;
+    labels: number[];
+  }>();
+
+  useBrowserLayoutEffect(() => {
+    const container = containerRef.current;
+
+    if (!container) {
+      return;
+    }
+
+    const measure = () => {
+      const containerWidth = container.getBoundingClientRect().width;
+      const labelWidths = labelRefs.current
+        .slice(0, count)
+        .map((label) => label?.getBoundingClientRect().width ?? 0);
+
+      setWidths(
+        containerWidth > 0
+          ? { container: containerWidth, labels: labelWidths }
+          : undefined
+      );
+    };
+
+    measure();
+
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    const observer = new ResizeObserver(measure);
+
+    observer.observe(container);
+    labelRefs.current.forEach((label) => label && observer.observe(label));
+
+    return () => observer.disconnect();
+  }, [count]);
+
+  return { containerRef, labelRefs, widths };
+}
 
 // When two labels are nearer than this part of the bar, they move to the two
 // sides of their lines, so that they do not cover each other.
@@ -84,6 +214,23 @@ const LINE_CLASS_NAME = "bg-amber-600 dark:bg-amber-400";
 export const BarMarkerLabels: FC<{ markers: readonly BarMarkerProps[] }> =
   function ({ markers }) {
     const alignments = getMarkerAlignments(markers);
+    const { containerRef, labelRefs, widths } = useLabelWidths(markers.length);
+    const lefts = widths
+      ? placeMarkerLabels(
+          widths.container,
+          markers.map((marker, i) => {
+            const align = alignments[i] ?? "center";
+
+            return {
+              position: marker.position,
+              align,
+              width:
+                (widths.labels[i] ?? 0) +
+                (align === "center" ? 0 : ALIGN_PADDING_WIDTH),
+            };
+          })
+        )
+      : undefined;
 
     if (markers.length === 0) {
       return null;
@@ -91,6 +238,7 @@ export const BarMarkerLabels: FC<{ markers: readonly BarMarkerProps[] }> =
 
     return (
       <div
+        ref={containerRef}
         className="relative h-4"
         aria-hidden={markers.some((m) => m.tooltip) ? undefined : true}
       >
@@ -99,11 +247,25 @@ export const BarMarkerLabels: FC<{ markers: readonly BarMarkerProps[] }> =
             key={marker.label}
             {...marker}
             align={alignments[i]}
+            left={lefts?.[i]}
+            contentRef={(el) => {
+              labelRefs.current[i] = el;
+            }}
           />
         ))}
       </div>
     );
   };
+
+type BarMarkerLabelProps = BarMarkerProps & {
+  /**
+   * The left side of the label, in pixels from the left end of the bar.
+   * Until it is known, CSS puts the label at its line.
+   */
+  left?: number;
+  /** Gets the element of the text, to measure its width. */
+  contentRef: (el: HTMLSpanElement | null) => void;
+};
 
 /**
  * The label of a marker: its name and its value. It moves from the left end
@@ -111,22 +273,33 @@ export const BarMarkerLabels: FC<{ markers: readonly BarMarkerProps[] }> =
  * the label is a button that opens it. The parent must have a relative
  * position.
  */
-const BarMarkerLabel: FC<BarMarkerProps> = function ({
+const BarMarkerLabel: FC<BarMarkerLabelProps> = function ({
   label,
   value,
   position,
   tooltip,
   align = "center",
+  left,
+  contentRef,
 }) {
   const percentage = useAnimatedPercentage(position, 1);
   const className = cn(
     LABEL_CLASS_NAME,
     "absolute bottom-1",
-    ALIGN_CLASS_NAMES[align]
+    ALIGN_PADDING_CLASS_NAMES[align],
+    left === undefined && ALIGN_SHIFT_CLASS_NAMES[align]
   );
-  const style = { left: percentage.value.to((v) => `${v * 100}%`) };
+  // The label moves to its place while the animation goes from 0 to the
+  // position of its marker.
+  const style = {
+    left: percentage.value.to((v) =>
+      left === undefined
+        ? `${v * 100}%`
+        : `${position > 0 ? (left * v) / position : left}px`
+    ),
+  };
   const content = (
-    <>
+    <span ref={contentRef}>
       {label}
       {value && (
         <>
@@ -134,7 +307,7 @@ const BarMarkerLabel: FC<BarMarkerProps> = function ({
           <span className={VALUE_CLASS_NAME}>{value}</span>
         </>
       )}
-    </>
+    </span>
   );
 
   if (!tooltip) {
