@@ -30,7 +30,7 @@ function button(label: string) {
   );
 }
 
-// The text of the line under the bar: 0 and the total.
+// The text of the line under the bar: the total.
 function scale() {
   return container.querySelector('[role="group"]')?.nextElementSibling
     ?.textContent;
@@ -58,10 +58,10 @@ describe("MetricProgressBar", () => {
       expect(button("Used")?.style.width).toBe("25%");
     });
 
-    it("should show the scale from 0 to the short total, with no unit", async () => {
+    it("should show only the short total under the bar, with no 0 and no unit", async () => {
       await render();
 
-      expect(scale()).toBe("0120M");
+      expect(scale()).toBe("120M");
     });
   });
 
@@ -172,7 +172,7 @@ describe("MetricProgressBar", () => {
         unit: undefined,
       });
 
-      expect(scale()).toBe("04 GiB");
+      expect(scale()).toBe("4 GiB");
       expect(container.textContent).not.toContain("blobs");
     });
 
