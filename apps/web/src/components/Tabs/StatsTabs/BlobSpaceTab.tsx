@@ -64,24 +64,6 @@ function getBlobSpaceViews(
 
   return [
     {
-      page: "total-blocks",
-      cards: [
-        markNetworkWide(
-          {
-            name: "Total Blocks",
-            description: "The number of blocks that contain blob transactions.",
-            metric: { primary: { value: metrics?.totalBlocks } },
-          },
-          isFiltered
-        ),
-      ],
-      chart: (
-        <TotalBlocksChart
-          {...buildChartProps(variant, global, "total-blocks")}
-        />
-      ),
-    },
-    {
       page: "blob-space-utilization",
       cards: [
         {
@@ -99,12 +81,33 @@ function getBlobSpaceViews(
           footer: (
             <BlobSpaceProgress metrics={metrics} gasPerBlob={gasPerBlob} />
           ),
+          // The card with a bar is in a row of its own. A card without a bar
+          // in that row would grow to its height.
+          endsRow: true,
         },
       ],
       chart: (
         <BlobSpaceUtilizationChart
           {...buildChartProps(variant, utilization, "blob-space-utilization")}
           markers={variant === "detail" ? markers : undefined}
+        />
+      ),
+    },
+    {
+      page: "total-blocks",
+      cards: [
+        markNetworkWide(
+          {
+            name: "Total Blocks",
+            description: "The number of blocks that contain blob transactions.",
+            metric: { primary: { value: metrics?.totalBlocks } },
+          },
+          isFiltered
+        ),
+      ],
+      chart: (
+        <TotalBlocksChart
+          {...buildChartProps(variant, global, "total-blocks")}
         />
       ),
     },
