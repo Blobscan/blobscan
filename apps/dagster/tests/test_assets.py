@@ -102,6 +102,35 @@ def _assert_usd_equal(actual: float | None, expected: Decimal | None):
         assert actual == pytest.approx(float(expected), rel=_USD_REL_TOLERANCE)
 
 
+def _execution_fees(tx: dict, block: dict) -> tuple[int | None, int | None]:
+    """Return the execution base fee and the priority fee of ``tx``.
+
+    Both are None when the transaction or its block has no execution fee
+    data, as in the SQL CTE.
+    """
+    gas_used = tx.get("gasUsed")
+    effective_gas_price = tx.get("effectiveGasPrice")
+    base_fee_per_gas = block.get("baseFeePerGas")
+    if gas_used is None or effective_gas_price is None or base_fee_per_gas is None:
+        return None, None
+    return (
+        gas_used * base_fee_per_gas,
+        gas_used * (effective_gas_price - base_fee_per_gas),
+    )
+
+
+def _sum_if_complete(values: list[int | None]) -> int | None:
+    """Add like the execution fee SQL: None when one or more values are None."""
+    return None if any(v is None for v in values) else sum(values)
+
+
+def _sum_usd_if_complete(
+    fees: list[int | None], values: list[Decimal | None],
+) -> Decimal | None:
+    """Add the USD values like SQL SUM, but None when one fee is None."""
+    return None if any(f is None for f in fees) else _sum_usd(values)
+
+
 def get_enriched_txs(
     start: datetime | None = None,
     end: datetime | None = None,
@@ -130,6 +159,7 @@ def get_enriched_txs(
         blob_gas_price = block["blobGasPrice"]
         rollup = addr_rollup.get(tx["fromId"])
         eth_usd_price = _eth_usd_price_at(ts)
+        execution_base_fee, priority_fee = _execution_fees(tx, block)
 
         result.append({
             **tx,
@@ -155,6 +185,18 @@ def get_enriched_txs(
             ),
             "blob_max_fee_usd": _wei_to_usd(
                 tx["blobGasUsed"] * tx["maxFeePerBlobGas"], eth_usd_price,
+            ),
+            "execution_base_fee": execution_base_fee,
+            "priority_fee": priority_fee,
+            "execution_base_fee_usd": (
+                None
+                if execution_base_fee is None
+                else _wei_to_usd(execution_base_fee, eth_usd_price)
+            ),
+            "priority_fee_usd": (
+                None
+                if priority_fee is None
+                else _wei_to_usd(priority_fee, eth_usd_price)
             ),
         })
 
@@ -862,6 +904,40 @@ class _TxMetricsMixin:
             txs = self._txs_for(cat, rollup)
             _assert_usd_equal(row[column], _sum_usd([tx[tx_field] for tx in txs]))
 
+    @pytest.mark.parametrize(
+        ("column", "tx_field"),
+        [
+            ("total_execution_base_fee", "execution_base_fee"),
+            ("total_priority_fee", "priority_fee"),
+        ],
+    )
+    def test_total_execution_fees(self, postgres, column, tx_field):
+        result = self._result(postgres)
+        for (cat, rollup), row in result.items():
+            txs = self._txs_for(cat, rollup)
+            expected = _sum_if_complete([tx[tx_field] for tx in txs])
+            assert row[column] == expected, (cat, rollup)
+
+    @pytest.mark.parametrize(
+        ("column", "fee_field", "usd_field"),
+        [
+            (
+                "total_execution_base_fee_usd",
+                "execution_base_fee",
+                "execution_base_fee_usd",
+            ),
+            ("total_priority_fee_usd", "priority_fee", "priority_fee_usd"),
+        ],
+    )
+    def test_total_execution_fees_usd(self, postgres, column, fee_field, usd_field):
+        result = self._result(postgres)
+        for (cat, rollup), row in result.items():
+            txs = self._txs_for(cat, rollup)
+            expected = _sum_usd_if_complete(
+                [tx[fee_field] for tx in txs], [tx[usd_field] for tx in txs],
+            )
+            _assert_usd_equal(row[column], expected)
+
     def test_total_usd_priced_transactions(self, postgres):
         result = self._result(postgres)
         for (cat, rollup), row in result.items():
@@ -1363,6 +1439,19 @@ class TestExtremeTimesInRollups:
         assert row["max_blob_gas_price"] is None
         assert row["max_eth_price"] == pytest.approx(3350.25)
 
+    def test_eth_only_hour_has_zero_execution_fees(self, postgres):
+        # The hour has no blob transactions, so no transaction has missing
+        # execution fee data.
+        start = datetime(2025, 2, 1, 4, 0, tzinfo=UTC)
+        row = _query_metrics_table(postgres, "hourly_metrics", start)[(None, None)]
+        assert row["total_execution_base_fee"] == 0
+        assert row["total_priority_fee"] == 0
+
+    def test_daily_execution_fees_are_not_null_with_eth_only_hours(self, postgres):
+        row = self._daily_row(postgres)
+        assert row["total_execution_base_fee"] is not None
+        assert row["total_priority_fee"] is not None
+
     def test_daily_max_blob_gas_price_at_skips_eth_only_hours(self, postgres):
         row = self._daily_row(postgres)
         assert row["max_blob_gas_price"] == 560
@@ -1454,6 +1543,8 @@ _USD_COLUMNS = (
     "total_blob_base_fee_usd",
     "total_blob_as_calldata_fee_usd",
     "total_blob_max_fee_usd",
+    "total_execution_base_fee_usd",
+    "total_priority_fee_usd",
 )
 
 
@@ -1472,6 +1563,7 @@ class TestUsdFeesWithoutPrice:
         assert result
         for row in result.values():
             assert row["total_blob_base_fee"] > 0
+            assert row["total_execution_base_fee"] > 0
             for column in _USD_COLUMNS:
                 assert row[column] is None
             assert row["total_usd_priced_transactions"] == 0
@@ -1522,6 +1614,9 @@ class TestHoursWithoutBlobTransactions:
         assert row["blob_space_utilization"] == 0
         assert row["total_blobs"] is None
         assert all(row[c] is None for c in BLOB_USAGE_COLUMNS)
+        # No transaction has missing execution fee data, so the fees are 0.
+        assert row["total_execution_base_fee"] == 0
+        assert row["total_priority_fee"] == 0
         limit, target = _hour_blob_capacity(hour)
         assert row["total_blob_gas_limit"] == limit
         assert row["total_blob_gas_target"] == target
@@ -1631,6 +1726,64 @@ class TestBlobCapacityBoundaries:
         assert row["total_transactions"] == len(_HOUR_TXS)
         assert row["total_blob_gas_limit"] is None
         assert row["blob_space_utilization"] is None
+
+
+# ---------------------------------------------------------------------------
+# Execution fee NULL rule tests
+# ---------------------------------------------------------------------------
+
+# The fixtures leave out the execution fee data of one transaction of the
+# hourly window, which has no rollup, and of the block of the only BASE
+# transaction of January 2025. These tests make sure that the fixtures give
+# NULL rows and complete rows, so the mixin tests check both cases.
+_EXECUTION_FEE_COLUMNS = (
+    "total_execution_base_fee",
+    "total_priority_fee",
+    "total_execution_base_fee_usd",
+    "total_priority_fee_usd",
+)
+
+
+@pytest.mark.integration
+class TestExecutionFeesOfIncompleteRows:
+    """The execution fees of a row are NULL when one transaction has no data."""
+
+    @pytest.fixture(scope="class", autouse=True)
+    def setup_metrics(self, postgres, clean_metrics):  # noqa: ARG002
+        _seed_hourly(postgres)
+        _seed_daily(postgres)
+        _seed_monthly(postgres)
+
+    def _assert_execution_fees(self, row: dict, *, complete: bool):
+        if complete:
+            # The USD columns can also be NULL when a minute has no ETH/USD
+            # price, so only the wei columns are checked.
+            assert row["total_execution_base_fee"] is not None
+            assert row["total_priority_fee"] is not None
+        else:
+            for column in _EXECUTION_FEE_COLUMNS:
+                assert row[column] is None, column
+
+    def test_hourly_row_with_incomplete_tx_is_null(self, postgres):
+        result = _query_metrics_table(postgres, "hourly_metrics", HOURLY_PERIOD_START)
+        self._assert_execution_fees(result[(None, None)], complete=False)
+        self._assert_execution_fees(result[("other", None)], complete=False)
+
+    def test_hourly_rows_with_complete_txs_are_not_null(self, postgres):
+        result = _query_metrics_table(postgres, "hourly_metrics", HOURLY_PERIOD_START)
+        self._assert_execution_fees(result[("rollup", None)], complete=True)
+        self._assert_execution_fees(result[(None, "optimism")], complete=True)
+
+    def test_rollup_of_incomplete_block_is_null(self, postgres):
+        result = _query_metrics_table(postgres, "monthly_metrics", MONTHLY_PERIOD_START)
+        self._assert_execution_fees(result[(None, None)], complete=False)
+        self._assert_execution_fees(result[(None, "base")], complete=False)
+        self._assert_execution_fees(result[(None, "optimism")], complete=True)
+
+    def test_rollup_of_complete_rows_is_not_null(self, postgres):
+        result = _query_metrics_table(postgres, "daily_metrics", DAILY_PERIOD_START)
+        for row in result.values():
+            self._assert_execution_fees(row, complete=True)
 
 
 # ---------------------------------------------------------------------------

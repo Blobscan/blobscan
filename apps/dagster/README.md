@@ -108,6 +108,16 @@ rolls it up into `daily_metrics`, `weekly_metrics`, `monthly_metrics`,
 - The `total_blobs_usage_*` columns are the blob usage size distribution: the
   number of blobs whose usage size is in 0-25%, 25-50%, 50-75% or 75-100% of
   the blob size. A value at a limit goes in the higher range.
+- The execution fee columns (`total_execution_base_fee`, `total_priority_fee`
+  and their `*_usd` columns) are `NULL` for a row when one or more of its
+  transactions have no execution fee data (gas used, effective gas price or
+  base fee per gas of the block). The rollups and the all-time row follow the
+  same rule: one
+  `NULL` source row gives `NULL`. See
+  `docs/adr/0002-null-execution-fees-for-incomplete-periods.md`. Run the
+  transaction backfill (`pnpm --filter @blobscan/db backfill:transactions`)
+  before you backfill the metrics. Then backfill all the `hourly_metrics`
+  partitions: the late-data sensor looks back only 30 days.
 
 ### Address metrics
 
