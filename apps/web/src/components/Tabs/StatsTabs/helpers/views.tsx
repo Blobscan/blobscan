@@ -7,10 +7,7 @@ import type { StatPageName } from "~/routes";
 import type { StatsVariant } from "../types";
 import { CHART_COLUMNS } from "./charts";
 
-/**
- * One detail page of a section: its chart and the cards about it. Usually a
- * view has one chart. The Fees view has two charts of the same total fees.
- */
+/** One detail page of a section: its chart and the cards about it. */
 export type StatsChartView = {
   page: StatPageName;
   cards: MetricsSectionCard[];
@@ -41,7 +38,25 @@ export type StatsViewsLayoutProps = {
   views: StatsChartView[];
   /** The detail page that shows the views. Not used on the overview. */
   page?: StatPageName;
+  /**
+   * The names of the cards that the overview shows first, in this order.
+   * Use it to put the cards with a bar in the first row: the overview shows
+   * the cards of all the views, and a card without a bar in the row of a bar
+   * card grows to its height.
+   */
+  overviewFirstCards?: string[];
 };
+
+function orderCards(
+  cards: MetricsSectionCard[],
+  firstNames: string[] = []
+): MetricsSectionCard[] {
+  const first = firstNames.flatMap((name) =>
+    cards.filter((card) => card.name === name)
+  );
+
+  return [...first, ...cards.filter((card) => !first.includes(card))];
+}
 
 /**
  * The cards and the charts of a section. The overview shows all of them. A
@@ -51,12 +66,16 @@ export const StatsViewsLayout: FC<StatsViewsLayoutProps> = function ({
   variant,
   views,
   page,
+  overviewFirstCards,
 }) {
   const shown = selectViews(variant, views, page);
+  const cards = shown.flatMap((view) => view.cards);
 
   return (
     <MetricsSectionLayout
-      cards={shown.flatMap((view) => view.cards)}
+      cards={
+        variant === "overview" ? orderCards(cards, overviewFirstCards) : cards
+      }
       chartColumns={CHART_COLUMNS[variant]}
     >
       {shown.map((view) => (

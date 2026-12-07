@@ -337,18 +337,57 @@ describe("FeesTab", () => {
     });
   });
 
-  describe("when the tab is on the detail page of the fees", () => {
-    it("should show only the cards of the total fees", () => {
-      expect(names(renderCards({ variant: "detail", page: "fees" }))).toEqual([
-        "Total Fees",
-        "Wasted Blob Fees",
-        "ETH Burned",
-        "Total Tx Fees Saved",
-      ]);
-    });
+  describe("when the tab is on the detail page of a chart", () => {
+    it.each([
+      { page: "fees", cards: ["Total Fees", "ETH Burned"] },
+      { page: "fees-by-rollup", cards: ["Wasted Blob Fees"] },
+      { page: "tx-fees-saved", cards: ["Total Tx Fees Saved"] },
+      { page: "avg-fees", cards: ["Avg. Fee per Tx", "Avg. Max Blob Gas Fee"] },
+      {
+        page: "blob-cost-per-kib",
+        cards: ["Avg. Cost per Blob", "Avg. Cost per KiB"],
+      },
+      { page: "blob-fee-headroom", cards: ["Blob Fee Headroom"] },
+    ] as const)(
+      "should show only the cards of the $page chart",
+      ({ page, cards }) => {
+        expect(names(renderCards({ variant: "detail", page }))).toEqual(cards);
+      }
+    );
 
-    it("should show the cards with a bar in a row of their own", () => {
+    // The Blob Fee Headroom chart has no USD form, so it is not in a
+    // FeeUnitChart.
+    it.each([
+      { page: "fees", charts: 1 },
+      { page: "fees-by-rollup", charts: 1 },
+      { page: "tx-fees-saved", charts: 1 },
+      { page: "avg-fees", charts: 1 },
+      { page: "blob-cost-per-kib", charts: 1 },
+      { page: "blob-fee-headroom", charts: 0 },
+    ] as const)("should show only the $page chart", ({ page, charts }) => {
+      renderCards({ variant: "detail", page });
+
+      expect(shown.chartUnits).toHaveLength(charts);
+    });
+  });
+
+  describe("when the tab is on the detail page of the fees", () => {
+    it("should show the Total Fees card, which has a bar, in a row of its own", () => {
       renderCards({ variant: "detail", page: "fees" });
+
+      const rowBreak = container.querySelector("[data-row-break]");
+
+      expect(container.querySelectorAll("[data-row-break]")).toHaveLength(1);
+      expect(rowBreak?.previousElementSibling?.textContent).toBe("");
+      expect(
+        rowBreak?.previousElementSibling?.previousElementSibling
+      ).toBeNull();
+    });
+  });
+
+  describe("when the tab is on the overview", () => {
+    it("should show the two cards with a bar in the first row", () => {
+      renderCards();
 
       const rowBreak = container.querySelector("[data-row-break]");
       const cardsBefore = [];
@@ -359,31 +398,8 @@ describe("FeesTab", () => {
       }
 
       expect(container.querySelectorAll("[data-row-break]")).toHaveLength(1);
-      // The two bar cards: Total Fees and Wasted Blob Fees.
+      // Total Fees and Wasted Blob Fees.
       expect(cardsBefore).toHaveLength(2);
-    });
-  });
-
-  describe("when the tab is on the detail page of the average fees", () => {
-    it("should show only the cards of the averages of a transaction", () => {
-      expect(
-        names(renderCards({ variant: "detail", page: "avg-fees" }))
-      ).toEqual([
-        "Avg. Fee per Tx",
-        "Avg. Max Blob Gas Fee",
-        "Avg. Cost per Blob",
-        "Avg. Cost per KiB",
-        "Blob Fee Headroom",
-      ]);
-    });
-  });
-
-  describe("when the tab is on the detail page of the fees", () => {
-    it("should show the tx fees saved in a chart of their own", () => {
-      renderCards({ variant: "detail", page: "fees" });
-
-      // The Fees chart, the Fees by Rollup chart and the Tx Fees Saved chart.
-      expect(shown.chartUnits).toHaveLength(3);
     });
   });
 
