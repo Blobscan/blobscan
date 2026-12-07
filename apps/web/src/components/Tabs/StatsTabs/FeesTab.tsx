@@ -7,7 +7,10 @@ import {
   MetricDistribution,
   MetricDistributionSkeleton,
 } from "~/components/Cards/MetricDistribution";
-import { MetricProgressBarSkeleton } from "~/components/Cards/MetricProgressBar";
+import {
+  MetricProgressBar,
+  MetricProgressBarSkeleton,
+} from "~/components/Cards/MetricProgressBar";
 import { MetricRangeBar } from "~/components/Cards/MetricRangeBar";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import {
@@ -34,10 +37,10 @@ import {
 } from "./helpers/charts";
 import {
   getFeeTotals,
-  getMaxBlobGasFeeExtremes,
+  getAverageExtremes,
   useFeeSelectionQuery,
 } from "./helpers/fees";
-import type { FeeTotals } from "./helpers/fees";
+import type { CardValue, FeeTotals } from "./helpers/fees";
 import { formatPeriod, getPeriodName } from "./helpers/periods";
 import type { PeriodValueExtremes } from "./helpers/periods";
 import type { StatsQuery, StatsSectionProps } from "./types";
@@ -91,24 +94,27 @@ function FeeDistribution({ parts }: { parts: FeeTotals["parts"] }) {
 }
 
 /**
- * A bar from the lowest to the highest average maximum blob gas fee of one
- * period, with a dot at the average of the time frame. The database has no
- * maximum and minimum of a single transaction, so the ends are averages.
+ * A bar from the lowest to the highest average of one period, with a dot at
+ * the average of the time frame. The database has no maximum and minimum of
+ * a single transaction, so the ends are averages. Only a detail page has the
+ * periods of its time frame.
  */
-function MaxBlobGasFeeRange({
+function PeriodAverageRangeBar({
   avg,
   extremes,
   isLoading,
+  ariaLabel,
 }: {
-  avg?: number | bigint;
+  avg?: number | bigint | null;
   extremes?: PeriodValueExtremes;
   isLoading: boolean;
+  ariaLabel: string;
 }) {
   if (isLoading) {
     return <MetricProgressBarSkeleton />;
   }
 
-  if (avg === undefined || !extremes) {
+  if (avg === undefined || avg === null || !extremes) {
     return null;
   }
 
@@ -131,17 +137,54 @@ function MaxBlobGasFeeRange({
         },
       }}
       type="ethereum"
-      ariaLabel="Average maximum blob gas fee range"
+      ariaLabel={ariaLabel}
     />
   );
 }
 
+/**
+ * A bar with the blob fees that paid for unused blob space, out of all the
+ * blob fees, the same as on the address page.
+ */
+function WastedBlobFeesProgress({
+  wasted,
+  blobFees,
+}: {
+  wasted: CardValue<bigint | number>;
+  blobFees: CardValue<bigint>;
+}) {
+  if (wasted === undefined || blobFees === undefined) {
+    return <MetricProgressBarSkeleton />;
+  }
+
+  if (wasted === null || !blobFees) {
+    return null;
+  }
+
+  return (
+    <MetricProgressBar
+      type="ethereum"
+      value={Number(wasted)}
+      total={Number(blobFees)}
+      ariaLabel="Wasted blob fees"
+    />
+  );
+}
+
+type PeriodAverages = {
+  feePerTx?: PeriodValueExtremes;
+  maxBlobGasFee?: PeriodValueExtremes;
+};
+
 function getFeesCards(
   { variant, metrics, hasEthPrice }: StatsSectionProps,
   selection: StatsQuery,
-  maxFeeExtremes: PeriodValueExtremes | undefined
+  averages: PeriodAverages
 ): MetricCardProps[] {
   const totals = getFeeTotals(metrics);
+  // On a detail page, the bars of the averages come from the periods of the
+  // charts.
+  const isAverageLoading = !metrics || selection.isLoading;
 
   return [
     {
@@ -173,14 +216,37 @@ function getFeesCards(
     {
       name: "Avg. Fee per Tx",
       description:
-        "The average total fee of a blob transaction: the blob fee and the execution fee.",
+        variant === "detail"
+          ? "The average total fee of a blob transaction: the blob fee and the execution fee. The bar shows the lowest and the highest averages of one period of the time frame."
+          : "The average total fee of a blob transaction: the blob fee and the execution fee.",
       ...buildFeeValues(hasEthPrice, totals.avgPerTx, !metrics),
+      footer:
+        variant === "detail" ? (
+          <PeriodAverageRangeBar
+            avg={totals.avgPerTx.eth}
+            extremes={averages.feePerTx}
+            isLoading={isAverageLoading}
+            ariaLabel="Average fee per transaction range"
+          />
+        ) : undefined,
     },
     {
       name: "Total Tx Fees Saved",
       description:
         "The estimated cost to send blob data as calldata, minus the blob base fees.",
       ...buildFeeValues(hasEthPrice, totals.calldataSavings, !metrics),
+    },
+    {
+      name: "Wasted Blob Fees",
+      description:
+        "The part of the blob fees that paid for unused blob space. Each blob costs the same, whether it is full or not. The bar compares it with all the blob fees.",
+      ...buildFeeValues(hasEthPrice, totals.wastedBlobFees, !metrics),
+      footer: (
+        <WastedBlobFeesProgress
+          wasted={totals.wastedBlobFees.eth}
+          blobFees={totals.parts.blob}
+        />
+      ),
     },
     {
       name: "Avg. Max Blob Gas Fee",
@@ -193,11 +259,11 @@ function getFeesCards(
       },
       footer:
         variant === "detail" ? (
-          <MaxBlobGasFeeRange
+          <PeriodAverageRangeBar
             avg={metrics?.avgMaxBlobGasFee}
-            extremes={maxFeeExtremes}
-            // The bar comes from the periods of the charts.
-            isLoading={!metrics || selection.isLoading}
+            extremes={averages.maxBlobGasFee}
+            isLoading={isAverageLoading}
+            ariaLabel="Average maximum blob gas fee range"
           />
         ) : undefined,
     },
@@ -211,8 +277,14 @@ export const FeesTab: FC<StatsSectionProps> = function (props) {
   // are all-time values, and its charts show only the last days.
   const selectionDatasets =
     variant === "detail" ? selection.datasets : undefined;
-  const maxFeeExtremes = useMemo(
-    () => getMaxBlobGasFeeExtremes(selectionDatasets),
+  const averages = useMemo<PeriodAverages>(
+    () => ({
+      feePerTx: getAverageExtremes(selectionDatasets, "totalFeePerTx"),
+      maxBlobGasFee: getAverageExtremes(
+        selectionDatasets,
+        "maxBlobGasFeePerTx"
+      ),
+    }),
     [selectionDatasets]
   );
 
@@ -232,7 +304,7 @@ export const FeesTab: FC<StatsSectionProps> = function (props) {
 
   return (
     <MetricsSectionLayout
-      cards={getFeesCards(props, selection, maxFeeExtremes)}
+      cards={getFeesCards(props, selection, averages)}
       chartColumns={CHART_COLUMNS[variant]}
     >
       {feeChart(selection, FeeBreakdownChart, FeeBreakdownUsdChart)}

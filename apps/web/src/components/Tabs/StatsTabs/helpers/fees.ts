@@ -4,7 +4,10 @@ import {
   addDerivedColumns,
   combineDatasets,
 } from "~/components/TimeseriesCharts/helpers";
-import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
+import type {
+  DerivedMetric,
+  TimeseriesDataset,
+} from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesMetric } from "~/types";
 import { performDiv } from "~/utils";
 import type { StatsQuery } from "../types";
@@ -42,6 +45,8 @@ export type FeeTotals = {
   avgPerTx: FeeAmount;
   /** The cost of the blob data as calldata, minus the blob fee. */
   calldataSavings: FeeAmount;
+  /** The part of the blob fee that paid for unused blob space. */
+  wastedBlobFees: FeeAmount;
 };
 
 function loaded<T>(metrics: AggregatedMetrics | undefined, value?: T) {
@@ -111,6 +116,38 @@ function subtract<T extends bigint | number>(
   return a === null || b === null ? null : ((a - b) as T);
 }
 
+/**
+ * The part of the blob fee that paid for unused blob space, the same as on
+ * the address page: the blob fee multiplied by the unused part of the blob
+ * size. Each blob costs the same, whether it is full or not.
+ */
+function getWastedBlobFees(
+  metrics: AggregatedMetrics | undefined,
+  blob: CardValue<bigint>,
+  blobUsd: CardValue<number>
+): FeeAmount {
+  const size = loaded(metrics, metrics?.totalBlobSize);
+  const usage = loaded(metrics, metrics?.totalBlobUsageSize);
+
+  if (blob === undefined || size === undefined || usage === undefined) {
+    return { eth: undefined, usd: undefined };
+  }
+
+  if (blob === null || size === null || usage === null || !size) {
+    return { eth: null, usd: null };
+  }
+
+  const unused = size - usage;
+
+  return {
+    eth: (blob * unused) / size,
+    usd:
+      blobUsd === undefined || blobUsd === null
+        ? blobUsd
+        : (blobUsd * Number(unused)) / Number(size),
+  };
+}
+
 /** The fee values of the cards of the Fees section. */
 export function getFeeTotals(metrics?: AggregatedMetrics): FeeTotals {
   const blob = loaded(metrics, metrics?.totalBlobBaseFee);
@@ -142,6 +179,7 @@ export function getFeeTotals(metrics?: AggregatedMetrics): FeeTotals {
         loaded(metrics, metrics?.totalUsdPricedTransactions)
       ),
     },
+    wastedBlobFees: getWastedBlobFees(metrics, blob, blobUsd),
     calldataSavings: {
       eth: subtract(loaded(metrics, metrics?.totalBlobAsCalldataFee), blob),
       usd: subtract(
@@ -202,18 +240,17 @@ export function useFeeSelectionQuery({
 }
 
 /**
- * The periods with the lowest and the highest average maximum blob gas fee
- * of the selection, from the dataset of useFeeSelectionQuery.
+ * The periods with the lowest and the highest values of an average of the
+ * selection, for example the average fee per transaction. It uses the
+ * dataset of useFeeSelectionQuery.
  */
-export function getMaxBlobGasFeeExtremes(
-  selection?: TimeseriesDataset | TimeseriesDataset[]
+export function getAverageExtremes(
+  selection: TimeseriesDataset | TimeseriesDataset[] | undefined,
+  metric: DerivedMetric
 ): PeriodValueExtremes | undefined {
   const dataset = Array.isArray(selection) ? selection[0] : selection;
 
   return dataset
-    ? getPeriodValueExtremes(
-        addDerivedColumns(dataset, ["maxBlobGasFeePerTx"]),
-        "maxBlobGasFeePerTx"
-      )
+    ? getPeriodValueExtremes(addDerivedColumns(dataset, [metric]), metric)
     : undefined;
 }

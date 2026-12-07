@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   getFeeTotals,
-  getMaxBlobGasFeeExtremes,
+  getAverageExtremes,
 } from "~/components/Tabs/StatsTabs/helpers/fees";
 import type { AggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
@@ -18,6 +18,8 @@ const METRICS: AggregatedMetrics = {
   totalExecutionBaseFeeUsd: 6,
   totalPriorityFeeUsd: 2,
   totalBlobAsCalldataFeeUsd: 25,
+  totalBlobSize: BigInt(1000),
+  totalBlobUsageSize: BigInt(750),
 };
 
 describe("getFeeTotals", () => {
@@ -61,6 +63,25 @@ describe("getFeeTotals", () => {
     });
   });
 
+  describe("when the blobs have unused space", () => {
+    it("should give the blob fees of the unused space", () => {
+      // A quarter of the blob space is unused.
+      expect(getFeeTotals(METRICS).wastedBlobFees).toEqual({
+        eth: BigInt(25),
+        usd: 2.5,
+      });
+    });
+  });
+
+  describe("when the blob usage size is not known", () => {
+    it("should give null for the wasted blob fees", () => {
+      expect(
+        getFeeTotals({ ...METRICS, totalBlobUsageSize: undefined })
+          .wastedBlobFees
+      ).toEqual({ eth: null, usd: null });
+    });
+  });
+
   describe("when the execution fees are not known", () => {
     it("should give null for the total fee, not the blob fee", () => {
       const totals = getFeeTotals({
@@ -91,7 +112,7 @@ describe("getFeeTotals", () => {
   });
 });
 
-describe("getMaxBlobGasFeeExtremes", () => {
+describe("getAverageExtremes", () => {
   const selection = {
     id: "combined",
     granularity: "day",
@@ -108,7 +129,7 @@ describe("getMaxBlobGasFeeExtremes", () => {
 
   describe("when the selection has periods with transactions", () => {
     it("should give the lowest and the highest averages of one period", () => {
-      const extremes = getMaxBlobGasFeeExtremes(selection);
+      const extremes = getAverageExtremes(selection, "maxBlobGasFeePerTx");
 
       expect(extremes?.min).toEqual({
         value: 20,
@@ -124,7 +145,9 @@ describe("getMaxBlobGasFeeExtremes", () => {
 
   describe("when there is no selection", () => {
     it("should give undefined", () => {
-      expect(getMaxBlobGasFeeExtremes(undefined)).toBeUndefined();
+      expect(
+        getAverageExtremes(undefined, "maxBlobGasFeePerTx")
+      ).toBeUndefined();
     });
   });
 });

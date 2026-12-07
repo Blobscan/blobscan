@@ -154,6 +154,10 @@ describe("FeesTab", () => {
   });
 
   describe("when the tab is on the overview", () => {
+    it("should not show a bar under the average fee per transaction", () => {
+      expect(card(renderCards(), "Avg. Fee per Tx")?.footer).toBeUndefined();
+    });
+
     it("should not show a bar under the average maximum blob gas fee", () => {
       expect(
         card(renderCards(), "Avg. Max Blob Gas Fee")?.footer
@@ -161,7 +165,19 @@ describe("FeesTab", () => {
     });
   });
 
+  describe("when the tab shows the wasted blob fees", () => {
+    it("should show a bar that compares them with the blob fees", () => {
+      expect(card(renderCards(), "Wasted Blob Fees")?.footer).toBeTruthy();
+    });
+  });
+
   describe("when the tab is on a detail page", () => {
+    it("should show a bar under the average fee per transaction", () => {
+      expect(
+        card(renderCards({ variant: "detail" }), "Avg. Fee per Tx")?.footer
+      ).toBeTruthy();
+    });
+
     it("should show a bar under the average maximum blob gas fee", () => {
       expect(
         card(renderCards({ variant: "detail" }), "Avg. Max Blob Gas Fee")
