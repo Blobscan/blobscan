@@ -116,7 +116,30 @@ ROLLUP_COLUMNS = (
     "total_usd_priced_transactions",
     "total_blob_gas_limit",
     "total_blob_gas_target",
+    "total_execution_base_fee",
+    "total_priority_fee",
 )
+
+# The columns that are NULL when one or more of their source rows are NULL
+# (docs/adr/0002-null-execution-fees-for-incomplete-periods.md). The checks
+# add them with the same rule, so a NULL row is not compared with a partial
+# sum.
+NULL_IF_INCOMPLETE_COLUMNS = frozenset(
+    {
+        "total_execution_base_fee",
+        "total_priority_fee",
+    },
+)
+
+# For each column whose sum can be NULL: the SQL count of the source rows
+# that must have a value. When fewer source rows have a value, the sum is
+# NULL, so the check does not compare a NULL row with a partial sum.
+# - The blob usage columns: each row with blobs (see aggregate.sql).
+# - The execution fee columns: each row.
+_REQUIRED_VALUE_COUNTS = {
+    **dict.fromkeys(BLOB_USAGE_COLUMNS, "COUNT(total_blobs)"),
+    **dict.fromkeys(NULL_IF_INCOMPLETE_COLUMNS, "COUNT(*)"),
+}
 
 # The columns whose category rows add up to the global row, and whose rollup
 # rows add up to the "rollup" category row. Not in the list:
@@ -142,6 +165,8 @@ DIMENSION_COLUMNS = (
     "total_blob_usage_size",
     *BLOB_USAGE_COLUMNS,
     "total_usd_priced_transactions",
+    "total_execution_base_fee",
+    "total_priority_fee",
 )
 
 SOURCE_CHECK_SQL = text((SQL_DIR / "check_hourly_source.sql").read_text())
@@ -187,14 +212,20 @@ def _differing_columns_sql(
     return f"ARRAY_REMOVE(ARRAY[\n      {cases}\n    ]::TEXT[], NULL)"
 
 
-def _rollup_sum_sql(column: str) -> str:
-    """Return the SQL that adds up ``column`` the same as the rollup SQL."""
-    if column in BLOB_USAGE_COLUMNS:
-        return (
-            f"CASE WHEN COUNT(total_blobs) = COUNT({column})"
-            f" THEN SUM({column}) END"
-        )
-    return f"SUM({column})"
+def _null_if_incomplete_sum_sql(column: str) -> str:
+    """Return the SQL that adds up ``column`` the same as the rollup SQL.
+
+    The sum is NULL when fewer source rows have a value than
+    ``_REQUIRED_VALUE_COUNTS`` gives for the column. A column that is not in
+    the map is a plain SUM.
+    """
+    required_count = _REQUIRED_VALUE_COUNTS.get(column)
+    if required_count is None:
+        return f"SUM({column})"
+    return (
+        f"CASE WHEN COUNT({column}) = {required_count}"
+        f" THEN SUM({column}) END"
+    )
 
 
 def build_rollup_check_sql(source: str, target: str, trunc: str) -> TextClause:
@@ -205,7 +236,9 @@ def build_rollup_check_sql(source: str, target: str, trunc: str) -> TextClause:
     ``target`` is "extra". The table names and ``trunc`` are internal
     constants.
     """
-    sums = ",\n    ".join(f"{_rollup_sum_sql(c)} AS {c}" for c in ROLLUP_COLUMNS)
+    sums = ",\n    ".join(
+        f"{_null_if_incomplete_sum_sql(c)} AS {c}" for c in ROLLUP_COLUMNS
+    )
     columns = ", ".join(ROLLUP_COLUMNS)
     differing = _differing_columns_sql(ROLLUP_COLUMNS, "e", "a")
     # The rollup tables store period_start as a DATE. DATE_TRUNC of a DATE
@@ -270,7 +303,9 @@ def build_dimension_check_sql() -> TextClause:
     compared.
     """
     columns = ", ".join(DIMENSION_COLUMNS)
-    sums = ", ".join(f"SUM({c}) AS {c}" for c in DIMENSION_COLUMNS)
+    sums = ", ".join(
+        f"{_null_if_incomplete_sum_sql(c)} AS {c}" for c in DIMENSION_COLUMNS
+    )
     total_vs_parts = _differing_columns_sql(
         DIMENSION_COLUMNS, "t", "p", missing_as_zero=True,
     )

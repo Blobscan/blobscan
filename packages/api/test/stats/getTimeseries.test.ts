@@ -10,7 +10,12 @@ import { outputSchema } from "../../src/routers/stats/getTimeseries";
 import { superjson } from "../../src/superjson";
 import { getTimeFrameGranularity } from "../../src/time-frames";
 import { createTestContext } from "../helpers";
-import { aggregateMetrics } from "../metrics";
+import {
+  aggregateMetrics,
+  setExecutionFeeData,
+  TX_EXECUTION_BASE_FEE,
+  TX_PRIORITY_FEE,
+} from "../metrics";
 import { runTRPCQueryCacheTests } from "../test-suites/cache";
 import type { StatsCaller } from "./caller";
 import { createStatsCaller } from "./caller";
@@ -121,6 +126,35 @@ describe("getTimeseriesStats", () => {
     expect(seriesB?.metrics.totalBlobs).toEqual([2, 0, 2]);
     // totalBlocks is a global-only metric.
     expect(seriesB?.metrics.totalBlocks).toEqual([null, null, null]);
+  });
+
+  describe("when the transactions have execution fee data", () => {
+    it("should return the execution fees of each period", async () => {
+      const uncachedCaller = createStatsCaller(await createTestContext());
+
+      await setExecutionFeeData(ctx.prisma);
+      await aggregateMetrics(ctx.prisma);
+
+      const result = await uncachedCaller.getTimeseries(input);
+      const globalSeries = result.data.series.find(
+        (s) => s.dimension.type === "global"
+      );
+      const {
+        totalTransactions = [],
+        totalExecutionBaseFee = [],
+        totalPriorityFee = [],
+      } = globalSeries?.metrics ?? {};
+
+      expect(totalTransactions.some((count) => Number(count) > 0)).toBe(true);
+      expect(totalExecutionBaseFee).toEqual(
+        totalTransactions.map(
+          (count) => BigInt(count ?? 0) * TX_EXECUTION_BASE_FEE
+        )
+      );
+      expect(totalPriorityFee).toEqual(
+        totalTransactions.map((count) => BigInt(count ?? 0) * TX_PRIORITY_FEE)
+      );
+    });
   });
 
   describe("when a series with a time metric has a gap", () => {
