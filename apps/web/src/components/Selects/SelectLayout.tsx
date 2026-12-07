@@ -1,4 +1,4 @@
-import React, { Fragment } from "react";
+import React, { Fragment, useCallback, useRef, useState } from "react";
 import { Transition } from "@headlessui/react";
 import {
   CheckIcon,
@@ -72,6 +72,55 @@ export interface SelectLayoutProps {
   onClear?(): void;
 }
 
+/** The largest height of the options panel, in px. */
+export const OPTIONS_PANEL_MAX_HEIGHT = 240;
+/** The space between the select and its options panel, in px (`mt-1`). */
+const OPTIONS_PANEL_GAP = 4;
+/** The smallest space that the panel keeps from the edge of the window. */
+const VIEWPORT_MARGIN = 8;
+
+export type OptionsPanelPlacement = "bottom" | "top";
+
+export interface OptionsPanelPosition {
+  placement: OptionsPanelPlacement;
+  maxHeight: number;
+}
+
+/**
+ * Finds where the options panel opens. The panel opens below the select.
+ * When the panel does not fit below the select and there is more space
+ * above it, the panel opens above the select. The height of the panel is
+ * limited to the space on that side, so that all the options stay in the
+ * window. The page cannot scroll while the panel is open.
+ */
+export function getOptionsPanelPosition({
+  selectTop,
+  selectBottom,
+  panelHeight,
+  viewportHeight,
+}: {
+  selectTop: number;
+  selectBottom: number;
+  panelHeight: number;
+  viewportHeight: number;
+}): OptionsPanelPosition {
+  const spaceBelow =
+    viewportHeight - selectBottom - OPTIONS_PANEL_GAP - VIEWPORT_MARGIN;
+  const spaceAbove = selectTop - OPTIONS_PANEL_GAP - VIEWPORT_MARGIN;
+  const height = Math.min(panelHeight, OPTIONS_PANEL_MAX_HEIGHT);
+  const placement: OptionsPanelPlacement =
+    height > spaceBelow && spaceAbove > spaceBelow ? "top" : "bottom";
+  const space = placement === "top" ? spaceAbove : spaceBelow;
+
+  return {
+    placement,
+    maxHeight: Math.max(
+      Math.min(OPTIONS_PANEL_MAX_HEIGHT, Math.floor(space)),
+      0
+    ),
+  };
+}
+
 export const SelectLayout = React.forwardRef<HTMLDivElement, SelectLayoutProps>(
   function SelectLayout(
     { as, disabled, toggleAs, children, optionsPanel, showClear, onClear },
@@ -79,9 +128,35 @@ export const SelectLayout = React.forwardRef<HTMLDivElement, SelectLayoutProps>(
   ) {
     const WrapperComponent = as ?? "div";
     const ToggleComponent = toggleAs ?? "div";
+    const containerRef = useRef<HTMLDivElement>(null);
+    const [panelPosition, setPanelPosition] = useState<OptionsPanelPosition>({
+      placement: "bottom",
+      maxHeight: OPTIONS_PANEL_MAX_HEIGHT,
+    });
+
+    // The panel mounts each time the select opens. Measure it before the
+    // browser paints it, so that it does not move after it shows.
+    const measurePanel = useCallback((panel: HTMLDivElement | null) => {
+      const container = containerRef.current;
+
+      if (!panel || !container) {
+        return;
+      }
+
+      const selectRect = container.getBoundingClientRect();
+
+      setPanelPosition(
+        getOptionsPanelPosition({
+          selectTop: selectRect.top,
+          selectBottom: selectRect.bottom,
+          panelHeight: panel.scrollHeight,
+          viewportHeight: window.innerHeight,
+        })
+      );
+    }, []);
 
     return (
-      <div className="relative">
+      <div ref={containerRef} className="relative">
         <WrapperComponent
           aria-label="Open select"
           className={cn(
@@ -130,9 +205,13 @@ export const SelectLayout = React.forwardRef<HTMLDivElement, SelectLayoutProps>(
           leaveTo="opacity-0"
         >
           <div
+            ref={measurePanel}
+            data-placement={panelPosition.placement}
+            style={{ maxHeight: panelPosition.maxHeight }}
             className={cn(
               getPopoverCardClassName("menu"),
-              "absolute z-50 mt-1 max-h-60 w-max min-w-full max-w-xs overflow-auto text-sm focus:outline-none",
+              panelPosition.placement === "top" ? "bottom-full mb-1" : "mt-1",
+              "absolute z-50 w-max min-w-full max-w-xs overflow-auto text-sm focus:outline-none",
               "transition-colors dark:[&::-webkit-scrollbar-corner]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gray-300 dark:[&::-webkit-scrollbar-thumb]:bg-primary-800 dark:hover:[&::-webkit-scrollbar-thumb]:bg-accentHighlight-dark/60 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-gray-100 dark:[&::-webkit-scrollbar-track]:bg-surface-dark/60 [&::-webkit-scrollbar]:max-h-1.5 [&::-webkit-scrollbar]:max-w-1.5"
             )}
           >
