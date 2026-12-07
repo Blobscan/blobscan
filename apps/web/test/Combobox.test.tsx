@@ -5,8 +5,10 @@ import { Combobox } from "~/components/Selects";
 import type { SelectOption } from "~/components/Selects";
 import { renderInDocument } from "./helpers/render";
 import {
+  getComboboxToggle,
   getOptions,
   getSearchField,
+  openOptions,
   typeInSearchField,
 } from "./helpers/select-options";
 
@@ -68,6 +70,69 @@ describe("Combobox", () => {
         "Era",
         "OP Mainnet",
       ]);
+    });
+  });
+
+  describe("when the options have groups", () => {
+    const GROUPED_OPTIONS: SelectOption<string>[] = [
+      { value: "other", label: "Other", group: "Categories" },
+      {
+        value: "op",
+        label: "OP Mainnet",
+        searchText: "Optimism",
+        group: "Rollups",
+      },
+      { value: "base", label: "Base", searchText: "Base", group: "Rollups" },
+    ];
+
+    function renderGroupedCombobox() {
+      const rendered = renderInDocument(
+        <Combobox
+          options={GROUPED_OPTIONS}
+          selected={[]}
+          multiple
+          onChange={vi.fn()}
+        />
+      );
+
+      unmount = rendered.unmount;
+
+      return rendered.container;
+    }
+
+    function getGroups() {
+      return [...document.querySelectorAll<HTMLElement>('[role="group"]')].map(
+        (group) => ({
+          heading: document.getElementById(
+            group.getAttribute("aria-labelledby") ?? ""
+          )?.textContent,
+          options: [
+            ...group.querySelectorAll<HTMLElement>('[role="option"]'),
+          ].map((option) => option.textContent),
+        })
+      );
+    }
+
+    it("should show each group with its heading, in the order of the options", async () => {
+      await openOptions(getComboboxToggle(renderGroupedCombobox()));
+
+      expect(getGroups()).toEqual([
+        { heading: "Categories", options: ["Other"] },
+        { heading: "Rollups", options: ["OP Mainnet", "Base"] },
+      ]);
+    });
+
+    describe("when the search text matches options of one group only", () => {
+      it("should not show the other group", async () => {
+        await typeInSearchField(
+          getSearchField(renderGroupedCombobox()),
+          "base"
+        );
+
+        expect(getGroups()).toEqual([
+          { heading: "Rollups", options: ["Base"] },
+        ]);
+      });
     });
   });
 

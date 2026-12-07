@@ -2,4 +2,4 @@
 "@blobscan/web": minor
 ---
 
-Changed the category select to a searchable combobox that shows the category badges, like the rollup select.
+Merged the category and rollup selects into one searchable combobox. The options show the categories first and then the rollups, and the search finds options in the two groups.

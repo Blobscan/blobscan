@@ -1,4 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  Fragment,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Combobox as HeadlessCombobox,
   ComboboxButton,
@@ -17,6 +24,33 @@ import type {
   TNullable,
   TValue,
 } from "./SelectLayout";
+
+interface OptionGroup<T extends TValue> {
+  group?: string;
+  options: SelectOption<T>[];
+}
+
+/**
+ * Puts the options that are next to each other and have the same group in
+ * one group. The groups keep the order of the options.
+ */
+function groupOptions<T extends TValue>(
+  options: readonly SelectOption<T>[]
+): OptionGroup<T>[] {
+  const groups: OptionGroup<T>[] = [];
+
+  for (const option of options) {
+    const lastGroup = groups[groups.length - 1];
+
+    if (lastGroup && lastGroup.group === option.group) {
+      lastGroup.options.push(option);
+    } else {
+      groups.push({ group: option.group, options: [option] });
+    }
+  }
+
+  return groups;
+}
 
 export type ComboboxProps<
   T extends TValue,
@@ -37,6 +71,7 @@ export function Combobox<
   nullable,
   placeholder,
 }: ComboboxProps<T, M, N>) {
+  const groupIdPrefix = useId();
   const [query, setQuery] = useState("");
   const [activeOptionIndex, setActiveOptionIndex] = useState<number | null>(
     null
@@ -187,17 +222,47 @@ export function Combobox<
                 No results
               </div>
             ) : (
-              filtered.map((opt) => (
-                <ComboboxOption key={opt.value} value={opt}>
-                  {({ selected, focus }) => (
-                    <OptionLayout
-                      option={opt}
-                      selected={selected}
-                      focused={focus}
-                    />
-                  )}
-                </ComboboxOption>
-              ))
+              groupOptions(filtered).map(({ group, options }, i) => {
+                const optionElements = options.map((opt) => (
+                  <ComboboxOption key={opt.value} value={opt}>
+                    {({ selected, focus }) => (
+                      <OptionLayout
+                        option={opt}
+                        selected={selected}
+                        focused={focus}
+                      />
+                    )}
+                  </ComboboxOption>
+                ));
+
+                if (!group) {
+                  return (
+                    <Fragment key={`options-${i}`}>{optionElements}</Fragment>
+                  );
+                }
+
+                const headingId = `${groupIdPrefix}-${i}`;
+
+                return (
+                  <div
+                    key={group}
+                    role="group"
+                    aria-labelledby={headingId}
+                    className={cn({
+                      "mt-1 border-t border-gray-200 pt-1 dark:border-gray-500":
+                        i > 0,
+                    })}
+                  >
+                    <div
+                      id={headingId}
+                      className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-hint-light dark:text-hint-dark"
+                    >
+                      {group}
+                    </div>
+                    {optionElements}
+                  </div>
+                );
+              })
             )}
           </ComboboxOptions>
         }
