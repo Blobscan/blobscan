@@ -128,7 +128,7 @@ export const TimeseriesControlBar: FC<TimeseriesControlBarProps> = ({
 
           {isCategorizedTimeseries && (
             <div className="flex min-w-0 flex-1 flex-row gap-2">
-              <div className="w-28 shrink-0">
+              <div className="w-36 shrink-0">
                 <CategorySelector
                   selected={state.categories}
                   onChange={actions.setCategory}

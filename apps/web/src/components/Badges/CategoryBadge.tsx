@@ -4,8 +4,7 @@ import {
   Square3Stack3DIcon,
 } from "@heroicons/react/24/outline";
 
-import { CATEGORY_OPTIONS } from "~/components/Selectors/CategorySelector";
-import { CATEGORY_COLORS } from "~/defintions/categories";
+import { CATEGORY_COLORS, CATEGORY_LABELS } from "~/defintions/categories";
 import type { Category, Rollup } from "~/types";
 import type { RenderableIcon } from "~/types/icons";
 import { Icon } from "../Icon";
@@ -37,8 +36,7 @@ export const CategoryBadge: FC<CategoryBadgeProps> = function ({
   ...props
 }) {
   const { icon } = CATEGORY_STYLES[category];
-  const label =
-    CATEGORY_OPTIONS.find(({ value }) => value === category)?.label ?? category;
+  const label = CATEGORY_LABELS[category] ?? category;
   const subRollup = category === "rollup" ? rollup : undefined;
 
   return (

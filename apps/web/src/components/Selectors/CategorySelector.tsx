@@ -1,24 +1,31 @@
+import { CATEGORY_LABELS } from "~/defintions/categories";
 import type { Category } from "~/types";
-import { Listbox } from "../Selects";
-import type { SelectOption, TMultiple, ListboxProps } from "../Selects";
+import { CategoryBadge } from "../Badges/CategoryBadge";
+import { Combobox } from "../Selects";
+import type { ComboboxProps, SelectOption, TMultiple } from "../Selects";
 
 export type CategorySelectorOption = SelectOption<Category>;
 
 export type CategorySelectorProps<M extends TMultiple = false> = Omit<
-  ListboxProps<Category, M, true>,
+  ComboboxProps<Category, M, true>,
   "options" | "nullable" | "placeholder"
 >;
 
-export const CATEGORY_OPTIONS: CategorySelectorOption[] = [
-  { value: "other", label: "Other" },
-  { value: "rollup", label: "Rollup" },
-] as const;
+const CATEGORIES: Category[] = ["other", "rollup"];
+
+export const CATEGORY_OPTIONS: CategorySelectorOption[] = CATEGORIES.map(
+  (category) => ({
+    value: category,
+    label: <CategoryBadge category={category} size="sm" />,
+    searchText: CATEGORY_LABELS[category],
+  })
+);
 
 export function CategorySelector<M extends TMultiple = false>(
   props: CategorySelectorProps<M>
 ) {
   return (
-    <Listbox
+    <Combobox
       {...props}
       options={CATEGORY_OPTIONS}
       placeholder="Category"
