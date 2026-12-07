@@ -148,11 +148,11 @@ Both procedures take `{ address, timeFrame }`. `address.getTimeseries` also take
 
 ### `address.getTimeseries({ address, timeFrame, includeCurrentPeriod })`
 
-- Return `{ granularity, timestamps, sent, received, selfTotalTransactions, selfTotalBlobs, network, updatedAt }`.
+- Return `{ granularity, timestamps, sent, received, selfTotalTransactions, selfTotalBlobs, network, updatedAt, currentPeriod }`.
   - `sent` and `received` have one array for each role metric.
   - `network` has the arrays of the network-wide row: `totalBlobs`, `totalBlobBaseFee` and `totalBlobGasUsed`. The share and the timing ratio need them.
 - By default, the last timestamp is the last closed period, the same as `stats.getTimeseries`. Rows in the current period do not change the arrays or `updatedAt`.
-- When `includeCurrentPeriod` is `true`, the last timestamp is the current period. Its values are partial. The response does not mark this timestamp. This is different from `stats.getTimeseries`, which gives the current period in a separate `currentPeriod` field.
+- When `includeCurrentPeriod` is `true`, the last timestamp is the current period. Its values are partial. `currentPeriod` gives its `timestamp` and, when the address has a row in it, its `updatedAt`, the same as `stats.getTimeseries`. `updatedAt` at the top level is the last update of all the rows in the timeseries.
 - The web sends `includeCurrentPeriod: true`.
 - For `All`, the first timestamp is the first period of the address, not the Dencun date.
 - Fill the gaps with zeros, the same as `stats.getTimeseries`.

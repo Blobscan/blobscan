@@ -1,10 +1,12 @@
 import dayjs from "@blobscan/dayjs";
 import { Prisma } from "@blobscan/db";
-import { booleanSchema, z } from "@blobscan/zod";
+import { z } from "@blobscan/zod";
 
 import type { TRPCContext } from "../../context";
+import { getLastClosedPeriodStart } from "../../middlewares/withStatFilters";
 import { publicProcedure } from "../../procedures";
 import { cacheTRPCQuery, normalize } from "../../utils";
+import { includeCurrentPeriodSchema } from "../../zod-schemas";
 import type { AddressGranularity, Role } from "./helpers";
 import {
   ROLES,
@@ -28,13 +30,9 @@ const inputSchema = addressInputSchema.extend({
   timeFrame: addressInputSchema.shape.timeFrame.describe(
     "The time frame of the metrics. The periods are hours for `1d` and `7d`, and days for the other time frames."
   ),
-  // Do not use z.boolean() here. The OpenAPI adapter changes a z.boolean()
-  // query value with Boolean(), and "false" then becomes true.
-  includeCurrentPeriod: booleanSchema
-    .describe(
-      "Include the current period, which is not complete yet. Its values are partial, and it is the last timestamp."
-    )
-    .optional(),
+  includeCurrentPeriod: includeCurrentPeriodSchema.describe(
+    "Include the current period, which is not complete yet. Its values are partial, it is the last timestamp, and the response gives its timestamp in `currentPeriod`."
+  ),
 });
 
 type Input = z.output<typeof inputSchema>;
@@ -86,6 +84,15 @@ const outputSchema = z
         })
         .describe("The totals of all addresses in each period."),
       updatedAt: z.date().nullable(),
+      currentPeriod: z
+        .object({
+          timestamp: z.date(),
+          updatedAt: z.date().optional(),
+        })
+        .optional()
+        .describe(
+          "The current period, when `includeCurrentPeriod` is set. It is the last timestamp, and its values are partial. `updatedAt` is the time of the last update of its values, when the address has data in it."
+        ),
     }),
   })
   .transform(normalize);
@@ -120,15 +127,17 @@ export function buildTimestamps(
   return timestamps;
 }
 
+/** The Prisma filter of the period starts, both limits included. */
+type PeriodStartRange = { gte?: Date; lte: Date };
+
 async function findAddressRows(
   prisma: TRPCContext["prisma"],
   address: string,
   granularity: AddressGranularity,
-  start: Date | undefined,
-  end: Date
+  periodStart: PeriodStartRange
 ) {
   return getAddressMetricsModel(prisma, granularity).findMany({
-    where: { address, periodStart: { gte: start, lte: end } },
+    where: { address, periodStart },
     orderBy: { periodStart: "asc" },
   });
 }
@@ -136,8 +145,7 @@ async function findAddressRows(
 async function findNetworkRows(
   prisma: TRPCContext["prisma"],
   granularity: AddressGranularity,
-  start: Date,
-  end: Date
+  periodStart: Required<PeriodStartRange>
 ) {
   return getNetworkMetricsModel(prisma, granularity).findMany({
     select: {
@@ -148,7 +156,7 @@ async function findNetworkRows(
     },
     where: {
       ...NETWORK_WIDE_FILTER,
-      periodStart: { gte: start, lte: end },
+      periodStart,
     },
   });
 }
@@ -168,14 +176,11 @@ const getAddressTimeseries = cacheTRPCQuery(
     // period.
     const end = includeCurrentPeriod
       ? currentPeriodStart
-      : dayjs(currentPeriodStart).utc().subtract(1, granularity).toDate();
-    const rows = await findAddressRows(
-      prisma,
-      address,
-      granularity,
-      getTimeFrameStart(timeFrame, granularity),
-      end
-    );
+      : getLastClosedPeriodStart(granularity, currentPeriodStart).toDate();
+    const rows = await findAddressRows(prisma, address, granularity, {
+      gte: getTimeFrameStart(timeFrame, granularity),
+      lte: end,
+    });
 
     // For `All`, the timeseries starts at the first period of the address,
     // not at the first period of the chain. With no rows, the start is after
@@ -185,7 +190,10 @@ const getAddressTimeseries = cacheTRPCQuery(
       rows[0]?.periodStart ??
       currentPeriodStart;
     const timestamps = buildTimestamps(start, end, granularity);
-    const networkRows = await findNetworkRows(prisma, granularity, start, end);
+    const networkRows = await findNetworkRows(prisma, granularity, {
+      gte: start,
+      lte: end,
+    });
 
     const rowsByTime = new Map(rows.map((r) => [r.periodStart.getTime(), r]));
     const networkByTime = new Map(
@@ -258,6 +266,13 @@ const getAddressTimeseries = cacheTRPCQuery(
         selfTotalBlobs,
         network,
         updatedAt,
+        currentPeriod: includeCurrentPeriod
+          ? {
+              timestamp: currentPeriodStart,
+              updatedAt: rowsByTime.get(currentPeriodStart.getTime())
+                ?.updatedAt,
+            }
+          : undefined,
       },
     };
   },
