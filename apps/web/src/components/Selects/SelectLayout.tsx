@@ -73,52 +73,78 @@ export interface SelectLayoutProps {
 }
 
 /** The largest height of the options panel, in px. */
-export const OPTIONS_PANEL_MAX_HEIGHT = 240;
+const OPTIONS_PANEL_MAX_HEIGHT = 240;
+/**
+ * The smallest height of the options panel, in px: about one option row. The
+ * panel keeps it when the select is partly outside the window.
+ */
+const OPTIONS_PANEL_MIN_HEIGHT = 40;
 /** The space between the select and its options panel, in px (`mt-1`). */
 const OPTIONS_PANEL_GAP = 4;
 /** The smallest space that the panel keeps from the edge of the window. */
 const VIEWPORT_MARGIN = 8;
 
-export type OptionsPanelPlacement = "bottom" | "top";
+type OptionsPanelPlacement = "bottom" | "top";
+type OptionsPanelAlignment = "left" | "right";
 
-export interface OptionsPanelPosition {
+interface OptionsPanelPosition {
   placement: OptionsPanelPlacement;
+  align: OptionsPanelAlignment;
   maxHeight: number;
 }
 
+const DEFAULT_OPTIONS_PANEL_POSITION: OptionsPanelPosition = {
+  placement: "bottom",
+  align: "left",
+  maxHeight: OPTIONS_PANEL_MAX_HEIGHT,
+};
+
 /**
- * Finds where the options panel opens. The panel opens below the select.
- * When the panel does not fit below the select and there is more space
- * above it, the panel opens above the select. The height of the panel is
- * limited to the space on that side, so that all the options stay in the
- * window. The page cannot scroll while the panel is open.
+ * Finds where the options panel opens.
+ *
+ * - The panel opens below the select. When the panel does not fit below the
+ *   select and there is more space above it, the panel opens above the
+ *   select. The height of the panel is limited to the space on that side, so
+ *   that all the options stay in the window. The page cannot scroll while the
+ *   panel is open.
+ * - The panel starts at the left edge of the select. When it does not fit on
+ *   the right and there is more space on the left, it ends at the right edge
+ *   of the select.
  */
-export function getOptionsPanelPosition({
-  selectTop,
-  selectBottom,
-  panelHeight,
-  viewportHeight,
-}: {
-  selectTop: number;
-  selectBottom: number;
-  panelHeight: number;
-  viewportHeight: number;
-}): OptionsPanelPosition {
+function getOptionsPanelPosition(
+  select: DOMRect,
+  panel: { width: number; height: number },
+  viewport: { width: number; height: number }
+): OptionsPanelPosition {
   const spaceBelow =
-    viewportHeight - selectBottom - OPTIONS_PANEL_GAP - VIEWPORT_MARGIN;
-  const spaceAbove = selectTop - OPTIONS_PANEL_GAP - VIEWPORT_MARGIN;
-  const height = Math.min(panelHeight, OPTIONS_PANEL_MAX_HEIGHT);
+    viewport.height - select.bottom - OPTIONS_PANEL_GAP - VIEWPORT_MARGIN;
+  const spaceAbove = select.top - OPTIONS_PANEL_GAP - VIEWPORT_MARGIN;
+  const height = Math.min(panel.height, OPTIONS_PANEL_MAX_HEIGHT);
   const placement: OptionsPanelPlacement =
     height > spaceBelow && spaceAbove > spaceBelow ? "top" : "bottom";
   const space = placement === "top" ? spaceAbove : spaceBelow;
 
+  const spaceRight = viewport.width - select.left - VIEWPORT_MARGIN;
+  const spaceLeft = select.right - VIEWPORT_MARGIN;
+  const align: OptionsPanelAlignment =
+    panel.width > spaceRight && spaceLeft > spaceRight ? "right" : "left";
+
   return {
     placement,
+    align,
     maxHeight: Math.max(
       Math.min(OPTIONS_PANEL_MAX_HEIGHT, Math.floor(space)),
-      0
+      OPTIONS_PANEL_MIN_HEIGHT
     ),
   };
+}
+
+function isSamePosition(a: OptionsPanelPosition, b: OptionsPanelPosition) {
+  return (
+    a.placement === b.placement &&
+    a.align === b.align &&
+    a.maxHeight === b.maxHeight
+  );
 }
 
 export const SelectLayout = React.forwardRef<HTMLDivElement, SelectLayoutProps>(
@@ -129,30 +155,58 @@ export const SelectLayout = React.forwardRef<HTMLDivElement, SelectLayoutProps>(
     const WrapperComponent = as ?? "div";
     const ToggleComponent = toggleAs ?? "div";
     const containerRef = useRef<HTMLDivElement>(null);
-    const [panelPosition, setPanelPosition] = useState<OptionsPanelPosition>({
-      placement: "bottom",
-      maxHeight: OPTIONS_PANEL_MAX_HEIGHT,
-    });
+    const stopWatchingPanelRef = useRef<(() => void) | null>(null);
+    const [panelPosition, setPanelPosition] = useState<OptionsPanelPosition>(
+      DEFAULT_OPTIONS_PANEL_POSITION
+    );
 
     // The panel mounts each time the select opens. Measure it before the
-    // browser paints it, so that it does not move after it shows.
-    const measurePanel = useCallback((panel: HTMLDivElement | null) => {
-      const container = containerRef.current;
+    // browser paints it, so that it does not move after it shows. Measure it
+    // again when its options change (for example, the search of a combobox)
+    // and when the window changes size.
+    const watchPanel = useCallback((panel: HTMLDivElement | null) => {
+      stopWatchingPanelRef.current?.();
+      stopWatchingPanelRef.current = null;
 
-      if (!panel || !container) {
+      if (!panel) {
         return;
       }
 
-      const selectRect = container.getBoundingClientRect();
+      const measure = () => {
+        const container = containerRef.current;
 
-      setPanelPosition(
-        getOptionsPanelPosition({
-          selectTop: selectRect.top,
-          selectBottom: selectRect.bottom,
-          panelHeight: panel.scrollHeight,
-          viewportHeight: window.innerHeight,
-        })
-      );
+        if (!container) {
+          return;
+        }
+
+        // `scrollHeight` does not include the border, but `maxHeight` does.
+        const border = panel.offsetHeight - panel.clientHeight;
+        const position = getOptionsPanelPosition(
+          container.getBoundingClientRect(),
+          { width: panel.offsetWidth, height: panel.scrollHeight + border },
+          { width: window.innerWidth, height: window.innerHeight }
+        );
+
+        setPanelPosition((current) =>
+          isSamePosition(current, position) ? current : position
+        );
+      };
+
+      measure();
+
+      window.addEventListener("resize", measure);
+
+      let observer: ResizeObserver | undefined;
+
+      if (typeof ResizeObserver !== "undefined" && panel.firstElementChild) {
+        observer = new ResizeObserver(measure);
+        observer.observe(panel.firstElementChild);
+      }
+
+      stopWatchingPanelRef.current = () => {
+        window.removeEventListener("resize", measure);
+        observer?.disconnect();
+      };
     }, []);
 
     return (
@@ -205,12 +259,14 @@ export const SelectLayout = React.forwardRef<HTMLDivElement, SelectLayoutProps>(
           leaveTo="opacity-0"
         >
           <div
-            ref={measurePanel}
+            ref={watchPanel}
             data-placement={panelPosition.placement}
+            data-align={panelPosition.align}
             style={{ maxHeight: panelPosition.maxHeight }}
             className={cn(
               getPopoverCardClassName("menu"),
               panelPosition.placement === "top" ? "bottom-full mb-1" : "mt-1",
+              panelPosition.align === "right" ? "right-0" : "left-0",
               "absolute z-50 w-max min-w-full max-w-xs overflow-auto text-sm focus:outline-none",
               "transition-colors dark:[&::-webkit-scrollbar-corner]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gray-300 dark:[&::-webkit-scrollbar-thumb]:bg-primary-800 dark:hover:[&::-webkit-scrollbar-thumb]:bg-accentHighlight-dark/60 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-gray-100 dark:[&::-webkit-scrollbar-track]:bg-surface-dark/60 [&::-webkit-scrollbar]:max-h-1.5 [&::-webkit-scrollbar]:max-w-1.5"
             )}
