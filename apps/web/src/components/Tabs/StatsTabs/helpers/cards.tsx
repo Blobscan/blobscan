@@ -29,19 +29,20 @@ export function difference<T extends bigint | number>(a?: T, b?: T) {
 }
 
 /**
- * The value of a fee card: the amount in ether, and the USD amount on a line
- * under it when the network has an ETH price. Undefined loads a value, and
- * null shows that it is not known.
+ * The values of a fee card: the amount in ether, and the amount in USD under
+ * it when the network has an ETH price, as on the address page. The USD
+ * amount loads while the stats load, or while `hasEthPrice` is not known.
+ * Null shows that a value is not known, for example the execution fees of a
+ * period with no execution fee data.
  */
-export function buildFeeMetric(
+export function buildFeeValues(
   hasEthPrice: boolean | undefined,
-  { eth, usd }: { eth?: bigint | number | null; usd?: number | null }
+  { usd, eth }: { usd?: number | null; eth?: bigint | number | null },
+  isLoading: boolean
 ): Pick<
   MetricCardProps,
   "metric" | "secondaryValue" | "isSecondaryValueLoading"
 > {
-  const showsUsd = hasEthPrice !== false && eth !== null;
-
   return {
     metric: { primary: { value: eth, type: "ethereum" } },
     secondaryValue:
@@ -49,7 +50,9 @@ export function buildFeeMetric(
         <FiatDisplay amount={usd} />
       ) : undefined,
     isSecondaryValueLoading:
-      showsUsd && (hasEthPrice === undefined || usd === undefined),
+      // A value that is not known has no USD value.
+      eth !== null &&
+      (hasEthPrice === undefined || (hasEthPrice === true && isLoading)),
   };
 }
 

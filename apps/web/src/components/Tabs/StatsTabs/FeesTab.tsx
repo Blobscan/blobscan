@@ -26,7 +26,7 @@ import {
 } from "~/components/TimeseriesCharts/colors";
 import type { TimeseriesChartComponent } from "~/components/TimeseriesCharts/factories";
 import { FeesChart } from "./FeesChart";
-import { buildFeeMetric } from "./helpers/cards";
+import { buildFeeValues } from "./helpers/cards";
 import {
   buildChartControls,
   buildChartDataProps,
@@ -148,35 +148,39 @@ function getFeesCards(
       name: "Total Fees",
       description:
         "The blob fees and the execution fees of the blob transactions. The bar shows the share of the execution base fee, the priority fee and the blob fee. The execution fees are not known for a period until all its transactions have execution fee data.",
-      ...buildFeeMetric(hasEthPrice, totals.total),
+      ...buildFeeValues(hasEthPrice, totals.total, !metrics),
       footer: <FeeDistribution parts={totals.parts} />,
     },
     {
       name: "Total Blob Fees",
       description:
         "The total blob base fees. These fees exclude execution gas fees.",
-      ...buildFeeMetric(hasEthPrice, {
-        eth: totals.parts.blob,
-        usd: metrics ? metrics.totalBlobBaseFeeUsd ?? null : undefined,
-      }),
+      ...buildFeeValues(
+        hasEthPrice,
+        {
+          eth: totals.parts.blob,
+          usd: metrics ? metrics.totalBlobBaseFeeUsd ?? null : undefined,
+        },
+        !metrics
+      ),
     },
     {
       name: "ETH Burned",
       description:
         "The fees that the protocol burns: the blob fees and the execution base fees. The priority fees go to the block proposers.",
-      ...buildFeeMetric(hasEthPrice, totals.burned),
+      ...buildFeeValues(hasEthPrice, totals.burned, !metrics),
     },
     {
       name: "Avg. Fee per Tx",
       description:
         "The average total fee of a blob transaction: the blob fee and the execution fee.",
-      ...buildFeeMetric(hasEthPrice, totals.avgPerTx),
+      ...buildFeeValues(hasEthPrice, totals.avgPerTx, !metrics),
     },
     {
       name: "Total Tx Fees Saved",
       description:
         "The estimated cost to send blob data as calldata, minus the blob base fees.",
-      ...buildFeeMetric(hasEthPrice, totals.calldataSavings),
+      ...buildFeeValues(hasEthPrice, totals.calldataSavings, !metrics),
     },
     {
       name: "Avg. Max Blob Gas Fee",
