@@ -7,9 +7,8 @@ import type { MetricCardProps } from "~/components/Cards/MetricCard";
 /** A card of the section. */
 export type MetricsSectionCard = MetricCardProps & {
   /**
-   * In the "fit" layout, gives the card a larger minimum width and a larger
-   * part of the free width of its row. Use it for a card with much content,
-   * for example a range bar.
+   * In the "fit" layout, gives the card a larger minimum width. Use it for a
+   * card with much content, for example a range bar.
    */
   wide?: boolean;
 };
@@ -69,8 +68,8 @@ export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
             <div
               key={card.name}
               className={`mb-6 flex min-w-fit ${
-                wide ? "grow-[2] basis-96" : "grow basis-60"
-              }`}
+                wide ? "basis-[22rem]" : "basis-60"
+              } grow`}
             >
               <MetricCard {...card} isValueFull />
             </div>
