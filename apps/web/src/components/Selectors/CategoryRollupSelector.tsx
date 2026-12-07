@@ -105,7 +105,7 @@ export function CategoryRollupSelector({
       selected={selected}
       onChange={handleChange}
       disabled={disabled}
-      placeholder="Category or rollup"
+      placeholder="Category / Rollup"
       multiple
       nullable
     />

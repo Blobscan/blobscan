@@ -116,7 +116,7 @@ describe("CategoryRollupSelector", () => {
     it("should show a search field with the placeholder", () => {
       const { container } = renderSelector();
 
-      expect(getSearchField(container)?.placeholder).toBe("Category or rollup");
+      expect(getSearchField(container)?.placeholder).toBe("Category / Rollup");
     });
   });
 
