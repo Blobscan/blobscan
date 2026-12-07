@@ -9,6 +9,7 @@ import cn from "classnames";
 
 import { Icon } from "../Icon";
 import { IconButton } from "../IconButton";
+import { getPopoverCardClassName } from "../PopoverCard";
 import { Scrollable } from "../Scrollable";
 
 export type TValue = string | number | bigint;
@@ -126,8 +127,8 @@ export const SelectLayout = React.forwardRef<HTMLDivElement, SelectLayoutProps>(
         >
           <div
             className={cn(
-              "absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white py-1 text-sm shadow-lg ring-1 ring-black/10 focus:outline-none",
-              "dark:bg-controlBackground-dark",
+              getPopoverCardClassName("menu"),
+              "absolute z-50 mt-1 max-h-60 w-full overflow-auto text-sm focus:outline-none",
               "transition-colors dark:[&::-webkit-scrollbar-corner]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gray-300 dark:[&::-webkit-scrollbar-thumb]:bg-primary-800 dark:hover:[&::-webkit-scrollbar-thumb]:bg-accentHighlight-dark/60 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-gray-100 dark:[&::-webkit-scrollbar-track]:bg-surface-dark/60 [&::-webkit-scrollbar]:max-h-1.5 [&::-webkit-scrollbar]:max-w-1.5"
             )}
           >
@@ -153,22 +154,27 @@ export function OptionLayout<T extends TValue>({
     <div
       className={cn(
         "relative cursor-pointer select-none",
-        "flex items-center justify-between gap-0.5 px-4 py-2",
-        "text-contentSecondary-light dark:text-contentSecondary-dark",
-        "hover:bg-controlHighlight-light hover:dark:bg-controlHighlight-dark",
+        "flex items-center justify-between gap-3 rounded-md px-2.5 py-1.5",
+        "text-content-light dark:text-content-dark",
+        "hover:bg-black/5 dark:hover:bg-white/10",
         {
-          "bg-controlActive-light dark:bg-controlActive-dark/70": focused,
+          "bg-black/5 dark:bg-white/10": focused,
         }
       )}
     >
       <div
         className={cn("truncate text-sm", {
-          "opacity-50": selected,
+          "font-medium": selected,
         })}
       >
         {option.label ?? option.value}
       </div>
-      {selected && <Icon src={CheckIcon} />}
+      {selected && (
+        <Icon
+          src={CheckIcon}
+          className="shrink-0 text-accent-light dark:text-accent-dark"
+        />
+      )}
     </div>
   );
 }
