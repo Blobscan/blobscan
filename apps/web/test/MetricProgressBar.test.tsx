@@ -148,6 +148,21 @@ describe("MetricProgressBar", () => {
       expect(scale()).toBe("04 GiB");
       expect(container.textContent).not.toContain("blobs");
     });
+
+    it("should show the amounts of the tooltips in the unit of the total, with its name", async () => {
+      await render({
+        type: "bytes",
+        value: 512 * 1024 ** 2,
+        total: 4 * 1024 ** 3,
+        unit: undefined,
+      });
+
+      await act(async () => button("Used")?.focus());
+
+      const tooltip = document.querySelector('[role="tooltip"]');
+
+      expect(tooltip?.textContent).toContain("0.5 gibibytes (12.5%)");
+    });
   });
 
   describe("when it has two markers", () => {

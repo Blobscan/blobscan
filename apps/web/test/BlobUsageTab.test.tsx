@@ -6,10 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { BlobUsageTab } from "~/components/Tabs/StatsTabs/BlobUsageTab";
-import type {
-  PeriodTotalUsageStats,
-  PeriodUsageExtremes,
-} from "~/components/Tabs/StatsTabs/helpers/usage";
+import type { PeriodUsageExtremes } from "~/components/Tabs/StatsTabs/helpers/usage";
 import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 
@@ -165,7 +162,7 @@ describe("BlobUsageTab", () => {
       renderCards();
 
       expect(query.params).toMatchObject({
-        metrics: ["totalBlobs", "totalBlobUsageSize", "totalBlobSize"],
+        metrics: ["totalBlobs", "totalBlobUsageSize"],
         timeFrame: "All",
         granularity: "day",
         enabled: true,
@@ -187,23 +184,6 @@ describe("BlobUsageTab", () => {
 
       expect(extremes?.min.value).toBe(100);
       expect(extremes?.max.value).toBe(300);
-    });
-
-    it("should use the all-time days for the range of the usage", () => {
-      query.result = {
-        data: dataset([1, 1], ["100", "300"]),
-        isLoading: false,
-      };
-
-      const footer = card("Blob Usage")?.footer as ReactElement<{
-        stats?: PeriodTotalUsageStats;
-      }>;
-
-      expect(footer.props.stats).toMatchObject({
-        min: { value: 100 },
-        max: { value: 300 },
-        average: 200,
-      });
     });
 
     it("should load the range while the all-time days load", () => {

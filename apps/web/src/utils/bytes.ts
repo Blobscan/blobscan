@@ -69,3 +69,34 @@ export function formatBytes(value: Numerish, opts?: BytesOptions): string {
 
   return hideUnit ? formattedValue : `${formattedValue} ${targetUnit}`;
 }
+
+const BYTE_UNIT_NAMES: Record<ByteUnit, string> = {
+  B: "byte",
+  KiB: "kibibyte",
+  MiB: "mebibyte",
+  GiB: "gibibyte",
+  TiB: "tebibyte",
+  PiB: "pebibyte",
+  EiB: "exbibyte",
+  ZiB: "zebibyte",
+  YiB: "yobibyte",
+};
+
+/**
+ * Formats bytes like formatBytes, but with the name of the unit written out,
+ * for example "1.54 gibibytes". The name is plural, except for exactly 1.
+ */
+export function formatBytesInWords(
+  value: Numerish,
+  opts?: Omit<BytesOptions, "hideUnit">
+): string {
+  const targetUnit = opts?.unit ?? findBestBytesUnit(value);
+  const formattedValue = formatBytes(value, {
+    ...opts,
+    unit: targetUnit,
+    hideUnit: true,
+  });
+  const name = BYTE_UNIT_NAMES[targetUnit];
+
+  return `${formattedValue} ${formattedValue === "1" ? name : `${name}s`}`;
+}

@@ -5,7 +5,13 @@ import Skeleton from "react-loading-skeleton";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
 import { useAnimatedPercentage } from "~/hooks/useAnimatedPercentage";
-import { formatBytes, formatNumber, formatShare } from "~/utils";
+import {
+  findBestBytesUnit,
+  formatBytes,
+  formatBytesInWords,
+  formatNumber,
+  formatShare,
+} from "~/utils";
 import { BarMarkerLabels, BarMarkerLine } from "./BarMarker";
 import { BarScale } from "./BarScale";
 import {
@@ -53,17 +59,23 @@ export type MetricProgressBarMarker = {
 type Segment = "used" | "unused";
 
 /**
- * The text of an amount. A short amount is under the bar or in a label, and a
- * full amount is in a tooltip.
+ * The text of an amount. A short amount is under the bar or in a label, with
+ * the short name of its unit. A full amount is in a tooltip, with the name of
+ * its unit written out. All the bytes of one bar use the byte unit of its
+ * total, for example "0.8 GiB" and "3.1 GiB", not "800 MiB" and "3.1 GiB".
  */
 export function formatAmount(
   amount: number,
   type: MetricProgressBarType,
   length: "short" | "full",
-  unit?: string
+  { unit, total }: { unit?: string; total?: number } = {}
 ) {
   if (type === "bytes") {
-    return formatBytes(amount, { decimals: length === "short" ? 1 : 2 });
+    const byteUnit = total !== undefined ? findBestBytesUnit(total) : undefined;
+
+    return length === "short"
+      ? formatBytes(amount, { decimals: 1, unit: byteUnit })
+      : formatBytesInWords(amount, { decimals: 2, unit: byteUnit });
   }
 
   const formatted =
@@ -104,7 +116,7 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
   const amountTooltip = (heading: string, amount: number, withShare = true) => (
     <TooltipContent heading={heading}>
       <span className="text-content-light dark:text-content-dark">
-        {formatAmount(amount, type, "full", unit)}
+        {formatAmount(amount, type, "full", { unit, total })}
       </span>
       {withShare && ` (${formatShare(amount, total)})`}
     </TooltipContent>
@@ -189,7 +201,7 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
               className={amountClassName(TOTAL_AMOUNT_SEGMENT)}
               {...activeProps(TOTAL_AMOUNT_SEGMENT)}
             >
-              {formatAmount(total, type, "short")}
+              {formatAmount(total, type, "short", { total })}
               {type === "count" && unit && ` ${unit}`}
             </TooltipTrigger>
             {amountTooltip("Total", total, false)}
