@@ -2,7 +2,7 @@ import type { FC } from "react";
 import { useMemo } from "react";
 import { formatEther } from "viem";
 
-import { formatWei, prettyFormatWei } from "@blobscan/eth-format";
+import { convertWei, formatWei, prettyFormatWei } from "@blobscan/eth-format";
 
 import {
   MetricDistribution,
@@ -51,7 +51,7 @@ import {
   getAverageExtremes,
   useFeeSelectionQuery,
 } from "./helpers/fees";
-import type { CardValue, FeeTotals } from "./helpers/fees";
+import type { CardValue, FeeAmount, FeeTotals } from "./helpers/fees";
 import { formatPeriod, getPeriodName } from "./helpers/periods";
 import type { PeriodValueExtremes } from "./helpers/periods";
 import { StatsViewsLayout } from "./helpers/views";
@@ -76,7 +76,7 @@ const FEE_PARTS = [
 function toUsd(wei?: number | null, ethPrice?: number) {
   return wei === undefined || wei === null || ethPrice === undefined
     ? undefined
-    : (wei / 1e18) * ethPrice;
+    : Number(convertWei(wei, "ether")) * ethPrice;
 }
 
 /**
@@ -228,6 +228,10 @@ function getFeesViews(
   // On a detail page, the bars of the averages come from the periods of the
   // charts.
   const isAverageLoading = !metrics || selection.isLoading;
+  const feeValues = (
+    amount: FeeAmount,
+    opts?: Parameters<typeof buildFeeValues>[3]
+  ) => buildFeeValues(hasEthPrice, amount, !metrics, opts);
 
   const feeChart = (
     query: StatsQuery,
@@ -254,7 +258,7 @@ function getFeesViews(
           name: "Total Fees",
           description:
             "The blob fees and the execution fees of the blob transactions. The bar shows the share of the execution base fee, the priority fee and the blob fee. The execution fees are not known for a period until all its transactions have execution fee data.",
-          ...buildFeeValues(hasEthPrice, totals.total, !metrics),
+          ...feeValues(totals.total),
           footer: (
             <FeeDistribution
               parts={totals.parts}
@@ -267,7 +271,7 @@ function getFeesViews(
           name: "Wasted Blob Fees",
           description:
             "The part of the blob fees that paid for unused blob space. Each blob costs the same, whether it is full or not. The bar compares it with all the blob fees.",
-          ...buildFeeValues(hasEthPrice, totals.wastedBlobFees, !metrics),
+          ...feeValues(totals.wastedBlobFees),
           footer: (
             <WastedBlobFeesProgress
               wasted={totals.wastedBlobFees.eth}
@@ -280,13 +284,13 @@ function getFeesViews(
           name: "ETH Burned",
           description:
             "The fees that the protocol burns: the blob fees and the execution base fees. The priority fees go to the block proposers.",
-          ...buildFeeValues(hasEthPrice, totals.burned, !metrics),
+          ...feeValues(totals.burned),
         },
         {
           name: "Total Tx Fees Saved",
           description:
-            "The estimated cost to send blob data as calldata, minus the blob base fees.",
-          ...buildFeeValues(hasEthPrice, totals.calldataSavings, !metrics),
+            "The estimated cost to send blob data as calldata, minus the blob fees.",
+          ...feeValues(totals.calldataSavings),
         },
       ],
       // The total fees by fee type and by rollup, and the fees that blobs
@@ -312,7 +316,7 @@ function getFeesViews(
             variant === "detail"
               ? "The average total fee of a blob transaction: the blob fee and the execution fee. The bar shows the lowest and the highest averages of one period of the time frame."
               : "The average total fee of a blob transaction: the blob fee and the execution fee.",
-          ...buildFeeValues(hasEthPrice, totals.avgPerTx, !metrics),
+          ...feeValues(totals.avgPerTx),
           footer:
             variant === "detail" ? (
               <PeriodAverageRangeBar
@@ -329,13 +333,11 @@ function getFeesViews(
             variant === "detail"
               ? "The average maximum fee per unit of blob gas set by transaction senders. The bar shows the lowest and the highest averages of one period of the time frame."
               : "The average maximum fee per unit of blob gas set by transaction senders.",
-          ...buildFeeValues(
-            hasEthPrice,
+          ...feeValues(
             {
               eth: metrics?.avgMaxBlobGasFee,
               usd: toUsd(metrics?.avgMaxBlobGasFee, metrics?.avgEthPrice),
             },
-            !metrics,
             // The USD value of a unit of blob gas is a small part of a cent.
             { isSmallAmount: true }
           ),
@@ -352,16 +354,14 @@ function getFeesViews(
         {
           name: "Avg. Cost per Blob",
           description:
-            "The average blob base fee of a blob. Each blob costs the same, whether it is full or not.",
-          ...buildFeeValues(hasEthPrice, totals.costPerBlob, !metrics),
+            "The average blob fee of a blob. Each blob costs the same, whether it is full or not.",
+          ...feeValues(totals.costPerBlob),
         },
         {
           name: "Avg. Cost per KiB",
           description:
-            "The blob base fee of a KiB of blob data. The unused blob space is not in the data, so it costs more when the blobs are not full.",
-          ...buildFeeValues(hasEthPrice, totals.costPerKib, !metrics, {
-            isSmallAmount: true,
-          }),
+            "The blob fee of a KiB of blob data. The unused blob space is not in the data, so it costs more when the blobs are not full.",
+          ...feeValues(totals.costPerKib, { isSmallAmount: true }),
         },
         {
           name: "Blob Fee Headroom",
@@ -384,13 +384,12 @@ function getFeesViews(
             FeePerTxComparisonChart,
             FeePerTxComparisonUsdChart
           )}
-          <FeeUnitChart
-            {...buildChartDataProps(variant, categorized)}
-            ethChart={BlobCostPerKibChart}
-            usdChart={hasEthPrice ? BlobCostPerKibUsdChart : undefined}
-            defaultUnit="usd"
-            headerControls={() => buildChartControls(variant, "avg-fees")}
-          />
+          {feeChart(
+            categorized,
+            "avg-fees",
+            BlobCostPerKibChart,
+            BlobCostPerKibUsdChart
+          )}
           <BlobFeeHeadroomChart
             {...buildChartProps(variant, selection, "avg-fees")}
           />

@@ -1,3 +1,4 @@
+import { etherFeeAxis, usdFeeAxis } from "./axes";
 import { createTotalWithAvgChart } from "./factories";
 
 const DESCRIPTION =
@@ -14,12 +15,7 @@ export const TotalFeesChart = createTotalWithAvgChart({
   avgLabel: "Avg. Total Fee",
   totalLabel: "Total Fees",
   metrics: { total: "totalFee", avg: "totalFeePerTx" },
-  yAxis: {
-    type: "count",
-    unitType: "ether",
-    unit: "wei",
-    displayUnit: "ether",
-  },
+  yAxis: etherFeeAxis(),
   componentName: "TotalFeesChart",
 });
 
@@ -33,6 +29,6 @@ export const TotalFeesUsdChart = createTotalWithAvgChart({
   avgLabel: "Avg. Total Fee",
   totalLabel: "Total Fees",
   metrics: { total: "totalFeeUsd", avg: "totalFeeUsdPerTx" },
-  yAxis: { type: "count", unitType: "fiat", unit: "USD" },
+  yAxis: usdFeeAxis(),
   componentName: "TotalFeesUsdChart",
 });

@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 
 import {
-  addDerivedColumns,
+  addComputedColumns,
+  BYTES_PER_KIB,
   combineDatasets,
 } from "~/components/TimeseriesCharts/helpers";
 import type {
@@ -61,10 +62,27 @@ export type FeeTotals = {
   blobFeeHeadroom: CardValue<number>;
 };
 
-const BYTES_PER_KIB = 1024;
-
-function loaded<T>(metrics: AggregatedMetrics | undefined, value?: T) {
+/**
+ * The card value of a metric: undefined while the metrics load, and null when
+ * the metrics have no value.
+ */
+function cardValue<T>(
+  metrics: AggregatedMetrics | undefined,
+  value?: T
+): CardValue<T> {
   return metrics ? value ?? null : undefined;
+}
+
+/** Applies `fn` to a known value. A value that loads or is not known stays. */
+function mapKnown<T, R>(
+  value: CardValue<T>,
+  fn: (value: T) => R
+): CardValue<R> {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  return value === null ? null : fn(value);
 }
 
 /**
@@ -140,8 +158,8 @@ function getWastedBlobFees(
   blob: CardValue<bigint>,
   blobUsd: CardValue<number>
 ): FeeAmount {
-  const size = loaded(metrics, metrics?.totalBlobSize);
-  const usage = loaded(metrics, metrics?.totalBlobUsageSize);
+  const size = cardValue(metrics, metrics?.totalBlobSize);
+  const usage = cardValue(metrics, metrics?.totalBlobUsageSize);
 
   if (blob === undefined || size === undefined || usage === undefined) {
     return { eth: undefined, usd: undefined };
@@ -155,26 +173,25 @@ function getWastedBlobFees(
 
   return {
     eth: (blob * unused) / size,
-    usd:
-      blobUsd === undefined || blobUsd === null
-        ? blobUsd
-        : (blobUsd * Number(unused)) / Number(size),
+    usd: mapKnown(blobUsd, (fee) => (fee * Number(unused)) / Number(size)),
   };
 }
 
 /** The fee values of the cards of the Fees section. */
 export function getFeeTotals(metrics?: AggregatedMetrics): FeeTotals {
-  const blob = loaded(metrics, metrics?.totalBlobBaseFee);
-  const executionBase = loaded(metrics, metrics?.totalExecutionBaseFee);
-  const priority = loaded(metrics, metrics?.totalPriorityFee);
-  const blobUsd = loaded(metrics, metrics?.totalBlobBaseFeeUsd);
-  const executionBaseUsd = loaded(metrics, metrics?.totalExecutionBaseFeeUsd);
-  const priorityUsd = loaded(metrics, metrics?.totalPriorityFeeUsd);
+  const blob = cardValue(metrics, metrics?.totalBlobBaseFee);
+  const executionBase = cardValue(metrics, metrics?.totalExecutionBaseFee);
+  const priority = cardValue(metrics, metrics?.totalPriorityFee);
+  const blobUsd = cardValue(metrics, metrics?.totalBlobBaseFeeUsd);
+  const executionBaseUsd = cardValue(
+    metrics,
+    metrics?.totalExecutionBaseFeeUsd
+  );
+  const priorityUsd = cardValue(metrics, metrics?.totalPriorityFeeUsd);
 
-  const blobs = loaded(metrics, metrics?.totalBlobs);
-  const usage = loaded(metrics, metrics?.totalBlobUsageSize);
-  const usageBytes =
-    usage === undefined || usage === null ? usage : Number(usage);
+  const blobs = cardValue(metrics, metrics?.totalBlobs);
+  const usage = cardValue(metrics, metrics?.totalBlobUsageSize);
+  const usageBytes = mapKnown(usage, Number);
 
   const totalEth = sumEth([blob, executionBase, priority]);
   const burnedEth = sumEth([blob, executionBase]);
@@ -196,11 +213,11 @@ export function getFeeTotals(metrics?: AggregatedMetrics): FeeTotals {
       usd: sumUsd(burnedEth, [blobUsd, executionBaseUsd]),
     },
     avgPerTx: {
-      eth: divide(total.eth, loaded(metrics, metrics?.totalTransactions)),
+      eth: divide(total.eth, cardValue(metrics, metrics?.totalTransactions)),
       // A transaction with no ETH/USD price is not in the USD total.
       usd: divide(
         total.usd,
-        loaded(metrics, metrics?.totalUsdPricedTransactions)
+        cardValue(metrics, metrics?.totalUsdPricedTransactions)
       ),
     },
     wastedBlobFees: getWastedBlobFees(metrics, blob, blobUsd),
@@ -214,26 +231,22 @@ export function getFeeTotals(metrics?: AggregatedMetrics): FeeTotals {
     // KiB is not always an integer, so the fee is not divided by it.
     costPerKib: {
       eth: divide(
-        blob === undefined || blob === null
-          ? blob
-          : blob * BigInt(BYTES_PER_KIB),
+        mapKnown(blob, (fee) => fee * BigInt(BYTES_PER_KIB)),
         usageBytes
       ),
       usd: divide(
-        blobUsd === undefined || blobUsd === null
-          ? blobUsd
-          : blobUsd * BYTES_PER_KIB,
+        mapKnown(blobUsd, (fee) => fee * BYTES_PER_KIB),
         usageBytes
       ),
     },
     blobFeeHeadroom: divide(
-      loaded(metrics, metrics?.totalBlobMaxFee),
-      blob === undefined || blob === null ? blob : Number(blob)
+      cardValue(metrics, metrics?.totalBlobMaxFee),
+      mapKnown(blob, Number)
     ),
     calldataSavings: {
-      eth: subtract(loaded(metrics, metrics?.totalBlobAsCalldataFee), blob),
+      eth: subtract(cardValue(metrics, metrics?.totalBlobAsCalldataFee), blob),
       usd: subtract(
-        loaded(metrics, metrics?.totalBlobAsCalldataFeeUsd),
+        cardValue(metrics, metrics?.totalBlobAsCalldataFeeUsd),
         blobUsd
       ),
     },
@@ -307,6 +320,6 @@ export function getAverageExtremes(
   const dataset = Array.isArray(selection) ? selection[0] : selection;
 
   return dataset
-    ? getPeriodValueExtremes(addDerivedColumns(dataset, [metric]), metric)
+    ? getPeriodValueExtremes(addComputedColumns(dataset, [metric]), metric)
     : undefined;
 }

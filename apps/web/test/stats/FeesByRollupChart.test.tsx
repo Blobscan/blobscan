@@ -95,7 +95,7 @@ afterEach(() => {
 });
 
 describe("FeesByRollupChart", () => {
-  describe("when it renders", () => {
+  describe("when the network has an ETH price", () => {
     it("should show the total fees in USD", () => {
       expect(shownChart(renderChart({ hasEthPrice: true }))).toBe("total-usd");
     });

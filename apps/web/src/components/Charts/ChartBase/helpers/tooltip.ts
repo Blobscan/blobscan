@@ -54,7 +54,8 @@ export type TooltipTotalOptions = {
   /**
    * Reads the total from this dataset column, in place of the sum of the
    * series. Use it when the series have values in common, for example a
-   * self-send that is in the sent and in the received series.
+   * self-send that is in the sent and in the received series, or when the
+   * total is not known for some periods. A null value shows no total.
    */
   totalColumn?: string;
   /** The name of the total. The default is "Total". */
@@ -415,14 +416,18 @@ function createTooltipFormater({
       }
 
       const dataIndex = paramOrParams[0]?.dataIndex;
-      const columnTotal =
+      const columnValue =
         displayTotal && totalColumn && dataIndex !== undefined
-          ? toNumerish(getDatasetValue?.(totalColumn, dataIndex))
+          ? getDatasetValue?.(totalColumn, dataIndex)
           : undefined;
+      // A null total is not known, for example a total fee of a period with
+      // no execution fee data. The sum of the series is only a part of it.
       const dailyTotal = !displayTotal
         ? undefined
-        : columnTotal !== undefined
-        ? columnTotal
+        : columnValue === null
+        ? undefined
+        : columnValue !== undefined
+        ? toNumerish(columnValue)
         : aggregateValues(
             paramOrParams
               .filter((p) => isInTotal(p.seriesIndex))

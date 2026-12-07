@@ -23,6 +23,18 @@ indexes only these transactions.
   used and the effective gas price of the transaction, and the base fee per
   gas of its block. The indexer or the transaction backfill writes them. They
   are NULL in older rows until the backfill runs.
+- **Wasted blob fee**: the part of the blob fee that paid for unused blob
+  space: `blob fee × (blob size − blob usage size) ÷ blob size`. Each blob
+  costs the same, whether it is full or not.
+- **Tx fees saved**: the estimated cost to send the blob data as calldata,
+  minus the blob fee. It is less than zero when the blobs cost more than
+  calldata.
+- **Savings ratio**: the estimated calldata cost divided by the blob fee: how
+  many times less the blobs cost.
+- **Blob cost per KiB**: the blob fee divided by the KiB of blob data. The
+  data is the blob usage size, so the unused blob space is not in it.
+- **Blob fee headroom**: the maximum blob fee that the senders set
+  (`maxFeePerBlobGas × blobGasUsed`) divided by the blob fee that they paid.
 
 `calculateTransactionFees()` in `packages/db/prisma/transaction-fees.ts`
 calculates these fees for one transaction.

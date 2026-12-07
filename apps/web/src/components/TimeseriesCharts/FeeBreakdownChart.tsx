@@ -1,4 +1,5 @@
 import type { Axis } from "../Charts/ChartBase";
+import { etherFeeAxis, usdFeeAxis } from "./axes";
 import {
   BLOB_FEE_COLOR,
   EXECUTION_BASE_FEE_COLOR,
@@ -8,18 +9,20 @@ import { createTimeseriesChart } from "./factories";
 import type { TimeseriesChartComponent } from "./factories";
 
 const DESCRIPTION =
-  "The fees of the blob transactions in each period: the execution base fees and the blob fees, which the protocol burns, and the priority fees, which go to the block proposers. A period with no execution fee data shows only the blob fees.";
+  "The fees of the blob transactions in each period: the execution base fees and the blob fees, which the protocol burns, and the priority fees, which go to the block proposers. A period with no execution fee data shows only the blob fees, and no total.";
 
 type FeeBreakdownMetrics =
   | {
       executionBase: "totalExecutionBaseFee";
       priority: "totalPriorityFee";
       blob: "totalBlobBaseFee";
+      total: "totalFee";
     }
   | {
       executionBase: "totalExecutionBaseFeeUsd";
       priority: "totalPriorityFeeUsd";
       blob: "totalBlobBaseFeeUsd";
+      total: "totalFeeUsd";
     };
 
 function createFeeBreakdownChart({
@@ -60,7 +63,13 @@ function createFeeBreakdownChart({
         },
       ],
       skeletonOpts: { chart: { variant: "bar" }, legend: { itemCount: 3 } },
-      tooltipOpts: { displayTotal: true, totalLabel: "Total Fees" },
+      // The total is not known in a period with no execution fee data. The
+      // tooltip then shows no total, not only the blob fees.
+      tooltipOpts: {
+        displayTotal: true,
+        totalColumn: metrics.total,
+        totalLabel: "Total Fees",
+      },
     },
     requiredMetrics: [metrics.executionBase, metrics.priority, metrics.blob],
     componentName,
@@ -77,13 +86,9 @@ export const FeeBreakdownChart = createFeeBreakdownChart({
     executionBase: "totalExecutionBaseFee",
     priority: "totalPriorityFee",
     blob: "totalBlobBaseFee",
+    total: "totalFee",
   },
-  yAxis: {
-    type: "count",
-    unitType: "ether",
-    unit: "wei",
-    displayUnit: "ether",
-  },
+  yAxis: etherFeeAxis(),
   componentName: "FeeBreakdownChart",
 });
 
@@ -93,7 +98,8 @@ export const FeeBreakdownUsdChart = createFeeBreakdownChart({
     executionBase: "totalExecutionBaseFeeUsd",
     priority: "totalPriorityFeeUsd",
     blob: "totalBlobBaseFeeUsd",
+    total: "totalFeeUsd",
   },
-  yAxis: { type: "count", unitType: "fiat", unit: "USD" },
+  yAxis: usdFeeAxis(),
   componentName: "FeeBreakdownUsdChart",
 });

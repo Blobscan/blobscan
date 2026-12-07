@@ -1,4 +1,5 @@
 import type { Axis } from "../Charts/ChartBase";
+import { etherFeeAxis, usdFeeAxis } from "./axes";
 import { GLOBAL_MAIN_SERIES_COLOR } from "./colors";
 import { createTimeseriesChart } from "./factories";
 import type { TimeseriesChartComponent } from "./factories";
@@ -51,18 +52,13 @@ function createBlobCostPerKibChart({
  */
 export const BlobCostPerKibChart = createBlobCostPerKibChart({
   metric: "blobBaseFeePerKib",
-  yAxis: {
-    type: "average",
-    unitType: "ether",
-    unit: "wei",
-    displayUnit: "ether",
-  },
+  yAxis: etherFeeAxis("average"),
   componentName: "BlobCostPerKibChart",
 });
 
 /** The USD form of BlobCostPerKibChart. */
 export const BlobCostPerKibUsdChart = createBlobCostPerKibChart({
   metric: "blobBaseFeeUsdPerKib",
-  yAxis: { type: "average", unitType: "fiat", unit: "USD" },
+  yAxis: usdFeeAxis("average"),
   componentName: "BlobCostPerKibUsdChart",
 });

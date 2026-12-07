@@ -222,16 +222,6 @@ export const DERIVED_METRICS = {
     numerator: "totalBlobGasTarget",
     denominator: "totalBlobGasLimit",
   },
-  // The average blob base fee of a blob. The USD form divides by all the
-  // blobs, so a blob with no ETH/USD price makes it a little too small.
-  blobBaseFeePerBlob: {
-    numerator: "totalBlobBaseFee",
-    denominator: "totalBlobs",
-  },
-  blobBaseFeeUsdPerBlob: {
-    numerator: "totalBlobBaseFeeUsd",
-    denominator: "totalBlobs",
-  },
   // The cost of the blob data as calldata, divided by the blob fee: how
   // many times less the blobs cost.
   blobSavingsRatio: {
@@ -262,7 +252,7 @@ type Formula = {
   compute: (values: number[]) => number | null;
 };
 
-const BYTES_PER_KIB = 1024;
+export const BYTES_PER_KIB = 1024;
 
 function wastedBlobFee([fee = 0, size = 0, usage = 0]: number[]) {
   return size ? (fee * (size - usage)) / size : null;
@@ -370,16 +360,40 @@ function isMissing(value: unknown): value is null | undefined {
   return value === null || value === undefined;
 }
 
-function sumColumns(source: Source, parts: readonly TimeseriesMetric[]) {
-  const [first = []] = parts.map((part) => source[part] ?? []);
+function sum(values: number[]) {
+  return values.reduce((acc, value) => acc + value, 0);
+}
 
-  return first.map((_, i) => {
-    const values = parts.map((part) => source[part]?.[i]);
+/**
+ * The columns of a computed metric, and how to calculate its value from them.
+ * A sum adds its parts. A derived metric divides its numerator by its
+ * denominator, and its numerator can be a sum.
+ */
+function getFormula(metric: ComputedMetric): Formula {
+  if (isSumMetric(metric)) {
+    return { columns: SUM_METRICS[metric], compute: sum };
+  }
 
-    return values.some(isMissing)
-      ? null
-      : values.reduce<number>((acc, value) => acc + Number(value), 0);
-  });
+  if (isFormulaMetric(metric)) {
+    return FORMULA_METRICS[metric] as Formula;
+  }
+
+  const { numerator, denominator } = DERIVED_METRICS[metric] as {
+    numerator: TimeseriesMetric | SumMetric;
+    denominator: TimeseriesMetric;
+  };
+  const numeratorColumns = isSumMetric(numerator)
+    ? SUM_METRICS[numerator]
+    : [numerator];
+
+  return {
+    columns: [...numeratorColumns, denominator],
+    compute: (values) => {
+      const divisor = values[values.length - 1];
+
+      return divisor ? sum(values.slice(0, -1)) / divisor : null;
+    },
+  };
 }
 
 function computeColumn(source: Source, { columns, compute }: Formula) {
@@ -392,51 +406,18 @@ function computeColumn(source: Source, { columns, compute }: Formula) {
   });
 }
 
-function divideColumns(numerators: unknown[], denominators: unknown[]) {
-  return numerators.map((value, i) => {
-    const divisor = denominators[i];
-
-    return isMissing(value) || isMissing(divisor) || Number(divisor) === 0
-      ? null
-      : Number(value) / Number(divisor);
-  });
-}
-
 /**
- * Adds a column to the dataset for each computed metric. A derived value is
- * null when the numerator is null or the denominator is null or zero. A sum
- * is null when one of its parts is null.
+ * Adds a column to the dataset for each computed metric. A value is null when
+ * one of its columns is null. A derived value is also null when the
+ * denominator is zero.
  */
-export function addDerivedColumns(
+export function addComputedColumns(
   dataset: TimeseriesDataset,
   metrics: ComputedMetric[]
 ) {
   const source = dataset.source as Source;
-  const sumColumnsOf = (metric: SumMetric) =>
-    sumColumns(source, SUM_METRICS[metric]);
   const columns = Object.fromEntries(
-    metrics.map((metric) => {
-      if (isSumMetric(metric)) {
-        return [metric, sumColumnsOf(metric)];
-      }
-
-      if (isFormulaMetric(metric)) {
-        return [
-          metric,
-          computeColumn(source, FORMULA_METRICS[metric] as Formula),
-        ];
-      }
-
-      const { numerator, denominator } = DERIVED_METRICS[metric] as {
-        numerator: TimeseriesMetric | SumMetric;
-        denominator: TimeseriesMetric;
-      };
-      const numerators = isSumMetric(numerator)
-        ? sumColumnsOf(numerator)
-        : source[numerator] ?? [];
-
-      return [metric, divideColumns(numerators, source[denominator] ?? [])];
-    })
+    metrics.map((metric) => [metric, computeColumn(source, getFormula(metric))])
   );
 
   return {
@@ -447,24 +428,7 @@ export function addDerivedColumns(
 
 /** The dataset columns that a chart metric needs. */
 export function getMetricColumns(metric: ChartMetric): TimeseriesMetric[] {
-  if (isSumMetric(metric)) {
-    return [...SUM_METRICS[metric]];
-  }
-
-  if (isFormulaMetric(metric)) {
-    return [...FORMULA_METRICS[metric].columns];
-  }
-
-  if (isDerivedMetric(metric)) {
-    const { numerator, denominator } = DERIVED_METRICS[metric] as {
-      numerator: TimeseriesMetric | SumMetric;
-      denominator: TimeseriesMetric;
-    };
-
-    return [...getMetricColumns(numerator), denominator];
-  }
-
-  return [metric];
+  return isComputedMetric(metric) ? [...getFormula(metric).columns] : [metric];
 }
 
 /**

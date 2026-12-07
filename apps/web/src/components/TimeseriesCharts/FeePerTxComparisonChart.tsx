@@ -1,4 +1,5 @@
 import type { Axis } from "../Charts/ChartBase";
+import { etherFeeAxis, usdFeeAxis } from "./axes";
 import { BLOB_FEE_COLOR, EXECUTION_BASE_FEE_COLOR } from "./colors";
 import { createTimeseriesChart } from "./factories";
 import type { TimeseriesChartComponent } from "./factories";
@@ -57,18 +58,13 @@ function createFeePerTxComparisonChart({
  */
 export const FeePerTxComparisonChart = createFeePerTxComparisonChart({
   metrics: { execution: "executionFeePerTx", blob: "blobBaseFeePerTx" },
-  yAxis: {
-    type: "average",
-    unitType: "ether",
-    unit: "wei",
-    displayUnit: "ether",
-  },
+  yAxis: etherFeeAxis("average"),
   componentName: "FeePerTxComparisonChart",
 });
 
 /** The USD form of FeePerTxComparisonChart. */
 export const FeePerTxComparisonUsdChart = createFeePerTxComparisonChart({
   metrics: { execution: "executionFeeUsdPerTx", blob: "avgBlobBaseFeeUsd" },
-  yAxis: { type: "average", unitType: "fiat", unit: "USD" },
+  yAxis: usdFeeAxis("average"),
   componentName: "FeePerTxComparisonUsdChart",
 });

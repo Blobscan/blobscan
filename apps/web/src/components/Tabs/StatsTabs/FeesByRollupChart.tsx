@@ -46,7 +46,7 @@ const OPTIONS: readonly ChartMetricOption<FeeMetric>[] = [
     label: "Execution",
     description: "Base and priority fees",
   },
-  { value: "blob", label: "Blob", description: "Blob base fees" },
+  { value: "blob", label: "Blob", description: "Blob fees" },
   {
     value: "wasted",
     label: "Wasted",

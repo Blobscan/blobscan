@@ -1,3 +1,4 @@
+import { etherFeeAxis } from "./axes";
 import { createTotalWithAvgChart } from "./factories";
 
 /**
@@ -11,11 +12,6 @@ export const BlobBaseFeesChart = createTotalWithAvgChart({
   avgLabel: "Avg. Blob Base Fee",
   totalLabel: "Total Blob Base Fees",
   metrics: { total: "totalBlobBaseFee", avg: "blobBaseFeePerTx" },
-  yAxis: {
-    type: "count",
-    unitType: "ether",
-    unit: "wei",
-    displayUnit: "ether",
-  },
+  yAxis: etherFeeAxis(),
   componentName: "BlobBaseFeesChart",
 });

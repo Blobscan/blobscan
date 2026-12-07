@@ -1,18 +1,10 @@
 import type { Axis } from "../Charts/ChartBase";
+import { etherFeeAxis, usdFeeAxis } from "./axes";
 import { GLOBAL_MAIN_SERIES_COLOR } from "./colors";
 import { createTimeseriesChart, createTotalWithAvgChart } from "./factories";
 import type { TimeseriesChartComponent } from "./factories";
 import { getMetricColumns } from "./helpers";
 import type { FormulaMetric } from "./helpers";
-
-const ETHER_AXIS: Axis = {
-  type: "count",
-  unitType: "ether",
-  unit: "wei",
-  displayUnit: "ether",
-};
-
-const USD_AXIS: Axis = { type: "count", unitType: "fiat", unit: "USD" };
 
 const WASTED_DESCRIPTION =
   "The blob fees that paid for unused blob space in each period (bars), and the average wasted blob fee per transaction (line, right axis). Each blob costs the same, whether it is full or not.";
@@ -27,7 +19,7 @@ export const WastedBlobFeesChart = createTotalWithAvgChart({
   avgLabel: "Avg. Wasted Blob Fee",
   totalLabel: "Total Wasted Blob Fees",
   metrics: { total: "totalWastedBlobFee", avg: "wastedBlobFeePerTx" },
-  yAxis: ETHER_AXIS,
+  yAxis: etherFeeAxis(),
   componentName: "WastedBlobFeesChart",
 });
 
@@ -41,12 +33,12 @@ export const WastedBlobFeesUsdChart = createTotalWithAvgChart({
   avgLabel: "Avg. Wasted Blob Fee",
   totalLabel: "Total Wasted Blob Fees",
   metrics: { total: "totalWastedBlobFeeUsd", avg: "wastedBlobFeeUsdPerTx" },
-  yAxis: USD_AXIS,
+  yAxis: usdFeeAxis(),
   componentName: "WastedBlobFeesUsdChart",
 });
 
 const SAVED_DESCRIPTION =
-  "The estimated cost to send the blob data as calldata, minus the blob base fees, in each period (bars). A period where the blobs cost more than calldata has a value less than zero. The line (right axis) shows the calldata cost divided by the blob base fees: how many times less the blobs cost.";
+  "The estimated cost to send the blob data as calldata, minus the blob fees, in each period (bars). A period where the blobs cost more than calldata has a value less than zero. The line (right axis) shows the calldata cost divided by the blob fees: how many times less the blobs cost.";
 
 function createTxFeesSavedChart({
   total,
@@ -96,13 +88,13 @@ function createTxFeesSavedChart({
  */
 export const TxFeesSavedChart = createTxFeesSavedChart({
   total: "totalTxFeesSaved",
-  yAxis: ETHER_AXIS,
+  yAxis: etherFeeAxis(),
   componentName: "TxFeesSavedChart",
 });
 
 /** The USD form of TxFeesSavedChart. */
 export const TxFeesSavedUsdChart = createTxFeesSavedChart({
   total: "totalTxFeesSavedUsd",
-  yAxis: USD_AXIS,
+  yAxis: usdFeeAxis(),
   componentName: "TxFeesSavedUsdChart",
 });

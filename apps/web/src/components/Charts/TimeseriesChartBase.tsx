@@ -16,7 +16,7 @@ import type {
   PlacedChartMarker,
 } from "../TimeseriesCharts/fork-markers";
 import {
-  addDerivedColumns,
+  addComputedColumns,
   combineDatasets,
   getMetricColumns,
   isComputedMetric,
@@ -201,10 +201,15 @@ export const TimeseriesChartBase: FC<TimeseriesChartBaseProps> = ({
     Array.isArray(datasetProp) &&
     !!datasetProp.length &&
     !!timeseries?.some(({ combined }) => combined);
+  const totalColumn = restProps.tooltipOpts?.totalColumn;
   const dataset = useMemo(() => {
-    const derivedMetrics = (timeseries ?? [])
-      .map(({ metric }) => metric)
-      .filter(isComputedMetric);
+    // The tooltip can read its total from a computed column too.
+    const derivedMetrics = [
+      ...new Set([
+        ...(timeseries ?? []).map(({ metric }) => metric),
+        ...(totalColumn ? [totalColumn as ChartMetric] : []),
+      ]),
+    ].filter(isComputedMetric);
     const datasets =
       hasCombinedDataset && Array.isArray(datasetProp)
         ? [
@@ -223,12 +228,12 @@ export const TimeseriesChartBase: FC<TimeseriesChartBaseProps> = ({
     }
 
     const transform = (d: TimeseriesDataset) =>
-      addDerivedColumns(d, derivedMetrics);
+      addComputedColumns(d, derivedMetrics);
 
     return Array.isArray(datasets)
       ? datasets.map(transform)
       : transform(datasets);
-  }, [datasetProp, timeseries, hasCombinedDataset]);
+  }, [datasetProp, timeseries, hasCombinedDataset, totalColumn]);
   // All the datasets of a chart have the same granularity.
   const granularity = Array.isArray(datasetProp)
     ? datasetProp[0]?.granularity
