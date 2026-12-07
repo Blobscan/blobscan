@@ -13,10 +13,17 @@ import { paginationParamsSchema } from "~/schemas/pagination";
 import type { Sort } from "~/schemas/sort";
 import { sortParamsSchema } from "~/schemas/sort";
 import type { Range } from "../RangeRadioGroup";
-import { DEFAULT_CHART_TIME_FRAME, ROLLUP_OPTIONS } from "../Selectors";
-import type { ChartTimeFrame, RollupSelectorOption } from "../Selectors";
-import { CATEGORY_OPTIONS } from "../Selectors/CategorySelector";
-import type { CategorySelectorOption } from "../Selectors/CategorySelector";
+import {
+  CATEGORY_OPTIONS,
+  DEFAULT_CHART_TIME_FRAME,
+  ROLLUP_OPTIONS,
+} from "../Selectors";
+import type {
+  CategoryRollupSelection,
+  CategorySelectorOption,
+  ChartTimeFrame,
+  RollupSelectorOption,
+} from "../Selectors";
 
 type RangeValue<T> = {
   end: T | null;
@@ -234,11 +241,11 @@ export function useControlState(extraParams?: ExtraParams) {
 
   const actions = useMemo(
     () => ({
-      setRollups: (rollups: RollupSelectorOption[] | null) =>
-        dispatch({ type: "UPDATE", payload: { rollups } }),
-
-      setCategory: (categories: CategorySelectorOption | null) =>
-        dispatch({ type: "UPDATE", payload: { categories } }),
+      setCategoryAndRollups: ({ category, rollups }: CategoryRollupSelection) =>
+        dispatch({
+          type: "UPDATE",
+          payload: { categories: category, rollups },
+        }),
 
       setSort: (sort: Sort) => dispatch({ type: "UPDATE", payload: { sort } }),
 

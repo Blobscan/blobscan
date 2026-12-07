@@ -25,6 +25,11 @@ export interface SelectOption<T extends TValue> {
   value: T;
   label?: React.ReactNode;
   searchText?: string;
+  /**
+   * The heading of the group of the option in the options panel. The options
+   * of a group must be next to each other in the list of options.
+   */
+  group?: string;
 }
 
 export type SelectedOption<
