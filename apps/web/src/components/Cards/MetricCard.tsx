@@ -360,7 +360,10 @@ export const MetricCard: FC<MetricCardProps> = function ({
           // goes to the bottom, so that the bars of a row are at the same
           // height.
           "flex h-full flex-col gap-1",
-          "relative overflow-hidden"
+          // The content does not go out of the card. The clip box goes 12px
+          // into the padding of the card, so that a dot at an end of a bar
+          // is not cut.
+          "relative -mx-3 overflow-hidden px-3"
         )}
       >
         <div
