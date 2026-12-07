@@ -61,7 +61,7 @@ describe("useStatsSection", () => {
 
   describe("when the URL has a known section", () => {
     it("should select it", () => {
-      router.query = { section: "fees" };
+      router.query = { tab: "fees" };
 
       expect(renderSection(true).section).toBe("fees");
     });
@@ -69,7 +69,7 @@ describe("useStatsSection", () => {
 
   describe("when the URL has a section of the old page", () => {
     it("should select the blobs section and be ready", () => {
-      router.query = { section: "network" };
+      router.query = { tab: "network" };
 
       const { section, isReady } = renderSection(true);
 
@@ -80,7 +80,7 @@ describe("useStatsSection", () => {
 
   describe("when the URL has the ETH price section on a network without it", () => {
     it("should select the blobs section", () => {
-      router.query = { section: "price" };
+      router.query = { tab: "price" };
 
       expect(renderSection(false).section).toBe("blobs");
     });
@@ -88,7 +88,7 @@ describe("useStatsSection", () => {
 
   describe("when the user selects the default section", () => {
     it("should remove the section from the URL", () => {
-      router.query = { section: "fees", rollups: "base" };
+      router.query = { tab: "fees", rollups: "base" };
 
       const { setSection } = renderSection(true);
 

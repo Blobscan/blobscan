@@ -20,13 +20,14 @@ const SECTIONS = ["activity", "blobs", "fees"] as const;
 
 type Section = (typeof SECTIONS)[number];
 
-function renderHook(available?: readonly Section[]) {
+function renderHook(available?: readonly Section[], param?: "tab") {
   let result: ReturnType<typeof useSectionParam<Section>> | undefined;
 
   function Harness() {
     result = useSectionParam(SECTIONS, {
       defaultSection: "activity",
       available,
+      param,
     });
 
     return null;
@@ -92,6 +93,28 @@ describe("useSectionParam", () => {
           pathname: "/address/[address]",
           query: { address: "0x123", tab: "analytics", section: "blobs" },
         },
+        undefined,
+        { shallow: true }
+      );
+    });
+  });
+
+  describe("when the page uses the tab param", () => {
+    it("should read the section from it", () => {
+      router.query = { tab: "fees", section: "blobs" };
+
+      expect(renderHook(undefined, "tab").section).toBe("fees");
+    });
+
+    it("should write the section to it", () => {
+      router.query = {};
+
+      const { setSection } = renderHook(undefined, "tab");
+
+      act(() => setSection("blobs"));
+
+      expect(router.push).toHaveBeenCalledWith(
+        { pathname: "/address/[address]", query: { tab: "blobs" } },
         undefined,
         { shallow: true }
       );

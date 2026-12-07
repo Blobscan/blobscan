@@ -29,6 +29,8 @@ export function useStatsSection(hasEthPrice?: boolean) {
     ...useSectionParam(STATS_SECTIONS, {
       defaultSection: DEFAULT_SECTION,
       available: sections,
+      // The sections of the stats page are its top tabs.
+      param: "tab",
     }),
     sections,
   };
