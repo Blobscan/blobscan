@@ -7,6 +7,8 @@ import {
 import { CheckIcon, ChevronDownIcon } from "@heroicons/react/20/solid";
 import cn from "classnames";
 
+import { getPopoverCardClassName } from "../PopoverCard";
+
 export type ChartMetricOption<T extends string> = {
   value: T;
   /** The short text of the button and of the option. */
@@ -62,8 +64,8 @@ export function ChartMetricSelect<T extends string>({
         anchor={{ to: "bottom end", gap: 4 }}
         transition
         className={cn(
-          "z-50 min-w-48 rounded-lg p-1 shadow-lg ring-1 ring-black/10 focus:outline-none",
-          "bg-white dark:bg-controlBackground-dark",
+          getPopoverCardClassName("menu"),
+          "z-50 min-w-48 focus:outline-none",
           "origin-top-right transition duration-100 ease-out data-[closed]:scale-95 data-[closed]:opacity-0"
         )}
       >
