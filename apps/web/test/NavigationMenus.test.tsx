@@ -1,7 +1,15 @@
 // @vitest-environment happy-dom
 import { createRoot } from "react-dom/client";
 import { act } from "react-dom/test-utils";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { NavigationMenus } from "~/components/NavigationMenus";
 
@@ -21,6 +29,10 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   vi.unstubAllGlobals();
+});
+
+afterAll(() => {
+  container.remove();
 });
 
 function classes(element: Element | null | undefined) {
@@ -43,32 +55,55 @@ async function hoverFirstMenu() {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
-  const panel = container.querySelector(".border-t-\\[3px\\]");
-  const links = [...(panel?.querySelectorAll("a") ?? [])];
+  const panelId = menuButton.getAttribute("aria-controls");
+  const panel = panelId ? document.getElementById(panelId) : null;
+  const card = panel?.firstElementChild;
+  const links = [...(card?.querySelectorAll("a") ?? [])];
 
-  return { panel, links };
+  return { card, links };
 }
 
 describe("NavigationMenus", () => {
   describe("when the user moves the pointer on a menu", () => {
     it("should show the links in a popover card", async () => {
-      const { panel, links } = await hoverFirstMenu();
+      const { card, links } = await hoverFirstMenu();
 
       expect(links.length).toBeGreaterThan(0);
-      expect(classes(panel)).toEqual(
-        expect.arrayContaining(["border-t-[3px]", "bg-surface-light", "p-1"])
+      expect(classes(card)).toEqual(
+        expect.arrayContaining([
+          "border-t-[3px]",
+          "border-t-accent-light",
+          "bg-surface-light",
+          "p-1",
+        ])
       );
-      expect(classes(panel)).not.toContain("border-t-primary-400");
     });
 
     it("should use a neutral hover color on each link", async () => {
       const { links } = await hoverFirstMenu();
 
+      expect(links.length).toBeGreaterThan(0);
+
       for (const link of links) {
         expect(classes(link)).toEqual(
           expect.arrayContaining(["hover:bg-black/5", "dark:hover:bg-white/10"])
         );
-        expect(classes(link)).not.toContain("hover:bg-primary-300");
+      }
+    });
+
+    it("should show an accent ring on the link that has the keyboard focus", async () => {
+      const { links } = await hoverFirstMenu();
+
+      expect(links.length).toBeGreaterThan(0);
+
+      for (const link of links) {
+        expect(classes(link)).toEqual(
+          expect.arrayContaining([
+            "focus-visible:ring-2",
+            "focus-visible:ring-accent-light",
+            "dark:focus-visible:ring-accent-dark",
+          ])
+        );
       }
     });
   });

@@ -29,6 +29,20 @@ export function getPopoverCardClassName(
   );
 }
 
+/**
+ * The neutral overlay of a menu row in a popover card when the pointer is on
+ * it. It keeps the text and the icons easy to read in light and dark mode.
+ */
+export const POPOVER_MENU_ITEM_HOVER_CLASS_NAME =
+  "hover:bg-black/5 dark:hover:bg-white/10";
+
+/**
+ * The same overlay for the active menu row, for example the option that has
+ * the keyboard focus.
+ */
+export const POPOVER_MENU_ITEM_ACTIVE_CLASS_NAME =
+  "bg-black/5 dark:bg-white/10";
+
 export type PopoverCardProps = HTMLAttributes<HTMLDivElement> & {
   padding?: PopoverCardPadding;
 };

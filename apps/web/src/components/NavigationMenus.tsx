@@ -16,7 +16,7 @@ import type { RenderableIcon } from "~/types/icons";
 import type { ExpandibleNavigationItem, NavigationItem } from "../content";
 import { getNavigationItems, isExpandibleNavigationItem } from "../content";
 import { Icon } from "./Icon";
-import { PopoverCard } from "./PopoverCard";
+import { POPOVER_MENU_ITEM_HOVER_CLASS_NAME, PopoverCard } from "./PopoverCard";
 
 export const NavigationMenus: FC = () => {
   const { env } = useEnv();
@@ -153,9 +153,10 @@ const NavigationLinksMenu: FC<NavigationLinkMenuProps> = function ({
                       href={href}
                       className={cn(
                         "flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs transition-colors",
-                        "text-contentSecondary-light hover:bg-black/5 hover:text-content-light",
-                        "dark:text-contentSecondary-dark dark:hover:bg-white/10 dark:hover:text-content-dark",
-                        "focus:outline-none focus-visible:bg-black/5 dark:focus-visible:bg-white/10"
+                        POPOVER_MENU_ITEM_HOVER_CLASS_NAME,
+                        "text-contentSecondary-light hover:text-content-light",
+                        "dark:text-contentSecondary-dark dark:hover:text-content-dark",
+                        "focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-light dark:focus-visible:ring-accent-dark"
                       )}
                     >
                       {icon && <Icon src={icon} size="md" />}

@@ -9,7 +9,11 @@ import cn from "classnames";
 
 import { Icon } from "../Icon";
 import { IconButton } from "../IconButton";
-import { getPopoverCardClassName } from "../PopoverCard";
+import {
+  getPopoverCardClassName,
+  POPOVER_MENU_ITEM_ACTIVE_CLASS_NAME,
+  POPOVER_MENU_ITEM_HOVER_CLASS_NAME,
+} from "../PopoverCard";
 import { Scrollable } from "../Scrollable";
 
 export type TValue = string | number | bigint;
@@ -156,9 +160,9 @@ export function OptionLayout<T extends TValue>({
         "relative cursor-pointer select-none",
         "flex items-center justify-between gap-3 rounded-md px-2.5 py-1.5",
         "text-content-light dark:text-content-dark",
-        "hover:bg-black/5 dark:hover:bg-white/10",
+        POPOVER_MENU_ITEM_HOVER_CLASS_NAME,
         {
-          "bg-black/5 dark:bg-white/10": focused,
+          [POPOVER_MENU_ITEM_ACTIVE_CLASS_NAME]: focused,
         }
       )}
     >
