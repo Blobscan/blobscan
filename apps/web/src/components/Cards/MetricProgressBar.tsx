@@ -204,7 +204,13 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
               type="button"
               aria-label="Used"
               className={cn(SEGMENT_BUTTON_CLASS_NAME, "shrink-0")}
-              style={{ width: usedPercentage.value.to((v) => `${v * 100}%`) }}
+              // A value larger than the total fills the bar. A wider segment
+              // goes out of the card, and its tooltip moves with it.
+              style={{
+                width: usedPercentage.value.to(
+                  (v) => `${Math.min(Math.max(v, 0), 1) * 100}%`
+                ),
+              }}
               {...activeProps("used")}
             >
               <span

@@ -65,6 +65,14 @@ describe("MetricProgressBar", () => {
     });
   });
 
+  describe("when the used amount is larger than the total", () => {
+    it("should fill the bar and not go past its end", async () => {
+      await render({ value: 600_000_000 });
+
+      expect(button("Used")?.style.width).toBe("100%");
+    });
+  });
+
   describe("when the pointer is on the total", () => {
     it("should make only the unused segment grow and mark the total", async () => {
       await render();
