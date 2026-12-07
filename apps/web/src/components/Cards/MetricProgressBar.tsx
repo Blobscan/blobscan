@@ -22,6 +22,7 @@ import {
   ACTIVE_SEGMENT_CLASS_NAME,
   BAR_FILL_CLASS_NAME,
   BAR_TRACK_CLASS_NAME,
+  clampFraction,
   SEGMENT_BUTTON_CLASS_NAME,
   SEGMENT_CLASS_NAME,
   useActivePart,
@@ -137,7 +138,7 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
     total > 0
       ? markers.map((marker) => ({
           ...marker,
-          position: Math.min(Math.max(marker.value / total, 0), 1),
+          position: clampFraction(marker.value / total),
         }))
       : [];
 
@@ -208,7 +209,7 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
               // goes out of the card, and its tooltip moves with it.
               style={{
                 width: usedPercentage.value.to(
-                  (v) => `${Math.min(Math.max(v, 0), 1) * 100}%`
+                  (v) => `${clampFraction(v) * 100}%`
                 ),
               }}
               {...activeProps("used")}

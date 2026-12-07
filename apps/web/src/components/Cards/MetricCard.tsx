@@ -360,10 +360,12 @@ export const MetricCard: FC<MetricCardProps> = function ({
           // goes to the bottom, so that the bars of a row are at the same
           // height.
           "flex h-full flex-col gap-1",
-          // The content does not go out of the card. The clip box goes 12px
+          // The content does not go out of the card. The clip box goes 10px
           // into the padding of the card, so that a dot at an end of a bar
-          // is not cut.
-          "relative -mx-3 overflow-hidden px-3"
+          // is not cut: the dot button of MetricRangeBar (h-5 w-5) goes 10px
+          // past the end of the bar. The smallest padding of Card is 12px
+          // (p-3), so the clip box stays 2px inside the card.
+          "relative -mx-2.5 overflow-hidden px-2.5"
         )}
       >
         <div

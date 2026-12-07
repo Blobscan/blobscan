@@ -71,6 +71,24 @@ describe("MetricProgressBar", () => {
 
       expect(button("Used")?.style.width).toBe("100%");
     });
+
+    it("should show the real share in the used tooltip", async () => {
+      await render({ value: 600_000_000 });
+
+      await act(async () => button("Used")?.focus());
+
+      const tooltip = document.querySelector('[role="tooltip"]');
+
+      expect(tooltip?.textContent).toContain("600,000,000 blobs (500%)");
+    });
+  });
+
+  describe("when the used amount is not a number", () => {
+    it("should leave the bar empty", async () => {
+      await render({ value: NaN });
+
+      expect(button("Used")?.style.width).toBe("0%");
+    });
   });
 
   describe("when the pointer is on the total", () => {
