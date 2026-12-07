@@ -386,6 +386,18 @@ def _hour_blob_capacity(hour: datetime) -> tuple[int, int]:
     return limit, target
 
 
+def _hour_chain_blocks(hour: datetime) -> int:
+    """Return the number of blocks of an hour on mainnet, with or without blobs.
+
+    The same as the capacity, only the parts of the hour that have a fork are
+    counted. An hour before the first fork has no blocks.
+    """
+    return sum(
+        _block_number_before(end) - _block_number_before(start)
+        for start, end, _ in _fork_parts(hour)
+    )
+
+
 def _insert_boundaries(postgres: PostgresResource, times: set[datetime]):
     """Insert a block time boundary at each time, as the indexer would."""
     rows = [
@@ -428,6 +440,14 @@ def _blob_capacity(txs: list[dict]) -> tuple[int, int]:
     }
     capacities = [_hour_blob_capacity(hour) for hour in hours]
     return sum(c[0] for c in capacities), sum(c[1] for c in capacities)
+
+
+def _chain_blocks(txs: list[dict]) -> int:
+    """Return the number of blocks of the hours that have transactions."""
+    hours = {
+        tx["blockDatetime"].replace(minute=0, second=0, microsecond=0) for tx in txs
+    }
+    return sum(_hour_chain_blocks(hour) for hour in hours)
 
 
 # ---------------------------------------------------------------------------
@@ -756,6 +776,7 @@ class _TxMetricsMixin:
             "total_blocks",
             "total_blob_gas_limit",
             "total_blob_gas_target",
+            "total_chain_blocks",
             "blob_space_utilization",
             "blob_space_target_utilization",
         ]
@@ -980,6 +1001,12 @@ class _TxMetricsMixin:
         row = self._result(postgres)[(None, None)]
         assert row["total_blob_gas_limit"] == expected_limit
         assert row["total_blob_gas_target"] == expected_target
+
+    def test_total_chain_blocks(self, postgres):
+        row = self._result(postgres)[(None, None)]
+        assert row["total_chain_blocks"] == _chain_blocks(self._txs)
+        # It counts all the blocks, not only the blocks with blobs.
+        assert row["total_chain_blocks"] > row["total_blocks"]
 
     def test_blob_space_utilization(self, postgres):
         row = self._result(postgres)[(None, None)]
@@ -1620,6 +1647,7 @@ class TestHoursWithoutBlobTransactions:
         limit, target = _hour_blob_capacity(hour)
         assert row["total_blob_gas_limit"] == limit
         assert row["total_blob_gas_target"] == target
+        assert row["total_chain_blocks"] == _hour_chain_blocks(hour)
 
     def test_hour_capacity_does_not_count_missed_slots(self, postgres):
         hour = _BOUNDARY_DAY.replace(hour=10)
@@ -1628,6 +1656,7 @@ class TestHoursWithoutBlobTransactions:
         slots_capacity = 300 * fork.max_blobs_per_block * GAS_PER_BLOB
 
         assert row["total_blob_gas_limit"] < slots_capacity
+        assert row["total_chain_blocks"] < 300
 
     @pytest.mark.parametrize("hour", [1, 21, 23])
     def test_hour_without_both_boundaries_gets_no_row(self, postgres, hour):
@@ -1646,6 +1675,7 @@ class TestHoursWithoutBlobTransactions:
 
         assert row["total_blob_gas_limit"] == sum(c[0] for c in capacities)
         assert row["total_blob_gas_target"] == sum(c[1] for c in capacities)
+        assert row["total_chain_blocks"] == sum(_hour_chain_blocks(h) for h in hours)
         # 16:00 is the only hour of the day with blob transactions.
         assert row["total_transactions"] == len(_HOUR_TXS)
         # The hours without blobs do not make the range counts incomplete.
@@ -1696,6 +1726,9 @@ class TestBlobCapacityBoundaries:
         )
         assert row["total_blob_gas_limit"] == limit
         assert row["total_blob_gas_target"] == target
+        # The parts of the hour have together all the blocks of the hour.
+        assert row["total_chain_blocks"] == blocks_before + blocks_after
+        assert row["total_chain_blocks"] == _hour_chain_blocks(_FORK_HOUR)
 
     def test_fork_hour_without_the_activation_boundary_has_null_capacity(
         self, postgres,
@@ -1709,6 +1742,7 @@ class TestBlobCapacityBoundaries:
         assert row["total_transactions"] == 0
         assert row["total_blob_gas_limit"] is None
         assert row["total_blob_gas_target"] is None
+        assert row["total_chain_blocks"] is None
         assert row["blob_space_utilization"] is None
 
     def test_hour_with_transactions_and_no_boundaries_has_null_capacity(
@@ -1725,6 +1759,7 @@ class TestBlobCapacityBoundaries:
 
         assert row["total_transactions"] == len(_HOUR_TXS)
         assert row["total_blob_gas_limit"] is None
+        assert row["total_chain_blocks"] is None
         assert row["blob_space_utilization"] is None
 
 

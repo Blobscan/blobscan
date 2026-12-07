@@ -105,6 +105,18 @@ rolls it up into `daily_metrics`, `weekly_metrics`, `monthly_metrics`,
   Only the global row has values. `blob_space_utilization` and
   `blob_space_target_utilization` are generated columns: the blob gas used
   divided by these values.
+- `total_chain_blocks` is the number of blocks of the period, with or without
+  blobs. A missed slot is not counted. `total_blocks` counts only the blocks
+  with blob transactions. Use `total_chain_blocks` as the divisor of a
+  per-block value, for example the average blob gas limit of a block
+  (`total_blob_gas_limit / total_chain_blocks`). Dagster calculates it from
+  the same boundaries as `total_blob_gas_limit`, with the same rules: only the
+  global row has a value, and the value of an hour is `NULL` when one of its
+  boundaries is missing. It is also `NULL` for a chain that is not in
+  `chain_forks.json`. Thus the two values always come from the same hours.
+  Rows from before this column was added are `NULL`. Backfill all the
+  `hourly_metrics` partitions to fill them: the late-data sensor looks back
+  only 30 days.
 - The `total_blobs_usage_*` columns are the blob usage size distribution: the
   number of blobs whose usage size is in 0-25%, 25-50%, 50-75% or 75-100% of
   the blob size. A value at a limit goes in the higher range.

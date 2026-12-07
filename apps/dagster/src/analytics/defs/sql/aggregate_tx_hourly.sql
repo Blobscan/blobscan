@@ -130,10 +130,11 @@ hour_fork_blocks AS (
   WHERE w.window_end > w.window_start
 ),
 -- The blob gas limit and target of each hour. Each one is the limit (or the
--- target) of each block of the hour, added together. A block counts with or
--- without blobs. A slot with no block (a missed slot) is not counted. The
--- values are NULL when a boundary of the hour is missing, for example in the
--- in-progress hour or before the indexer sends boundaries.
+-- target) of each block of the hour, added together. total_chain_blocks is
+-- the number of blocks of the hour. A block counts with or without blobs. A
+-- slot with no block (a missed slot) is not counted. The values are NULL when
+-- a boundary of the hour is missing, for example in the in-progress hour or
+-- before the indexer sends boundaries.
 blob_capacity AS (
   SELECT
     period_start,
@@ -142,7 +143,10 @@ blob_capacity AS (
     END AS total_blob_gas_limit,
     CASE WHEN COUNT(*) = COUNT(blocks)
       THEN SUM(blocks * blob_gas_target)
-    END AS total_blob_gas_target
+    END AS total_blob_gas_target,
+    CASE WHEN COUNT(*) = COUNT(blocks)
+      THEN SUM(blocks)::INT
+    END AS total_chain_blocks
   FROM hour_fork_blocks
   GROUP BY period_start
 )
@@ -160,6 +164,7 @@ INSERT INTO hourly_metrics (
   min_blob_gas_price_at,
   total_blob_gas_limit,
   total_blob_gas_target,
+  total_chain_blocks,
 
   -- ------------- DIMENSIONAL METRICS -------------
   total_transactions,
@@ -224,6 +229,9 @@ SELECT
   CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
     THEN ANY_VALUE(total_blob_gas_target)
   END AS total_blob_gas_target,
+  CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
+    THEN ANY_VALUE(total_chain_blocks)
+  END AS total_chain_blocks,
 
   -- ------------- DIMENSIONAL METRICS -------------
   COUNT(hash)::INT AS total_transactions,
@@ -312,6 +320,7 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   min_blob_gas_price_at = EXCLUDED.min_blob_gas_price_at,
   total_blob_gas_limit = EXCLUDED.total_blob_gas_limit,
   total_blob_gas_target = EXCLUDED.total_blob_gas_target,
+  total_chain_blocks = EXCLUDED.total_chain_blocks,
 
   total_transactions = EXCLUDED.total_transactions,
   total_unique_receivers = EXCLUDED.total_unique_receivers,

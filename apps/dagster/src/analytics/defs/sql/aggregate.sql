@@ -18,6 +18,7 @@ INSERT INTO {{target_table}} (
   min_eth_price_at,
   total_blob_gas_limit,
   total_blob_gas_target,
+  total_chain_blocks,
 
   -- ------------- DIMENSIONAL METRICS -------------
   total_transactions,
@@ -91,6 +92,7 @@ SELECT
     AS min_eth_price_at,
   SUM(total_blob_gas_limit) AS total_blob_gas_limit,
   SUM(total_blob_gas_target) AS total_blob_gas_target,
+  SUM(total_chain_blocks) AS total_chain_blocks,
 
   -- ------------- DIMENSIONAL METRICS -------------
 
@@ -169,6 +171,7 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   min_eth_price_at = EXCLUDED.min_eth_price_at,
   total_blob_gas_limit = EXCLUDED.total_blob_gas_limit,
   total_blob_gas_target = EXCLUDED.total_blob_gas_target,
+  total_chain_blocks = EXCLUDED.total_chain_blocks,
 
   total_transactions = EXCLUDED.total_transactions,
   total_unique_receivers = EXCLUDED.total_unique_receivers,

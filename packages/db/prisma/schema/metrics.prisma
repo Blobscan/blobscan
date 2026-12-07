@@ -70,6 +70,11 @@ model AllTimeMetrics {
   totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalBlobGasTarget         Decimal? @map("total_blob_gas_target") @db.Decimal(100, 0)
+  // The number of blocks of the period, with or without blobs. A slot with no
+  // block (a missed slot) is not counted. It is the divisor of a per-block
+  // limit or target. NULL when the limit is NULL.
+  /// @zod.number.int().nonnegative()
+  totalChainBlocks           Int?     @map("total_chain_blocks")
   /// @zod.number.nonnegative()
   blobSpaceUtilization       Float?   @default(dbgenerated()) @map("blob_space_utilization")
   /// @zod.number.nonnegative()
@@ -252,6 +257,11 @@ model HourlyMetrics {
   totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalBlobGasTarget         Decimal? @map("total_blob_gas_target") @db.Decimal(100, 0)
+  // The number of blocks of the period, with or without blobs. A slot with no
+  // block (a missed slot) is not counted. It is the divisor of a per-block
+  // limit or target. NULL when the limit is NULL.
+  /// @zod.number.int().nonnegative()
+  totalChainBlocks           Int?     @map("total_chain_blocks")
   /// @zod.number.nonnegative()
   blobSpaceUtilization       Float?   @default(dbgenerated()) @map("blob_space_utilization")
   /// @zod.number.nonnegative()
@@ -430,6 +440,11 @@ model DailyMetrics {
   totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalBlobGasTarget         Decimal? @map("total_blob_gas_target") @db.Decimal(100, 0)
+  // The number of blocks of the period, with or without blobs. A slot with no
+  // block (a missed slot) is not counted. It is the divisor of a per-block
+  // limit or target. NULL when the limit is NULL.
+  /// @zod.number.int().nonnegative()
+  totalChainBlocks           Int?     @map("total_chain_blocks")
   /// @zod.number.nonnegative()
   blobSpaceUtilization       Float?   @default(dbgenerated()) @map("blob_space_utilization")
   /// @zod.number.nonnegative()
@@ -611,6 +626,11 @@ model WeeklyMetrics {
   totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalBlobGasTarget         Decimal? @map("total_blob_gas_target") @db.Decimal(100, 0)
+  // The number of blocks of the period, with or without blobs. A slot with no
+  // block (a missed slot) is not counted. It is the divisor of a per-block
+  // limit or target. NULL when the limit is NULL.
+  /// @zod.number.int().nonnegative()
+  totalChainBlocks           Int?     @map("total_chain_blocks")
   /// @zod.number.nonnegative()
   blobSpaceUtilization       Float?   @default(dbgenerated()) @map("blob_space_utilization")
   /// @zod.number.nonnegative()
@@ -793,6 +813,11 @@ model MonthlyMetrics {
   totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalBlobGasTarget         Decimal? @map("total_blob_gas_target") @db.Decimal(100, 0)
+  // The number of blocks of the period, with or without blobs. A slot with no
+  // block (a missed slot) is not counted. It is the divisor of a per-block
+  // limit or target. NULL when the limit is NULL.
+  /// @zod.number.int().nonnegative()
+  totalChainBlocks           Int?     @map("total_chain_blocks")
   /// @zod.number.nonnegative()
   blobSpaceUtilization       Float?   @default(dbgenerated()) @map("blob_space_utilization")
   /// @zod.number.nonnegative()
@@ -975,6 +1000,11 @@ model YearlyMetrics {
   totalBlobGasLimit          Decimal? @map("total_blob_gas_limit") @db.Decimal(100, 0)
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalBlobGasTarget         Decimal? @map("total_blob_gas_target") @db.Decimal(100, 0)
+  // The number of blocks of the period, with or without blobs. A slot with no
+  // block (a missed slot) is not counted. It is the divisor of a per-block
+  // limit or target. NULL when the limit is NULL.
+  /// @zod.number.int().nonnegative()
+  totalChainBlocks           Int?     @map("total_chain_blocks")
   /// @zod.number.nonnegative()
   blobSpaceUtilization       Float?   @default(dbgenerated()) @map("blob_space_utilization")
   /// @zod.number.nonnegative()

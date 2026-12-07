@@ -89,6 +89,7 @@ INSERT INTO {{table}} (
   min_blob_gas_price_at,
   total_blob_gas_limit,
   total_blob_gas_target,
+  total_chain_blocks,
   total_transactions,
   total_unique_receivers,
   total_unique_senders,
@@ -131,13 +132,16 @@ SELECT
     THEN ANY_VALUE(min_blob_gas_price_at)
   END,
   -- A simple blob gas limit and target for the tests: 6 and 3 blobs for each
-  -- block. Dagster uses the forks of the chain and all the slots of the
-  -- period.
+  -- block. Dagster uses the forks of the chain and all the blocks of the
+  -- period. Here, the blocks of the period are the blocks with blobs.
   CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
     THEN COALESCE(ANY_VALUE(total_blocks), 0) * 6 * 131072
   END,
   CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
     THEN COALESCE(ANY_VALUE(total_blocks), 0) * 3 * 131072
+  END,
+  CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
+    THEN COALESCE(ANY_VALUE(total_blocks), 0)
   END,
   COUNT(hash)::INT,
   COUNT(DISTINCT CASE WHEN to_first_block_number = block_number THEN to_id END)::INT,
@@ -308,6 +312,7 @@ INSERT INTO all_time_metrics (
   total_usd_priced_transactions,
   total_blob_gas_limit,
   total_blob_gas_target,
+  total_chain_blocks,
   total_blobs_usage_0_25,
   total_blobs_usage_25_50,
   total_blobs_usage_50_75,
@@ -352,6 +357,7 @@ SELECT
   SUM(total_usd_priced_transactions),
   SUM(total_blob_gas_limit),
   SUM(total_blob_gas_target),
+  SUM(total_chain_blocks),
   CASE WHEN COUNT(total_blobs) = COUNT(total_blobs_usage_0_25)
     THEN SUM(total_blobs_usage_0_25) END,
   CASE WHEN COUNT(total_blobs) = COUNT(total_blobs_usage_25_50)

@@ -116,6 +116,7 @@ ROLLUP_COLUMNS = (
     "total_usd_priced_transactions",
     "total_blob_gas_limit",
     "total_blob_gas_target",
+    "total_chain_blocks",
     "total_execution_base_fee",
     "total_priority_fee",
 )
