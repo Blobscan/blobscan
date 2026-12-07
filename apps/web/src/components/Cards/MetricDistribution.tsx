@@ -6,8 +6,6 @@ import Skeleton from "react-loading-skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
 import { useAnimatedPercentage } from "~/hooks/useAnimatedPercentage";
 import { formatNumber, formatShare } from "~/utils";
-import { BarMarkerLabel, BarMarkerLine } from "./BarMarker";
-import type { BarMarkerProps } from "./BarMarker";
 import {
   ACTIVE_ITEM_CLASS_NAME,
   ACTIVE_SEGMENT_CLASS_NAME,
@@ -29,8 +27,6 @@ export type MetricDistributionProps = {
   parts: MetricDistributionPart[];
   /** The unit of the values, for example "blobs". */
   unit: string;
-  /** A marker above the bar, for example an average. */
-  marker?: BarMarkerProps;
   /** The text that a screen reader reads for the bar. */
   ariaLabel: string;
 };
@@ -127,7 +123,6 @@ const Segment: FC<SegmentProps> = function ({
 export const MetricDistribution: FC<MetricDistributionProps> = function ({
   parts,
   unit,
-  marker,
   ariaLabel,
 }) {
   const { activePart, activeProps } = useActivePart<number>();
@@ -135,7 +130,6 @@ export const MetricDistribution: FC<MetricDistributionProps> = function ({
 
   return (
     <div className="flex flex-col">
-      {marker && <BarMarkerLabel {...marker} />}
       {/* The segments are not clipped, so that a segment can grow. */}
       <div
         className="relative flex h-2 w-full rounded-md bg-neutral-200 dark:bg-neutral-700"
@@ -155,7 +149,6 @@ export const MetricDistribution: FC<MetricDistributionProps> = function ({
               activeProps={activeProps(i)}
             />
           ))}
-        {marker && <BarMarkerLine position={marker.position} />}
       </div>
       <div className="mt-2 flex justify-between gap-1">
         {parts.map((part, i) => (
@@ -193,11 +186,9 @@ export const MetricDistribution: FC<MetricDistributionProps> = function ({
 /** The skeleton of a distribution while the data loads. */
 export const MetricDistributionSkeleton: FC<{
   partCount: number;
-  hasMarker?: boolean;
-}> = function ({ partCount, hasMarker = false }) {
+}> = function ({ partCount }) {
   return (
     <div className="flex flex-col">
-      {hasMarker && <div className="h-5" />}
       {/* Each skeleton container has the height of the content that it
           replaces. The skeleton adds a line break, which is otherwise as
           high as a line of text. */}

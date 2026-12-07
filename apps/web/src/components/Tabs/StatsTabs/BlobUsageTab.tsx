@@ -13,18 +13,13 @@ import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout"
 import type { AggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
 import { BlobUsageSizeDistributionChart } from "~/components/TimeseriesCharts/BlobUsageSizeDistributionChart";
 import { TotalBlobUsageSizeChart } from "~/components/TimeseriesCharts/TotalBlobUsageSizeChart";
-import {
-  BLOB_USAGE_RANGES,
-  getUsagePositionOnDistribution,
-  getUsageRangeIndex,
-} from "~/components/TimeseriesCharts/blob-usage-ranges";
-import { TooltipContent } from "~/components/Tooltip";
-import { calculatePercentage, formatShare } from "~/utils";
+import { BLOB_USAGE_RANGES } from "~/components/TimeseriesCharts/blob-usage-ranges";
+import { calculatePercentage } from "~/utils";
 import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
 import { useDistributionQuery } from "./helpers/datasets";
 import type { StatsSectionProps } from "./types";
 
-/** A bar with the blobs in each usage size range, and the average. */
+/** A bar with the blobs in each usage size range. */
 function BlobUsageDistribution({
   metrics,
   isFiltered,
@@ -33,12 +28,7 @@ function BlobUsageDistribution({
   isFiltered: boolean;
 }) {
   if (!metrics) {
-    return (
-      <MetricDistributionSkeleton
-        partCount={BLOB_USAGE_RANGES.length}
-        hasMarker
-      />
-    );
+    return <MetricDistributionSkeleton partCount={BLOB_USAGE_RANGES.length} />;
   }
 
   const counts = BLOB_USAGE_RANGES.map(
@@ -57,15 +47,6 @@ function BlobUsageDistribution({
   }
 
   const rangeCounts = counts.map((count) => count ?? 0);
-  const { totalBlobUsageSize, totalBlobSize } = metrics;
-  const avgUsage =
-    totalBlobUsageSize !== undefined && totalBlobSize
-      ? Number(totalBlobUsageSize) / Number(totalBlobSize)
-      : undefined;
-  const avgPosition =
-    avgUsage !== undefined
-      ? getUsagePositionOnDistribution(rangeCounts, avgUsage)
-      : undefined;
 
   return (
     <MetricDistribution
@@ -76,24 +57,6 @@ function BlobUsageDistribution({
         value: rangeCounts[i] ?? 0,
         color,
       }))}
-      marker={
-        avgUsage !== undefined && avgPosition !== undefined
-          ? {
-              label: `Avg. ${formatShare(avgUsage, 1)}`,
-              position: avgPosition,
-              // The bar has no usage axis. The tooltip tells where the marker
-              // is, so that a reader does not read the bar as a usage scale.
-              tooltip: (
-                <TooltipContent heading="Avg. usage size">
-                  {formatShare(avgUsage, 1)} of the blob size. The marker is in
-                  the segment of the{" "}
-                  {BLOB_USAGE_RANGES[getUsageRangeIndex(avgUsage)]?.label}{" "}
-                  range.
-                </TooltipContent>
-              ),
-            }
-          : undefined
-      }
     />
   );
 }
@@ -133,18 +96,19 @@ function getBlobUsageCards({
     {
       name: "Total Blob Usage Size",
       description:
-        "The total size of blob data after trailing zero bytes are removed. The bar compares this size with the full size of the blobs.",
+        "The total size of blob data after trailing zero bytes are removed, as a percentage of the full size of the blobs. The bar shows both sizes.",
       metric: {
-        primary: { value: totalBlobUsageSize, type: "bytes" },
-        secondary:
-          totalBlobUsageSize !== undefined && totalBlobSize
-            ? {
-                value: calculatePercentage(totalBlobUsageSize, totalBlobSize, {
+        primary: {
+          // Null shows that the share is unavailable. Undefined loads it.
+          value: metrics
+            ? totalBlobUsageSize !== undefined && totalBlobSize
+              ? calculatePercentage(totalBlobUsageSize, totalBlobSize, {
                   decimals: 2,
-                }),
-                type: "percentage",
-              }
+                })
+              : null
             : undefined,
+          type: "percentage",
+        },
       },
       footer: <BlobUsageProgress metrics={metrics} />,
     },
@@ -159,7 +123,7 @@ function getBlobUsageCards({
     {
       name: "Blob Usage Distribution",
       description:
-        "The number of blobs in each usage size range, and their share of all the blobs. The usage size shows how full a blob is, not how much of its data is useful to an application. The marker shows the average usage size.",
+        "The number of blobs in each usage size range, and their share of all the blobs. The usage size shows how full a blob is, not how much of its data is useful to an application.",
       footer: (
         <BlobUsageDistribution metrics={metrics} isFiltered={isFiltered} />
       ),
