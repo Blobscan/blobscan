@@ -41,6 +41,29 @@ export type MetricProp = {
   primary: Metric;
   secondary?: Metric;
 };
+/**
+ * The text of the second value. A percentage has at most two decimals, the
+ * same as the first value, so a caller can give a value that is not rounded.
+ */
+export function formatSecondaryValue({
+  value,
+  type,
+  numberFormatOpts,
+}: Metric): string {
+  if (value === undefined || value === null) {
+    return "";
+  }
+
+  if (type === "percentage") {
+    return `${formatNumber(value, "standard", {
+      maximumFractionDigits: 2,
+      ...numberFormatOpts,
+    })}%`;
+  }
+
+  return String(value);
+}
+
 export type MetricCardProps = Partial<{
   name: string;
   compact: boolean;
@@ -254,8 +277,7 @@ function Metric({
               </div>
               {secondary && (
                 <div className="relative bottom-1 text-xs text-contentTertiary-light dark:text-contentTertiary-dark">
-                  ({secondary.value}
-                  {secondary.type === "percentage" ? "%" : ""}
+                  ({formatSecondaryValue(secondary)}
                   {secondary.label ? ` ${secondary.label}` : ""})
                 </div>
               )}
