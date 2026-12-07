@@ -92,15 +92,14 @@ def ntfy_payload(text: str, topic: str, title: str) -> dict:
     sets the priority; it is removed from the message.
     """
     match = _SHORTCODE.match(text)
-    shortcode = match.group(1) if match else None
-    payload = {
-        "topic": topic,
-        "title": title,
-        "message": text[match.end():] if match else text,
-        "priority": _NTFY_PRIORITIES.get(shortcode, _NTFY_DEFAULT_PRIORITY),
-    }
-    if shortcode:
-        payload["tags"] = [shortcode]
+    payload: dict = {"topic": topic, "title": title, "message": text}
+    if match is None:
+        payload["priority"] = _NTFY_DEFAULT_PRIORITY
+        return payload
+    shortcode: str = match.group(1)
+    payload["message"] = text[match.end():]
+    payload["priority"] = _NTFY_PRIORITIES.get(shortcode, _NTFY_DEFAULT_PRIORITY)
+    payload["tags"] = [shortcode]
     return payload
 
 
