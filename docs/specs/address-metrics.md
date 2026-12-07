@@ -121,7 +121,7 @@ One more column has no prefix:
 
 Add a new `address` router. Do not change `stats.*`.
 
-Both procedures take `{ address, timeFrame }`. The address is changed to lower case. The default time frame is `All`.
+Both procedures take `{ address, timeFrame }`. `address.getTimeseries` also takes `includeCurrentPeriod`. The address is changed to lower case. The default time frame is `All`.
 
 ### Granularity
 
@@ -146,12 +146,14 @@ Both procedures take `{ address, timeFrame }`. The address is changed to lower c
   - `updatedAt`: the last update of the rows.
 - The first and last transaction come from live index lookups on `transaction`, not from Dagster. Exclude forked transactions. The `[fromId, blockTimestamp, index]` and `[toId, blockTimestamp, index]` indexes support this.
 
-### `address.getTimeseries({ address, timeFrame })`
+### `address.getTimeseries({ address, timeFrame, includeCurrentPeriod })`
 
 - Return `{ granularity, timestamps, sent, received, selfTotalTransactions, selfTotalBlobs, network, updatedAt }`.
   - `sent` and `received` have one array for each role metric.
   - `network` has the arrays of the network-wide row: `totalBlobs`, `totalBlobBaseFee` and `totalBlobGasUsed`. The share and the timing ratio need them.
-- The last timestamp is the current period. Its values are partial.
+- By default, the last timestamp is the last closed period, the same as `stats.getTimeseries`. Rows in the current period do not change the arrays or `updatedAt`.
+- When `includeCurrentPeriod` is `true`, the last timestamp is the current period. Its values are partial. The response does not mark this timestamp. This is different from `stats.getTimeseries`, which gives the current period in a separate `currentPeriod` field.
+- The web sends `includeCurrentPeriod: true`.
 - For `All`, the first timestamp is the first period of the address, not the Dencun date.
 - Fill the gaps with zeros, the same as `stats.getTimeseries`.
 
