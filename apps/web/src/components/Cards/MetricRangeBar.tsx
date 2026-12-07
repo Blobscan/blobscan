@@ -48,9 +48,9 @@ const OUTER_LABEL_LIMIT = 0.25;
  * A scale from 0 to a total, with a band from the lowest to the highest
  * value, and a dot for one value, for example the average. It shows where
  * the value is between the two ends of the range. The labels of the ends are
- * above the ends of the band and show their shares of the total, which are
- * short and are the places on the scale. Their tooltips show the amounts. The
- * ends of the scale are under the bar.
+ * above the ends of the band and show their short amounts. Their tooltips
+ * show the full amounts and their shares of the total. The ends of the scale
+ * are under the bar.
  */
 export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
   value,
@@ -85,7 +85,7 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
 
     return {
       label: end.label,
-      value: formatShare(end.value, total),
+      value: formatAmount(end.value, type, "short", { total }),
       position: endPosition,
       tooltip: end.tooltip ?? amountTooltip(end.label, end.value),
       // "end" puts the label on the left of its end.

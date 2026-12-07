@@ -91,6 +91,20 @@ describe("MetricProgressBar", () => {
     });
   });
 
+  describe("when a marker compares the used amount", () => {
+    it("should show the share of the marker in the used tooltip", async () => {
+      await render({
+        markers: [{ label: "Target", value: 60_000_000, isUsedCompared: true }],
+      });
+
+      await act(async () => button("Used")?.focus());
+
+      const tooltip = document.querySelector('[role="tooltip"]');
+
+      expect(tooltip?.textContent).toContain("50% of target");
+    });
+  });
+
   describe("when the unused segment has the focus", () => {
     it("should show the full amount unused and its share", async () => {
       await render();

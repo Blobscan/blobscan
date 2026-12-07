@@ -210,7 +210,7 @@ function getBlobUsageCards(
 
   return [
     {
-      name: "Blob Usage",
+      name: "Total Blob Usage",
       description:
         "The total size of blob data after trailing zero bytes are removed. The bar compares it with the full size of the blobs.",
       metric: {
@@ -226,7 +226,7 @@ function getBlobUsageCards(
       footer: <BlobUsageProgress metrics={metrics} />,
     },
     {
-      name: "Avg. Blob Usage Size",
+      name: "Avg. Blob Usage",
       description:
         variant === "detail"
           ? "The average blob size after trailing zero bytes are removed, in the time frame. The bar compares it with the full size of a blob. The band goes from the lowest to the highest average of one period of the time frame."

@@ -58,6 +58,11 @@ export type MetricProgressBarMarker = {
    * its share if not given.
    */
   tooltip?: ReactNode;
+  /**
+   * True to also show the used amount as a share of this marker in the
+   * tooltip of the used segment, for example "6.5% of target".
+   */
+  isUsedCompared?: boolean;
 };
 
 type Segment = "used" | "unused";
@@ -125,7 +130,21 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
       {withShare && ` (${formatShare(amount, total)})`}
     </TooltipContent>
   );
-  const usedTooltip = amountTooltip("Used", value);
+  const usedTooltip = (
+    <TooltipContent heading="Used">
+      <span className="text-content-light dark:text-content-dark">
+        {formatAmount(value, type, "full", { unit, total })}
+      </span>{" "}
+      ({formatShare(value, total)})
+      {markers
+        .filter((marker) => marker.isUsedCompared)
+        .map((marker) => (
+          <div key={marker.label}>
+            {formatShare(value, marker.value)} of {marker.label.toLowerCase()}
+          </div>
+        ))}
+    </TooltipContent>
+  );
 
   const segmentClassName = (segment: Segment) =>
     cn(
@@ -141,10 +160,9 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
     );
 
   const amountClassName = (segment: Segment) =>
-    cn(
-      "cursor-default rounded px-1 py-px text-content-light transition-colors dark:text-warmGray-50",
-      { [ACTIVE_ITEM_CLASS_NAME]: activePart === segment }
-    );
+    cn("cursor-default rounded px-1 py-px transition-colors", {
+      [ACTIVE_ITEM_CLASS_NAME]: activePart === segment,
+    });
 
   return (
     <div className="flex flex-col">

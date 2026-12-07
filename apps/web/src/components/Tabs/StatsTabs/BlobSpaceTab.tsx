@@ -45,7 +45,9 @@ function BlobSpaceProgress({
       total={limit}
       unit="blobs"
       markers={
-        target !== undefined ? [{ label: "Target", value: target }] : undefined
+        target !== undefined
+          ? [{ label: "Target", value: target, isUsedCompared: true }]
+          : undefined
       }
       ariaLabel="Blob space"
     />

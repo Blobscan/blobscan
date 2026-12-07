@@ -80,7 +80,7 @@ function dataset(totalBlobs: number[], totalBlobUsageSize: string[]) {
 type RangeProps = { extremes?: PeriodUsageExtremes; isLoading: boolean };
 
 function rangeProps(props?: Partial<StatsSectionProps>) {
-  const footer = card("Avg. Blob Usage Size", props)
+  const footer = card("Avg. Blob Usage", props)
     ?.footer as ReactElement<RangeProps>;
 
   return footer.props;
@@ -95,7 +95,7 @@ beforeEach(() => {
 describe("BlobUsageTab", () => {
   describe("when the stats have the usage size and the blob size", () => {
     it("should show the usage size as the main value", () => {
-      const metric = card("Blob Usage")?.metric;
+      const metric = card("Total Blob Usage")?.metric;
 
       expect(metric?.primary).toMatchObject({
         value: BigInt(300),
@@ -104,11 +104,11 @@ describe("BlobUsageTab", () => {
     });
 
     it("should show no second value", () => {
-      expect(card("Blob Usage")?.metric?.secondary).toBeUndefined();
+      expect(card("Total Blob Usage")?.metric?.secondary).toBeUndefined();
     });
 
     it("should show the usage size in the byte unit of the bar", () => {
-      const metric = card("Blob Usage", {
+      const metric = card("Total Blob Usage", {
         metrics: {
           totalBlobUsageSize: BigInt(300),
           totalBlobSize: BigInt(3 * 1024 ** 3),
@@ -119,11 +119,11 @@ describe("BlobUsageTab", () => {
     });
 
     it("should show a progress bar on the blob usage card", () => {
-      expect(card("Blob Usage")?.footer).toBeTruthy();
+      expect(card("Total Blob Usage")?.footer).toBeTruthy();
     });
 
     it("should show only the size on the average usage size card", () => {
-      const metric = card("Avg. Blob Usage Size")?.metric;
+      const metric = card("Avg. Blob Usage")?.metric;
 
       expect(metric?.primary.value).toBe(75);
       expect(metric?.secondary).toBeUndefined();
@@ -132,7 +132,7 @@ describe("BlobUsageTab", () => {
 
   describe("when the stats have no blob size", () => {
     it("should show the usage size with no share", () => {
-      const metric = card("Blob Usage", {
+      const metric = card("Total Blob Usage", {
         metrics: { totalBlobUsageSize: BigInt(300) },
       })?.metric;
 
@@ -143,7 +143,7 @@ describe("BlobUsageTab", () => {
 
   describe("when the stats are not loaded", () => {
     it("should load the usage size", () => {
-      const metric = card("Blob Usage", {
+      const metric = card("Total Blob Usage", {
         metrics: undefined,
       })?.metric;
 

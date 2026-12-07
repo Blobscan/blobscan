@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { act } from "react-dom/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { MetricRangeBar } from "~/components/Cards/MetricRangeBar";
@@ -58,11 +59,21 @@ describe("MetricRangeBar", () => {
       expect(dot()?.style.left).toBe("50%");
     });
 
-    it("should label the ends with their shares of the total", async () => {
+    it("should label the ends with their short amounts", async () => {
       await render();
 
-      expect(label("Min")?.textContent).toBe("Min 20%");
-      expect(label("Max")?.textContent).toBe("Max 60%");
+      expect(label("Min")?.textContent).toBe("Min 20");
+      expect(label("Max")?.textContent).toBe("Max 60");
+    });
+
+    it("should show the full amount and the share of an end in its tooltip", async () => {
+      await render();
+
+      await act(async () => label("Max")?.focus());
+
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+        "Max60 blobs (60%)"
+      );
     });
 
     it("should put the labels on the outer sides of the band", async () => {
