@@ -122,6 +122,16 @@ describe("getFeeUnitOptions", () => {
     });
   });
 
+  describe("when the Ether unit is Ether", () => {
+    it("should use Ether as the label and the description", () => {
+      expect(getFeeUnitOptions("Ether")[1]).toEqual({
+        value: "eth",
+        label: "Ether",
+        description: "Ether",
+      });
+    });
+  });
+
   describe("when the Ether unit is not known", () => {
     it("should use ETH as the label", () => {
       expect(getFeeUnitOptions()[1]).toEqual({

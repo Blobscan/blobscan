@@ -2,7 +2,6 @@ import type { FC } from "react";
 import { useMemo } from "react";
 import { formatEther } from "viem";
 
-import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import {
   MetricDistribution,
   MetricDistributionSkeleton,
@@ -12,7 +11,6 @@ import {
   MetricProgressBarSkeleton,
 } from "~/components/Cards/MetricProgressBar";
 import { MetricRangeBar } from "~/components/Cards/MetricRangeBar";
-import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import {
   FeeBreakdownChart,
   FeeBreakdownUsdChart,
@@ -28,13 +26,10 @@ import {
   PRIORITY_FEE_COLOR,
 } from "~/components/TimeseriesCharts/colors";
 import type { TimeseriesChartComponent } from "~/components/TimeseriesCharts/factories";
+import type { StatPageName } from "~/routes";
 import { FeesByRollupChart } from "./FeesByRollupChart";
 import { buildFeeValues } from "./helpers/cards";
-import {
-  buildChartControls,
-  buildChartDataProps,
-  CHART_COLUMNS,
-} from "./helpers/charts";
+import { buildChartControls, buildChartDataProps } from "./helpers/charts";
 import {
   getFeeTotals,
   getAverageExtremes,
@@ -43,6 +38,8 @@ import {
 import type { CardValue, FeeTotals } from "./helpers/fees";
 import { formatPeriod, getPeriodName } from "./helpers/periods";
 import type { PeriodValueExtremes } from "./helpers/periods";
+import { StatsViewsLayout } from "./helpers/views";
+import type { StatsChartView } from "./helpers/views";
 import type { StatsQuery, StatsSectionProps } from "./types";
 
 const FEE_PARTS = [
@@ -176,102 +173,150 @@ type PeriodAverages = {
   maxBlobGasFee?: PeriodValueExtremes;
 };
 
-function getFeesCards(
-  { variant, metrics, hasEthPrice }: StatsSectionProps,
+/**
+ * The views of the Fees section. The "fees" view shows the total fees by fee
+ * type and by rollup, and the cards about the totals. The "fee-per-tx" view
+ * shows the averages of a transaction.
+ */
+function getFeesViews(
+  { variant, metrics, categorized, hasEthPrice }: StatsSectionProps,
   selection: StatsQuery,
   averages: PeriodAverages
-): MetricCardProps[] {
+): StatsChartView[] {
   const totals = getFeeTotals(metrics);
   // On a detail page, the bars of the averages come from the periods of the
   // charts.
   const isAverageLoading = !metrics || selection.isLoading;
 
+  const feeChart = (
+    query: StatsQuery,
+    page: StatPageName,
+    ethChart: TimeseriesChartComponent,
+    usdChart: TimeseriesChartComponent
+  ) => (
+    <FeeUnitChart
+      {...buildChartDataProps(variant, query)}
+      ethChart={ethChart}
+      usdChart={hasEthPrice ? usdChart : undefined}
+      defaultUnit="usd"
+      headerControls={() => buildChartControls(variant, page)}
+    />
+  );
+
   return [
     {
-      name: "Total Fees",
-      description:
-        "The blob fees and the execution fees of the blob transactions. The bar shows the share of the execution base fee, the priority fee and the blob fee. The execution fees are not known for a period until all its transactions have execution fee data.",
-      ...buildFeeValues(hasEthPrice, totals.total, !metrics),
-      footer: <FeeDistribution parts={totals.parts} />,
-    },
-    {
-      name: "Total Blob Fees",
-      description:
-        "The total blob base fees. These fees exclude execution gas fees.",
-      ...buildFeeValues(
-        hasEthPrice,
+      page: "fees",
+      cards: [
         {
-          eth: totals.parts.blob,
-          usd: metrics ? metrics.totalBlobBaseFeeUsd ?? null : undefined,
+          name: "Total Fees",
+          description:
+            "The blob fees and the execution fees of the blob transactions. The bar shows the share of the execution base fee, the priority fee and the blob fee. The execution fees are not known for a period until all its transactions have execution fee data.",
+          ...buildFeeValues(hasEthPrice, totals.total, !metrics),
+          footer: <FeeDistribution parts={totals.parts} />,
         },
-        !metrics
+        {
+          name: "ETH Burned",
+          description:
+            "The fees that the protocol burns: the blob fees and the execution base fees. The priority fees go to the block proposers.",
+          ...buildFeeValues(hasEthPrice, totals.burned, !metrics),
+        },
+        {
+          name: "Total Blob Fees",
+          description:
+            "The total blob base fees. These fees exclude execution gas fees.",
+          ...buildFeeValues(
+            hasEthPrice,
+            {
+              eth: totals.parts.blob,
+              usd: metrics ? metrics.totalBlobBaseFeeUsd ?? null : undefined,
+            },
+            !metrics
+          ),
+        },
+        {
+          name: "Total Tx Fees Saved",
+          description:
+            "The estimated cost to send blob data as calldata, minus the blob base fees.",
+          ...buildFeeValues(hasEthPrice, totals.calldataSavings, !metrics),
+        },
+        {
+          name: "Wasted Blob Fees",
+          description:
+            "The part of the blob fees that paid for unused blob space. Each blob costs the same, whether it is full or not. The bar compares it with all the blob fees.",
+          ...buildFeeValues(hasEthPrice, totals.wastedBlobFees, !metrics),
+          footer: (
+            <WastedBlobFeesProgress
+              wasted={totals.wastedBlobFees.eth}
+              blobFees={totals.parts.blob}
+            />
+          ),
+        },
+      ],
+      // The total fees by fee type and by rollup are on one page, so the
+      // view has two charts.
+      chart: (
+        <>
+          {feeChart(selection, "fees", FeeBreakdownChart, FeeBreakdownUsdChart)}
+          <FeesByRollupChart
+            {...buildChartDataProps(variant, categorized)}
+            hasEthPrice={hasEthPrice}
+            headerControls={() => buildChartControls(variant, "fees")}
+          />
+        </>
       ),
     },
     {
-      name: "ETH Burned",
-      description:
-        "The fees that the protocol burns: the blob fees and the execution base fees. The priority fees go to the block proposers.",
-      ...buildFeeValues(hasEthPrice, totals.burned, !metrics),
-    },
-    {
-      name: "Avg. Fee per Tx",
-      description:
-        variant === "detail"
-          ? "The average total fee of a blob transaction: the blob fee and the execution fee. The bar shows the lowest and the highest averages of one period of the time frame."
-          : "The average total fee of a blob transaction: the blob fee and the execution fee.",
-      ...buildFeeValues(hasEthPrice, totals.avgPerTx, !metrics),
-      footer:
-        variant === "detail" ? (
-          <PeriodAverageRangeBar
-            avg={totals.avgPerTx.eth}
-            extremes={averages.feePerTx}
-            isLoading={isAverageLoading}
-            ariaLabel="Average fee per transaction range"
-          />
-        ) : undefined,
-    },
-    {
-      name: "Total Tx Fees Saved",
-      description:
-        "The estimated cost to send blob data as calldata, minus the blob base fees.",
-      ...buildFeeValues(hasEthPrice, totals.calldataSavings, !metrics),
-    },
-    {
-      name: "Wasted Blob Fees",
-      description:
-        "The part of the blob fees that paid for unused blob space. Each blob costs the same, whether it is full or not. The bar compares it with all the blob fees.",
-      ...buildFeeValues(hasEthPrice, totals.wastedBlobFees, !metrics),
-      footer: (
-        <WastedBlobFeesProgress
-          wasted={totals.wastedBlobFees.eth}
-          blobFees={totals.parts.blob}
-        />
+      page: "fee-per-tx",
+      cards: [
+        {
+          name: "Avg. Fee per Tx",
+          description:
+            variant === "detail"
+              ? "The average total fee of a blob transaction: the blob fee and the execution fee. The bar shows the lowest and the highest averages of one period of the time frame."
+              : "The average total fee of a blob transaction: the blob fee and the execution fee.",
+          ...buildFeeValues(hasEthPrice, totals.avgPerTx, !metrics),
+          footer:
+            variant === "detail" ? (
+              <PeriodAverageRangeBar
+                avg={totals.avgPerTx.eth}
+                extremes={averages.feePerTx}
+                isLoading={isAverageLoading}
+                ariaLabel="Average fee per transaction range"
+              />
+            ) : undefined,
+        },
+        {
+          name: "Avg. Max Blob Gas Fee",
+          description:
+            variant === "detail"
+              ? "The average maximum fee per unit of blob gas set by transaction senders. The bar shows the lowest and the highest averages of one period of the time frame."
+              : "The average maximum fee per unit of blob gas set by transaction senders.",
+          metric: {
+            primary: { value: metrics?.avgMaxBlobGasFee, type: "ethereum" },
+          },
+          footer:
+            variant === "detail" ? (
+              <PeriodAverageRangeBar
+                avg={metrics?.avgMaxBlobGasFee}
+                extremes={averages.maxBlobGasFee}
+                isLoading={isAverageLoading}
+                ariaLabel="Average maximum blob gas fee range"
+              />
+            ) : undefined,
+        },
+      ],
+      chart: feeChart(
+        selection,
+        "fee-per-tx",
+        FeePerTxComparisonChart,
+        FeePerTxComparisonUsdChart
       ),
-    },
-    {
-      name: "Avg. Max Blob Gas Fee",
-      description:
-        variant === "detail"
-          ? "The average maximum fee per unit of blob gas set by transaction senders. The bar shows the lowest and the highest averages of one period of the time frame."
-          : "The average maximum fee per unit of blob gas set by transaction senders.",
-      metric: {
-        primary: { value: metrics?.avgMaxBlobGasFee, type: "ethereum" },
-      },
-      footer:
-        variant === "detail" ? (
-          <PeriodAverageRangeBar
-            avg={metrics?.avgMaxBlobGasFee}
-            extremes={averages.maxBlobGasFee}
-            isLoading={isAverageLoading}
-            ariaLabel="Average maximum blob gas fee range"
-          />
-        ) : undefined,
     },
   ];
 }
 
 export const FeesTab: FC<StatsSectionProps> = function (props) {
-  const { variant, categorized, hasEthPrice } = props;
+  const { variant, categorized } = props;
   const selection = useFeeSelectionQuery(categorized);
   // Only a detail page has the periods of its time frame. The overview cards
   // are all-time values, and its charts show only the last days.
@@ -288,38 +333,11 @@ export const FeesTab: FC<StatsSectionProps> = function (props) {
     [selectionDatasets]
   );
 
-  const feeChart = (
-    query: StatsQuery,
-    ethChart: TimeseriesChartComponent,
-    usdChart: TimeseriesChartComponent
-  ) => (
-    <FeeUnitChart
-      {...buildChartDataProps(variant, query)}
-      ethChart={ethChart}
-      usdChart={hasEthPrice ? usdChart : undefined}
-      defaultUnit="usd"
-      headerControls={() => buildChartControls(variant, "fees")}
-    />
-  );
-
   return (
-    <MetricsSectionLayout
-      cards={getFeesCards(props, selection, averages)}
-      chartColumns={CHART_COLUMNS[variant]}
-    >
-      {feeChart(selection, FeeBreakdownChart, FeeBreakdownUsdChart)}
-      <FeesByRollupChart
-        {...buildChartDataProps(variant, categorized)}
-        hasEthPrice={hasEthPrice}
-        headerControls={() => buildChartControls(variant, "fees")}
-      />
-      {/* The overview shows two charts on each line, so it shows two. */}
-      {variant === "detail" &&
-        feeChart(
-          selection,
-          FeePerTxComparisonChart,
-          FeePerTxComparisonUsdChart
-        )}
-    </MetricsSectionLayout>
+    <StatsViewsLayout
+      variant={variant}
+      views={getFeesViews(props, selection, averages)}
+      page={props.page}
+    />
   );
 };

@@ -11,6 +11,11 @@ export const BlobBaseFeesChart = createTotalWithAvgChart({
   avgLabel: "Avg. Blob Base Fee",
   totalLabel: "Total Blob Base Fees",
   metrics: { total: "totalBlobBaseFee", avg: "blobBaseFeePerTx" },
-  yAxis: { type: "count", unitType: "ether", unit: "wei", displayUnit: "Gwei" },
+  yAxis: {
+    type: "count",
+    unitType: "ether",
+    unit: "wei",
+    displayUnit: "ether",
+  },
   componentName: "BlobBaseFeesChart",
 });

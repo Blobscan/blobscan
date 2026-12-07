@@ -2,8 +2,8 @@ import type { BlobPosition } from "./types";
 
 /**
  * The detail pages of the stats charts, at `/stats/<name>`. Each page shows
- * one chart and its cards. `STATS_CHART_PAGES` gives the section, the title
- * and the description of each page.
+ * its charts and their cards, usually one chart. `STATS_CHART_PAGES` gives
+ * the section, the title and the description of each page.
  */
 export const STAT_PAGE_NAMES = [
   "blobs",
@@ -17,6 +17,7 @@ export const STAT_PAGE_NAMES = [
   "total-blob-gas-used",
   "blob-gas-price",
   "fees",
+  "fee-per-tx",
   "eth-price",
 ] as const;
 

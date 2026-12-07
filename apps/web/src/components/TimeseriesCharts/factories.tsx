@@ -7,6 +7,7 @@ import React from "react";
 
 import type { TimeseriesMetric } from "~/types";
 import type { Axis } from "../Charts/ChartBase";
+import { getAxisUnitLabel } from "../Charts/ChartBase/helpers";
 import { TimeseriesChartBase } from "../Charts/TimeseriesChartBase";
 import type {
   TimeseriesChartBaseProps,
@@ -63,11 +64,9 @@ export function createTimeseriesChart({
 
   Chart.displayName = componentName;
 
-  const { displayUnit, unit } = restBaseProps.yAxis;
-
   return Object.assign(React.memo(Chart), {
     requiredMetrics,
-    yUnit: displayUnit ?? unit,
+    yUnit: getAxisUnitLabel(restBaseProps.yAxis),
   });
 }
 

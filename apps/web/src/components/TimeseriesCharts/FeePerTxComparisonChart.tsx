@@ -61,7 +61,7 @@ export const FeePerTxComparisonChart = createFeePerTxComparisonChart({
     type: "average",
     unitType: "ether",
     unit: "wei",
-    displayUnit: "Gwei",
+    displayUnit: "ether",
   },
   componentName: "FeePerTxComparisonChart",
 });

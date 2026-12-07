@@ -11,7 +11,11 @@ import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 
 const { shown } = vi.hoisted(() => ({
-  shown: { cards: [] as MetricCardProps[] },
+  shown: {
+    cards: [] as MetricCardProps[],
+    // The unit of the Ether axis of each fee chart.
+    chartUnits: [] as (string | undefined)[],
+  },
 }));
 
 // The test reads the props that the tab gives to each card. ECharts does not
@@ -24,7 +28,11 @@ vi.mock("~/components/Cards/MetricCard", () => ({
   },
 }));
 vi.mock("~/components/TimeseriesCharts/FeeUnitChart", () => ({
-  FeeUnitChart: () => null,
+  FeeUnitChart: ({ ethChart }: { ethChart: { yUnit?: string } }) => {
+    shown.chartUnits.push(ethChart.yUnit);
+
+    return null;
+  },
 }));
 
 const PROPS: StatsSectionProps = {
@@ -58,8 +66,13 @@ function usd(metricCard?: MetricCardProps) {
     .amount;
 }
 
+function names(cards: MetricCardProps[]) {
+  return cards.map((c) => c.name);
+}
+
 beforeEach(() => {
   shown.cards = [];
+  shown.chartUnits = [];
 });
 
 describe("FeesTab", () => {
@@ -176,14 +189,19 @@ describe("FeesTab", () => {
   describe("when the tab is on a detail page", () => {
     it("should show a bar under the average fee per transaction", () => {
       expect(
-        card(renderCards({ variant: "detail" }), "Avg. Fee per Tx")?.footer
+        card(
+          renderCards({ variant: "detail", page: "fee-per-tx" }),
+          "Avg. Fee per Tx"
+        )?.footer
       ).toBeTruthy();
     });
 
     it("should show a bar under the average maximum blob gas fee", () => {
       expect(
-        card(renderCards({ variant: "detail" }), "Avg. Max Blob Gas Fee")
-          ?.footer
+        card(
+          renderCards({ variant: "detail", page: "fee-per-tx" }),
+          "Avg. Max Blob Gas Fee"
+        )?.footer
       ).toBeTruthy();
     });
   });
@@ -267,6 +285,7 @@ describe("FeesTab", () => {
       const footer = card(
         renderCards({
           variant: "detail",
+          page: "fee-per-tx",
           categorized: { datasets, isLoading: false },
         }),
         "Avg. Max Blob Gas Fee"
@@ -286,6 +305,49 @@ describe("FeesTab", () => {
   describe("when no filter is set", () => {
     it("should not mark a card", () => {
       expect(renderCards().some((c) => c.badge)).toBe(false);
+    });
+  });
+
+  describe("when the tab is on the overview", () => {
+    it("should show the cards of the total fees and of the fee per transaction", () => {
+      expect(names(renderCards())).toEqual([
+        "Total Fees",
+        "ETH Burned",
+        "Total Blob Fees",
+        "Total Tx Fees Saved",
+        "Wasted Blob Fees",
+        "Avg. Fee per Tx",
+        "Avg. Max Blob Gas Fee",
+      ]);
+    });
+  });
+
+  describe("when the tab is on the detail page of the fees", () => {
+    it("should show only the cards of the total fees", () => {
+      expect(names(renderCards({ variant: "detail", page: "fees" }))).toEqual([
+        "Total Fees",
+        "ETH Burned",
+        "Total Blob Fees",
+        "Total Tx Fees Saved",
+        "Wasted Blob Fees",
+      ]);
+    });
+  });
+
+  describe("when the tab is on the detail page of the fee per transaction", () => {
+    it("should show only the cards of the averages of a transaction", () => {
+      expect(
+        names(renderCards({ variant: "detail", page: "fee-per-tx" }))
+      ).toEqual(["Avg. Fee per Tx", "Avg. Max Blob Gas Fee"]);
+    });
+  });
+
+  describe("when the tab shows the fee charts", () => {
+    it("should show the fees in Ether, not in Gwei", () => {
+      renderCards({ hasEthPrice: true });
+
+      expect(shown.chartUnits.length).toBeGreaterThan(0);
+      expect(shown.chartUnits.every((unit) => unit === "Ether")).toBe(true);
     });
   });
 });

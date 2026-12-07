@@ -13,7 +13,12 @@ export const ExecutionFeesChart = createTotalWithAvgChart({
   avgLabel: "Avg. Execution Fee",
   totalLabel: "Total Execution Fees",
   metrics: { total: "totalExecutionFee", avg: "executionFeePerTx" },
-  yAxis: { type: "count", unitType: "ether", unit: "wei", displayUnit: "Gwei" },
+  yAxis: {
+    type: "count",
+    unitType: "ether",
+    unit: "wei",
+    displayUnit: "ether",
+  },
   componentName: "ExecutionFeesChart",
 });
 

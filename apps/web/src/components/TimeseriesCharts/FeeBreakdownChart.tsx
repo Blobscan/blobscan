@@ -78,7 +78,12 @@ export const FeeBreakdownChart = createFeeBreakdownChart({
     priority: "totalPriorityFee",
     blob: "totalBlobBaseFee",
   },
-  yAxis: { type: "count", unitType: "ether", unit: "wei", displayUnit: "Gwei" },
+  yAxis: {
+    type: "count",
+    unitType: "ether",
+    unit: "wei",
+    displayUnit: "ether",
+  },
   componentName: "FeeBreakdownChart",
 });
 

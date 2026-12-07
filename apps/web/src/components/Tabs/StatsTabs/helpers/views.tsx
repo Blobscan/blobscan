@@ -7,7 +7,10 @@ import type { StatPageName } from "~/routes";
 import type { StatsVariant } from "../types";
 import { CHART_COLUMNS } from "./charts";
 
-/** One chart of a section, with its detail page and the cards about it. */
+/**
+ * One detail page of a section: its chart and the cards about it. Usually a
+ * view has one chart. The Fees view has two charts of the same total fees.
+ */
 export type StatsChartView = {
   page: StatPageName;
   cards: MetricsSectionCard[];
@@ -42,7 +45,7 @@ export type StatsViewsLayoutProps = {
 
 /**
  * The cards and the charts of a section. The overview shows all of them. A
- * detail page shows only one chart and its cards.
+ * detail page shows only the charts and the cards of its view.
  */
 export const StatsViewsLayout: FC<StatsViewsLayoutProps> = function ({
   variant,

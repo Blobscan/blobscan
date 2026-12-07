@@ -28,6 +28,7 @@ import {
   getCurrentPeriod,
   getDatasetColumnValue,
   getDimensionColor,
+  getAxisUnitLabel,
   getMainSeriesIndex,
   getMetricColumn,
   getSeriesMetricValue,
@@ -145,9 +146,7 @@ export const ChartBase: FC<ChartBaseProps> = function ({
   }
 
   // The title shows the unit only when the values do not show it.
-  const yUnit = hasValueUnits(axes.y)
-    ? undefined
-    : axes.y.displayUnit ?? axes.y.unit;
+  const yUnit = hasValueUnits(axes.y) ? undefined : getAxisUnitLabel(axes.y);
   const chartSkeletonOptions = useMemo(
     () =>
       createChartSkeletonOptions({
