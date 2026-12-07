@@ -257,8 +257,6 @@ function getBlobUsageViews(
           footer: (
             <BlobUsageDistribution metrics={metrics} isFiltered={isFiltered} />
           ),
-          // The legend of the distribution needs the width of two cards.
-          isWide: true,
         },
       ],
       chart: (

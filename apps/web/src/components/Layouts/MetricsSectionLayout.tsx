@@ -1,12 +1,11 @@
 import type { FC, ReactNode } from "react";
-import cn from "classnames";
 
 import { Card } from "~/components/Cards/Card";
 import { MetricCard } from "~/components/Cards/MetricCard";
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 
-/** A card of the section. A wide card has the width of two cards. */
-export type MetricsSectionCard = MetricCardProps & { isWide?: boolean };
+/** A card of the section. */
+export type MetricsSectionCard = MetricCardProps;
 
 /**
  * How the cards are placed. "fit" (the default) gives each card at least the
@@ -38,8 +37,7 @@ export type MetricsSectionLayoutProps = {
 /**
  * The layout of a section of metrics: the metric cards, the controls of the
  * charts, then the charts, two on each line on large screens. The address
- * and the stats pages use it. A wide card is twice as wide as a card, and
- * the two cards of the same row share one line.
+ * and the stats pages use it.
  */
 export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
   cards,
@@ -52,7 +50,7 @@ export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
     <div className="flex flex-col gap-8">
       {cardLayout === "grid" ? (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-          {cards.map(({ isWide: _isWide, ...card }) => (
+          {cards.map((card) => (
             <MetricCard key={card.name} {...card} />
           ))}
         </div>
@@ -60,14 +58,8 @@ export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
         // The rows have a bottom margin, not a row gap, so that the row of
         // the fillers adds no height.
         <div className="-mb-6 flex flex-wrap gap-x-6">
-          {cards.map(({ isWide, ...card }) => (
-            <div
-              key={card.name}
-              className={cn(
-                "mb-6 flex min-w-fit grow",
-                isWide ? "basis-[31.5rem]" : "basis-60"
-              )}
-            >
+          {cards.map((card) => (
+            <div key={card.name} className="mb-6 flex min-w-fit grow basis-60">
               <MetricCard {...card} isValueFull />
             </div>
           ))}

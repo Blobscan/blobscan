@@ -39,8 +39,6 @@ function getGasViews(
         markNetworkWide(
           {
             name: "Avg. Blob Gas Price",
-            // The labels of the markers need the width of two cards.
-            isWide: true,
             description:
               variant === "detail"
                 ? "The average price per unit of blob gas in the time frame. The bar shows the lowest and the highest prices, and their dates. The markers show the lowest and the highest averages of one period of the time frame."

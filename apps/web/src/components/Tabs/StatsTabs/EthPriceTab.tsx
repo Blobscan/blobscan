@@ -23,9 +23,6 @@ function getEthPriceCards(
           ? "The average ETH price in USD in the time frame. The bar shows the lowest and the highest prices, and their dates. The markers show the lowest and the highest averages of one period of the time frame."
           : "The average ETH price in USD for all time. The bar shows the lowest and the highest prices, and their dates.",
       metric: { primary: { value: metrics?.avgEthPrice, type: "fiat" } },
-      // The only card of the section. The labels of the markers need the
-      // width of two cards.
-      isWide: true,
       footer: (
         <PriceRangeBar
           // On a detail page, the markers come from the periods of the chart.
