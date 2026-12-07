@@ -41,7 +41,7 @@ type RangeFilter =
 
 type ControlState = {
   rollups: RollupSelectorOption[] | null;
-  categories: CategorySelectorOption | null;
+  categories: CategorySelectorOption[] | null;
   range: RangeFilter;
   timeFrame: ChartTimeFrame;
   /**
@@ -72,7 +72,7 @@ type ExtraParams = Record<string, string | undefined>;
 
 const INITIAL_STATE: ControlState = {
   rollups: [],
-  categories: null,
+  categories: [],
   range: {
     type: "date",
     values: {
@@ -104,9 +104,11 @@ function toControlState(queryParams: ControlParams): Partial<ControlState> {
 
   const next: Partial<ControlState> = {};
 
-  if (categories) {
-    next.categories =
-      CATEGORY_OPTIONS.find((o) => categories.includes(o.value)) ?? null;
+  if (categories?.length) {
+    // "all" selects each category.
+    next.categories = CATEGORY_OPTIONS.filter(
+      (o) => categories.includes("all") || categories.includes(o.value)
+    );
   }
 
   if (rollups?.length) {
@@ -191,7 +193,9 @@ export function useControlState(extraParams?: ExtraParams) {
         cursor: undefined,
         page: undefined,
         sort,
-        categories: categories ? [categories.value] : undefined,
+        categories: categories?.length
+          ? categories.map((c) => c.value)
+          : undefined,
         rollups: rollups?.length ? rollups.map((r) => r.value) : undefined,
         timeFrame:
           timeFrame !== DEFAULT_CHART_TIME_FRAME ? timeFrame : undefined,
@@ -241,11 +245,11 @@ export function useControlState(extraParams?: ExtraParams) {
 
   const actions = useMemo(
     () => ({
-      setCategoryAndRollups: ({ category, rollups }: CategoryRollupSelection) =>
-        dispatch({
-          type: "UPDATE",
-          payload: { categories: category, rollups },
-        }),
+      setCategoriesAndRollups: ({
+        categories,
+        rollups,
+      }: CategoryRollupSelection) =>
+        dispatch({ type: "UPDATE", payload: { categories, rollups } }),
 
       setSort: (sort: Sort) => dispatch({ type: "UPDATE", payload: { sort } }),
 

@@ -77,7 +77,7 @@ export const TimeseriesControlBar: FC<TimeseriesControlBarProps> = ({
   }, [state.granularity, granularities, defaultGranularity, actions]);
 
   const disableClear =
-    !state.categories &&
+    !state.categories?.length &&
     !state.rollups?.length &&
     state.timeFrame === DEFAULT_CHART_TIME_FRAME &&
     !state.granularity &&
@@ -128,9 +128,9 @@ export const TimeseriesControlBar: FC<TimeseriesControlBarProps> = ({
           {isCategorizedTimeseries && (
             <div className="min-w-0 flex-1 basis-0">
               <CategoryRollupSelector
-                category={state.categories}
+                categories={state.categories}
                 rollups={state.rollups}
-                onChange={actions.setCategoryAndRollups}
+                onChange={actions.setCategoriesAndRollups}
               />
             </div>
           )}

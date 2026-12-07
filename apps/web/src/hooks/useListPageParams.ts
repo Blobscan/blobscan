@@ -8,15 +8,19 @@ export function useListPageParams() {
   const { state: urlState, isReady } = useUrlState(listPageParamsSchema);
 
   const { cursor, ps, page, sort, ...filterState } = urlState || {};
+  // The list API filters by one category only. Each category together, or
+  // "all", is the same as no category filter.
+  const category =
+    filterState.categories?.length === 1 && filterState.categories[0] !== "all"
+      ? filterState.categories[0]
+      : undefined;
 
   const filterParams: Omit<FiltersParam, "categories" | "rollups"> & {
     categories?: string;
     rollups?: string;
   } = {
     ...filterState,
-    categories: filterState.categories
-      ? toCommaSeparatedParam(filterState.categories)
-      : undefined,
+    categories: category,
     rollups: filterState.rollups
       ? toCommaSeparatedParam(filterState.rollups)
       : undefined,
