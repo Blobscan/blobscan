@@ -22,7 +22,7 @@ const WASTED_DESCRIPTION =
  * wasted blob fee per transaction.
  */
 export const WastedBlobFeesChart = createTotalWithAvgChart({
-  title: "Wasted Blob Fees by Rollup",
+  title: "Wasted Blob Fees",
   description: WASTED_DESCRIPTION,
   avgLabel: "Avg. Wasted Blob Fee",
   totalLabel: "Total Wasted Blob Fees",
@@ -36,7 +36,7 @@ export const WastedBlobFeesChart = createTotalWithAvgChart({
  * transactions that have a USD fee.
  */
 export const WastedBlobFeesUsdChart = createTotalWithAvgChart({
-  title: "Wasted Blob Fees by Rollup",
+  title: "Wasted Blob Fees",
   description: WASTED_DESCRIPTION,
   avgLabel: "Avg. Wasted Blob Fee",
   totalLabel: "Total Wasted Blob Fees",

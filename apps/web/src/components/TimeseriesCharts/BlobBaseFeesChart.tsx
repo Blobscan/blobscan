@@ -5,7 +5,7 @@ import { createTotalWithAvgChart } from "./factories";
  * transaction in a line on the right y-axis.
  */
 export const BlobBaseFeesChart = createTotalWithAvgChart({
-  title: "Blob Base Fees by Rollup",
+  title: "Blob Base Fees",
   description:
     "The total blob base fees in each period (bars), and the average blob base fee per transaction (line, right axis). These fees exclude execution gas fees.",
   avgLabel: "Avg. Blob Base Fee",

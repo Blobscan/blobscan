@@ -9,7 +9,7 @@ const DESCRIPTION =
  * y-axis.
  */
 export const TotalFeesChart = createTotalWithAvgChart({
-  title: "Total Fees by Rollup",
+  title: "Total Fees",
   description: DESCRIPTION,
   avgLabel: "Avg. Total Fee",
   totalLabel: "Total Fees",
@@ -28,7 +28,7 @@ export const TotalFeesChart = createTotalWithAvgChart({
  * that have a USD fee.
  */
 export const TotalFeesUsdChart = createTotalWithAvgChart({
-  title: "Total Fees by Rollup",
+  title: "Total Fees",
   description: DESCRIPTION,
   avgLabel: "Avg. Total Fee",
   totalLabel: "Total Fees",

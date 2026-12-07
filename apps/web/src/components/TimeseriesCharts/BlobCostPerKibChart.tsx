@@ -19,7 +19,7 @@ function createBlobCostPerKibChart({
 }): TimeseriesChartComponent {
   return createTimeseriesChart({
     baseProps: {
-      title: "Blob Cost per KiB by Rollup",
+      title: "Blob Cost per KiB",
       description: DESCRIPTION,
       yAxis,
       timeseries: [

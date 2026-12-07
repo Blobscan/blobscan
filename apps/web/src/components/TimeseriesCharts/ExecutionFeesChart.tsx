@@ -8,7 +8,7 @@ const DESCRIPTION =
  * execution fee per transaction in a line on the right y-axis.
  */
 export const ExecutionFeesChart = createTotalWithAvgChart({
-  title: "Execution Fees by Rollup",
+  title: "Execution Fees",
   description: DESCRIPTION,
   avgLabel: "Avg. Execution Fee",
   totalLabel: "Total Execution Fees",
@@ -27,7 +27,7 @@ export const ExecutionFeesChart = createTotalWithAvgChart({
  * transactions that have a USD fee.
  */
 export const ExecutionFeesUsdChart = createTotalWithAvgChart({
-  title: "Execution Fees by Rollup",
+  title: "Execution Fees",
   description: DESCRIPTION,
   avgLabel: "Avg. Execution Fee",
   totalLabel: "Total Execution Fees",
