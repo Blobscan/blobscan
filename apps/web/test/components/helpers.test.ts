@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { addDerivedColumns } from "~/components/TimeseriesCharts/helpers";
+import {
+  addDerivedColumns,
+  combineDatasets,
+} from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 
 describe("addDerivedColumns", () => {
@@ -41,6 +44,126 @@ describe("addDerivedColumns", () => {
       ]) as unknown as { source: Record<string, unknown[]> };
 
       expect(source.blobSpaceUtilizationAtTarget).toEqual([2 / 3, null]);
+    });
+  });
+});
+
+describe("addDerivedColumns with fee metrics", () => {
+  const dataset = {
+    id: "rollup-base",
+    source: {
+      timestamp: [new Date("2026-11-01"), new Date("2026-11-02")],
+      totalTransactions: [2, 4],
+      totalBlobBaseFee: ["100", "200"],
+      totalExecutionBaseFee: ["30", null],
+      totalPriorityFee: ["10", null],
+    },
+  } as unknown as TimeseriesDataset;
+
+  describe("when a chart shows a sum of fees", () => {
+    it("should add the parts of each period", () => {
+      const { source } = addDerivedColumns(dataset, [
+        "totalFee",
+        "totalExecutionFee",
+      ]) as unknown as { source: Record<string, unknown[]> };
+
+      expect(source.totalFee?.[0]).toBe(140);
+      expect(source.totalExecutionFee?.[0]).toBe(40);
+    });
+
+    it("should give null when a part is null", () => {
+      const { source } = addDerivedColumns(dataset, [
+        "totalFee",
+      ]) as unknown as { source: Record<string, unknown[]> };
+
+      expect(source.totalFee?.[1]).toBeNull();
+    });
+  });
+
+  describe("when a chart shows an average of a sum of fees", () => {
+    it("should divide the sum by the transactions", () => {
+      const { source } = addDerivedColumns(dataset, [
+        "totalFeePerTx",
+      ]) as unknown as { source: Record<string, unknown[]> };
+
+      expect(source.totalFeePerTx).toEqual([70, null]);
+    });
+  });
+});
+
+describe("combineDatasets", () => {
+  function feeDataset(
+    id: TimeseriesDataset["id"],
+    columns: Record<string, (string | number | null)[]>
+  ) {
+    return {
+      id,
+      source: { timestamp: [new Date("2026-11-01")], ...columns },
+    } as unknown as TimeseriesDataset;
+  }
+
+  describe("when a dataset has transactions but no execution fee", () => {
+    it("should give null, not the sum of the other datasets", () => {
+      const { source } = combineDatasets(
+        [
+          feeDataset("rollup-base", {
+            totalTransactions: [2],
+            totalExecutionBaseFee: ["30"],
+            totalExecutionBaseFeeUsd: [3],
+          }),
+          feeDataset("rollup-arbitrum", {
+            totalTransactions: [1],
+            totalExecutionBaseFee: [null],
+            totalExecutionBaseFeeUsd: [null],
+          }),
+        ],
+        ["totalExecutionBaseFee", "totalExecutionBaseFeeUsd"]
+      ) as unknown as { source: Record<string, unknown[]> };
+
+      expect(source.totalExecutionBaseFee).toEqual([null]);
+      expect(source.totalExecutionBaseFeeUsd).toEqual([null]);
+    });
+  });
+
+  describe("when a dataset has no transactions and no execution fee", () => {
+    it("should add the execution fees of the other datasets", () => {
+      const { source } = combineDatasets(
+        [
+          feeDataset("rollup-base", {
+            totalTransactions: [2],
+            totalExecutionBaseFee: ["30"],
+          }),
+          feeDataset("rollup-arbitrum", {
+            totalTransactions: [0],
+            totalExecutionBaseFee: [null],
+          }),
+        ],
+        ["totalExecutionBaseFee"]
+      ) as unknown as { source: Record<string, unknown[]> };
+
+      expect(source.totalExecutionBaseFee).toEqual([30]);
+    });
+  });
+
+  describe("when a dataset has an execution fee but no USD price", () => {
+    it("should add the USD fees of the other datasets", () => {
+      const { source } = combineDatasets(
+        [
+          feeDataset("rollup-base", {
+            totalTransactions: [2],
+            totalExecutionBaseFee: ["30"],
+            totalExecutionBaseFeeUsd: [3],
+          }),
+          feeDataset("rollup-arbitrum", {
+            totalTransactions: [1],
+            totalExecutionBaseFee: ["10"],
+            totalExecutionBaseFeeUsd: [null],
+          }),
+        ],
+        ["totalExecutionBaseFeeUsd"]
+      ) as unknown as { source: Record<string, unknown[]> };
+
+      expect(source.totalExecutionBaseFeeUsd).toEqual([3]);
     });
   });
 });

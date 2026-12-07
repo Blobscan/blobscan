@@ -4,15 +4,13 @@ import {
   NETWORK_WIDE_DESCRIPTION,
   NetworkWideBadge,
 } from "~/components/Badges/NetworkWideBadge";
-import type {
-  MetricCardProps,
-  MetricProp,
-} from "~/components/Cards/MetricCard";
+import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import {
   formatAmount,
   MetricProgressBarSkeleton,
 } from "~/components/Cards/MetricProgressBar";
 import { MetricRangeBar } from "~/components/Cards/MetricRangeBar";
+import { FiatDisplay } from "~/components/Displays/FiatDisplay";
 import { TooltipContent } from "~/components/Tooltip";
 import { formatPeriod, getPeriodName } from "./periods";
 import type { PeriodValue, PeriodValueExtremes } from "./periods";
@@ -31,16 +29,28 @@ export function difference<T extends bigint | number>(a?: T, b?: T) {
 }
 
 /**
- * The value of a fee card: in USD when the network has an ETH price, else in
- * ether. The value loads while `hasEthPrice` is not known.
+ * The value of a fee card: the amount in ether, and the USD amount on a line
+ * under it when the network has an ETH price. Undefined loads a value, and
+ * null shows that it is not known.
  */
 export function buildFeeMetric(
   hasEthPrice: boolean | undefined,
-  { usd, eth }: { usd?: number; eth?: bigint }
-): MetricProp["primary"] {
-  return hasEthPrice === true
-    ? { value: usd, type: "fiat" }
-    : { value: hasEthPrice === false ? eth : undefined, type: "ethereum" };
+  { eth, usd }: { eth?: bigint | number | null; usd?: number | null }
+): Pick<
+  MetricCardProps,
+  "metric" | "secondaryValue" | "isSecondaryValueLoading"
+> {
+  const showsUsd = hasEthPrice !== false && eth !== null;
+
+  return {
+    metric: { primary: { value: eth, type: "ethereum" } },
+    secondaryValue:
+      hasEthPrice && usd !== undefined && usd !== null ? (
+        <FiatDisplay amount={usd} />
+      ) : undefined,
+    isSecondaryValueLoading:
+      showsUsd && (hasEthPrice === undefined || usd === undefined),
+  };
 }
 
 /**

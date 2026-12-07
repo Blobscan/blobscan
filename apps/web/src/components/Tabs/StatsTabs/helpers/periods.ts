@@ -2,7 +2,10 @@ import { useMemo } from "react";
 
 import dayjs from "@blobscan/dayjs";
 
-import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
+import type {
+  ChartMetric,
+  TimeseriesDataset,
+} from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesGranularity, TimeseriesMetric } from "~/types";
 import type { StatsSectionProps } from "../types";
 
@@ -31,7 +34,7 @@ type Source = Record<string, unknown[] | undefined>;
  */
 export function getPeriodValueExtremes(
   dataset: TimeseriesDataset | undefined,
-  metric: TimeseriesMetric
+  metric: ChartMetric
 ): PeriodValueExtremes | undefined {
   if (!dataset) {
     return undefined;

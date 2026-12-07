@@ -16,3 +16,11 @@ export const LINE_ACCENT_COLOR = { light: "#D97706", dark: "#FBBF24" };
 // The color of a reference line that is not a value of the chart, for
 // example the network value or a fork activation (neutral 400 in light mode).
 export const REFERENCE_LINE_COLOR = { light: "#A3A3A3", dark: "#7D80AB" };
+
+// The colors of the parts of a fee. They are the same as the fee
+// distribution of a transaction (see TransactionFeeDistribution): primary
+// 700/500 for the execution base fee, success 500/400 for the priority fee,
+// and orange 500/400 for the blob fee.
+export const EXECUTION_BASE_FEE_COLOR = GLOBAL_MAIN_SERIES_COLOR;
+export const PRIORITY_FEE_COLOR = { light: "#22C55E", dark: "#4ADE80" };
+export const BLOB_FEE_COLOR = { light: "#F97316", dark: "#FB923C" };

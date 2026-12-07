@@ -154,6 +154,27 @@ export function transformToDatasets<T extends TimeseriesData>({
 }
 
 /**
+ * Metrics that the API does not return. A chart calculates each one as the
+ * sum of other metrics of its dataset. A value is null when one of the parts
+ * is null. For example, the total fee of a period with no execution fee data
+ * is null, not only the blob fee.
+ */
+export const SUM_METRICS = {
+  // The execution fee: the execution base fee and the priority fee.
+  totalExecutionFee: ["totalExecutionBaseFee", "totalPriorityFee"],
+  totalExecutionFeeUsd: ["totalExecutionBaseFeeUsd", "totalPriorityFeeUsd"],
+  // The total fee: the blob fee and the execution fee.
+  totalFee: ["totalBlobBaseFee", "totalExecutionBaseFee", "totalPriorityFee"],
+  totalFeeUsd: [
+    "totalBlobBaseFeeUsd",
+    "totalExecutionBaseFeeUsd",
+    "totalPriorityFeeUsd",
+  ],
+} as const satisfies Record<string, readonly TimeseriesMetric[]>;
+
+export type SumMetric = keyof typeof SUM_METRICS;
+
+/**
  * Metrics that the API does not return. A chart calculates each one from two
  * metrics of its dataset: the numerator divided by the denominator.
  */
@@ -171,6 +192,29 @@ export const DERIVED_METRICS = {
     numerator: "totalBlobBaseFee",
     denominator: "totalTransactions",
   },
+  // The average total fee of a transaction.
+  totalFeePerTx: {
+    numerator: "totalFee",
+    denominator: "totalTransactions",
+  },
+  totalFeeUsdPerTx: {
+    numerator: "totalFeeUsd",
+    denominator: "totalUsdPricedTransactions",
+  },
+  // The average execution fee of a transaction.
+  executionFeePerTx: {
+    numerator: "totalExecutionFee",
+    denominator: "totalTransactions",
+  },
+  executionFeeUsdPerTx: {
+    numerator: "totalExecutionFeeUsd",
+    denominator: "totalUsdPricedTransactions",
+  },
+  // The average of the maximum fee per blob gas that the senders set.
+  maxBlobGasFeePerTx: {
+    numerator: "totalMaxBlobGasFee",
+    denominator: "totalTransactions",
+  },
   // The blob space utilization when the blob gas used is equal to the target:
   // the blob gas target divided by the blob gas limit. It changes only when a
   // fork changes the blob limits.
@@ -182,43 +226,88 @@ export const DERIVED_METRICS = {
   ...BLOB_USAGE_SHARE_METRICS,
 } as const satisfies Record<
   string,
-  { numerator: TimeseriesMetric; denominator: TimeseriesMetric }
+  {
+    numerator: TimeseriesMetric | SumMetric;
+    denominator: TimeseriesMetric;
+  }
 >;
 
 export type DerivedMetric = keyof typeof DERIVED_METRICS;
 
-export type ChartMetric = TimeseriesMetric | DerivedMetric;
+/** A metric that a chart calculates from the other metrics of its dataset. */
+export type ComputedMetric = DerivedMetric | SumMetric;
+
+export type ChartMetric = TimeseriesMetric | ComputedMetric;
 
 export function isDerivedMetric(metric: ChartMetric): metric is DerivedMetric {
   return metric in DERIVED_METRICS;
 }
 
+export function isSumMetric(metric: ChartMetric): metric is SumMetric {
+  return metric in SUM_METRICS;
+}
+
+export function isComputedMetric(
+  metric: ChartMetric
+): metric is ComputedMetric {
+  return isDerivedMetric(metric) || isSumMetric(metric);
+}
+
+type Source = Record<string, unknown[] | undefined>;
+
+function isMissing(value: unknown): value is null | undefined {
+  return value === null || value === undefined;
+}
+
+function sumColumns(source: Source, parts: readonly TimeseriesMetric[]) {
+  const [first = []] = parts.map((part) => source[part] ?? []);
+
+  return first.map((_, i) => {
+    const values = parts.map((part) => source[part]?.[i]);
+
+    return values.some(isMissing)
+      ? null
+      : values.reduce<number>((acc, value) => acc + Number(value), 0);
+  });
+}
+
+function divideColumns(numerators: unknown[], denominators: unknown[]) {
+  return numerators.map((value, i) => {
+    const divisor = denominators[i];
+
+    return isMissing(value) || isMissing(divisor) || Number(divisor) === 0
+      ? null
+      : Number(value) / Number(divisor);
+  });
+}
+
 /**
- * Adds a column to the dataset for each derived metric. A value is null when
- * the numerator is null or the denominator is null or zero.
+ * Adds a column to the dataset for each computed metric. A derived value is
+ * null when the numerator is null or the denominator is null or zero. A sum
+ * is null when one of its parts is null.
  */
 export function addDerivedColumns(
   dataset: TimeseriesDataset,
-  metrics: DerivedMetric[]
+  metrics: ComputedMetric[]
 ) {
-  const source = dataset.source as Record<string, unknown[] | undefined>;
+  const source = dataset.source as Source;
+  const sumColumnsOf = (metric: SumMetric) =>
+    sumColumns(source, SUM_METRICS[metric]);
   const columns = Object.fromEntries(
     metrics.map((metric) => {
-      const { numerator, denominator } = DERIVED_METRICS[metric];
-      const denominatorValues = source[denominator] ?? [];
-      const values = (source[numerator] ?? []).map((value, i) => {
-        const divisor = denominatorValues[i];
+      if (isSumMetric(metric)) {
+        return [metric, sumColumnsOf(metric)];
+      }
 
-        return value === null ||
-          value === undefined ||
-          divisor === null ||
-          divisor === undefined ||
-          Number(divisor) === 0
-          ? null
-          : Number(value) / Number(divisor);
-      });
+      const { numerator, denominator } = DERIVED_METRICS[metric] as {
+        numerator: TimeseriesMetric | SumMetric;
+        denominator: TimeseriesMetric;
+      };
+      const numerators = isSumMetric(numerator)
+        ? sumColumnsOf(numerator)
+        : source[numerator] ?? [];
 
-      return [metric, values];
+      return [metric, divideColumns(numerators, source[denominator] ?? [])];
     })
   );
 
@@ -230,19 +319,65 @@ export function addDerivedColumns(
 
 /** The dataset columns that a chart metric needs. */
 export function getMetricColumns(metric: ChartMetric): TimeseriesMetric[] {
-  if (isDerivedMetric(metric)) {
-    const { numerator, denominator } = DERIVED_METRICS[metric];
+  if (isSumMetric(metric)) {
+    return [...SUM_METRICS[metric]];
+  }
 
-    return [numerator, denominator];
+  if (isDerivedMetric(metric)) {
+    const { numerator, denominator } = DERIVED_METRICS[metric] as {
+      numerator: TimeseriesMetric | SumMetric;
+      denominator: TimeseriesMetric;
+    };
+
+    return [...getMetricColumns(numerator), denominator];
   }
 
   return [metric];
 }
 
 /**
+ * The metrics that need data for all the transactions of a period, and the
+ * ether metric that tells if a row has this data. When a row has
+ * transactions but no ether value, the value is not known (see
+ * docs/adr/0002-null-execution-fees-for-incomplete-periods.md). A sum that
+ * does not include this row is too small, so the sum is not known either.
+ *
+ * A USD value is also null when no transaction of the row has an ETH/USD
+ * price. That row adds nothing to the USD sum, the same as for the other USD
+ * fees. Thus the ether value, not the USD value, tells if the data is there.
+ */
+const COMPLETE_DATA_METRICS: Partial<
+  Record<TimeseriesMetric, TimeseriesMetric>
+> = {
+  totalExecutionBaseFee: "totalExecutionBaseFee",
+  totalExecutionBaseFeeUsd: "totalExecutionBaseFee",
+  totalPriorityFee: "totalPriorityFee",
+  totalPriorityFeeUsd: "totalPriorityFee",
+};
+
+/**
+ * True when a row has transactions in the period but not the data that a
+ * metric needs for all its transactions (see COMPLETE_DATA_METRICS).
+ */
+export function isIncompleteValue(
+  source: Source,
+  metric: string,
+  index: number
+) {
+  const dataMetric = COMPLETE_DATA_METRICS[metric as TimeseriesMetric];
+
+  return (
+    dataMetric !== undefined &&
+    isMissing(source[dataMetric]?.[index]) &&
+    Number(source.totalTransactions?.[index] ?? 0) > 0
+  );
+}
+
+/**
  * Makes one dataset that adds the values of the given columns of all the
  * datasets at each timestamp. A missing value counts as zero, but a column
- * with no value in any dataset stays null.
+ * with no value in any dataset stays null. A value that is not known in one
+ * dataset (see isIncompleteValue) makes the sum null.
  */
 export function combineDatasets(
   datasets: TimeseriesDataset[],
@@ -250,13 +385,15 @@ export function combineDatasets(
 ): TimeseriesDataset {
   const [first] = datasets;
   const timestamps = first?.source.timestamp ?? [];
-  const sources = datasets.map(
-    (d) => d.source as Record<string, unknown[] | undefined>
-  );
+  const sources = datasets.map((d) => d.source as Source);
   const combinedColumns = Object.fromEntries(
     [...new Set(columns)].map((column) => [
       column,
       timestamps.map((_, i) => {
+        if (sources.some((source) => isIncompleteValue(source, column, i))) {
+          return null;
+        }
+
         const values = sources
           .map((source) => source[column]?.[i])
           .filter((value) => value !== null && value !== undefined);

@@ -19,7 +19,7 @@ import {
   addDerivedColumns,
   combineDatasets,
   getMetricColumns,
-  isDerivedMetric,
+  isComputedMetric,
 } from "../TimeseriesCharts/helpers";
 import type {
   ChartMetric,
@@ -35,8 +35,8 @@ type Timeseries = Pick<
   Pick<LineSeriesOption, "showSymbol"> & {
     type: "bar" | "line";
     /**
-     * A metric of the dataset, or a derived metric that the chart calculates
-     * from the dataset (see DERIVED_METRICS).
+     * A metric of the dataset, or a metric that the chart calculates from
+     * the dataset (see DERIVED_METRICS and SUM_METRICS).
      */
     metric: ChartMetric;
     /**
@@ -199,7 +199,7 @@ export const TimeseriesChartBase: FC<TimeseriesChartBaseProps> = ({
   const dataset = useMemo(() => {
     const derivedMetrics = (timeseries ?? [])
       .map(({ metric }) => metric)
-      .filter(isDerivedMetric);
+      .filter(isComputedMetric);
     const datasets =
       hasCombinedDataset && Array.isArray(datasetProp)
         ? [
