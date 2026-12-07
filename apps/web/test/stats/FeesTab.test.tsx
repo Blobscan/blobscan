@@ -6,7 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { FeesTab } from "~/components/Tabs/StatsTabs/FeesTab";
+import type { PeriodValueExtremes } from "~/components/Tabs/StatsTabs/helpers/periods";
 import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
+import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 
 const { shown } = vi.hoisted(() => ({
   shown: { cards: [] as MetricCardProps[] },
@@ -183,6 +185,101 @@ describe("FeesTab", () => {
         card(renderCards({ variant: "detail" }), "Avg. Max Blob Gas Fee")
           ?.footer
       ).toBeTruthy();
+    });
+  });
+
+  describe("when the metrics have all the fees", () => {
+    const METRICS: StatsSectionProps["metrics"] = {
+      totalTransactions: 4,
+      totalUsdPricedTransactions: 2,
+      totalBlobBaseFee: BigInt(100),
+      totalExecutionBaseFee: BigInt(60),
+      totalPriorityFee: BigInt(20),
+      totalBlobAsCalldataFee: BigInt(250),
+      totalBlobBaseFeeUsd: 10,
+      totalExecutionBaseFeeUsd: 6,
+      totalPriorityFeeUsd: 2,
+      totalBlobAsCalldataFeeUsd: 25,
+      totalBlobSize: BigInt(1000),
+      totalBlobUsageSize: BigInt(750),
+    };
+
+    it("should show the average fee per transaction", () => {
+      expect(
+        card(renderCards({ metrics: METRICS }), "Avg. Fee per Tx")?.metric
+          ?.primary.value
+      ).toBe(45);
+    });
+
+    it("should show the blob fees of the unused blob space", () => {
+      // A quarter of the blob space is unused.
+      expect(
+        card(renderCards({ metrics: METRICS }), "Wasted Blob Fees")?.metric
+          ?.primary.value
+      ).toBe(BigInt(25));
+    });
+  });
+
+  describe("when no transaction has a USD price", () => {
+    it("should show the total fees in ether with no USD value", () => {
+      const totalFees = card(
+        renderCards({
+          hasEthPrice: true,
+          metrics: {
+            ...PROPS.metrics,
+            totalBlobBaseFeeUsd: undefined,
+            totalExecutionBaseFee: BigInt(60),
+            totalPriorityFee: BigInt(20),
+          },
+        }),
+        "Total Fees"
+      );
+
+      expect(totalFees?.metric?.primary.value).toBe(BigInt(180));
+      expect(totalFees?.secondaryValue).toBeUndefined();
+    });
+  });
+
+  describe("when the blob usage size is not known", () => {
+    it("should show the wasted blob fees as not available", () => {
+      expect(
+        card(renderCards(), "Wasted Blob Fees")?.metric?.primary.value
+      ).toBeNull();
+    });
+  });
+
+  describe("when a detail page has periods with transactions", () => {
+    it("should give the lowest and the highest averages of one period to the bar", () => {
+      const datasets = [
+        {
+          id: "rollup-base",
+          granularity: "day",
+          source: {
+            timestamp: [
+              new Date("2026-12-01T00:00:00Z"),
+              new Date("2026-12-02T00:00:00Z"),
+            ],
+            totalTransactions: [2, 3],
+            totalMaxBlobGasFee: ["40", "90"],
+          },
+        },
+      ] as unknown as TimeseriesDataset[];
+      const footer = card(
+        renderCards({
+          variant: "detail",
+          categorized: { datasets, isLoading: false },
+        }),
+        "Avg. Max Blob Gas Fee"
+      )?.footer as ReactElement<{ extremes?: PeriodValueExtremes }>;
+
+      expect(footer.props.extremes?.min).toEqual({
+        value: 20,
+        at: new Date("2026-12-01T00:00:00Z"),
+      });
+      expect(footer.props.extremes?.max).toEqual({
+        value: 30,
+        at: new Date("2026-12-02T00:00:00Z"),
+      });
     });
   });
 

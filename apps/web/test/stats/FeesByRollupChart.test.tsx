@@ -8,7 +8,7 @@ import type { FeesByRollupChartProps } from "~/components/Tabs/StatsTabs/FeesByR
 
 // The fake charts show their name (see fakeChart).
 vi.mock("~/components/TimeseriesCharts/TotalFeesChart", async () => {
-  const { fakeChart } = await import("./helpers/fake-chart");
+  const { fakeChart } = await import("../helpers/fake-chart");
 
   return {
     TotalFeesChart: fakeChart("total-eth"),
@@ -16,7 +16,7 @@ vi.mock("~/components/TimeseriesCharts/TotalFeesChart", async () => {
   };
 });
 vi.mock("~/components/TimeseriesCharts/ExecutionFeesChart", async () => {
-  const { fakeChart } = await import("./helpers/fake-chart");
+  const { fakeChart } = await import("../helpers/fake-chart");
 
   return {
     ExecutionFeesChart: fakeChart("execution-eth"),
@@ -24,12 +24,12 @@ vi.mock("~/components/TimeseriesCharts/ExecutionFeesChart", async () => {
   };
 });
 vi.mock("~/components/TimeseriesCharts/BlobBaseFeesChart", async () => {
-  const { fakeChart } = await import("./helpers/fake-chart");
+  const { fakeChart } = await import("../helpers/fake-chart");
 
   return { BlobBaseFeesChart: fakeChart("blob-eth") };
 });
 vi.mock("~/components/TimeseriesCharts/BlobBaseFeesUsdChart", async () => {
-  const { fakeChart } = await import("./helpers/fake-chart");
+  const { fakeChart } = await import("../helpers/fake-chart");
 
   return { BlobBaseFeesUsdChart: fakeChart("blob-usd") };
 });

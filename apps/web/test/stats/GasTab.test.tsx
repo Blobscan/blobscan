@@ -91,10 +91,7 @@ describe("GasTab", () => {
 
       expect(footer.type).toBe(PriceRangeBar);
       expect(footer.props).toMatchObject({
-        min: BigInt(1),
-        max: BigInt(9),
-        maxAt,
-        avg: 3,
+        prices: { min: BigInt(1), max: BigInt(9), maxAt, avg: 3 },
         type: "ethereum",
       });
     });
@@ -160,6 +157,16 @@ describe("GasTab", () => {
   describe("when no filter is set", () => {
     it("should not mark a card", () => {
       expect(renderCards().some((c) => c.badge)).toBe(false);
+    });
+  });
+
+  describe("when the detail page is of a chart of another section", () => {
+    it("should show the card of the first chart", () => {
+      const names = renderCards({ variant: "detail", page: "eth-price" }).map(
+        (c) => c.name
+      );
+
+      expect(names).toEqual(["Total Blob Gas Used"]);
     });
   });
 });

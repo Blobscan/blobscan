@@ -2,7 +2,7 @@ import type { FC } from "react";
 
 import { BlobGasPriceChart } from "~/components/TimeseriesCharts/BlobGasPriceChart";
 import { TotalBlobGasUsedChart } from "~/components/TimeseriesCharts/TotalBlobGasUsedChart";
-import { markNetworkWide, PriceRangeBar } from "./helpers/cards";
+import { buildAvgPriceCard, markNetworkWide } from "./helpers/cards";
 import { buildChartProps } from "./helpers/charts";
 import { useGlobalPeriodExtremes } from "./helpers/periods";
 import type { PeriodValueExtremes } from "./helpers/periods";
@@ -37,45 +37,28 @@ function getGasViews(
       page: "blob-gas-price",
       cards: [
         markNetworkWide(
-          {
+          buildAvgPriceCard({
+            section: { variant, metrics, global },
             name: "Avg. Blob Gas Price",
-            description:
-              variant === "detail"
-                ? "The average price per unit of blob gas in the time frame. The bar shows the lowest and the highest prices, and their dates. The markers show the lowest and the highest averages of one period of the time frame."
-                : "The average price per unit of blob gas for all time. The bar shows the lowest and the highest prices, and their dates.",
-            metric: {
-              primary: {
-                value: metrics?.avgBlobGasPrice,
-                type: "ethereum",
-                numberFormatOpts: GAS_PRICE_FORMAT,
-              },
+            subject: "price per unit of blob gas",
+            prices: {
+              avg: metrics?.avgBlobGasPrice,
+              min: metrics?.minBlobGasPrice,
+              minAt: metrics?.minBlobGasPriceAt,
+              max: metrics?.maxBlobGasPrice,
+              maxAt: metrics?.maxBlobGasPriceAt,
             },
-            footer: (
-              <PriceRangeBar
-                // On a detail page, the markers come from the periods of the
-                // chart.
-                isLoading={
-                  !metrics || (variant === "detail" && global.isLoading)
-                }
-                averages={averages}
-                min={metrics?.minBlobGasPrice}
-                minAt={metrics?.minBlobGasPriceAt}
-                max={metrics?.maxBlobGasPrice}
-                maxAt={metrics?.maxBlobGasPriceAt}
-                avg={metrics?.avgBlobGasPrice}
-                type="ethereum"
-                ariaLabel="Blob gas price range"
-              />
-            ),
-          },
+            averages,
+            type: "ethereum",
+            numberFormatOpts: GAS_PRICE_FORMAT,
+            ariaLabel: "Blob gas price range",
+          }),
           isFiltered
         ),
       ],
       chart: (
         <BlobGasPriceChart
-          {...buildChartProps(variant, global, "blob-gas-price", {
-            isNetworkWide: isFiltered,
-          })}
+          {...buildChartProps(variant, global, "blob-gas-price")}
         />
       ),
     },

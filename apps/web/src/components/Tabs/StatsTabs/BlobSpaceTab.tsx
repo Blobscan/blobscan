@@ -77,9 +77,7 @@ function getBlobSpaceViews(
       ],
       chart: (
         <TotalBlocksChart
-          {...buildChartProps(variant, global, "total-blocks", {
-            isNetworkWide: isFiltered,
-          })}
+          {...buildChartProps(variant, global, "total-blocks")}
         />
       ),
     },
@@ -129,8 +127,7 @@ function getBlobSpaceViews(
           {...buildChartProps(
             variant,
             global,
-            "total-blob-gas-used-comparison",
-            { isNetworkWide: isFiltered }
+            "total-blob-gas-used-comparison"
           )}
         />
       ),

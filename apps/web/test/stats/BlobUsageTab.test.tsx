@@ -8,7 +8,7 @@ import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { BlobUsageTab } from "~/components/Tabs/StatsTabs/BlobUsageTab";
 import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
-import { setupReducedMotionRoot } from "./helpers/reduced-motion-root";
+import { setupReducedMotionRoot } from "../helpers/reduced-motion-root";
 
 const { shown } = vi.hoisted(() => ({
   shown: { cards: [] as MetricCardProps[] },
@@ -56,6 +56,37 @@ function renderCards(props: Partial<StatsSectionProps> = {}) {
 
 function card(name: string, props?: Partial<StatsSectionProps>) {
   return renderCards(props).find((c) => c.name === name);
+}
+
+const DAY_1 = "2026-12-01T00:00:00.000Z";
+const DAY_2 = "2026-12-02T00:00:00.000Z";
+const DAY_3 = "2026-12-03T00:00:00.000Z";
+
+function dataset(
+  id: TimeseriesDataset["id"],
+  columns: Record<string, (string | number | null)[]>,
+  currentPeriod?: string
+): TimeseriesDataset {
+  return {
+    id,
+    granularity: "day",
+    currentPeriod: currentPeriod
+      ? { timestamp: new Date(currentPeriod) }
+      : undefined,
+    source: { timestamp: [DAY_1, DAY_2, DAY_3], ...columns },
+  } as unknown as TimeseriesDataset;
+}
+
+/** Shows the average usage bar of a detail page with these datasets. */
+async function renderDetailBar(datasets: TimeseriesDataset[]) {
+  await render(
+    card("Avg. Blob Usage", {
+      variant: "detail",
+      categorized: { datasets, isLoading: false },
+    })?.footer as ReactElement
+  );
+
+  return container.textContent;
 }
 
 beforeEach(() => {
@@ -221,6 +252,56 @@ describe("BlobUsageTab", () => {
       })?.metric;
 
       expect(metric?.primary.value).toBeUndefined();
+    });
+  });
+
+  describe("when a filter selects many rollups", () => {
+    it("should mark the averages of the selection in each period", async () => {
+      // The averages of the selection are 200, 100 and 300 bytes.
+      const text = await renderDetailBar([
+        dataset("rollup-base", {
+          totalBlobs: [2, 1, 1],
+          totalBlobUsageSize: ["200", "100", "300"],
+        }),
+        dataset("rollup-arbitrum", {
+          totalBlobs: [2, 1, 1],
+          totalBlobUsageSize: ["600", "100", "300"],
+        }),
+      ]);
+
+      expect(text).toContain("Min 100 B");
+      expect(text).toContain("Max 300 B");
+    });
+  });
+
+  describe("when a period has no blobs", () => {
+    it("should not mark that period", async () => {
+      const text = await renderDetailBar([
+        dataset("global", {
+          totalBlobs: [0, 2, 4],
+          totalBlobUsageSize: ["0", "100", "400"],
+        }),
+      ]);
+
+      expect(text).toContain("Min 50 B");
+    });
+  });
+
+  describe("when the data has the current period", () => {
+    it("should not mark the current period", async () => {
+      const text = await renderDetailBar([
+        dataset(
+          "global",
+          {
+            totalBlobs: [2, 1, 1],
+            totalBlobUsageSize: ["100", "300", "1"],
+          },
+          DAY_3
+        ),
+      ]);
+
+      expect(text).toContain("Min 50 B");
+      expect(text).toContain("Max 300 B");
     });
   });
 });
