@@ -301,7 +301,10 @@ describe("address router", () => {
         },
       });
 
-      const { data } = await caller.getTimeseries({ address });
+      const { data } = await caller.getTimeseries({
+        address,
+        includeCurrentPeriod: "true",
+      });
 
       expect(data.timestamps[0]?.getTime()).toBe(day.getTime());
       expect(data.selfTotalTransactions).toEqual([2, 0, 0]);
@@ -315,7 +318,73 @@ describe("address router", () => {
       });
 
       expect(data.granularity).toBe("hour");
-      expect(data.timestamps).toHaveLength(7 * 24 + 1);
+    });
+
+    describe("when includeCurrentPeriod is not set", () => {
+      it("should stop at the last closed period", async () => {
+        const { data } = await caller.getTimeseries({
+          address: BOTH_ROLES,
+          timeFrame: "7d",
+        });
+        const currentHour = new Date();
+
+        currentHour.setUTCMinutes(0, 0, 0);
+
+        expect(data.timestamps).toHaveLength(7 * 24);
+        expect(data.timestamps.at(-1)?.getTime()).toBe(
+          currentHour.getTime() - 60 * 60 * 1000
+        );
+      });
+
+      it("should return an empty timeseries when the address has rows only in the current period", async () => {
+        const address = "0x00000000000000000000000000000000000000cc";
+        const today = new Date();
+
+        today.setUTCHours(0, 0, 0, 0);
+
+        await ctx.prisma.addressDailyMetrics.create({
+          data: {
+            address,
+            periodStart: today,
+            sentTotalTransactions: 1,
+            sentTotalBlobs: 1,
+          },
+        });
+
+        const { data } = await caller.getTimeseries({ address });
+
+        expect(data.timestamps).toEqual([]);
+        expect(data.sent.totalTransactions).toEqual([]);
+        expect(data.updatedAt).toBeNull();
+      });
+    });
+
+    describe("when includeCurrentPeriod is true", () => {
+      it("should end with the current period", async () => {
+        const { data } = await caller.getTimeseries({
+          address: BOTH_ROLES,
+          timeFrame: "7d",
+          includeCurrentPeriod: "true",
+        });
+        const currentHour = new Date();
+
+        currentHour.setUTCMinutes(0, 0, 0);
+
+        expect(data.timestamps).toHaveLength(7 * 24 + 1);
+        expect(data.timestamps.at(-1)?.getTime()).toBe(currentHour.getTime());
+      });
+    });
+
+    describe("when includeCurrentPeriod is false", () => {
+      it("should not include the current period", async () => {
+        const { data } = await caller.getTimeseries({
+          address: BOTH_ROLES,
+          timeFrame: "7d",
+          includeCurrentPeriod: "false",
+        });
+
+        expect(data.timestamps).toHaveLength(7 * 24);
+      });
     });
   });
 

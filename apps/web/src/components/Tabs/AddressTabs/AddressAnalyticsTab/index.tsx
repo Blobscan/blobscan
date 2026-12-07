@@ -96,7 +96,7 @@ export const AddressAnalyticsTab: FC<AddressAnalyticsTabProps> = function ({
     queryOpts
   );
   const timeseries = api.address.getTimeseries.useQuery(
-    { address, timeFrame },
+    { address, timeFrame, includeCurrentPeriod: "true" },
     queryOpts
   );
   // Some cards use all the time. With the "All" time frame, this is the same
