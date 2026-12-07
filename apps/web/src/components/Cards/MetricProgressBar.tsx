@@ -53,7 +53,7 @@ type Segment = "used" | "unused";
  * The text of an amount. A short amount is under the bar, and a full amount
  * is in a tooltip.
  */
-function formatAmount(
+export function formatAmount(
   amount: number,
   type: MetricProgressBarType,
   length: "short" | "full",
