@@ -55,7 +55,7 @@ export const StatsSectionPage: FC<StatsSectionPageProps> = function ({
 
   const chain = useChain();
   const hasEthPrice = useIsMainnet();
-  const { blobSize, gasPerBlob } = useBlobParams();
+  const { gasPerBlob } = useBlobParams();
   const { filters, isFiltered } = useStatsFilters();
   const { state, isReady } = useUrlState(timeParamsSchema);
   const markers = useMemo(
@@ -132,7 +132,6 @@ export const StatsSectionPage: FC<StatsSectionPageProps> = function ({
           }}
           global={{ datasets: globalDatasets, isLoading: isGlobalLoading }}
           hasEthPrice={hasEthPrice}
-          blobSize={blobSize}
           gasPerBlob={gasPerBlob}
           isFiltered={isCategorized && isFiltered}
           markers={markers}

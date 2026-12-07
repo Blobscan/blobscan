@@ -19,7 +19,7 @@ const OVERVIEW_TIME_FRAME = "15d";
 const Stats: NextPage = function () {
   // Only mainnet has an ETH price.
   const hasEthPrice = useIsMainnet();
-  const { blobSize, gasPerBlob } = useBlobParams();
+  const { gasPerBlob } = useBlobParams();
 
   // The overview has no filters: the charts show each rollup and the "other"
   // category.
@@ -72,7 +72,6 @@ const Stats: NextPage = function () {
           }}
           global={{ datasets: globalDatasets, isLoading: isGlobalLoading }}
           hasEthPrice={hasEthPrice}
-          blobSize={blobSize}
           gasPerBlob={gasPerBlob}
           isFiltered={false}
         />

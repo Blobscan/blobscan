@@ -5,6 +5,10 @@ import {
   MetricDistribution,
   MetricDistributionSkeleton,
 } from "~/components/Cards/MetricDistribution";
+import {
+  MetricProgressBar,
+  MetricProgressBarSkeleton,
+} from "~/components/Cards/MetricProgressBar";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import type { AggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
 import { BlobUsageSizeDistributionChart } from "~/components/TimeseriesCharts/BlobUsageSizeDistributionChart";
@@ -94,37 +98,62 @@ function BlobUsageDistribution({
   );
 }
 
+/**
+ * A bar with the bytes of blob data that blobs use, out of the full size of
+ * the blobs. The end of the used part is the average usage of the blobs.
+ */
+function BlobUsageProgress({ metrics }: { metrics?: AggregatedMetrics }) {
+  if (!metrics) {
+    return <MetricProgressBarSkeleton />;
+  }
+
+  const { totalBlobUsageSize, totalBlobSize } = metrics;
+
+  if (totalBlobUsageSize === undefined || !totalBlobSize) {
+    return null;
+  }
+
+  return (
+    <MetricProgressBar
+      type="bytes"
+      value={Number(totalBlobUsageSize)}
+      total={Number(totalBlobSize)}
+      ariaLabel="Blob usage size"
+    />
+  );
+}
+
 function getBlobUsageCards({
   metrics,
-  blobSize,
   isFiltered,
 }: StatsSectionProps): MetricCardProps[] {
-  const avgBlobUsageSize = metrics?.avgBlobUsageSize;
+  const { totalBlobUsageSize, totalBlobSize } = metrics ?? {};
 
   return [
     {
       name: "Total Blob Usage Size",
       description:
-        "The total size of blob data after trailing zero bytes are removed.",
+        "The total size of blob data after trailing zero bytes are removed. The bar compares this size with the full size of the blobs.",
       metric: {
-        primary: { value: metrics?.totalBlobUsageSize, type: "bytes" },
-      },
-    },
-    {
-      name: "Avg. Blob Usage Size",
-      description:
-        "The average blob size after trailing zero bytes are removed. The percentage compares this size with the full blob size.",
-      metric: {
-        primary: { value: avgBlobUsageSize, type: "bytes" },
+        primary: { value: totalBlobUsageSize, type: "bytes" },
         secondary:
-          blobSize && avgBlobUsageSize
+          totalBlobUsageSize !== undefined && totalBlobSize
             ? {
-                value: calculatePercentage(avgBlobUsageSize, blobSize, {
+                value: calculatePercentage(totalBlobUsageSize, totalBlobSize, {
                   decimals: 2,
                 }),
                 type: "percentage",
               }
             : undefined,
+      },
+      footer: <BlobUsageProgress metrics={metrics} />,
+    },
+    {
+      name: "Avg. Blob Usage Size",
+      description:
+        "The average blob size after trailing zero bytes are removed.",
+      metric: {
+        primary: { value: metrics?.avgBlobUsageSize, type: "bytes" },
       },
     },
     {

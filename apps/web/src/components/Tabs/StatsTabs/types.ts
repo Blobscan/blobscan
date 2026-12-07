@@ -29,8 +29,6 @@ export type StatsSectionProps = {
   global: StatsQuery;
   /** True when the network has an ETH price. Undefined while it loads. */
   hasEthPrice?: boolean;
-  /** The size of a blob in bytes. Undefined while it loads. */
-  blobSize?: number;
   /** The blob gas of one blob. Undefined while it loads. */
   gasPerBlob?: bigint;
   /** True when a category or rollup filter is set. Only on a detail page. */

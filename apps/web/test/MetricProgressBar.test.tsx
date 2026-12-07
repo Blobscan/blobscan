@@ -146,4 +146,18 @@ describe("MetricProgressBar", () => {
       expect(tooltip?.textContent).toBe("Target80,000,000 blobs");
     });
   });
+
+  describe("when the amounts are bytes", () => {
+    it("should show each amount in its byte unit, with no count unit", async () => {
+      await render({
+        type: "bytes",
+        value: 1024 ** 3,
+        total: 4 * 1024 ** 3,
+        unit: undefined,
+      });
+
+      expect(container.textContent).toContain("1 GiB/4 GiB");
+      expect(container.textContent).not.toContain("blobs");
+    });
+  });
 });
