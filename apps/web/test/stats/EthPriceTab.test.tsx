@@ -89,11 +89,13 @@ describe("EthPriceTab", () => {
 
       expect(footer.type).toBe(PriceRangeBar);
       expect(footer.props).toMatchObject({
-        min: 1800,
-        minAt: MIN_AT,
-        max: 4800,
-        maxAt: MAX_AT,
-        avg: 3100,
+        prices: {
+          min: 1800,
+          minAt: MIN_AT,
+          max: 4800,
+          maxAt: MAX_AT,
+          avg: 3100,
+        },
         type: "fiat",
       });
     });

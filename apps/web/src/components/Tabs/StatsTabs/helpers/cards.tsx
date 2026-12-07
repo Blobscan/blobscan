@@ -5,6 +5,7 @@ import {
   NetworkWideBadge,
 } from "~/components/Badges/NetworkWideBadge";
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
+import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
 import {
   formatAmount,
   MetricProgressBarSkeleton,
@@ -12,6 +13,7 @@ import {
 import { MetricRangeBar } from "~/components/Cards/MetricRangeBar";
 import { FiatDisplay } from "~/components/Displays/FiatDisplay";
 import { TooltipContent } from "~/components/Tooltip";
+import type { StatsSectionProps } from "../types";
 import { formatPeriod, getPeriodName } from "./periods";
 import type { PeriodValue, PeriodValueExtremes } from "./periods";
 
@@ -79,13 +81,18 @@ export function markNetworkWide<T extends MetricCardProps>(
 
 type Price = number | bigint | null | undefined;
 
-export type PriceRangeBarProps = {
-  isLoading: boolean;
+/** The average, the lowest and the highest prices, and their dates. */
+export type PriceStats = {
+  avg: Price;
   min: Price;
   minAt?: Date | null;
   max: Price;
   maxAt?: Date | null;
-  avg: Price;
+};
+
+export type PriceRangeBarProps = {
+  isLoading: boolean;
+  prices: PriceStats;
   /**
    * The lowest and the highest averages of one period, for example of one
    * day. Markers show them on the bar.
@@ -104,11 +111,7 @@ export type PriceRangeBarProps = {
  */
 export function PriceRangeBar({
   isLoading,
-  min,
-  minAt,
-  max,
-  maxAt,
-  avg,
+  prices: { min, minAt, max, maxAt, avg },
   averages,
   type,
   ariaLabel,
@@ -177,4 +180,57 @@ export function PriceRangeBar({
       ariaLabel={ariaLabel}
     />
   );
+}
+
+export type AvgPriceCardOptions = {
+  /** The section that shows the card. */
+  section: Pick<StatsSectionProps, "variant" | "metrics" | "global">;
+  name: string;
+  /** What the price is of, for the description. For example "ETH price in USD". */
+  subject: string;
+  prices: PriceStats;
+  /** The lowest and the highest averages of one period, on a detail page. */
+  averages?: PeriodValueExtremes;
+  type: "ethereum" | "fiat";
+  numberFormatOpts?: Intl.NumberFormatOptions;
+  ariaLabel: string;
+};
+
+/**
+ * A card with an average price and a range bar from the lowest to the
+ * highest price. On a detail page, the values are of the time frame and the
+ * bar has markers for the lowest and the highest averages of one period.
+ */
+export function buildAvgPriceCard({
+  section,
+  name,
+  subject,
+  prices,
+  averages,
+  type,
+  numberFormatOpts,
+  ariaLabel,
+}: AvgPriceCardOptions): MetricsSectionCard {
+  const { variant, metrics, global } = section;
+  const range =
+    "The bar shows the lowest and the highest prices, and their dates.";
+
+  return {
+    name,
+    description:
+      variant === "detail"
+        ? `The average ${subject} in the time frame. ${range} The markers show the lowest and the highest averages of one period of the time frame.`
+        : `The average ${subject} for all time. ${range}`,
+    metric: { primary: { value: prices.avg, type, numberFormatOpts } },
+    footer: (
+      <PriceRangeBar
+        // On a detail page, the markers come from the periods of the chart.
+        isLoading={!metrics || (variant === "detail" && global.isLoading)}
+        prices={prices}
+        averages={averages}
+        type={type}
+        ariaLabel={ariaLabel}
+      />
+    ),
+  };
 }

@@ -8,7 +8,7 @@ import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { BlobUsageTab } from "~/components/Tabs/StatsTabs/BlobUsageTab";
 import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
-import { setupReducedMotionRoot } from "./helpers/reduced-motion-root";
+import { setupReducedMotionRoot } from "../helpers/reduced-motion-root";
 
 const { shown } = vi.hoisted(() => ({
   shown: { cards: [] as MetricCardProps[] },

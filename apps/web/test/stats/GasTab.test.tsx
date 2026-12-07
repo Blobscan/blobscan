@@ -91,10 +91,7 @@ describe("GasTab", () => {
 
       expect(footer.type).toBe(PriceRangeBar);
       expect(footer.props).toMatchObject({
-        min: BigInt(1),
-        max: BigInt(9),
-        maxAt,
-        avg: 3,
+        prices: { min: BigInt(1), max: BigInt(9), maxAt, avg: 3 },
         type: "ethereum",
       });
     });

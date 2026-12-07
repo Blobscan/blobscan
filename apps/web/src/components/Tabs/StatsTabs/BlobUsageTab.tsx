@@ -42,7 +42,7 @@ function BlobUsageDistribution({
   );
 
   // The ranges of a selection are unknown when a selected row has blobs with
-  // no range counts (see useAggregateOverallStats). Without a selection, the
+  // no range counts (see aggregateTimeFrame). Without a selection, the
   // ranges are unknown until the backfill of the range counts is done.
   if (counts.some((count) => count === undefined)) {
     return (

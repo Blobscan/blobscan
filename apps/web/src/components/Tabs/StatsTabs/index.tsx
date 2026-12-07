@@ -117,7 +117,7 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
 };
 
 /** The label, the icon and the component of each section. */
-export const STATS_SECTIONS: Record<StatsSection, StatsSectionConfig> = {
+export const STATS_SECTION_CONFIG: Record<StatsSection, StatsSectionConfig> = {
   blobs: {
     label: "Blobs",
     icon: BlobIcon,
@@ -170,7 +170,7 @@ export const StatsTabs: FC<StatsSectionProps> = function (props) {
   return (
     <SectionTabs
       sections={sections}
-      config={STATS_SECTIONS}
+      config={STATS_SECTION_CONFIG}
       selected={section}
       onChange={setSection}
       sectionProps={props}

@@ -22,7 +22,7 @@ import {
 import { getTimeFrameGranularity, isTimeFrameGranularity } from "~/utils";
 import { aggregateTimeFrame } from "./helpers/metrics";
 import { getCategorizedMetrics, getGlobalMetrics } from "./helpers/queries";
-import { STATS_CHART_PAGES, STATS_SECTIONS } from "./index";
+import { STATS_CHART_PAGES, STATS_SECTION_CONFIG } from "./index";
 
 const timeParamsSchema = timeFrameParamSchema.merge(granularityParamSchema);
 
@@ -38,7 +38,7 @@ function toSingle(datasets?: TimeseriesDataset | TimeseriesDataset[]) {
   return Array.isArray(datasets) ? datasets[0] : datasets;
 }
 
-export type StatsSectionPageProps = {
+export type StatsChartPageProps = {
   /** The chart that the page shows. */
   page: StatPageName;
 };
@@ -48,9 +48,9 @@ export type StatsSectionPageProps = {
  * granularity and the filters, the cards of the chart for the selection, and
  * the full chart.
  */
-export const StatsSectionPage: FC<StatsSectionPageProps> = function ({ page }) {
+export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
   const { section, label, description } = STATS_CHART_PAGES[page];
-  const { Component, isNetworkWide } = STATS_SECTIONS[section];
+  const { Component, isNetworkWide } = STATS_SECTION_CONFIG[section];
   const isCategorized = !isNetworkWide;
 
   const chain = useChain();

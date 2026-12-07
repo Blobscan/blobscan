@@ -1,6 +1,6 @@
 import { useSectionParam } from "./useSectionParam";
 
-export const STATS_SECTIONS = [
+export const STATS_SECTION_NAMES = [
   "blobs",
   "usage",
   "space",
@@ -10,7 +10,7 @@ export const STATS_SECTIONS = [
   "price",
 ] as const;
 
-export type StatsSection = (typeof STATS_SECTIONS)[number];
+export type StatsSection = (typeof STATS_SECTION_NAMES)[number];
 
 const DEFAULT_SECTION: StatsSection = "blobs";
 
@@ -21,12 +21,12 @@ const DEFAULT_SECTION: StatsSection = "blobs";
  * the first section.
  */
 export function useStatsSection(hasEthPrice?: boolean) {
-  const sections = STATS_SECTIONS.filter(
+  const sections = STATS_SECTION_NAMES.filter(
     (s) => s !== "price" || hasEthPrice === true
   );
 
   return {
-    ...useSectionParam(STATS_SECTIONS, {
+    ...useSectionParam(STATS_SECTION_NAMES, {
       defaultSection: DEFAULT_SECTION,
       available: sections,
       // The sections of the stats page are its top tabs.
