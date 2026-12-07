@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { act } from "react-dom/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -49,6 +50,12 @@ function card(cards: MetricCardProps[], name: string) {
   return cards.find((c) => c.name === name);
 }
 
+// The USD amount under the value of a card.
+function usd(metricCard?: MetricCardProps) {
+  return (metricCard?.secondaryValue as ReactElement<{ amount: number }>)?.props
+    .amount;
+}
+
 beforeEach(() => {
   shown.cards = [];
 });
@@ -64,22 +71,8 @@ describe("FeesTab", () => {
   });
 
   describe("when the network has an ETH price", () => {
-    it("should show the fees in USD", () => {
-      const cards = renderCards({ hasEthPrice: true });
-
-      expect(card(cards, "Total Blob Fees")?.metric?.primary).toEqual({
-        value: 10,
-        type: "fiat",
-      });
-      expect(card(cards, "Total Tx Fees Saved")?.metric?.primary.value).toBe(
-        15
-      );
-    });
-  });
-
-  describe("when the network has no ETH price", () => {
     it("should show the fees in ether", () => {
-      const cards = renderCards({ hasEthPrice: false });
+      const cards = renderCards({ hasEthPrice: true });
 
       expect(card(cards, "Total Blob Fees")?.metric?.primary).toEqual({
         value: BigInt(100),
@@ -89,15 +82,46 @@ describe("FeesTab", () => {
         BigInt(150)
       );
     });
+
+    it("should show the fees in USD under the ether amounts", () => {
+      const cards = renderCards({ hasEthPrice: true });
+
+      expect(usd(card(cards, "Total Blob Fees"))).toBe(10);
+      expect(usd(card(cards, "Total Tx Fees Saved"))).toBe(15);
+    });
+  });
+
+  describe("when the network has no ETH price", () => {
+    it("should show the fees in ether only", () => {
+      const cards = renderCards({ hasEthPrice: false });
+
+      expect(card(cards, "Total Blob Fees")?.metric?.primary.value).toBe(
+        BigInt(100)
+      );
+      expect(card(cards, "Total Blob Fees")?.secondaryValue).toBeUndefined();
+      expect(card(cards, "Total Blob Fees")?.isSecondaryValueLoading).toBe(
+        false
+      );
+    });
   });
 
   describe("when it is not known if the network has an ETH price", () => {
-    it("should show the fees as loading", () => {
+    it("should show the USD amounts as loading", () => {
       const cards = renderCards({ hasEthPrice: undefined });
 
-      expect(
-        card(cards, "Total Blob Fees")?.metric?.primary.value
-      ).toBeUndefined();
+      expect(card(cards, "Total Blob Fees")?.isSecondaryValueLoading).toBe(
+        true
+      );
+    });
+  });
+
+  describe("when the stats load", () => {
+    it("should show the USD amounts as loading", () => {
+      const cards = renderCards({ hasEthPrice: true, metrics: undefined });
+
+      expect(card(cards, "Total Blob Fees")?.isSecondaryValueLoading).toBe(
+        true
+      );
     });
   });
 

@@ -5,7 +5,7 @@ import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout"
 import { BlobBaseFeesChart } from "~/components/TimeseriesCharts/BlobBaseFeesChart";
 import { BlobBaseFeesUsdChart } from "~/components/TimeseriesCharts/BlobBaseFeesUsdChart";
 import { FeeUnitChart } from "~/components/TimeseriesCharts/FeeUnitChart";
-import { buildFeeMetric, difference } from "./helpers/cards";
+import { buildFeeValues, difference } from "./helpers/cards";
 import {
   buildChartControls,
   buildChartDataProps,
@@ -22,19 +22,22 @@ function getFeesCards({
       name: "Total Blob Fees",
       description:
         "The total blob base fees. These fees exclude execution gas fees.",
-      metric: {
-        primary: buildFeeMetric(hasEthPrice, {
+      ...buildFeeValues(
+        hasEthPrice,
+        {
           usd: metrics?.totalBlobBaseFeeUsd,
           eth: metrics?.totalBlobBaseFee,
-        }),
-      },
+        },
+        !metrics
+      ),
     },
     {
       name: "Total Tx Fees Saved",
       description:
         "The estimated cost to send blob data as calldata, minus the blob base fees.",
-      metric: {
-        primary: buildFeeMetric(hasEthPrice, {
+      ...buildFeeValues(
+        hasEthPrice,
+        {
           usd: difference(
             metrics?.totalBlobAsCalldataFeeUsd,
             metrics?.totalBlobBaseFeeUsd
@@ -43,8 +46,9 @@ function getFeesCards({
             metrics?.totalBlobAsCalldataFee,
             metrics?.totalBlobBaseFee
           ),
-        }),
-      },
+        },
+        !metrics
+      ),
     },
     {
       name: "Avg. Max Blob Gas Fee",
