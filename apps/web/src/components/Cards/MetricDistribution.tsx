@@ -21,6 +21,19 @@ export type MetricDistributionPart = {
   value: number;
   /** The color of the segment and its legend dot, in light and dark mode. */
   color: { light: string; dark: string };
+  /**
+   * A short text of the value for the legend, for example "1.2 ETH". When it
+   * is set, the legend shows it in place of the share, and the tooltip shows
+   * the share.
+   */
+  legendValue?: string;
+  /**
+   * The full text of the value for the tooltip. The default is the value
+   * with the unit of the bar.
+   */
+  tooltipValue?: string;
+  /** An other form of the value, for example in USD, for the tooltip. */
+  secondaryValue?: string;
 };
 
 export type MetricDistributionProps = {
@@ -46,12 +59,26 @@ function partColorStyle({ color }: MetricDistributionPart) {
 
 const PartTooltipContent: FC<{
   part: MetricDistributionPart;
+  sum: number;
   unit: string;
-}> = function ({ part, unit }) {
+}> = function ({ part, sum, unit }) {
   return (
     <TooltipContent heading={part.label}>
-      <span className="text-content-light dark:text-content-dark">
-        {formatNumber(part.value)} {unit}
+      <span className="flex flex-col">
+        <span className="text-content-light dark:text-content-dark">
+          {part.tooltipValue ?? `${formatNumber(part.value)} ${unit}`}
+        </span>
+        {part.secondaryValue !== undefined && (
+          <span className="text-contentSecondary-light dark:text-contentSecondary-dark">
+            {part.secondaryValue}
+          </span>
+        )}
+        {/* The legend shows the value, so the tooltip shows the share. */}
+        {part.legendValue !== undefined && (
+          <span className="text-contentSecondary-light dark:text-contentSecondary-dark">
+            {formatShare(part.value, sum)} of the total
+          </span>
+        )}
       </span>
     </TooltipContent>
   );
@@ -105,16 +132,16 @@ const Segment: FC<SegmentProps> = function ({
           />
         </animated.button>
       </TooltipTrigger>
-      <PartTooltipContent part={part} unit={unit} />
+      <PartTooltipContent part={part} sum={sum} unit={unit} />
     </Tooltip>
   );
 };
 
 /**
  * A bar that divides a total into parts, with a legend under it. Each legend
- * item shows the name and the share of a part. When the pointer is on a
- * segment or on its legend item, the segment grows a little. A tooltip then
- * shows the value of the part.
+ * item shows the name and the share of a part, or its legend value when the
+ * part has one. When the pointer is on a segment or on its legend item, the
+ * segment grows a little. A tooltip then shows the value of the part.
  *
  * MetricBreakdown also divides a total into parts. It shows the value of each
  * part in its legend, and it has no hover effect. Use it when the values must
@@ -172,10 +199,10 @@ export const MetricDistribution: FC<MetricDistributionProps> = function ({
                 {part.label}
               </span>
               <span className="dark:text-warmGray-50">
-                {formatShare(part.value, sum)}
+                {part.legendValue ?? formatShare(part.value, sum)}
               </span>
             </TooltipTrigger>
-            <PartTooltipContent part={part} unit={unit} />
+            <PartTooltipContent part={part} sum={sum} unit={unit} />
           </Tooltip>
         ))}
       </div>

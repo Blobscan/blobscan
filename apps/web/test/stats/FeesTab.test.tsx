@@ -9,6 +9,7 @@ import { FeesTab } from "~/components/Tabs/StatsTabs/FeesTab";
 import type { PeriodValueExtremes } from "~/components/Tabs/StatsTabs/helpers/periods";
 import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
+import { setupReducedMotionRoot } from "../helpers/reduced-motion-root";
 
 const { shown } = vi.hoisted(() => ({
   shown: {
@@ -67,6 +68,16 @@ function card(cards: MetricCardProps[], name: string) {
 function usd(metricCard?: MetricCardProps) {
   return (metricCard?.secondaryValue as ReactElement<{ amount: number }>)?.props
     .amount;
+}
+
+const { container: footerContainer, render: renderFooter } =
+  setupReducedMotionRoot();
+
+// The legend items of the bar under a card.
+function legendItems() {
+  return [...footerContainer.querySelectorAll<HTMLElement>("button")]
+    .filter((button) => !button.hasAttribute("aria-label"))
+    .map((button) => button.textContent);
 }
 
 function names(cards: MetricCardProps[]) {
@@ -359,6 +370,97 @@ describe("FeesTab", () => {
 
       expect(shown.chartUnits.length).toBeGreaterThan(0);
       expect(shown.chartUnits.every((unit) => unit === "Ether")).toBe(true);
+    });
+  });
+
+  describe("when the total fees card shows the fee types", () => {
+    const METRICS: StatsSectionProps["metrics"] = {
+      totalBlobBaseFee: BigInt(2e18),
+      totalExecutionBaseFee: BigInt(5e17),
+      totalPriorityFee: BigInt(5e17),
+      totalBlobBaseFeeUsd: 8000,
+      totalExecutionBaseFeeUsd: 2000,
+      totalPriorityFeeUsd: 2000,
+    };
+
+    async function renderTotalFeesBar(hasEthPrice: boolean) {
+      const footer = card(
+        renderCards({ hasEthPrice, metrics: METRICS }),
+        "Total Fees"
+      )?.footer;
+
+      await renderFooter(footer);
+    }
+
+    it("should show the amount in ether of each fee type in the legend", async () => {
+      await renderTotalFeesBar(true);
+
+      expect(legendItems()).toEqual([
+        "Execution base0.5 Ether",
+        "Priority0.5 Ether",
+        "Blob2 Ether",
+      ]);
+    });
+
+    it("should show the USD value and the share in the tooltip", async () => {
+      await renderTotalFeesBar(true);
+
+      await act(async () =>
+        footerContainer
+          .querySelector<HTMLElement>(
+            '[role="group"] button[aria-label="Blob"]'
+          )
+          ?.focus()
+      );
+
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+        "Blob2 Ether$8,000.0066.7% of the total"
+      );
+    });
+
+    describe("when the network has no ETH price", () => {
+      it("should show no USD value in the tooltip", async () => {
+        await renderTotalFeesBar(false);
+
+        await act(async () =>
+          footerContainer
+            .querySelector<HTMLElement>(
+              '[role="group"] button[aria-label="Blob"]'
+            )
+            ?.focus()
+        );
+
+        expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+          "Blob2 Ether66.7% of the total"
+        );
+      });
+    });
+  });
+
+  describe("when the average maximum blob gas fee has an ETH price", () => {
+    it("should show the USD value under the amount", () => {
+      const cards = renderCards({
+        hasEthPrice: true,
+        metrics: { avgMaxBlobGasFee: 5e10, avgEthPrice: 4000 },
+      });
+
+      // 50 Gwei at $4,000 for each ether.
+      expect(usd(card(cards, "Avg. Max Blob Gas Fee"))).toBeCloseTo(0.0002);
+    });
+  });
+
+  describe("when the average maximum blob gas fee has no ETH price", () => {
+    it("should show the amount with no USD value", () => {
+      const avgMax = card(
+        renderCards({
+          hasEthPrice: false,
+          metrics: { avgMaxBlobGasFee: 5e10 },
+        }),
+        "Avg. Max Blob Gas Fee"
+      );
+
+      expect(avgMax?.metric?.primary.value).toBe(5e10);
+      expect(avgMax?.secondaryValue).toBeUndefined();
     });
   });
 });

@@ -37,6 +37,12 @@ export type FeeTotals = {
     executionBase: CardValue<bigint>;
     priority: CardValue<bigint>;
   };
+  /** The USD values of the parts. */
+  partsUsd: {
+    blob: CardValue<number>;
+    executionBase: CardValue<number>;
+    priority: CardValue<number>;
+  };
   /** The blob fee and the execution fee. */
   total: FeeAmount;
   /** The fees that the protocol burns: the blob fee and the base fee. */
@@ -166,6 +172,11 @@ export function getFeeTotals(metrics?: AggregatedMetrics): FeeTotals {
 
   return {
     parts: { blob, executionBase, priority },
+    partsUsd: {
+      blob: blobUsd,
+      executionBase: executionBaseUsd,
+      priority: priorityUsd,
+    },
     total,
     burned: {
       eth: burnedEth,

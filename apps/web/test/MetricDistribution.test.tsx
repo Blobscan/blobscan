@@ -99,4 +99,31 @@ describe("MetricDistribution", () => {
       expect(tooltip?.textContent).toBe("50-75%1,300,000 blobs");
     });
   });
+
+  describe("when the parts have a legend value", () => {
+    const VALUED_PARTS = PARTS.map((part) => ({
+      ...part,
+      legendValue: `${part.value / 1_000_000}M`,
+      tooltipValue: `${part.value} units`,
+      secondaryValue: "$5",
+    }));
+
+    it("should show the value of each part in place of its share", async () => {
+      await render({ parts: VALUED_PARTS });
+
+      expect(legendItem("0-25%")?.textContent).toBe("0-25%5.5M");
+    });
+
+    it("should show the full value, the other value and the share in the tooltip", async () => {
+      await render({ parts: VALUED_PARTS });
+
+      await act(async () => segment("50-75%")?.focus());
+
+      const tooltip = document.querySelector('[role="tooltip"]');
+
+      expect(tooltip?.textContent).toBe(
+        "50-75%1300000 units$513% of the total"
+      );
+    });
+  });
 });

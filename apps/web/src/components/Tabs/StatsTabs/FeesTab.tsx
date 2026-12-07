@@ -2,6 +2,8 @@ import type { FC } from "react";
 import { useMemo } from "react";
 import { formatEther } from "viem";
 
+import { formatWei, prettyFormatWei } from "@blobscan/eth-format";
+
 import {
   MetricDistribution,
   MetricDistributionSkeleton,
@@ -27,6 +29,7 @@ import {
 } from "~/components/TimeseriesCharts/colors";
 import type { TimeseriesChartComponent } from "~/components/TimeseriesCharts/factories";
 import type { StatPageName } from "~/routes";
+import { formatEthFiatPrice } from "~/utils";
 import { FeesByRollupChart } from "./FeesByRollupChart";
 import { buildFeeValues } from "./helpers/cards";
 import { buildChartControls, buildChartDataProps } from "./helpers/charts";
@@ -56,11 +59,24 @@ const FEE_PARTS = [
   color: { light: string; dark: string };
 }[];
 
+/** Gives the USD value of an amount in wei, at an ETH price in USD. */
+function toUsd(wei?: number | null, ethPrice?: number) {
+  return wei === undefined || wei === null || ethPrice === undefined
+    ? undefined
+    : (wei / 1e18) * ethPrice;
+}
+
 /**
- * A bar with the share of each part of the total fee: the execution base
- * fee, the priority fee and the blob fee.
+ * A bar with each part of the total fee: the execution base fee, the
+ * priority fee and the blob fee. The legend shows the amount of each part in
+ * ether. The tooltip shows the full amount, the USD value when the network
+ * has an ETH price, and the share of the total.
  */
-function FeeDistribution({ parts }: { parts: FeeTotals["parts"] }) {
+function FeeDistribution({
+  parts,
+  partsUsd,
+  hasEthPrice,
+}: Pick<FeeTotals, "parts" | "partsUsd"> & { hasEthPrice?: boolean }) {
   const values = FEE_PARTS.map(({ key }) => parts[key]);
 
   if (values.some((value) => value === undefined)) {
@@ -79,13 +95,24 @@ function FeeDistribution({ parts }: { parts: FeeTotals["parts"] }) {
 
   return (
     <MetricDistribution
-      ariaLabel="Share of each part of the total fees"
-      unit="ETH"
-      parts={FEE_PARTS.map(({ label, color }, i) => ({
-        label,
-        value: Number(formatEther(values[i] ?? BigInt(0))),
-        color,
-      }))}
+      ariaLabel="Total fees by fee type"
+      unit="Ether"
+      parts={FEE_PARTS.map(({ key, label, color }) => {
+        const wei = parts[key] ?? BigInt(0);
+        const usd = partsUsd[key];
+
+        return {
+          label,
+          value: Number(formatEther(wei)),
+          color,
+          legendValue: prettyFormatWei(wei, { toUnit: "ether" }),
+          tooltipValue: formatWei(wei, { toUnit: "ether" }),
+          secondaryValue:
+            hasEthPrice && usd !== undefined && usd !== null
+              ? formatEthFiatPrice(usd)
+              : undefined,
+        };
+      })}
     />
   );
 }
@@ -214,7 +241,13 @@ function getFeesViews(
           description:
             "The blob fees and the execution fees of the blob transactions. The bar shows the share of the execution base fee, the priority fee and the blob fee. The execution fees are not known for a period until all its transactions have execution fee data.",
           ...buildFeeValues(hasEthPrice, totals.total, !metrics),
-          footer: <FeeDistribution parts={totals.parts} />,
+          footer: (
+            <FeeDistribution
+              parts={totals.parts}
+              partsUsd={totals.partsUsd}
+              hasEthPrice={hasEthPrice}
+            />
+          ),
         },
         {
           name: "Wasted Blob Fees",
@@ -281,9 +314,16 @@ function getFeesViews(
             variant === "detail"
               ? "The average maximum fee per unit of blob gas set by transaction senders. The bar shows the lowest and the highest averages of one period of the time frame."
               : "The average maximum fee per unit of blob gas set by transaction senders.",
-          metric: {
-            primary: { value: metrics?.avgMaxBlobGasFee, type: "ethereum" },
-          },
+          ...buildFeeValues(
+            hasEthPrice,
+            {
+              eth: metrics?.avgMaxBlobGasFee,
+              usd: toUsd(metrics?.avgMaxBlobGasFee, metrics?.avgEthPrice),
+            },
+            !metrics,
+            // The USD value of a unit of blob gas is a small part of a cent.
+            { isSmallAmount: true }
+          ),
           footer:
             variant === "detail" ? (
               <PeriodAverageRangeBar
