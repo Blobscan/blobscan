@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { BlobUsageTab } from "~/components/Tabs/StatsTabs/BlobUsageTab";
 import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
+import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import { setupReducedMotionRoot } from "./helpers/reduced-motion-root";
 
 const { shown } = vi.hoisted(() => ({
@@ -127,6 +128,89 @@ describe("BlobUsageTab", () => {
       );
 
       expect(container.innerHTML).toBe("");
+    });
+  });
+
+  describe("when the tab is on a detail page", () => {
+    // Two days of one blob each: 30 and 90 bytes.
+    const DETAIL: Partial<StatsSectionProps> = {
+      variant: "detail",
+      categorized: {
+        datasets: {
+          id: "global",
+          granularity: "day",
+          source: {
+            timestamp: ["2026-12-01T00:00:00.000Z", "2026-12-02T00:00:00.000Z"],
+            totalBlobs: [1, 1],
+            totalBlobUsageSize: ["30", "90"],
+          },
+        } as unknown as TimeseriesDataset,
+        isLoading: false,
+      },
+    };
+
+    it("should mark the lowest and the highest daily averages on the bar", async () => {
+      await render(card("Avg. Blob Usage", DETAIL)?.footer as ReactElement);
+
+      expect(container.textContent).toContain("Min 30 B");
+      expect(container.textContent).toContain("Max 90 B");
+    });
+
+    it("should show the period of an average in the tooltip of its marker", async () => {
+      await render(card("Avg. Blob Usage", DETAIL)?.footer as ReactElement);
+
+      const max = [...container.querySelectorAll<HTMLElement>("button")].find(
+        (b) => b.textContent?.startsWith("Max")
+      );
+
+      await act(async () => max?.focus());
+
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+        "Highest daily average90 bytes per blob (30%) on Dec 2, 2026"
+      );
+    });
+
+    it("should show no markers when the lowest and the highest averages are the same", async () => {
+      await render(
+        card("Avg. Blob Usage", {
+          variant: "detail",
+          categorized: {
+            datasets: {
+              id: "global",
+              granularity: "week",
+              source: {
+                timestamp: ["2026-11-30T00:00:00.000Z"],
+                totalBlobs: [1],
+                totalBlobUsageSize: ["30"],
+              },
+            } as unknown as TimeseriesDataset,
+            isLoading: false,
+          },
+        })?.footer as ReactElement
+      );
+
+      expect(container.textContent).not.toContain("Min");
+      expect(container.textContent).not.toContain("Max");
+    });
+
+    it("should load the bar while the periods load", async () => {
+      await render(
+        card("Avg. Blob Usage", {
+          variant: "detail",
+          categorized: { isLoading: true },
+        })?.footer as ReactElement
+      );
+
+      expect(container.querySelector('[role="group"]')).toBeNull();
+    });
+  });
+
+  describe("when the tab is on the overview", () => {
+    it("should show no markers on the average usage bar", async () => {
+      await render(card("Avg. Blob Usage")?.footer as ReactElement);
+
+      expect(container.textContent).not.toContain("Min");
+      expect(container.textContent).not.toContain("Max");
     });
   });
 

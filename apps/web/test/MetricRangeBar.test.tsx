@@ -27,10 +27,6 @@ async function render(
   );
 }
 
-function fill() {
-  return container.querySelector<HTMLElement>('[data-testid="range-fill"]');
-}
-
 function dot() {
   return container.querySelector<HTMLElement>(
     '[role="group"] button[aria-label="Average"]'
@@ -53,10 +49,12 @@ describe("MetricRangeBar", () => {
       expect(dot()?.style.left).toBe("25%");
     });
 
-    it("should fill the bar up to the value", async () => {
+    it("should not fill the bar", async () => {
       await render();
 
-      expect(fill()?.style.width).toBe("25%");
+      expect(container.querySelector('[role="group"]')?.children).toHaveLength(
+        1
+      );
     });
 
     it("should show the short amounts of the ends under the bar", async () => {

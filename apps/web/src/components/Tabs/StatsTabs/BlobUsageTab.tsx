@@ -1,4 +1,5 @@
 import type { FC } from "react";
+import { useMemo } from "react";
 
 import {
   MetricDistribution,
@@ -14,9 +15,16 @@ import type { AggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metr
 import { BlobUsageSizeDistributionChart } from "~/components/TimeseriesCharts/BlobUsageSizeDistributionChart";
 import { TotalBlobUsageSizeChart } from "~/components/TimeseriesCharts/TotalBlobUsageSizeChart";
 import { BLOB_USAGE_RANGES } from "~/components/TimeseriesCharts/blob-usage-ranges";
-import { findBestBytesUnit } from "~/utils";
+import { TooltipContent } from "~/components/Tooltip";
+import { findBestBytesUnit, formatBytesInWords, formatShare } from "~/utils";
 import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
 import { useDistributionQuery } from "./helpers/datasets";
+import {
+  formatPeriod,
+  getPeriodName,
+  getPeriodUsageExtremes,
+} from "./helpers/usage";
+import type { PeriodUsage, PeriodUsageExtremes } from "./helpers/usage";
 import type { StatsSectionProps } from "./types";
 
 /** A bar with the blobs in each usage size range. */
@@ -87,10 +95,49 @@ function BlobUsageProgress({ metrics }: { metrics?: AggregatedMetrics }) {
 }
 
 /**
- * A bar with the average usage size of a blob, out of the size of a blob.
+ * The tooltip of the lowest or the highest average: the average, its share of
+ * the size of a blob, and its period. The average has the byte unit of the
+ * size of a blob, the same as the bar, with the name of the unit written out.
  */
-function AvgBlobUsageProgress({ metrics }: { metrics?: AggregatedMetrics }) {
-  if (!metrics) {
+function PeriodUsageTooltip({
+  heading,
+  usage,
+  blobSize,
+  granularity,
+}: {
+  heading: string;
+  usage: PeriodUsage;
+  blobSize: number;
+  granularity: PeriodUsageExtremes["granularity"];
+}) {
+  return (
+    <TooltipContent heading={heading}>
+      <span className="text-content-light dark:text-content-dark">
+        {formatBytesInWords(usage.value, {
+          unit: findBestBytesUnit(blobSize),
+        })}
+      </span>{" "}
+      per blob ({formatShare(usage.value, blobSize)}){" "}
+      {formatPeriod(usage.at, granularity)}
+    </TooltipContent>
+  );
+}
+
+/**
+ * A bar with the average usage size of a blob, out of the size of a blob. On
+ * a detail page, markers show the lowest and the highest averages of one
+ * period of the time frame.
+ */
+function AvgBlobUsageProgress({
+  metrics,
+  extremes,
+  isLoading,
+}: {
+  metrics?: AggregatedMetrics;
+  extremes?: PeriodUsageExtremes;
+  isLoading: boolean;
+}) {
+  if (!metrics || isLoading) {
     return <MetricProgressBarSkeleton />;
   }
 
@@ -103,22 +150,48 @@ function AvgBlobUsageProgress({ metrics }: { metrics?: AggregatedMetrics }) {
   // The size of a blob. It comes from the totals, so it is also correct when
   // a fork changes the blob size in the time frame.
   const blobSize = Number(totalBlobSize) / totalBlobs;
+  const periodName = getPeriodName(extremes?.granularity);
+  const marker = (
+    label: "Min" | "Max",
+    heading: string,
+    usage: PeriodUsage
+  ) => ({
+    label,
+    value: usage.value,
+    tooltip: (
+      <PeriodUsageTooltip
+        heading={heading}
+        usage={usage}
+        blobSize={blobSize}
+        granularity={extremes?.granularity}
+      />
+    ),
+  });
+  // When the lowest and the highest averages are the same, for example with
+  // only one period, the markers are not shown, the same as a range bar.
+  const markers =
+    extremes && extremes.min.value !== extremes.max.value
+      ? [
+          marker("Min", `Lowest ${periodName} average`, extremes.min),
+          marker("Max", `Highest ${periodName} average`, extremes.max),
+        ]
+      : undefined;
 
   return (
     <MetricProgressBar
       type="bytes"
       value={avgBlobUsageSize}
       total={blobSize}
+      markers={markers}
       ariaLabel="Average blob usage size"
     />
   );
 }
 
-function getBlobUsageCards({
-  variant,
-  metrics,
-  isFiltered,
-}: StatsSectionProps): MetricsSectionCard[] {
+function getBlobUsageCards(
+  { variant, metrics, isFiltered, categorized }: StatsSectionProps,
+  extremes: PeriodUsageExtremes | undefined
+): MetricsSectionCard[] {
   const { totalBlobUsageSize, totalBlobSize } = metrics ?? {};
 
   return [
@@ -142,7 +215,7 @@ function getBlobUsageCards({
       name: "Avg. Blob Usage",
       description:
         variant === "detail"
-          ? "The average blob size after trailing zero bytes are removed, in the time frame. The bar compares it with the full size of a blob."
+          ? "The average blob size after trailing zero bytes are removed, in the time frame. The bar compares it with the full size of a blob. The markers show the lowest and the highest averages of one period of the time frame."
           : "The average blob size after trailing zero bytes are removed, for all time. The bar compares it with the full size of a blob.",
       metric: {
         primary: {
@@ -155,7 +228,14 @@ function getBlobUsageCards({
               : undefined,
         },
       },
-      footer: <AvgBlobUsageProgress metrics={metrics} />,
+      footer: (
+        <AvgBlobUsageProgress
+          metrics={metrics}
+          extremes={extremes}
+          // On a detail page, the markers come from the periods of the charts.
+          isLoading={variant === "detail" && categorized.isLoading}
+        />
+      ),
     },
     {
       name: "Blob Usage Distribution",
@@ -173,10 +253,17 @@ function getBlobUsageCards({
 export const BlobUsageTab: FC<StatsSectionProps> = function (props) {
   const { variant, categorized } = props;
   const distribution = useDistributionQuery(props);
+  // Only a detail page has the periods of its time frame. The overview cards
+  // are all-time values, and its charts show only the last days.
+  const usageDatasets = variant === "detail" ? categorized.datasets : undefined;
+  const extremes = useMemo(
+    () => getPeriodUsageExtremes(usageDatasets),
+    [usageDatasets]
+  );
 
   return (
     <MetricsSectionLayout
-      cards={getBlobUsageCards(props)}
+      cards={getBlobUsageCards(props, extremes)}
       chartColumns={CHART_COLUMNS[variant]}
     >
       <TotalBlobUsageSizeChart

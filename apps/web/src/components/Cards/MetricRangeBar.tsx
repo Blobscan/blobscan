@@ -7,7 +7,7 @@ import { useAnimatedPercentage } from "~/hooks/useAnimatedPercentage";
 import { BarScale } from "./BarScale";
 import { formatAmount } from "./MetricProgressBar";
 import type { MetricProgressBarType } from "./MetricProgressBar";
-import { BAR_FILL_CLASS_NAME, BAR_TRACK_CLASS_NAME } from "./bar-segments";
+import { BAR_TRACK_CLASS_NAME } from "./bar-segments";
 
 export type MetricRangeBarEnd = {
   /** The text of the end in its tooltip, for example "Min". */
@@ -44,7 +44,8 @@ const SCALE_AMOUNT_CLASS_NAME =
 
 /**
  * A bar from the lowest to the highest value, with a dot at one value, for
- * example the average. The bar fills up to the dot. The amounts of the ends
+ * example the average. The bar has no fill: it is not a part of a total. The
+ * amounts of the ends
  * are under the bar, and their tooltips show the full amounts and their
  * details, for example dates.
  *
@@ -100,15 +101,6 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
         role="group"
         aria-label={ariaLabel}
       >
-        <animated.div
-          aria-hidden="true"
-          data-testid="range-fill"
-          className={cn(
-            "absolute inset-y-0 left-0 rounded-md",
-            BAR_FILL_CLASS_NAME
-          )}
-          style={{ width: dot.value.to((v) => `${v * 100}%`) }}
-        />
         <Tooltip>
           <TooltipTrigger asChild>
             <animated.button
