@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/compat/router";
+import type { NextRouter } from "next/router";
 
 import type { z } from "@blobscan/zod";
 
@@ -27,14 +28,19 @@ function toUrlQuery<T extends Record<string, unknown>>(
   return query;
 }
 
-type RouterQuery = Record<string, string | string[] | undefined>;
+type RouterQuery = NextRouter["query"];
 
 /**
- * Divides the query of the router into the segments of the route (for
- * example "page" in /stats/[page]) and the params of the URL. A segment can
- * have the name of a param, for example the "page" param of the pagination.
+ * Reads the query of the router. It divides the query into the segments of
+ * the route (for example "page" in /stats/[page]) and the params of the URL,
+ * and it parses only the params with the schema. A segment can have the name
+ * of a param, for example the "page" param of the pagination.
  */
-function splitRouteQuery(pathname: string, query: RouterQuery) {
+function readRouterQuery<T extends z.ZodObject>(
+  { pathname, query }: Pick<NextRouter, "pathname" | "query">,
+  schema: T
+) {
+  // The names of the dynamic segments: [name], [...name] and [[...name]].
   const segmentNames = new Set(
     [...pathname.matchAll(/\[{1,2}(?:\.\.\.)?([^\]]+)\]{1,2}/g)].map(
       ([, name]) => name
@@ -51,7 +57,7 @@ function splitRouteQuery(pathname: string, query: RouterQuery) {
     }
   }
 
-  return { segments, params };
+  return { segments, params, parsed: schema.safeParse(params) };
 }
 
 export type UpdateStateOptions = {
@@ -79,11 +85,10 @@ export function useUrlState<T extends z.ZodObject>(
   useEffect(() => {
     if (!router || !router.isReady) return;
 
-    const { params } = splitRouteQuery(router.pathname, router.query);
-    const result = schema.safeParse(params);
+    const { parsed } = readRouterQuery(router, schema);
 
-    if (result.success) {
-      setState(result.data);
+    if (parsed.success) {
+      setState(parsed.data);
       setIsReady(true);
     }
   }, [router, schema]);
@@ -94,11 +99,7 @@ export function useUrlState<T extends z.ZodObject>(
         return;
       }
 
-      const { segments, params } = splitRouteQuery(
-        router.pathname,
-        router.query
-      );
-      const parsed = schema.safeParse(params);
+      const { segments, params, parsed } = readRouterQuery(router, schema);
       const currentState = parsed.success ? parsed.data : {};
 
       // Keep the query params that this schema does not know. Other
@@ -110,7 +111,9 @@ export function useUrlState<T extends z.ZodObject>(
       const nextState = { ...unknownParams, ...currentState, ...updates };
 
       // Next.js needs the segments of the route to make the URL. An update
-      // cannot change them.
+      // cannot change them: the segment replaces an update to a param with
+      // the same name. For example, on /stats/[page] an update cannot set the
+      // "page" param of the pagination.
       const query = { ...toUrlQuery(nextState), ...segments };
 
       const url = { pathname: router.pathname, query };
