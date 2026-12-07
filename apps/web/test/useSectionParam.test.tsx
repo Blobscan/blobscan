@@ -11,6 +11,7 @@ const { router } = vi.hoisted(() => ({
     pathname: "/address/[address]",
     query: {} as Record<string, string>,
     push: vi.fn().mockResolvedValue(true),
+    replace: vi.fn().mockResolvedValue(true),
   },
 }));
 
@@ -20,7 +21,11 @@ const SECTIONS = ["activity", "blobs", "fees"] as const;
 
 type Section = (typeof SECTIONS)[number];
 
-function renderHook(available?: readonly Section[], param?: "tab") {
+function renderHook(
+  available?: readonly Section[],
+  param?: "tab",
+  writeDefault?: boolean
+) {
   let result: ReturnType<typeof useSectionParam<Section>> | undefined;
 
   function Harness() {
@@ -28,6 +33,7 @@ function renderHook(available?: readonly Section[], param?: "tab") {
       defaultSection: "activity",
       available,
       param,
+      writeDefault,
     });
 
     return null;
@@ -42,6 +48,7 @@ function renderHook(available?: readonly Section[], param?: "tab") {
 
 beforeEach(() => {
   router.push.mockClear();
+  router.replace.mockClear();
   router.query = { address: "0x123", tab: "analytics" };
 });
 
@@ -133,6 +140,59 @@ describe("useSectionParam", () => {
         {
           pathname: "/address/[address]",
           query: { address: "0x123", tab: "analytics" },
+        },
+        undefined,
+        { shallow: true }
+      );
+    });
+  });
+
+  describe("when the URL has no section", () => {
+    it("should not change the URL", () => {
+      renderHook();
+
+      expect(router.replace).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("when the page writes the default section and the URL has none", () => {
+    it("should replace the URL with the default section", () => {
+      renderHook(undefined, undefined, true);
+
+      expect(router.replace).toHaveBeenCalledWith(
+        {
+          pathname: "/address/[address]",
+          query: { address: "0x123", tab: "analytics", section: "activity" },
+        },
+        undefined,
+        { shallow: true }
+      );
+      expect(router.push).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("when the page writes the default section and the URL has a section that is not available", () => {
+    it("should not change the URL", () => {
+      router.query.section = "fees";
+
+      renderHook(["activity"], undefined, true);
+
+      expect(router.replace).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("when the page writes the default section and the user selects it", () => {
+    it("should write it to the URL", () => {
+      router.query.section = "fees";
+
+      const { setSection } = renderHook(undefined, undefined, true);
+
+      act(() => setSection("activity"));
+
+      expect(router.push).toHaveBeenCalledWith(
+        {
+          pathname: "/address/[address]",
+          query: { address: "0x123", tab: "analytics", section: "activity" },
         },
         undefined,
         { shallow: true }

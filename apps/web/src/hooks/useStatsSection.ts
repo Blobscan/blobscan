@@ -18,7 +18,8 @@ const DEFAULT_SECTION: StatsSection = "blobs";
  * The selected section of the stats page, from the URL, and the sections
  * that the page shows. Only a network with an ETH price shows the ETH price
  * section. An unknown value, for example a section of the old page, selects
- * the first section.
+ * the first section. The URL always has the selected tab: with no tab, the
+ * URL gets `?tab=blobs`.
  */
 export function useStatsSection(hasEthPrice?: boolean) {
   const sections = STATS_SECTION_NAMES.filter(
@@ -31,6 +32,8 @@ export function useStatsSection(hasEthPrice?: boolean) {
       available: sections,
       // The sections of the stats page are its top tabs.
       param: "tab",
+      // The URL always shows the tab, also the first one.
+      writeDefault: true,
     }),
     sections,
   };

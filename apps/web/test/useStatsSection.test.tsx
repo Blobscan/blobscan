@@ -11,6 +11,7 @@ const { router } = vi.hoisted(() => ({
     pathname: "/stats",
     query: {} as Record<string, string>,
     push: vi.fn().mockResolvedValue(true),
+    replace: vi.fn().mockResolvedValue(true),
   },
 }));
 
@@ -34,6 +35,7 @@ function renderSection(hasEthPrice?: boolean) {
 
 beforeEach(() => {
   router.push.mockClear();
+  router.replace.mockClear();
   router.query = {};
 });
 
@@ -56,6 +58,16 @@ describe("useStatsSection", () => {
   describe("when the URL has no section", () => {
     it("should select the blobs section", () => {
       expect(renderSection(true).section).toBe("blobs");
+    });
+
+    it("should replace the URL with the blobs tab", () => {
+      renderSection(true);
+
+      expect(router.replace).toHaveBeenCalledWith(
+        { pathname: "/stats", query: { tab: "blobs" } },
+        undefined,
+        { shallow: true }
+      );
     });
   });
 
@@ -86,8 +98,18 @@ describe("useStatsSection", () => {
     });
   });
 
+  describe("when the URL has the ETH price section and the network is not known yet", () => {
+    it("should keep the section in the URL", () => {
+      router.query = { tab: "price" };
+
+      renderSection(undefined);
+
+      expect(router.replace).not.toHaveBeenCalled();
+    });
+  });
+
   describe("when the user selects the default section", () => {
-    it("should remove the section from the URL", () => {
+    it("should write it to the URL", () => {
       router.query = { tab: "fees", rollups: "base" };
 
       const { setSection } = renderSection(true);
@@ -95,7 +117,7 @@ describe("useStatsSection", () => {
       act(() => setSection("blobs"));
 
       expect(router.push).toHaveBeenCalledWith(
-        { pathname: "/stats", query: { rollups: "base" } },
+        { pathname: "/stats", query: { rollups: "base", tab: "blobs" } },
         undefined,
         { shallow: true }
       );
