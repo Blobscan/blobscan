@@ -113,7 +113,7 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
     section: "fees",
     label: "Avg. Fees",
     description:
-      "The average fee of a blob transaction: the execution fee and the blob fee, and the maximum blob gas fee that senders set.",
+      "The average fee of a blob transaction, the cost of a blob and of a KiB of blob data, and the maximum blob fee that senders set compared with the fee that they paid.",
   },
   "eth-price": {
     section: "price",

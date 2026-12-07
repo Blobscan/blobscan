@@ -325,6 +325,9 @@ describe("FeesTab", () => {
         "Total Tx Fees Saved",
         "Avg. Fee per Tx",
         "Avg. Max Blob Gas Fee",
+        "Avg. Cost per Blob",
+        "Avg. Cost per KiB",
+        "Blob Fee Headroom",
       ]);
     });
   });
@@ -360,7 +363,13 @@ describe("FeesTab", () => {
     it("should show only the cards of the averages of a transaction", () => {
       expect(
         names(renderCards({ variant: "detail", page: "avg-fees" }))
-      ).toEqual(["Avg. Fee per Tx", "Avg. Max Blob Gas Fee"]);
+      ).toEqual([
+        "Avg. Fee per Tx",
+        "Avg. Max Blob Gas Fee",
+        "Avg. Cost per Blob",
+        "Avg. Cost per KiB",
+        "Blob Fee Headroom",
+      ]);
     });
   });
 
@@ -461,6 +470,59 @@ describe("FeesTab", () => {
 
       expect(avgMax?.metric?.primary.value).toBe(5e10);
       expect(avgMax?.secondaryValue).toBeUndefined();
+    });
+  });
+
+  describe("when the metrics have the blob data", () => {
+    const METRICS: StatsSectionProps["metrics"] = {
+      totalBlobs: 4,
+      totalBlobBaseFee: BigInt(8192),
+      totalBlobBaseFeeUsd: 40,
+      totalBlobMaxFee: BigInt(24576),
+      totalBlobUsageSize: BigInt(4096),
+    };
+
+    it("should show the average cost of a blob", () => {
+      const costPerBlob = card(
+        renderCards({ hasEthPrice: true, metrics: METRICS }),
+        "Avg. Cost per Blob"
+      );
+
+      expect(costPerBlob?.metric?.primary.value).toBe(2048);
+      expect(usd(costPerBlob)).toBe(10);
+    });
+
+    it("should show the cost of a KiB of blob data", () => {
+      const costPerKib = card(
+        renderCards({ hasEthPrice: true, metrics: METRICS }),
+        "Avg. Cost per KiB"
+      );
+
+      expect(costPerKib?.metric?.primary.value).toBe(2048);
+      expect(usd(costPerKib)).toBe(10);
+    });
+
+    it("should show the maximum blob fee as a multiple of the blob fee", () => {
+      expect(
+        card(renderCards({ metrics: METRICS }), "Blob Fee Headroom")?.metric
+          ?.primary.value
+      ).toBe(3);
+    });
+  });
+
+  describe("when no blob fee is paid", () => {
+    it("should show the blob fee headroom as not available", () => {
+      expect(
+        card(
+          renderCards({
+            metrics: {
+              totalBlobBaseFee: BigInt(0),
+              totalBlobMaxFee: BigInt(5),
+            },
+          }),
+          "Blob Fee Headroom"
+        )?.metric?.primary.value
+      ).toBeNull();
     });
   });
 });

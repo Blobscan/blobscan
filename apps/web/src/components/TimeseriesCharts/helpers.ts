@@ -222,6 +222,22 @@ export const DERIVED_METRICS = {
     numerator: "totalBlobGasTarget",
     denominator: "totalBlobGasLimit",
   },
+  // The average blob base fee of a blob. The USD form divides by all the
+  // blobs, so a blob with no ETH/USD price makes it a little too small.
+  blobBaseFeePerBlob: {
+    numerator: "totalBlobBaseFee",
+    denominator: "totalBlobs",
+  },
+  blobBaseFeeUsdPerBlob: {
+    numerator: "totalBlobBaseFeeUsd",
+    denominator: "totalBlobs",
+  },
+  // The maximum blob fee that the senders set, divided by the blob fee that
+  // they paid.
+  blobFeeHeadroom: {
+    numerator: "totalBlobMaxFee",
+    denominator: "totalBlobBaseFee",
+  },
   // The share of the blobs in each usage size range.
   ...BLOB_USAGE_SHARE_METRICS,
 } as const satisfies Record<
@@ -234,8 +250,63 @@ export const DERIVED_METRICS = {
 
 export type DerivedMetric = keyof typeof DERIVED_METRICS;
 
+type Formula = {
+  columns: readonly TimeseriesMetric[];
+  /** Gives the value from the values of the columns, in the same order. */
+  compute: (values: number[]) => number | null;
+};
+
+const BYTES_PER_KIB = 1024;
+
+function wastedBlobFee([fee = 0, size = 0, usage = 0]: number[]) {
+  return size ? (fee * (size - usage)) / size : null;
+}
+
+function feePerKib([fee = 0, usage = 0]: number[]) {
+  return usage ? (fee * BYTES_PER_KIB) / usage : null;
+}
+
+/**
+ * Metrics that the API does not return, and that are not a sum or a
+ * quotient of two metrics. A chart calculates each one from the columns of
+ * its dataset. A value is null when one of the columns is null.
+ */
+export const FORMULA_METRICS = {
+  // The cost of the blob data as calldata, minus the blob fee.
+  totalTxFeesSaved: {
+    columns: ["totalBlobAsCalldataFee", "totalBlobBaseFee"],
+    compute: ([calldata = 0, blob = 0]) => calldata - blob,
+  },
+  totalTxFeesSavedUsd: {
+    columns: ["totalBlobAsCalldataFeeUsd", "totalBlobBaseFeeUsd"],
+    compute: ([calldata = 0, blob = 0]) => calldata - blob,
+  },
+  // The part of the blob fee that paid for unused blob space, the same as
+  // the Wasted Blob Fees card.
+  totalWastedBlobFee: {
+    columns: ["totalBlobBaseFee", "totalBlobSize", "totalBlobUsageSize"],
+    compute: wastedBlobFee,
+  },
+  totalWastedBlobFeeUsd: {
+    columns: ["totalBlobBaseFeeUsd", "totalBlobSize", "totalBlobUsageSize"],
+    compute: wastedBlobFee,
+  },
+  // The blob fee of a KiB of the data in the blobs. The unused blob space
+  // is not in it.
+  blobBaseFeePerKib: {
+    columns: ["totalBlobBaseFee", "totalBlobUsageSize"],
+    compute: feePerKib,
+  },
+  blobBaseFeeUsdPerKib: {
+    columns: ["totalBlobBaseFeeUsd", "totalBlobUsageSize"],
+    compute: feePerKib,
+  },
+} as const satisfies Record<string, Formula>;
+
+export type FormulaMetric = keyof typeof FORMULA_METRICS;
+
 /** A metric that a chart calculates from the other metrics of its dataset. */
-export type ComputedMetric = DerivedMetric | SumMetric;
+export type ComputedMetric = DerivedMetric | SumMetric | FormulaMetric;
 
 export type ChartMetric = TimeseriesMetric | ComputedMetric;
 
@@ -247,10 +318,16 @@ export function isSumMetric(metric: ChartMetric): metric is SumMetric {
   return metric in SUM_METRICS;
 }
 
+export function isFormulaMetric(metric: ChartMetric): metric is FormulaMetric {
+  return metric in FORMULA_METRICS;
+}
+
 export function isComputedMetric(
   metric: ChartMetric
 ): metric is ComputedMetric {
-  return isDerivedMetric(metric) || isSumMetric(metric);
+  return (
+    isDerivedMetric(metric) || isSumMetric(metric) || isFormulaMetric(metric)
+  );
 }
 
 type Source = Record<string, unknown[] | undefined>;
@@ -268,6 +345,16 @@ function sumColumns(source: Source, parts: readonly TimeseriesMetric[]) {
     return values.some(isMissing)
       ? null
       : values.reduce<number>((acc, value) => acc + Number(value), 0);
+  });
+}
+
+function computeColumn(source: Source, { columns, compute }: Formula) {
+  const [first = []] = columns.map((column) => source[column] ?? []);
+
+  return first.map((_, i) => {
+    const values = columns.map((column) => source[column]?.[i]);
+
+    return values.some(isMissing) ? null : compute(values.map(Number));
   });
 }
 
@@ -299,6 +386,13 @@ export function addDerivedColumns(
         return [metric, sumColumnsOf(metric)];
       }
 
+      if (isFormulaMetric(metric)) {
+        return [
+          metric,
+          computeColumn(source, FORMULA_METRICS[metric] as Formula),
+        ];
+      }
+
       const { numerator, denominator } = DERIVED_METRICS[metric] as {
         numerator: TimeseriesMetric | SumMetric;
         denominator: TimeseriesMetric;
@@ -321,6 +415,10 @@ export function addDerivedColumns(
 export function getMetricColumns(metric: ChartMetric): TimeseriesMetric[] {
   if (isSumMetric(metric)) {
     return [...SUM_METRICS[metric]];
+  }
+
+  if (isFormulaMetric(metric)) {
+    return [...FORMULA_METRICS[metric].columns];
   }
 
   if (isDerivedMetric(metric)) {

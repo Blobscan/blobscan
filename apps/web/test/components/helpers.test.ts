@@ -91,6 +91,68 @@ describe("addDerivedColumns with fee metrics", () => {
   });
 });
 
+describe("addDerivedColumns with blob cost metrics", () => {
+  const dataset = {
+    id: "rollup-base",
+    source: {
+      timestamp: [new Date("2026-11-01"), new Date("2026-11-02")],
+      totalBlobs: [2, 0],
+      totalBlobBaseFee: ["4096", null],
+      totalBlobMaxFee: ["12288", null],
+      totalBlobAsCalldataFee: ["10000", null],
+      totalBlobSize: ["262144", "0"],
+      totalBlobUsageSize: ["196608", "0"],
+    },
+  } as unknown as TimeseriesDataset;
+
+  function columns(metrics: Parameters<typeof addDerivedColumns>[1]) {
+    return addDerivedColumns(dataset, metrics).source as unknown as Record<
+      string,
+      unknown[]
+    >;
+  }
+
+  describe("when a chart shows the cost of the blob data", () => {
+    it("should give the blob fee of a blob", () => {
+      expect(columns(["blobBaseFeePerBlob"]).blobBaseFeePerBlob).toEqual([
+        2048,
+        null,
+      ]);
+    });
+
+    it("should give the blob fee of a KiB of the used blob space", () => {
+      // 192 KiB of data.
+      expect(columns(["blobBaseFeePerKib"]).blobBaseFeePerKib).toEqual([
+        4096 / 192,
+        null,
+      ]);
+    });
+  });
+
+  describe("when a chart shows the fees that blobs saved or wasted", () => {
+    it("should give the calldata cost minus the blob fee", () => {
+      expect(columns(["totalTxFeesSaved"]).totalTxFeesSaved).toEqual([
+        5904,
+        null,
+      ]);
+    });
+
+    it("should give the blob fee of the unused blob space", () => {
+      // A quarter of the blob space is unused.
+      expect(columns(["totalWastedBlobFee"]).totalWastedBlobFee).toEqual([
+        1024,
+        null,
+      ]);
+    });
+  });
+
+  describe("when a chart shows the blob fee headroom", () => {
+    it("should divide the maximum blob fee by the blob fee", () => {
+      expect(columns(["blobFeeHeadroom"]).blobFeeHeadroom).toEqual([3, null]);
+    });
+  });
+});
+
 describe("combineDatasets", () => {
   function feeDataset(
     id: TimeseriesDataset["id"],

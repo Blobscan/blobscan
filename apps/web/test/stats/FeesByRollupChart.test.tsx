@@ -34,6 +34,17 @@ vi.mock("~/components/TimeseriesCharts/BlobBaseFeesUsdChart", async () => {
   return { BlobBaseFeesUsdChart: fakeChart("blob-usd") };
 });
 
+vi.mock("~/components/TimeseriesCharts/BlobFeeSavingsCharts", async () => {
+  const { fakeChart } = await import("../helpers/fake-chart");
+
+  return {
+    WastedBlobFeesChart: fakeChart("wasted-eth"),
+    WastedBlobFeesUsdChart: fakeChart("wasted-usd"),
+    TxFeesSavedChart: fakeChart("saved-eth"),
+    TxFeesSavedUsdChart: fakeChart("saved-usd"),
+  };
+});
+
 let unmount: (() => void) | undefined;
 
 function renderChart(props: FeesByRollupChartProps) {
@@ -107,6 +118,20 @@ describe("FeesByRollupChart", () => {
 
       await selectFee(container, "Blob");
       expect(shownChart(container)).toBe("blob-usd");
+    });
+
+    it("should show the blob fees of unused blob space by rollup", async () => {
+      const container = renderChart({ hasEthPrice: true });
+
+      await selectFee(container, "Wasted");
+      expect(shownChart(container)).toBe("wasted-usd");
+    });
+
+    it("should show the tx fees saved by rollup", async () => {
+      const container = renderChart({ hasEthPrice: true });
+
+      await selectFee(container, "Saved");
+      expect(shownChart(container)).toBe("saved-usd");
     });
   });
 });

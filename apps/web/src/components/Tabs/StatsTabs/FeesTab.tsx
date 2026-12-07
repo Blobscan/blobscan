@@ -14,6 +14,11 @@ import {
 } from "~/components/Cards/MetricProgressBar";
 import { MetricRangeBar } from "~/components/Cards/MetricRangeBar";
 import {
+  BlobCostPerKibChart,
+  BlobCostPerKibUsdChart,
+} from "~/components/TimeseriesCharts/BlobCostPerKibChart";
+import { BlobFeeHeadroomChart } from "~/components/TimeseriesCharts/BlobFeeHeadroomChart";
+import {
   FeeBreakdownChart,
   FeeBreakdownUsdChart,
 } from "~/components/TimeseriesCharts/FeeBreakdownChart";
@@ -32,7 +37,11 @@ import type { StatPageName } from "~/routes";
 import { formatEthFiatPrice } from "~/utils";
 import { FeesByRollupChart } from "./FeesByRollupChart";
 import { buildFeeValues } from "./helpers/cards";
-import { buildChartControls, buildChartDataProps } from "./helpers/charts";
+import {
+  buildChartControls,
+  buildChartDataProps,
+  buildChartProps,
+} from "./helpers/charts";
 import {
   getFeeTotals,
   getAverageExtremes,
@@ -203,7 +212,8 @@ type PeriodAverages = {
 /**
  * The views of the Fees section. The "fees" view shows the total fees by fee
  * type and by rollup, and the cards about the totals. The "avg-fees" view
- * shows the averages of a transaction.
+ * shows the averages of a transaction, the costs of the blob data and the
+ * blob fee headroom.
  */
 function getFeesViews(
   { variant, metrics, categorized, hasEthPrice }: StatsSectionProps,
@@ -334,12 +344,52 @@ function getFeesViews(
               />
             ) : undefined,
         },
+        {
+          name: "Avg. Cost per Blob",
+          description:
+            "The average blob base fee of a blob. Each blob costs the same, whether it is full or not.",
+          ...buildFeeValues(hasEthPrice, totals.costPerBlob, !metrics),
+        },
+        {
+          name: "Avg. Cost per KiB",
+          description:
+            "The blob base fee of a KiB of blob data. The unused blob space is not in the data, so it costs more when the blobs are not full.",
+          ...buildFeeValues(hasEthPrice, totals.costPerKib, !metrics, {
+            isSmallAmount: true,
+          }),
+        },
+        {
+          name: "Blob Fee Headroom",
+          description:
+            "The maximum blob fee that the senders set, divided by the blob fee that they paid. A value of 3 shows that the senders were ready to pay 3 times the blob fee.",
+          metric: {
+            primary: {
+              value: totals.blobFeeHeadroom,
+              unit: "×",
+              numberFormatOpts: { maximumFractionDigits: 2 },
+            },
+          },
+        },
       ],
-      chart: feeChart(
-        selection,
-        "avg-fees",
-        FeePerTxComparisonChart,
-        FeePerTxComparisonUsdChart
+      chart: (
+        <>
+          {feeChart(
+            selection,
+            "avg-fees",
+            FeePerTxComparisonChart,
+            FeePerTxComparisonUsdChart
+          )}
+          <FeeUnitChart
+            {...buildChartDataProps(variant, categorized)}
+            ethChart={BlobCostPerKibChart}
+            usdChart={hasEthPrice ? BlobCostPerKibUsdChart : undefined}
+            defaultUnit="usd"
+            headerControls={() => buildChartControls(variant, "avg-fees")}
+          />
+          <BlobFeeHeadroomChart
+            {...buildChartProps(variant, selection, "avg-fees")}
+          />
+        </>
       ),
     },
   ];

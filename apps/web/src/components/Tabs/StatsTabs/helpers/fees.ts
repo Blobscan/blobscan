@@ -53,7 +53,15 @@ export type FeeTotals = {
   calldataSavings: FeeAmount;
   /** The part of the blob fee that paid for unused blob space. */
   wastedBlobFees: FeeAmount;
+  /** The average blob fee of a blob. */
+  costPerBlob: FeeAmount;
+  /** The blob fee of a KiB of blob data. The unused space is not in it. */
+  costPerKib: FeeAmount;
+  /** The maximum blob fee that the senders set, divided by the blob fee. */
+  blobFeeHeadroom: CardValue<number>;
 };
+
+const BYTES_PER_KIB = 1024;
 
 function loaded<T>(metrics: AggregatedMetrics | undefined, value?: T) {
   return metrics ? value ?? null : undefined;
@@ -163,6 +171,11 @@ export function getFeeTotals(metrics?: AggregatedMetrics): FeeTotals {
   const executionBaseUsd = loaded(metrics, metrics?.totalExecutionBaseFeeUsd);
   const priorityUsd = loaded(metrics, metrics?.totalPriorityFeeUsd);
 
+  const blobs = loaded(metrics, metrics?.totalBlobs);
+  const usage = loaded(metrics, metrics?.totalBlobUsageSize);
+  const usageBytes =
+    usage === undefined || usage === null ? usage : Number(usage);
+
   const totalEth = sumEth([blob, executionBase, priority]);
   const burnedEth = sumEth([blob, executionBase]);
   const total = {
@@ -191,6 +204,32 @@ export function getFeeTotals(metrics?: AggregatedMetrics): FeeTotals {
       ),
     },
     wastedBlobFees: getWastedBlobFees(metrics, blob, blobUsd),
+    // The USD forms divide by all the blobs and all the data. A blob with no
+    // ETH/USD price makes them a little too small.
+    costPerBlob: {
+      eth: divide(blob, blobs),
+      usd: divide(blobUsd, blobs),
+    },
+    // The fee of a byte, multiplied by the bytes of a KiB. The count of
+    // KiB is not always an integer, so the fee is not divided by it.
+    costPerKib: {
+      eth: divide(
+        blob === undefined || blob === null
+          ? blob
+          : blob * BigInt(BYTES_PER_KIB),
+        usageBytes
+      ),
+      usd: divide(
+        blobUsd === undefined || blobUsd === null
+          ? blobUsd
+          : blobUsd * BYTES_PER_KIB,
+        usageBytes
+      ),
+    },
+    blobFeeHeadroom: divide(
+      loaded(metrics, metrics?.totalBlobMaxFee),
+      blob === undefined || blob === null ? blob : Number(blob)
+    ),
     calldataSavings: {
       eth: subtract(loaded(metrics, metrics?.totalBlobAsCalldataFee), blob),
       usd: subtract(
@@ -208,6 +247,11 @@ export const FEE_SELECTION_METRICS = [
   "totalExecutionBaseFee",
   "totalPriorityFee",
   "totalMaxBlobGasFee",
+  "totalBlobs",
+  "totalBlobSize",
+  "totalBlobUsageSize",
+  "totalBlobMaxFee",
+  "totalBlobAsCalldataFee",
 ] as const satisfies readonly TimeseriesMetric[];
 
 /** The USD columns of the fee charts that use the sum of the selection. */
@@ -216,6 +260,7 @@ export const FEE_SELECTION_USD_METRICS = [
   "totalBlobBaseFeeUsd",
   "totalExecutionBaseFeeUsd",
   "totalPriorityFeeUsd",
+  "totalBlobAsCalldataFeeUsd",
 ] as const satisfies readonly TimeseriesMetric[];
 
 function toArray(datasets?: TimeseriesDataset | TimeseriesDataset[]) {
