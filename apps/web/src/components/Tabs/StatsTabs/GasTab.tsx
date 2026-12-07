@@ -8,19 +8,18 @@ import {
   PriceRangeBar,
 } from "./helpers/cards";
 import { buildChartProps } from "./helpers/charts";
+import { useGlobalPeriodExtremes } from "./helpers/periods";
+import type { PeriodValueExtremes } from "./helpers/periods";
 import { StatsViewsLayout } from "./helpers/views";
 import type { StatsChartView } from "./helpers/views";
 import type { StatsSectionProps } from "./types";
 
 const GAS_PRICE_FORMAT = { maximumFractionDigits: 9 };
 
-function getGasViews({
-  variant,
-  metrics,
-  categorized,
-  global,
-  isFiltered,
-}: StatsSectionProps): StatsChartView[] {
+function getGasViews(
+  { variant, metrics, categorized, global, isFiltered }: StatsSectionProps,
+  averages: PeriodValueExtremes | undefined
+): StatsChartView[] {
   return [
     {
       page: "total-blob-gas-used",
@@ -60,7 +59,10 @@ function getGasViews({
         markNetworkWide(
           {
             name: "Avg. Blob Gas Price",
-            description: "The average price per unit of blob gas.",
+            description:
+              variant === "detail"
+                ? "The average price per unit of blob gas in the time frame. The bar shows the lowest and the highest prices, and their dates. The markers show the lowest and the highest averages of one period of the time frame."
+                : "The average price per unit of blob gas for all time. The bar shows the lowest and the highest prices, and their dates.",
             metric: {
               primary: {
                 value: metrics?.avgBlobGasPrice,
@@ -70,7 +72,12 @@ function getGasViews({
             },
             footer: (
               <PriceRangeBar
-                isLoading={!metrics}
+                // On a detail page, the markers come from the periods of the
+                // chart.
+                isLoading={
+                  !metrics || (variant === "detail" && global.isLoading)
+                }
+                averages={averages}
                 min={metrics?.minBlobGasPrice}
                 minAt={metrics?.minBlobGasPriceAt}
                 max={metrics?.maxBlobGasPrice}
@@ -101,10 +108,12 @@ function getGasViews({
  * change it.
  */
 export const GasTab: FC<StatsSectionProps> = function (props) {
+  const averages = useGlobalPeriodExtremes(props, "avgBlobGasPrice");
+
   return (
     <StatsViewsLayout
       variant={props.variant}
-      views={getGasViews(props)}
+      views={getGasViews(props, averages)}
       page={props.page}
     />
   );

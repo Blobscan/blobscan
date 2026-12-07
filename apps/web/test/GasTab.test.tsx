@@ -9,6 +9,7 @@ import { GasTab } from "~/components/Tabs/StatsTabs/GasTab";
 import { PriceRangeBar } from "~/components/Tabs/StatsTabs/helpers/cards";
 import type { PriceRangeBarProps } from "~/components/Tabs/StatsTabs/helpers/cards";
 import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
+import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 
 const { shown } = vi.hoisted(() => ({
   shown: { cards: [] as MetricCardProps[] },
@@ -132,6 +133,33 @@ describe("GasTab", () => {
       }).map((c) => c.name);
 
       expect(names).toEqual(["Max. Blob Gas Price", "Avg. Blob Gas Price"]);
+    });
+
+    it("should give the lowest and the highest daily average gas prices to the bar", () => {
+      const footer = card(
+        renderCards({
+          variant: "detail",
+          page: "blob-gas-price",
+          global: {
+            datasets: {
+              id: "global",
+              granularity: "day",
+              source: {
+                timestamp: [
+                  "2026-12-01T00:00:00.000Z",
+                  "2026-12-02T00:00:00.000Z",
+                ],
+                avgBlobGasPrice: [5, 2],
+              },
+            } as unknown as TimeseriesDataset,
+            isLoading: false,
+          },
+        }),
+        "Avg. Blob Gas Price"
+      )?.footer as ReactElement<PriceRangeBarProps>;
+
+      expect(footer.props.averages?.min.value).toBe(2);
+      expect(footer.props.averages?.max.value).toBe(5);
     });
 
     it("should show only the card of the blob gas used chart", () => {

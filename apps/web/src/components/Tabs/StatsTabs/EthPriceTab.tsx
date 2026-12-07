@@ -1,12 +1,11 @@
 import type { FC } from "react";
-import { useMemo } from "react";
 
 import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import { EthPriceChart } from "~/components/TimeseriesCharts/EthPriceChart";
 import { PriceRangeBar } from "./helpers/cards";
 import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
-import { getPeriodValueExtremes } from "./helpers/periods";
+import { useGlobalPeriodExtremes } from "./helpers/periods";
 import type { PeriodValueExtremes } from "./helpers/periods";
 import type { StatsSectionProps } from "./types";
 
@@ -47,16 +46,7 @@ function getEthPriceCards(
 
 export const EthPriceTab: FC<StatsSectionProps> = function (props) {
   const { variant, global } = props;
-  // Only a detail page has the periods of its time frame. The overview card
-  // is an all-time value, and its chart shows only the last days.
-  const dataset =
-    variant === "detail" && !Array.isArray(global.datasets)
-      ? global.datasets
-      : undefined;
-  const averages = useMemo(
-    () => getPeriodValueExtremes(dataset, "avgEthPrice"),
-    [dataset]
-  );
+  const averages = useGlobalPeriodExtremes(props, "avgEthPrice");
 
   return (
     <MetricsSectionLayout
