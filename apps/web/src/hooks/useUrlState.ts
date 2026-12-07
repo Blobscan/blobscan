@@ -27,6 +27,33 @@ function toUrlQuery<T extends Record<string, unknown>>(
   return query;
 }
 
+type RouterQuery = Record<string, string | string[] | undefined>;
+
+/**
+ * Divides the query of the router into the segments of the route (for
+ * example "page" in /stats/[page]) and the params of the URL. A segment can
+ * have the name of a param, for example the "page" param of the pagination.
+ */
+function splitRouteQuery(pathname: string, query: RouterQuery) {
+  const segmentNames = new Set(
+    [...pathname.matchAll(/\[{1,2}(?:\.\.\.)?([^\]]+)\]{1,2}/g)].map(
+      ([, name]) => name
+    )
+  );
+  const segments: RouterQuery = {};
+  const params: RouterQuery = {};
+
+  for (const [key, value] of Object.entries(query)) {
+    if (segmentNames.has(key)) {
+      segments[key] = value;
+    } else {
+      params[key] = value;
+    }
+  }
+
+  return { segments, params };
+}
+
 export type UpdateStateOptions = {
   /**
    * Replace the current history entry. Use it for a URL change that the user
@@ -52,7 +79,8 @@ export function useUrlState<T extends z.ZodObject>(
   useEffect(() => {
     if (!router || !router.isReady) return;
 
-    const result = schema.safeParse(router.query);
+    const { params } = splitRouteQuery(router.pathname, router.query);
+    const result = schema.safeParse(params);
 
     if (result.success) {
       setState(result.data);
@@ -66,19 +94,24 @@ export function useUrlState<T extends z.ZodObject>(
         return;
       }
 
-      const currentState = schema.safeParse(router.query).success
-        ? schema.parse(router.query)
-        : {};
+      const { segments, params } = splitRouteQuery(
+        router.pathname,
+        router.query
+      );
+      const parsed = schema.safeParse(params);
+      const currentState = parsed.success ? parsed.data : {};
 
       // Keep the query params that this schema does not know. Other
       // components of the page can own them (e.g. the fee unit of a chart).
       // Do not keep the raw value of a known param: it can be incorrect.
       const unknownParams = Object.fromEntries(
-        Object.entries(router.query).filter(([key]) => !(key in schema.shape))
+        Object.entries(params).filter(([key]) => !(key in schema.shape))
       );
       const nextState = { ...unknownParams, ...currentState, ...updates };
 
-      const query = toUrlQuery(nextState);
+      // Next.js needs the segments of the route to make the URL. An update
+      // cannot change them.
+      const query = { ...toUrlQuery(nextState), ...segments };
 
       const url = { pathname: router.pathname, query };
 
