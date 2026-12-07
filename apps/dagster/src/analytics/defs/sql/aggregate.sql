@@ -21,8 +21,6 @@ INSERT INTO {{target_table}} (
 
   -- ------------- DIMENSIONAL METRICS -------------
   total_transactions,
-  total_unique_receivers,
-  total_unique_senders,
   total_blob_gas_used,
   total_blob_as_calldata_gas_used,
   total_blob_base_fee,
@@ -95,8 +93,6 @@ SELECT
   -- ------------- DIMENSIONAL METRICS -------------
 
   SUM(total_transactions) AS total_transactions,
-  SUM(total_unique_receivers) AS total_unique_receivers,
-  SUM(total_unique_senders) AS total_unique_senders,
   SUM(total_blob_gas_used) AS total_blob_gas_used,
   SUM(total_blob_as_calldata_gas_used) AS total_blob_as_calldata_gas_used,
   SUM(total_blob_base_fee) AS total_blob_base_fee,
@@ -171,8 +167,6 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   total_blob_gas_target = EXCLUDED.total_blob_gas_target,
 
   total_transactions = EXCLUDED.total_transactions,
-  total_unique_receivers = EXCLUDED.total_unique_receivers,
-  total_unique_senders = EXCLUDED.total_unique_senders,
   total_blob_gas_used = EXCLUDED.total_blob_gas_used,
   total_blob_as_calldata_gas_used = EXCLUDED.total_blob_as_calldata_gas_used,
   total_blob_base_fee = EXCLUDED.total_blob_base_fee,

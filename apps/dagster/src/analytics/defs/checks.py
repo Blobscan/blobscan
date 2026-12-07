@@ -11,6 +11,8 @@ The checks find metrics that are wrong although every run succeeded:
   rows it is aggregated from.
 - ``hourly_metrics:dimensions_add_up``: the category or rollup rows of an hour
   do not add up to the global or to the ``rollup`` category row.
+- ``daily_metrics:address_activity_is_consistent``: the address activity of a
+  day does not agree with itself or with the day before it.
 
 The checks are not partitioned: each one reads the recent periods only, so its
 cost does not grow with the history. They run from their own automation
@@ -93,14 +95,13 @@ BLOB_USAGE_COLUMNS = (
 
 # The columns that aggregate.sql sums, and that have an exact type (INTEGER,
 # BIGINT or DECIMAL). The DOUBLE PRECISION columns (ETH prices, USD fees) are
-# left out, because their sums are rounded.
+# left out, because their sums are rounded. The address activity columns are
+# distinct counts, not sums (see ADDRESS_ACTIVITY_CHECK_SQL).
 ROLLUP_COLUMNS = (
     "total_blob_gas_price",
     "total_blocks",
     "total_eth_price_count",
     "total_transactions",
-    "total_unique_receivers",
-    "total_unique_senders",
     "total_blob_gas_used",
     "total_blob_as_calldata_gas_used",
     "total_blob_base_fee",
@@ -143,15 +144,19 @@ _REQUIRED_VALUE_COUNTS = {
 
 # The columns whose category rows add up to the global row, and whose rollup
 # rows add up to the "rollup" category row. Not in the list:
-# - total_unique_receivers and total_unique_blobs: a receiver or a blob that
-#   first appears in transactions of two categories (or rollups) is counted
-#   once in each of them, and once in the global row.
+# - total_unique_blobs: a blob that first appears in transactions of two
+#   categories (or rollups) is counted once in each of them, and once in the
+#   global row.
 # - the global-only columns (blocks, blob gas price, ETH price, blob gas
 #   limit and target), which only the global row has.
-# total_unique_senders adds up: the category and the rollup of a transaction
-# are the ones of its sender.
+# - the address activity columns that the dimension rows do not have, and
+#   total_new_addresses: a new address that only received in the hour has no
+#   transaction of its category, so that category row can be missing.
+# total_active_senders and total_unique_senders add up: the category and the
+# rollup of a sender are the ones of its address.
 DIMENSION_COLUMNS = (
     "total_transactions",
+    "total_active_senders",
     "total_unique_senders",
     "total_blob_gas_used",
     "total_blob_as_calldata_gas_used",
@@ -170,6 +175,12 @@ DIMENSION_COLUMNS = (
 )
 
 SOURCE_CHECK_SQL = text((SQL_DIR / "check_hourly_source.sql").read_text())
+
+# The global daily rows whose address activity does not agree with itself or
+# with the day before it.
+ADDRESS_ACTIVITY_CHECK_SQL = text(
+    (SQL_DIR / "check_address_activity.sql").read_text(),
+)
 
 FRESHNESS_SQL = text(
     """
@@ -756,6 +767,63 @@ def hourly_metrics_dimensions_add_up(
     return dimension_check_result(rows)
 
 
+# ---------------------------------------------------------------------------
+# Address activity of daily_metrics
+# ---------------------------------------------------------------------------
+
+
+def find_address_activity_mismatches(
+    conn: Connection, start: date, end: date,
+) -> list[dict[str, Any]]:
+    return _fetch(conn, ADDRESS_ACTIVITY_CHECK_SQL, {"from": start, "to": end})
+
+
+def address_activity_check_result(
+    rows: Sequence[Mapping[str, Any]], start: date, end: date,
+) -> dg.AssetCheckResult:
+    if rows:
+        first = rows[0]
+        description = (
+            f"{len(rows)} day(s) of daily_metrics have address activity that does"
+            f" not agree (first: {_period(first)}: {', '.join(first['columns'])})."
+            " Materialize these daily_metrics partitions again. If a day before"
+            " them has no address activity, backfill it first."
+        )
+    else:
+        description = "The address activity of each day agrees."
+
+    return dg.AssetCheckResult(
+        passed=not rows,
+        severity=dg.AssetCheckSeverity.WARN,
+        description=description,
+        metadata={
+            "window": dg.MetadataValue.text(f"{start.isoformat()}..{end.isoformat()}"),
+            **_mismatch_metadata(rows),
+        },
+    )
+
+
+@dg.asset_check(
+    asset=daily_metrics,
+    name="address_activity_is_consistent",
+    description=(
+        f"For each of the last {ROLLUP_CHECK_PERIODS['day']} closed days of the"
+        " global daily_metrics row: the active addresses are between the larger"
+        " role and the sum of the roles, each new value is at most the active"
+        " value, and each total is the total of the day before plus the new"
+        " value."
+    ),
+    automation_condition=_on_cron(CONSISTENCY_CHECKS_CRON),
+)
+def daily_metrics_address_activity_is_consistent(
+    postgres: PostgresResource,
+) -> dg.AssetCheckResult:
+    start, end = rollup_check_window("day", datetime.now(UTC))
+    with postgres.get_connection() as conn:
+        rows = find_address_activity_mismatches(conn, start, end)
+    return address_activity_check_result(rows, start, end)
+
+
 METRICS_CHECKS = (
     hourly_metrics_matches_source_tables,
     hourly_metrics_data_is_fresh,
@@ -764,6 +832,7 @@ METRICS_CHECKS = (
     weekly_metrics_sums_match,
     monthly_metrics_sums_match,
     yearly_metrics_sums_match,
+    daily_metrics_address_activity_is_consistent,
 )
 
 METRICS_CHECK_KEYS = tuple(key for c in METRICS_CHECKS for key in c.check_keys)

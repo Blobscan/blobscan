@@ -46,6 +46,14 @@ const TIME_METRIC_NAME_SET = new Set(
     .map(([name]) => name)
 );
 
+// The running totals of the address activity. A period with no row has the
+// same total as the period before it, not zero.
+const RUNNING_TOTAL_METRIC_NAME_SET = new Set([
+  "totalSenders",
+  "totalReceivers",
+  "totalAddresses",
+]);
+
 const inputSchema = withStatFiltersSchema.merge(withSortFilterSchema).merge(
   z.object({
     // Do not use z.boolean() here. The OpenAPI adapter changes a z.boolean()
@@ -195,9 +203,17 @@ function getMetricEntries(row: Record<string, unknown>) {
 
 /**
  * Returns the value of a period with no row: zero, or null for a metric that
- * the series does not have or for a time metric.
+ * the series does not have or for a time metric. A running total keeps
+ * `earlierValue`, the value of the last period before the gap.
  */
-function getGapValue(metricName: string, value: unknown) {
+function getGapValue(
+  metricName: string,
+  value: unknown,
+  earlierValue: unknown
+) {
+  if (RUNNING_TOTAL_METRIC_NAME_SET.has(metricName)) {
+    return earlierValue ?? null;
+  }
   // A metric with no value in a row (for example, a global-only metric in a
   // rollup row) has no value in the gaps either. A time metric (for example,
   // the time of the maximum blob gas price) has no zero value.
@@ -221,15 +237,25 @@ function getGapValue(metricName: string, value: unknown) {
  * Adds a metric value to the end or to the start of the values of a series.
  * The `gap` periods between the value and the other values get the gap
  * value of the metric (see getGapValue).
+ *
+ * The values are in the order of `sort`. A value at the start is the latest
+ * period, thus `start` is only for a descending sort.
  */
 function addMetricValue(
   values: unknown[],
   metricName: string,
   value: unknown,
-  { gap, position }: { gap: number; position: "end" | "start" }
+  {
+    gap,
+    position,
+    sort,
+  }: { gap: number; position: "end" | "start"; sort: Prisma.SortOrder }
 ) {
+  // The value of the period just before the gap.
+  const earlierValue =
+    position === "start" ? values[0] : sort === "asc" ? values.at(-1) : value;
   const gapValues = Array<unknown>(Math.max(gap, 0)).fill(
-    getGapValue(metricName, value)
+    getGapValue(metricName, value, earlierValue)
   );
 
   if (position === "end") {
@@ -365,6 +391,7 @@ async function buildClosedPeriodsTimeseries({
             currTimestampIdx -
             (timeseriesMetric.length + currTimeseries.startTimestampIdx),
           position: "end",
+          sort: input.sort,
         });
       }
     }
@@ -509,7 +536,9 @@ function addCurrentPeriod(
                 metricName,
                 getGapValue(
                   metricName,
-                  values?.find((v) => v !== null && v !== undefined)
+                  values?.find((v) => v !== null && v !== undefined),
+                  // The last closed period.
+                  isAscending ? values?.at(-1) : values?.[0]
                 ),
               ] as const
           );
@@ -525,6 +554,7 @@ function addCurrentPeriod(
           ? currentIdx - (startTimestampIdx + values.length)
           : startTimestampIdx,
         position: isAscending ? "end" : "start",
+        sort,
       });
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

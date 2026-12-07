@@ -22,6 +22,7 @@ from sqlalchemy import text
 
 from analytics.defs.alerts import metrics_check_alert
 from analytics.defs.assets import (
+    address_hourly_metrics,
     all_time_metrics,
     daily_metrics,
     hourly_metrics,
@@ -562,6 +563,7 @@ class TestMaxDataLag:
 
 _DEFS = dg.Definitions(
     assets=[
+        address_hourly_metrics,
         hourly_metrics,
         daily_metrics,
         weekly_metrics,
@@ -596,7 +598,10 @@ def test_scheduled_jobs_do_not_run_the_checks(job):
     # Without without_checks(), the live schedule would run every check of
     # hourly_metrics every 10 minutes.
     nodes = {node.name for node in _DEFS.resolve_job_def(job.name).graph.nodes}
-    assert nodes == {job.name.removesuffix("_job")}
+    asset = job.name.removesuffix("_job")
+    # hourly_metrics reads address_hourly_metrics, so its job runs both.
+    upstream = {"address_hourly_metrics"} if asset == "hourly_metrics" else set()
+    assert nodes == {asset, *upstream}
 
 
 class TestCheckAutomation:

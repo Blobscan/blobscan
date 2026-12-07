@@ -1,0 +1,140 @@
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import type { TRPCContext } from "../../src";
+import { outputSchema } from "../../src/routers/stats/getAddressActivity";
+import { createTestContext } from "../helpers";
+import { aggregateMetrics } from "../metrics";
+import { runTRPCQueryCacheTests } from "../test-suites/cache";
+import type { StatsCaller } from "./caller";
+import { createStatsCaller } from "./caller";
+
+// The fixtures have these daily rows of the address metrics (the system date
+// is 2023-09-01):
+// - senders: 0x6887… (2022-10-16, 2023-08-20, 2023-08-28, 2023-08-31),
+//   address1 and address3 (2022-10-16), 0x5050… (2023-05-10, 2023-08-20),
+//   address2 (2023-08-03, 2023-08-31), 0xc1b6… (2023-08-20), address3
+//   (2023-08-20) and address5 (2023-08-20, 2023-08-28, 2023-08-31).
+// - receivers: address2 (2022-10-16, 2023-08-20), address3 (2023-05-10),
+//   address4 (2022-10-16 and all the days of August), address6 (2022-10-16,
+//   2023-08-20, 2023-08-31).
+describe("getAddressActivity", () => {
+  let ctx: TRPCContext;
+  let caller: StatsCaller;
+  let uncachedCaller: StatsCaller;
+
+  beforeAll(async () => {
+    ctx = await createTestContext({ withRedis: true });
+    caller = createStatsCaller(ctx);
+    uncachedCaller = createStatsCaller(await createTestContext());
+  });
+
+  beforeEach(async () => {
+    await aggregateMetrics(ctx.prisma);
+  });
+
+  runTRPCQueryCacheTests({
+    procedureCall() {
+      return caller.getAddressActivity({ timeFrame: "30d" });
+    },
+    procedureInput: { timeFrame: "30d" },
+    procedureName: "statsGetAddressActivity",
+    outputSchema,
+    ttlProvided: 60,
+  });
+
+  describe("when the time frame has days", () => {
+    it("should count each active address one time, also when it is active on many days", async () => {
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "30d",
+      });
+
+      // 0x6887… sends on three days of the time frame.
+      expect(data.senders.uniqueActive).toBe(6);
+      expect(data.receivers.uniqueActive).toBe(3);
+      expect(data.addresses.uniqueActive).toBe(8);
+    });
+
+    it("should count as new only the addresses with no earlier activity in the role", async () => {
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "30d",
+      });
+
+      // address2 received before the time frame, thus it is a new sender but
+      // not a new address.
+      expect(data.senders.new).toBe(3);
+      expect(data.receivers.new).toBe(0);
+      expect(data.addresses.new).toBe(2);
+    });
+
+    it("should give the mean number of active days of the active addresses", async () => {
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "7d",
+      });
+
+      // 2023-08-28 has 3 rows and 2023-08-31 has 5 rows.
+      expect(data.senders.avgActiveDays).toBeCloseTo(5 / 3);
+      expect(data.receivers.avgActiveDays).toBeCloseTo(3 / 2);
+      expect(data.addresses.avgActiveDays).toBeCloseTo(8 / 5);
+    });
+  });
+
+  describe("when the time frame is 1d", () => {
+    it("should read the hours of the last day", async () => {
+      await ctx.prisma.addressDailyMetrics.deleteMany();
+
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "1d",
+      });
+
+      expect(data.senders.uniqueActive).toBe(3);
+      expect(data.receivers.uniqueActive).toBe(2);
+      expect(data.addresses.uniqueActive).toBe(5);
+      // With no daily rows, an address has no earlier activity.
+      expect(data.addresses.new).toBe(5);
+    });
+  });
+
+  describe("when the time frame is All", () => {
+    it("should give the same values as the all-time network metrics", async () => {
+      const [{ data }, allTime] = await Promise.all([
+        uncachedCaller.getAddressActivity({ timeFrame: "All" }),
+        ctx.prisma.allTimeMetrics.findFirstOrThrow({
+          where: { category: null, rollup: null },
+        }),
+      ]);
+
+      expect(data.senders).toMatchObject({ uniqueActive: 7, new: 7 });
+      expect(data.receivers).toMatchObject({ uniqueActive: 4, new: 4 });
+      expect(data.addresses).toMatchObject({ uniqueActive: 9, new: 9 });
+      expect(data.activeRollups).toBe(allTime.totalActiveRollups);
+      expect(allTime).toMatchObject({
+        totalActiveSenders: 7,
+        totalActiveReceivers: 4,
+        totalActiveAddresses: 9,
+      });
+    });
+
+    it("should add the daily rows after aggregated_until", async () => {
+      const newSender = "address7";
+
+      await ctx.prisma.address.create({ data: { address: newSender } });
+      await ctx.prisma.addressAllTimeMetrics.updateMany({
+        data: { aggregatedUntil: new Date("2023-08-31") },
+      });
+      await ctx.prisma.addressDailyMetrics.create({
+        data: {
+          address: newSender,
+          periodStart: new Date("2023-09-01"),
+          sentTotalTransactions: 1,
+        },
+      });
+
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "All",
+      });
+
+      expect(data.senders.uniqueActive).toBe(8);
+      expect(data.addresses.new).toBe(10);
+    });
+  });
+});

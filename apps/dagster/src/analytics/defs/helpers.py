@@ -235,6 +235,106 @@ def address_hourly_retention_cutoff(now: datetime | None = None) -> datetime:
     return cutoff.replace(minute=0, second=0, microsecond=0)
 
 
+# ---------------------------------------------------------------------------
+# Address activity of the network metrics (see
+# docs/specs/network-address-metrics.md)
+# ---------------------------------------------------------------------------
+
+# The columns of the network metrics tables that the address activity SQL
+# writes. The network SQL of each level does not write them.
+ADDRESS_ACTIVITY_COLUMNS = (
+    "total_active_senders",
+    "total_active_receivers",
+    "total_active_addresses",
+    "total_unique_senders",
+    "total_unique_receivers",
+    "total_new_addresses",
+    "total_churned_senders",
+    "total_churned_receivers",
+    "total_churned_addresses",
+    "total_senders",
+    "total_receivers",
+    "total_addresses",
+    "total_active_rollups",
+)
+
+ADDRESS_ACTIVITY_SQL_TEMPLATE = (SQL_DIR / "aggregate_address_activity.sql").read_text()
+ADDRESS_ACTIVITY_TRUNC_UNITS = frozenset({"hour", "day", "week", "month", "year"})
+
+AGGREGATE_ADDRESS_ACTIVITY_ALL_TIME_SQL = text(
+    (SQL_DIR / "aggregate_address_activity_all_time.sql").read_text(),
+)
+
+
+def build_address_activity_sql(source: str, target: str, trunc: str) -> TextClause:
+    """Return the SQL that writes the address activity of ``target``.
+
+    ``source`` is the address metrics table of the same level.
+    """
+    if trunc not in ADDRESS_ACTIVITY_TRUNC_UNITS:
+        msg = (
+            f"Invalid trunc {trunc!r}, expected one of "
+            f"{sorted(ADDRESS_ACTIVITY_TRUNC_UNITS)}"
+        )
+        raise ValueError(msg)
+
+    sql = (
+        ADDRESS_ACTIVITY_SQL_TEMPLATE.replace("{{source_table}}", source)
+        .replace("{{target_table}}", target)
+        .replace("{{trunc}}", trunc)
+    )
+    if "{{" in sql or "}}" in sql:
+        msg = "Unresolved placeholder in address activity SQL template"
+        raise ValueError(msg)
+
+    return text(sql)
+
+
+def address_activity_cutoff(now: datetime | None = None) -> datetime:
+    """Return the start of the oldest hour whose address activity is calculated.
+
+    It is the first midnight at or after the retention cutoff of
+    address_hourly_metrics. The activity of an hour reads the earlier hours of
+    its day, so all the hours of that day must still be in the table. The
+    older hours keep the values of their earlier runs.
+    """
+    cutoff = address_hourly_retention_cutoff(now)
+    midnight = cutoff.replace(hour=0)
+    return midnight if midnight == cutoff else midnight + timedelta(days=1)
+
+
+_KEPT_ACTIVITY_TABLE = "kept_address_activity"
+
+
+def _keep_address_activity(
+    conn: Connection, table: str, params: dict,
+) -> None:
+    """Copy the address activity of the rows in [from, to) to a temporary table."""
+    columns = ", ".join(ADDRESS_ACTIVITY_COLUMNS)
+    conn.execute(
+        text(
+            f"CREATE TEMPORARY TABLE {_KEPT_ACTIVITY_TABLE} ON COMMIT DROP AS "  # noqa: S608 - internal constants
+            f"SELECT period_start, category, rollup, {columns} FROM {table} "
+            "WHERE period_start >= :from AND period_start < :to",
+        ),
+        params,
+    )
+
+
+def _restore_address_activity(conn: Connection, table: str) -> None:
+    """Write the address activity that _keep_address_activity copied back."""
+    assignments = ", ".join(f"{c} = k.{c}" for c in ADDRESS_ACTIVITY_COLUMNS)
+    conn.execute(
+        text(
+            f"UPDATE {table} t SET {assignments} "  # noqa: S608 - internal constants
+            f"FROM {_KEPT_ACTIVITY_TABLE} k "
+            "WHERE t.period_start = k.period_start "
+            "AND t.category IS NOT DISTINCT FROM k.category "
+            "AND t.rollup IS NOT DISTINCT FROM k.rollup",
+        ),
+    )
+
+
 def partition_meta(context: dg.AssetExecutionContext) -> str | None:
     pk_range = getattr(context, "partition_key_range", None)
     if pk_range:
@@ -310,22 +410,86 @@ def execute_sql_window(
     return result
 
 
+@dataclass(frozen=True)
+class AddressActivity:
+    """The SQL that updates the address activity columns of a metrics table.
+
+    With ``start``, the SQL updates only the periods from that time. The older
+    periods keep the address activity that they had before the run.
+    """
+
+    sql: TextClause
+    start: datetime | None = None
+
+
+def execute_metrics_window(
+    *,
+    context: dg.AssetExecutionContext,
+    postgres: PostgresResource,
+    sqls: Sequence[TextClause],
+    table: str,
+    activity: AddressActivity,
+) -> list[tuple[int, int]]:
+    """Replace ``table`` rows in the partition window, with their address activity.
+
+    The same as execute_sqls_window, and then ``activity.sql`` updates the
+    address activity of the new rows, in the same transaction. Returns
+    (rowcount, elapsed_ms) for each statement of ``sqls``, and of the
+    activity SQL last.
+    """
+    start = context.partition_time_window.start
+    end = context.partition_time_window.end
+    params = {"from": start, "to": end}
+    # [start, kept_until) keeps its activity. [kept_until, end) gets new
+    # activity.
+    kept_until = (
+        start if activity.start is None else max(start, min(activity.start, end))
+    )
+
+    results = []
+    with postgres.transaction() as conn:
+        t0 = time.perf_counter()
+        if kept_until > start:
+            _keep_address_activity(conn, table, {"from": start, "to": kept_until})
+        delete_window(conn, table, params)
+        for sql in sqls:
+            res = conn.execute(sql, params)
+            t1 = time.perf_counter()
+            results.append((res.rowcount, int((t1 - t0) * 1000)))
+            t0 = t1
+
+        if kept_until > start:
+            _restore_address_activity(conn, table)
+        rowcount = 0
+        if kept_until < end:
+            rowcount = conn.execute(
+                activity.sql, {"from": kept_until, "to": end},
+            ).rowcount
+        results.append((rowcount, int((time.perf_counter() - t0) * 1000)))
+
+    return results
+
+
 def execute_full_refresh(
     *,
     postgres: PostgresResource,
     sql: TextClause,
     table: str,
+    after_sqls: Sequence[TextClause] = (),
 ) -> tuple[int, int]:
     """Replace every row of ``table`` with the result of ``sql``.
 
     The delete drops groups (e.g. a rollup) that no longer have data. Both run
     in one transaction, so readers see the old rows until it commits.
-    Returns (rowcount, elapsed_ms).
+    ``after_sqls`` run next, in the same transaction, for example to update
+    columns of the new rows. Returns (rowcount of ``sql``, elapsed_ms).
     """
     with postgres.transaction() as conn:
         t0 = time.perf_counter()
         conn.execute(text(f"DELETE FROM {table}"))  # noqa: S608 - table names are internal constants
         res = conn.execute(sql)
+        for after_sql in after_sqls:
+            conn.execute(after_sql)
         ms = int((time.perf_counter() - t0) * 1000)
 
     return res.rowcount, ms

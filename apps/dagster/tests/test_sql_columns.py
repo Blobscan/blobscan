@@ -11,7 +11,7 @@ import re
 import pytest
 from sqlalchemy import text
 
-from analytics.defs.helpers import SQL_DIR
+from analytics.defs.helpers import ADDRESS_ACTIVITY_COLUMNS, SQL_DIR
 from analytics.defs.resources.postgres import PostgresResource
 
 # The database writes the id. All the aggregate SQL files write updated_at with
@@ -93,6 +93,15 @@ def _updated_columns(sql: str) -> list[str]:
     return [column for column, _ in pairs]
 
 
+def _network_columns(postgres: PostgresResource, table: str) -> set[str]:
+    """Return the columns that the network SQL writes, without the activity.
+
+    The address activity SQL writes the address activity columns (see
+    test_address_activity_sql_writes_the_activity_columns).
+    """
+    return _table_columns(postgres, table) - set(ADDRESS_ACTIVITY_COLUMNS)
+
+
 def _table_columns(postgres: PostgresResource, table: str) -> set[str]:
     with postgres.get_connection() as conn:
         rows = conn.execute(
@@ -133,7 +142,7 @@ def test_hourly_sql_files_write_all_hourly_columns(postgres):
     written: set[str] = set()
     for name in _HOURLY_SQL_FILES:
         written |= set(_insert_columns(_read_sql(name)))
-    assert written == _table_columns(postgres, "hourly_metrics")
+    assert written == _network_columns(postgres, "hourly_metrics")
 
 
 @pytest.mark.integration
@@ -141,13 +150,13 @@ def test_hourly_sql_files_write_all_hourly_columns(postgres):
 def test_aggregate_sql_covers_table_columns(postgres, table):
     # aggregate.sql reads from one of these tables and writes to the next one.
     columns = set(_insert_columns(_read_sql("aggregate.sql")))
-    assert columns == _table_columns(postgres, table)
+    assert columns == _network_columns(postgres, table)
 
 
 @pytest.mark.integration
 def test_all_time_sql_covers_table_columns(postgres):
     sql = _read_sql("aggregate_all_time.sql")
-    expected = _table_columns(postgres, "all_time_metrics")
+    expected = _network_columns(postgres, "all_time_metrics")
     assert set(_insert_columns(sql)) == expected
 
     # The CTEs carry the metrics. The INSERT adds updated_at.
@@ -166,6 +175,34 @@ def test_all_time_sql_covers_table_columns(postgres):
     aggregated = re.search(r"aggregated AS \(\s*SELECT(.*?)\bFROM\b", sql, re.DOTALL)
     assert aggregated, "No aggregated CTE"
     assert set(_output_names(aggregated.group(1))) == metrics
+
+
+_ADDRESS_ACTIVITY_SQL_FILES = [
+    "aggregate_address_activity.sql",
+    "aggregate_address_activity_all_time.sql",
+]
+
+
+def _update_set_columns(sql: str) -> list[str]:
+    match = re.search(r"\bUPDATE \S+ \w+ SET(.*?)\bFROM\b", sql, re.DOTALL)
+    assert match, "No UPDATE ... SET ... FROM statement"
+    return re.findall(r"(\w+)\s*=", match.group(1))
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("name", _ADDRESS_ACTIVITY_SQL_FILES)
+def test_address_activity_sql_writes_the_activity_columns(name):
+    columns = _update_set_columns(_read_sql(name))
+    assert len(columns) == len(set(columns))
+    assert set(columns) == {*ADDRESS_ACTIVITY_COLUMNS, "updated_at"}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "table", ["all_time_metrics", "hourly_metrics", *_AGGREGATE_TARGET_TABLES],
+)
+def test_address_activity_columns_are_in_the_table(postgres, table):
+    assert set(ADDRESS_ACTIVITY_COLUMNS) <= _table_columns(postgres, table)
 
 
 # ---------------------------------------------------------------------------

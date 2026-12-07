@@ -17,7 +17,11 @@ import dagster as dg
 import pytest
 from sqlalchemy import text
 
-from analytics.defs.assets import hourly_metrics, hourly_partitions
+from analytics.defs.assets import (
+    address_hourly_metrics,
+    hourly_metrics,
+    hourly_partitions,
+)
 from analytics.defs.jobs import hourly_metrics_job
 from analytics.defs.late_data import (
     LATE_DATA_TAG,
@@ -307,7 +311,7 @@ def test_the_job_runs_a_range(postgres: PostgresResource, aggregated):  # noqa: 
         _delete_hour(conn)
     [late_range] = group_late_hours([_hour(-1), _hour(0)])
     job = dg.Definitions(
-        assets=[hourly_metrics],
+        assets=[address_hourly_metrics, hourly_metrics],
         jobs=[hourly_metrics_job],
         resources={"postgres": postgres},
     ).resolve_job_def(hourly_metrics_job.name)

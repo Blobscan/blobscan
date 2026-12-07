@@ -5,18 +5,22 @@ import dagster as dg
 from sqlalchemy.sql.elements import TextClause  # noqa: TC002
 
 from analytics.defs.helpers import (
+    AGGREGATE_ADDRESS_ACTIVITY_ALL_TIME_SQL,
     AGGREGATE_ADDRESS_ALL_TIME_SQL,
     AGGREGATE_ALL_TIME_SQL,
     AGGREGATE_BLOB_HOURLY_SQL,
     AGGREGATE_ETH_PRICE_HOURLY_SQL,
     AGGREGATE_TX_HOURLY_SQL,
+    AddressActivity,
+    address_activity_cutoff,
     address_hourly_retention_cutoff,
+    build_address_activity_sql,
     build_address_rollup_sql,
     build_address_sql,
     build_aggregate_sql,
     execute_full_refresh,
+    execute_metrics_window,
     execute_sql_window,
-    execute_sqls_window,
     get_partition_start_date,
     partition_meta,
     start_of_week,
@@ -60,6 +64,27 @@ _ignore_missing = dg.TimeWindowPartitionMapping(
     allow_nonexistent_upstream_partitions=True,
 )
 
+# The partition and the one before it. The churned addresses of a period read
+# the address rows of the period before it.
+_with_previous = dg.TimeWindowPartitionMapping(
+    start_offset=-1, allow_nonexistent_upstream_partitions=True,
+)
+
+
+def _address_dep(
+    level: str, partition_mapping: dg.PartitionMapping | None = None,
+) -> dg.AssetDep:
+    """Return the dependency of a network level on the address metrics of a level.
+
+    Each network level reads the address metrics of the same level for its
+    address activity (see docs/specs/network-address-metrics.md and
+    docs/adr/0003-network-metrics-read-address-metrics.md). The address assets
+    are defined below, so the dependency uses the asset key.
+    """
+    return dg.AssetDep(
+        dg.AssetKey(f"address_{level}_metrics"), partition_mapping=partition_mapping,
+    )
+
 # Materialize every partition, the current (in-progress) one too, when its
 # upstream partitions are updated. The live schedule refreshes the current
 # hourly partition every 10 minutes, so the current partition of each rollup
@@ -72,7 +97,15 @@ rollup_condition = dg.AutomationCondition.eager().without(
 )
 
 
+_hourly_activity_sql = build_address_activity_sql(
+    "address_hourly_metrics", "hourly_metrics", "hour",
+)
+
+
 @dg.asset(
+    # hourly_metrics_job runs address_hourly_metrics and then this asset, so
+    # the live and the catch-up schedules update both.
+    deps=[_address_dep("hourly")],
     partitions_def=hourly_partitions,
     backfill_policy=dg.BackfillPolicy.multi_run(24 * 7),
     pool="metrics/hourly_metrics",
@@ -80,11 +113,18 @@ rollup_condition = dg.AutomationCondition.eager().without(
 def hourly_metrics(
     context: dg.AssetExecutionContext, postgres: PostgresResource,
 ) -> dg.MaterializeResult:
+    """Aggregate the network metrics of each hour.
+
+    address_hourly_metrics keeps only the last 30 days. The address activity
+    of the older hours is not calculated again: these hours keep the values
+    of their earlier runs.
+    """
     (
         (tx_rowcount, tx_query_ms),
         (blob_rowcount, blob_query_ms),
         (eth_price_rowcount, eth_price_query_ms),
-    ) = execute_sqls_window(
+        (activity_rowcount, activity_query_ms),
+    ) = execute_metrics_window(
         context=context,
         postgres=postgres,
         sqls=[
@@ -93,6 +133,7 @@ def hourly_metrics(
             AGGREGATE_ETH_PRICE_HOURLY_SQL,
         ],
         table="hourly_metrics",
+        activity=AddressActivity(_hourly_activity_sql, address_activity_cutoff()),
     )
 
     return dg.MaterializeResult(
@@ -104,8 +145,13 @@ def hourly_metrics(
             "tx_query_ms": dg.MetadataValue.int(tx_query_ms),
             "eth_price_rows_affected": dg.MetadataValue.int(eth_price_rowcount),
             "eth_price_query_ms": dg.MetadataValue.int(eth_price_query_ms),
+            "activity_rows_affected": dg.MetadataValue.int(activity_rowcount),
+            "activity_query_ms": dg.MetadataValue.int(activity_query_ms),
             "query_ms": dg.MetadataValue.int(
-                tx_query_ms + blob_query_ms + eth_price_query_ms,
+                tx_query_ms
+                + blob_query_ms
+                + eth_price_query_ms
+                + activity_query_ms,
             ),
         },
     )
@@ -116,9 +162,50 @@ _weekly_sql = build_aggregate_sql("daily_metrics", "weekly_metrics", "week")
 _monthly_sql = build_aggregate_sql("daily_metrics", "monthly_metrics", "month")
 _yearly_sql = build_aggregate_sql("monthly_metrics", "yearly_metrics", "year")
 
+_daily_activity_sql = build_address_activity_sql(
+    "address_daily_metrics", "daily_metrics", "day",
+)
+_weekly_activity_sql = build_address_activity_sql(
+    "address_weekly_metrics", "weekly_metrics", "week",
+)
+_monthly_activity_sql = build_address_activity_sql(
+    "address_monthly_metrics", "monthly_metrics", "month",
+)
+_yearly_activity_sql = build_address_activity_sql(
+    "address_yearly_metrics", "yearly_metrics", "year",
+)
+
+
+def _materialize_network_level(
+    context: dg.AssetExecutionContext,
+    postgres: PostgresResource,
+    sql: TextClause,
+    activity_sql: TextClause,
+    table: str,
+) -> dg.MaterializeResult:
+    (rowcount, ms), (activity_rowcount, activity_ms) = execute_metrics_window(
+        context=context,
+        postgres=postgres,
+        sqls=[sql],
+        table=table,
+        activity=AddressActivity(activity_sql),
+    )
+    return dg.MaterializeResult(
+        metadata={
+            "partition_range": partition_meta(context),
+            "rows_affected": dg.MetadataValue.int(rowcount),
+            "activity_rows_affected": dg.MetadataValue.int(activity_rowcount),
+            "activity_query_ms": dg.MetadataValue.int(activity_ms),
+            "query_ms": dg.MetadataValue.int(ms + activity_ms),
+        },
+    )
+
 
 @dg.asset(
-    deps=[dg.AssetDep(hourly_metrics, partition_mapping=_ignore_missing)],
+    deps=[
+        dg.AssetDep(hourly_metrics, partition_mapping=_ignore_missing),
+        _address_dep("daily", _with_previous),
+    ],
     partitions_def=daily_partitions,
     automation_condition=rollup_condition,
     backfill_policy=dg.BackfillPolicy.multi_run(30),
@@ -127,24 +214,16 @@ _yearly_sql = build_aggregate_sql("monthly_metrics", "yearly_metrics", "year")
 def daily_metrics(
     context: dg.AssetExecutionContext, postgres: PostgresResource,
 ) -> dg.MaterializeResult:
-    rowcount, ms = execute_sql_window(
-        context=context,
-        postgres=postgres,
-        sql=_daily_sql,
-        table="daily_metrics",
-    )
-
-    return dg.MaterializeResult(
-        metadata={
-            "partition_range": partition_meta(context),
-            "rows_affected": dg.MetadataValue.int(rowcount),
-            "query_ms": dg.MetadataValue.int(ms),
-        },
+    return _materialize_network_level(
+        context, postgres, _daily_sql, _daily_activity_sql, "daily_metrics",
     )
 
 
 @dg.asset(
-    deps=[dg.AssetDep(daily_metrics, partition_mapping=_ignore_missing)],
+    deps=[
+        dg.AssetDep(daily_metrics, partition_mapping=_ignore_missing),
+        _address_dep("weekly", _with_previous),
+    ],
     partitions_def=weekly_partitions,
     automation_condition=rollup_condition,
     backfill_policy=dg.BackfillPolicy.multi_run(30),
@@ -153,23 +232,16 @@ def daily_metrics(
 def weekly_metrics(
     context: dg.AssetExecutionContext, postgres: PostgresResource,
 ) -> dg.MaterializeResult:
-    rowcount, ms = execute_sql_window(
-        context=context,
-        postgres=postgres,
-        sql=_weekly_sql,
-        table="weekly_metrics",
-    )
-    return dg.MaterializeResult(
-        metadata={
-            "partition_range": partition_meta(context),
-            "rows_affected": dg.MetadataValue.int(rowcount),
-            "query_ms": dg.MetadataValue.int(ms),
-        },
+    return _materialize_network_level(
+        context, postgres, _weekly_sql, _weekly_activity_sql, "weekly_metrics",
     )
 
 
 @dg.asset(
-    deps=[dg.AssetDep(daily_metrics, partition_mapping=_ignore_missing)],
+    deps=[
+        dg.AssetDep(daily_metrics, partition_mapping=_ignore_missing),
+        _address_dep("monthly", _with_previous),
+    ],
     partitions_def=monthly_partitions,
     automation_condition=rollup_condition,
     backfill_policy=dg.BackfillPolicy.multi_run(12),
@@ -178,23 +250,16 @@ def weekly_metrics(
 def monthly_metrics(
     context: dg.AssetExecutionContext, postgres: PostgresResource,
 ) -> dg.MaterializeResult:
-    rowcount, ms = execute_sql_window(
-        context=context,
-        postgres=postgres,
-        sql=_monthly_sql,
-        table="monthly_metrics",
-    )
-    return dg.MaterializeResult(
-        metadata={
-            "partition_range": partition_meta(context),
-            "rows_affected": dg.MetadataValue.int(rowcount),
-            "query_ms": dg.MetadataValue.int(ms),
-        },
+    return _materialize_network_level(
+        context, postgres, _monthly_sql, _monthly_activity_sql, "monthly_metrics",
     )
 
 
 @dg.asset(
-    deps=[dg.AssetDep(monthly_metrics, partition_mapping=_ignore_missing)],
+    deps=[
+        dg.AssetDep(monthly_metrics, partition_mapping=_ignore_missing),
+        _address_dep("yearly", _with_previous),
+    ],
     partitions_def=yearly_partitions,
     automation_condition=rollup_condition,
     pool="metrics/yearly_metrics",
@@ -202,18 +267,8 @@ def monthly_metrics(
 def yearly_metrics(
     context: dg.AssetExecutionContext, postgres: PostgresResource,
 ) -> dg.MaterializeResult:
-    rowcount, ms = execute_sql_window(
-        context=context,
-        postgres=postgres,
-        sql=_yearly_sql,
-        table="yearly_metrics",
-    )
-    return dg.MaterializeResult(
-        metadata={
-            "partition_range": partition_meta(context),
-            "rows_affected": dg.MetadataValue.int(rowcount),
-            "query_ms": dg.MetadataValue.int(ms),
-        },
+    return _materialize_network_level(
+        context, postgres, _yearly_sql, _yearly_activity_sql, "yearly_metrics",
     )
 
 
@@ -224,6 +279,10 @@ def yearly_metrics(
         weekly_metrics,
         monthly_metrics,
         yearly_metrics,
+        # The address activity reads the address all-time rows and the daily
+        # rows after them.
+        dg.AssetKey("address_all_time_metrics"),
+        dg.AssetKey("address_daily_metrics"),
     ],
     pool="metrics/all_time_metrics",
 )
@@ -232,6 +291,7 @@ def all_time_metrics(postgres: PostgresResource) -> dg.MaterializeResult:
         postgres=postgres,
         sql=AGGREGATE_ALL_TIME_SQL,
         table="all_time_metrics",
+        after_sqls=[AGGREGATE_ADDRESS_ACTIVITY_ALL_TIME_SQL],
     )
 
     return dg.MaterializeResult(
@@ -251,12 +311,10 @@ _address_daily_sql = build_address_sql("address_daily_metrics", "day")
 
 
 @dg.asset(
-    # The asset does not read hourly_metrics. The dependency makes it follow
-    # the live and the catch-up schedules of hourly_metrics, with the same
-    # automation condition as the rollup levels.
-    deps=[hourly_metrics],
+    # hourly_metrics_job runs this asset and then hourly_metrics, so the live
+    # and the catch-up schedules update both. hourly_metrics reads it (see
+    # docs/adr/0003-network-metrics-read-address-metrics.md).
     partitions_def=hourly_partitions,
-    automation_condition=rollup_condition,
     backfill_policy=dg.BackfillPolicy.multi_run(24 * 7),
     pool="metrics/address_hourly_metrics",
 )

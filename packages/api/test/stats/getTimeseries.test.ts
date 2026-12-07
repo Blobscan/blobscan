@@ -217,6 +217,70 @@ describe("getTimeseriesStats", () => {
     });
   });
 
+  describe("when a series with a running total has a gap", () => {
+    // Dagster writes the running totals only in the global rows, and the
+    // global series has no gaps. This test writes rollup rows directly, to
+    // check the gap value of a running total.
+    const [rollupA, rollupB] = [Rollup.ARBITRUM, Rollup.BASE];
+    const currentDay = dayjs.utc(fixtures.systemDate).startOf("day");
+    const days = [3, 2, 1].map((daysAgo) =>
+      currentDay.subtract(daysAgo, "day").toDate()
+    );
+
+    beforeEach(async () => {
+      const [firstDay, , lastDay] = days as [Date, Date, Date];
+
+      // Rollup B has no row on the second day and on the current day.
+      await ctx.prisma.dailyMetrics.deleteMany();
+      await ctx.prisma.dailyMetrics.createMany({
+        data: [
+          ...[...days, currentDay.toDate()].map((periodStart) => ({
+            periodStart,
+            rollup: rollupA,
+            totalBlobs: 1,
+          })),
+          {
+            periodStart: firstDay,
+            rollup: rollupB,
+            totalBlobs: 2,
+            totalSenders: 5,
+          },
+          {
+            periodStart: lastDay,
+            rollup: rollupB,
+            totalBlobs: 2,
+            totalSenders: 8,
+          },
+        ],
+      });
+    });
+
+    it.each([
+      ["asc", [5, 5, 8, 8]],
+      ["desc", [8, 8, 5, 5]],
+    ] as const)(
+      "should give the value of the period before the gap (%s)",
+      async (sort, expectedTotals) => {
+        const uncachedCaller = createStatsCaller(await createTestContext());
+
+        const result = await uncachedCaller.getTimeseries({
+          ...input,
+          sort,
+          rollups: "arbitrum,base",
+          includeCurrentPeriod: "true",
+        });
+        // The series have the order of the requested rollups.
+        const seriesB = result.data.series[1];
+
+        expect(result.data.timestamps).toHaveLength(4);
+        expect(seriesB?.metrics.totalSenders).toEqual(expectedTotals);
+        expect(seriesB?.metrics.totalBlobs).toEqual(
+          sort === "asc" ? [2, 0, 2, 0] : [0, 2, 0, 2]
+        );
+      }
+    );
+  });
+
   describe("when getting the periods of a time frame", () => {
     it.each([
       ["1d", "hour", "hour"],
