@@ -175,7 +175,7 @@ type PeriodAverages = {
 
 /**
  * The views of the Fees section. The "fees" view shows the total fees by fee
- * type and by rollup, and the cards about the totals. The "fee-per-tx" view
+ * type and by rollup, and the cards about the totals. The "avg-fees" view
  * shows the averages of a transaction.
  */
 function getFeesViews(
@@ -266,7 +266,7 @@ function getFeesViews(
       ),
     },
     {
-      page: "fee-per-tx",
+      page: "avg-fees",
       cards: [
         {
           name: "Avg. Fee per Tx",
@@ -307,7 +307,7 @@ function getFeesViews(
       ],
       chart: feeChart(
         selection,
-        "fee-per-tx",
+        "avg-fees",
         FeePerTxComparisonChart,
         FeePerTxComparisonUsdChart
       ),

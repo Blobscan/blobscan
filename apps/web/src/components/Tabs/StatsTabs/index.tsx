@@ -109,9 +109,9 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
     description:
       "The fees of blob transactions by fee type and by rollup: the execution base fees, the priority fees and the blob fees.",
   },
-  "fee-per-tx": {
+  "avg-fees": {
     section: "fees",
-    label: "Fee per Tx",
+    label: "Avg. Fees",
     description:
       "The average fee of a blob transaction: the execution fee and the blob fee, and the maximum blob gas fee that senders set.",
   },

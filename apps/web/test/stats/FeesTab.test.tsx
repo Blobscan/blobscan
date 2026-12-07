@@ -190,7 +190,7 @@ describe("FeesTab", () => {
     it("should show a bar under the average fee per transaction", () => {
       expect(
         card(
-          renderCards({ variant: "detail", page: "fee-per-tx" }),
+          renderCards({ variant: "detail", page: "avg-fees" }),
           "Avg. Fee per Tx"
         )?.footer
       ).toBeTruthy();
@@ -199,7 +199,7 @@ describe("FeesTab", () => {
     it("should show a bar under the average maximum blob gas fee", () => {
       expect(
         card(
-          renderCards({ variant: "detail", page: "fee-per-tx" }),
+          renderCards({ variant: "detail", page: "avg-fees" }),
           "Avg. Max Blob Gas Fee"
         )?.footer
       ).toBeTruthy();
@@ -285,7 +285,7 @@ describe("FeesTab", () => {
       const footer = card(
         renderCards({
           variant: "detail",
-          page: "fee-per-tx",
+          page: "avg-fees",
           categorized: { datasets, isLoading: false },
         }),
         "Avg. Max Blob Gas Fee"
@@ -334,10 +334,10 @@ describe("FeesTab", () => {
     });
   });
 
-  describe("when the tab is on the detail page of the fee per transaction", () => {
+  describe("when the tab is on the detail page of the average fees", () => {
     it("should show only the cards of the averages of a transaction", () => {
       expect(
-        names(renderCards({ variant: "detail", page: "fee-per-tx" }))
+        names(renderCards({ variant: "detail", page: "avg-fees" }))
       ).toEqual(["Avg. Fee per Tx", "Avg. Max Blob Gas Fee"]);
     });
   });

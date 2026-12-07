@@ -17,7 +17,7 @@ export const STAT_PAGE_NAMES = [
   "total-blob-gas-used",
   "blob-gas-price",
   "fees",
-  "fee-per-tx",
+  "avg-fees",
   "eth-price",
 ] as const;
 

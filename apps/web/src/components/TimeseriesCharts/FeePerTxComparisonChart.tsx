@@ -19,7 +19,7 @@ function createFeePerTxComparisonChart({
 }): TimeseriesChartComponent {
   return createTimeseriesChart({
     baseProps: {
-      title: "Execution vs. Blob Fee per Tx",
+      title: "Avg. Fees",
       description: DESCRIPTION,
       yAxis,
       timeseries: [
