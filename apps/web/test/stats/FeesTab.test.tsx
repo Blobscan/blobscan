@@ -35,6 +35,11 @@ vi.mock("~/components/TimeseriesCharts/FeeUnitChart", () => ({
     return null;
   },
 }));
+// Some charts of the tab are not in a FeeUnitChart, for example the Fees by
+// Rollup chart. They draw nothing.
+vi.mock("~/components/Charts/ChartBase", async () => ({
+  ChartBase: (await import("../helpers/chart-base")).FakeChartBase,
+}));
 
 const PROPS: StatsSectionProps = {
   variant: "overview",
