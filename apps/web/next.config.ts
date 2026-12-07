@@ -19,25 +19,41 @@ const bundleAnalyzer = withBundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
 });
 
+/** The section page of each old single chart page. */
+const OLD_STAT_PAGE_DESTINATIONS: Record<string, string> = {
+  "total-blobs": "/stats/blobs",
+  "total-blob-size": "/stats/blobs?metric=size",
+  "total-blob-gas-used": "/stats/blobs?metric=gas",
+  "total-blob-usage-size": "/stats/blob-usage",
+  "blob-usage-size-distribution": "/stats/blob-usage",
+  "total-blocks": "/stats/blob-space",
+  "blob-space-utilization": "/stats/blob-space",
+  "total-blob-gas-used-comparison": "/stats/blob-space",
+  "total-transactions": "/stats/transactions",
+  "total-unique-addresses": "/stats/transactions",
+  "total-blob-base-fees": "/stats/fees",
+  "avg-blob-base-fee": "/stats/fees",
+  "blob-gas-price": "/stats/fees",
+  "avg-blob-gas-price": "/stats/fees",
+};
+
 const config: NextConfig = {
   reactStrictMode: true,
   output: process.env.NEXT_BUILD_OUTPUT as NextConfig["output"],
   async redirects() {
     return [
-      // The old URLs of the blob gas price chart. Keep them for old links and
-      // bookmarks. They come before the wildcard rule below, so they go
-      // directly to the new page.
-      {
-        source: "/stat/avg-blob-gas-price",
-        destination: "/stats/blob-gas-price",
-        permanent: true,
-      },
-      {
-        source: "/stats/avg-blob-gas-price",
-        destination: "/stats/blob-gas-price",
-        permanent: true,
-      },
-      // The single stat pages moved from /stat to /stats.
+      // The old single chart pages are now sections. Keep their URLs for old
+      // links and bookmarks. They come before the wildcard rule below, so
+      // they go directly to the section page.
+      ...Object.entries(OLD_STAT_PAGE_DESTINATIONS).flatMap(
+        ([name, destination]) =>
+          ["/stat", "/stats"].map((prefix) => ({
+            source: `${prefix}/${name}`,
+            destination,
+            permanent: true,
+          }))
+      ),
+      // The section pages moved from /stat to /stats.
       {
         source: "/stat/:name",
         destination: "/stats/:name",

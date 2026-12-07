@@ -1,21 +1,13 @@
 import type { BlobPosition } from "./types";
 
-/** The names of the pages in `pages/stats/` that show one stat. */
+/** The detail pages of the stats sections, in `pages/stats/`. */
 export type StatPageName =
-  | "avg-blob-base-fee"
-  | "blob-gas-price"
-  | "blob-space-utilization"
-  | "blob-usage-size-distribution"
-  | "eth-price"
-  | "total-blob-base-fees"
-  | "total-blob-gas-used"
-  | "total-blob-gas-used-comparison"
-  | "total-blob-size"
-  | "total-blob-usage-size"
-  | "total-blobs"
-  | "total-blocks"
-  | "total-transactions"
-  | "total-unique-addresses";
+  | "blobs"
+  | "blob-usage"
+  | "blob-space"
+  | "transactions"
+  | "fees"
+  | "eth-price";
 
 export const routes = {
   blobs: "/blobs",

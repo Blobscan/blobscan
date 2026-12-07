@@ -3,9 +3,9 @@ import { useSectionParam } from "./useSectionParam";
 export const STATS_SECTIONS = [
   "blobs",
   "usage",
+  "space",
   "transactions",
   "fees",
-  "network",
   "price",
 ] as const;
 

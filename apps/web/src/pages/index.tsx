@@ -18,7 +18,7 @@ import { SlidableList } from "~/components/SlidableList";
 import { BlobGasPriceChart } from "~/components/TimeseriesCharts/BlobGasPriceChart";
 import { TotalBlobsChart } from "~/components/TimeseriesCharts/TotalBlobsChart";
 import { api } from "~/api-client";
-import { toAggregatedMetrics } from "~/hooks/useAggregateOverallStats";
+import { toAggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
 import { useTimeseriesQuery } from "~/hooks/useTimeseriesQuery";
 import ErrorPage from "~/pages/_error";
 import { routes } from "~/routes";

@@ -4,7 +4,7 @@ import { act } from "react-dom/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
-import { NetworkTab } from "~/components/Tabs/StatsTabs/NetworkTab";
+import { BlobSpaceTab } from "~/components/Tabs/StatsTabs/BlobSpaceTab";
 import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
 
 const { shown } = vi.hoisted(() => ({
@@ -31,7 +31,9 @@ vi.mock("~/components/TimeseriesCharts/BlobSpaceUtilizationChart", () => ({
 }));
 
 const PROPS: StatsSectionProps = {
+  variant: "overview",
   metrics: {
+    totalBlocks: 10,
     totalBlobGasUsed: BigInt(600),
     blobSpaceUtilization: 0.6,
     blobSpaceTargetUtilization: 1.2,
@@ -44,7 +46,7 @@ const PROPS: StatsSectionProps = {
 function renderCards(props: Partial<StatsSectionProps> = {}) {
   const root = createRoot(document.createElement("div"));
 
-  act(() => root.render(<NetworkTab {...PROPS} {...props} />));
+  act(() => root.render(<BlobSpaceTab {...PROPS} {...props} />));
 
   return shown.cards;
 }
@@ -53,14 +55,14 @@ beforeEach(() => {
   shown.cards = [];
 });
 
-describe("NetworkTab", () => {
+describe("BlobSpaceTab", () => {
   describe("when the stats have the blob space utilization", () => {
-    it("should show it after the total blob gas used", () => {
+    it("should show it after the total blocks", () => {
       const cards = renderCards();
       const names = cards.map((c) => c.name);
 
       expect(names.indexOf("Blob Space Utilization")).toBe(
-        names.indexOf("Total Blob Gas Used") + 1
+        names.indexOf("Total Blocks") + 1
       );
     });
 

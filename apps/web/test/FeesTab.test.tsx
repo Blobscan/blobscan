@@ -28,6 +28,7 @@ vi.mock("~/components/TimeseriesCharts/BlobGasPriceChart", () => ({
 }));
 
 const PROPS: StatsSectionProps = {
+  variant: "overview",
   metrics: {
     totalBlobBaseFee: BigInt(100),
     totalBlobAsCalldataFee: BigInt(250),

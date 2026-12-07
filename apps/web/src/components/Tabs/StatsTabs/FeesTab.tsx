@@ -16,6 +16,7 @@ import {
   buildChartControls,
   buildChartDataProps,
   buildChartProps,
+  CHART_COLUMNS,
 } from "./helpers/charts";
 import type { StatsSectionProps } from "./types";
 
@@ -97,21 +98,22 @@ function getFeesCards({
 }
 
 export const FeesTab: FC<StatsSectionProps> = function (props) {
-  const { categorized, global, hasEthPrice, isFiltered } = props;
+  const { variant, categorized, global, hasEthPrice, isFiltered } = props;
 
   return (
-    <MetricsSectionLayout cards={getFeesCards(props)}>
+    <MetricsSectionLayout
+      cards={getFeesCards(props)}
+      chartColumns={CHART_COLUMNS[variant]}
+    >
       <FeeUnitChart
-        {...buildChartDataProps(categorized)}
+        {...buildChartDataProps(variant, categorized)}
         ethChart={BlobBaseFeesChart}
         usdChart={hasEthPrice ? BlobBaseFeesUsdChart : undefined}
         defaultUnit="usd"
-        headerControls={(unit) =>
-          buildChartControls("total-blob-base-fees", { unit })
-        }
+        headerControls={() => buildChartControls(variant, "fees")}
       />
       <BlobGasPriceChart
-        {...buildChartProps(global, "blob-gas-price", {
+        {...buildChartProps(variant, global, "fees", {
           isNetworkWide: isFiltered,
         })}
       />

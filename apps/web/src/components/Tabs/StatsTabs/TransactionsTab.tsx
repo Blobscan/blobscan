@@ -4,7 +4,7 @@ import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import { TotalTransactionsChart } from "~/components/TimeseriesCharts/TotalTransactionsChart";
 import { TotalUniqueAddressesChart } from "~/components/TimeseriesCharts/TotalUniqueAddressesChart";
-import { buildChartProps } from "./helpers/charts";
+import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
 import type { StatsSectionProps } from "./types";
 
 function getTransactionsCards({
@@ -32,14 +32,19 @@ function getTransactionsCards({
 }
 
 export const TransactionsTab: FC<StatsSectionProps> = function (props) {
+  const { variant, categorized, global, isFiltered } = props;
+
   return (
-    <MetricsSectionLayout cards={getTransactionsCards(props)}>
+    <MetricsSectionLayout
+      cards={getTransactionsCards(props)}
+      chartColumns={CHART_COLUMNS[variant]}
+    >
       <TotalTransactionsChart
-        {...buildChartProps(props.categorized, "total-transactions")}
+        {...buildChartProps(variant, categorized, "transactions")}
       />
       <TotalUniqueAddressesChart
-        {...buildChartProps(props.global, "total-unique-addresses", {
-          isNetworkWide: props.isFiltered,
+        {...buildChartProps(variant, global, "transactions", {
+          isNetworkWide: isFiltered,
         })}
       />
     </MetricsSectionLayout>

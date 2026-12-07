@@ -6,8 +6,8 @@ import {
   MetricDistributionSkeleton,
 } from "~/components/Cards/MetricDistribution";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
+import type { AggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
 import { BlobUsageSizeDistributionChart } from "~/components/TimeseriesCharts/BlobUsageSizeDistributionChart";
-import { TotalBlobSizeChart } from "~/components/TimeseriesCharts/TotalBlobSizeChart";
 import { TotalBlobUsageSizeChart } from "~/components/TimeseriesCharts/TotalBlobUsageSizeChart";
 import {
   BLOB_USAGE_RANGES,
@@ -15,9 +15,8 @@ import {
   getUsageRangeIndex,
 } from "~/components/TimeseriesCharts/blob-usage-ranges";
 import { TooltipContent } from "~/components/Tooltip";
-import type { AggregatedMetrics } from "~/hooks/useAggregateOverallStats";
 import { calculatePercentage, formatShare } from "~/utils";
-import { buildChartProps } from "./helpers/charts";
+import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
 import { useDistributionQuery } from "./helpers/datasets";
 import type { StatsSectionProps } from "./types";
 
@@ -104,11 +103,6 @@ function getBlobUsageCards({
 
   return [
     {
-      name: "Total Blob Size",
-      description: "The total size of blobs, including padding bytes.",
-      metric: { primary: { value: metrics?.totalBlobSize, type: "bytes" } },
-    },
-    {
       name: "Total Blob Usage Size",
       description:
         "The total size of blob data after trailing zero bytes are removed.",
@@ -147,19 +141,19 @@ function getBlobUsageCards({
 }
 
 export const BlobUsageTab: FC<StatsSectionProps> = function (props) {
-  const { categorized } = props;
+  const { variant, categorized } = props;
   const distribution = useDistributionQuery(props);
 
   return (
-    <MetricsSectionLayout cards={getBlobUsageCards(props)}>
-      <TotalBlobSizeChart
-        {...buildChartProps(categorized, "total-blob-size")}
-      />
+    <MetricsSectionLayout
+      cards={getBlobUsageCards(props)}
+      chartColumns={CHART_COLUMNS[variant]}
+    >
       <TotalBlobUsageSizeChart
-        {...buildChartProps(categorized, "total-blob-usage-size")}
+        {...buildChartProps(variant, categorized, "blob-usage")}
       />
       <BlobUsageSizeDistributionChart
-        {...buildChartProps(distribution, "blob-usage-size-distribution")}
+        {...buildChartProps(variant, distribution, "blob-usage")}
       />
     </MetricsSectionLayout>
   );

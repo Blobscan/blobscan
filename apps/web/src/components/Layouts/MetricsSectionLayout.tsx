@@ -8,6 +8,8 @@ export type MetricsSectionLayoutProps = {
   cards: MetricCardProps[];
   /** The controls of the charts, for example the time frame. */
   controls?: ReactNode;
+  /** The charts on each line on large screens. The default is 2. */
+  chartColumns?: 1 | 2;
   /**
    * The charts, two on each line. Each chart must have its own card, as the
    * timeseries charts do.
@@ -23,6 +25,7 @@ export type MetricsSectionLayoutProps = {
 export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
   cards,
   controls,
+  chartColumns = 2,
   children,
 }) {
   return (
@@ -37,7 +40,15 @@ export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
           <div className="flex flex-wrap items-center gap-4">{controls}</div>
         </Card>
       )}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">{children}</div>
+      <div
+        className={
+          chartColumns === 2
+            ? "grid grid-cols-1 gap-6 lg:grid-cols-2"
+            : "grid grid-cols-1 gap-6"
+        }
+      >
+        {children}
+      </div>
     </div>
   );
 };

@@ -14,8 +14,11 @@ export function useTimeseriesQuery(params: {
   granularity?: MetricsGranularity;
   categories?: CategoriesParam;
   rollups?: RollupsParam;
+  /** False to not send the query. */
+  enabled?: boolean;
 }) {
-  const { metrics, timeFrame, granularity, categories, rollups } = params;
+  const { metrics, timeFrame, granularity, categories, rollups, enabled } =
+    params;
   const isGlobalTimeseries = !categories?.length && !rollups?.length;
 
   return api.stats.getTimeseries.useQuery(
@@ -29,6 +32,7 @@ export function useTimeseriesQuery(params: {
       includeCurrentPeriod: "true",
     },
     {
+      enabled,
       // The current period changes about every 10 minutes. The refetch stops
       // while the tab is not visible.
       refetchInterval: CURRENT_PERIOD_REFETCH_INTERVAL_MS,

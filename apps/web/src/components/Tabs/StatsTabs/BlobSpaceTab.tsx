@@ -6,13 +6,13 @@ import {
   MetricProgressBarSkeleton,
 } from "~/components/Cards/MetricProgressBar";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
+import type { AggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
 import { BlobSpaceUtilizationChart } from "~/components/TimeseriesCharts/BlobSpaceUtilizationChart";
 import { TotalBlobGasComparisonChart } from "~/components/TimeseriesCharts/TotalBlobGasComparisonChart";
 import { TotalBlocksChart } from "~/components/TimeseriesCharts/TotalBlocksChart";
-import type { AggregatedMetrics } from "~/hooks/useAggregateOverallStats";
 import { calculatePercentage } from "~/utils";
 import { difference, markNetworkWide } from "./helpers/cards";
-import { buildChartProps } from "./helpers/charts";
+import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
 import { useUtilizationQuery } from "./helpers/datasets";
 import type { StatsSectionProps } from "./types";
 
@@ -59,7 +59,7 @@ function BlobSpaceProgress({
   );
 }
 
-function getNetworkCards({
+function getBlobSpaceCards({
   metrics,
   gasPerBlob,
   isFiltered,
@@ -77,12 +77,6 @@ function getNetworkCards({
       },
       isFiltered
     ),
-    {
-      name: "Total Blob Gas Used",
-      description:
-        "The total blob gas used. Blob gas is separate from execution gas.",
-      metric: { primary: { value: blobGasUsed } },
-    },
     {
       name: "Blob Space Utilization",
       description:
@@ -116,24 +110,28 @@ function getNetworkCards({
   ];
 }
 
-export const NetworkTab: FC<StatsSectionProps> = function (props) {
-  const { global, isFiltered } = props;
+export const BlobSpaceTab: FC<StatsSectionProps> = function (props) {
+  const { variant, global, isFiltered, markers } = props;
   const utilization = useUtilizationQuery(props);
 
   return (
-    <MetricsSectionLayout cards={getNetworkCards(props)}>
+    <MetricsSectionLayout
+      cards={getBlobSpaceCards(props)}
+      chartColumns={CHART_COLUMNS[variant]}
+    >
       <TotalBlocksChart
-        {...buildChartProps(global, "total-blocks", {
-          isNetworkWide: isFiltered,
-        })}
-      />
-      <TotalBlobGasComparisonChart
-        {...buildChartProps(global, "total-blob-gas-used-comparison", {
+        {...buildChartProps(variant, global, "blob-space", {
           isNetworkWide: isFiltered,
         })}
       />
       <BlobSpaceUtilizationChart
-        {...buildChartProps(utilization, "blob-space-utilization")}
+        {...buildChartProps(variant, utilization, "blob-space")}
+        markers={variant === "detail" ? markers : undefined}
+      />
+      <TotalBlobGasComparisonChart
+        {...buildChartProps(variant, global, "blob-space", {
+          isNetworkWide: isFiltered,
+        })}
       />
     </MetricsSectionLayout>
   );

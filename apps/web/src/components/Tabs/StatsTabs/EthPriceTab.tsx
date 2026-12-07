@@ -4,11 +4,11 @@ import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import { EthPriceChart } from "~/components/TimeseriesCharts/EthPriceChart";
 import { formatExtremeDate } from "./helpers/cards";
-import { buildChartProps } from "./helpers/charts";
+import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
 import type { StatsSectionProps } from "./types";
 
-// The page hides the filters on this section: the ETH price is the same for
-// all the network.
+// The detail page has no filters on this section: the ETH price is the same
+// for all the network.
 function getEthPriceCards({ metrics }: StatsSectionProps): MetricCardProps[] {
   return [
     {
@@ -31,9 +31,14 @@ function getEthPriceCards({ metrics }: StatsSectionProps): MetricCardProps[] {
 }
 
 export const EthPriceTab: FC<StatsSectionProps> = function (props) {
+  const { variant, global } = props;
+
   return (
-    <MetricsSectionLayout cards={getEthPriceCards(props)}>
-      <EthPriceChart {...buildChartProps(props.global, "eth-price")} />
+    <MetricsSectionLayout
+      cards={getEthPriceCards(props)}
+      chartColumns={CHART_COLUMNS[variant]}
+    >
+      <EthPriceChart {...buildChartProps(variant, global, "eth-price")} />
     </MetricsSectionLayout>
   );
 };
