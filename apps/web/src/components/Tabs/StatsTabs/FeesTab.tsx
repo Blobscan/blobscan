@@ -263,7 +263,6 @@ function getFeesViews(
               hasEthPrice={hasEthPrice}
             />
           ),
-          endsRow: variant === "detail",
         },
         {
           name: "ETH Burned",
@@ -280,7 +279,7 @@ function getFeesViews(
       ),
     },
     {
-      page: "fees-by-rollup",
+      page: "total-fees",
       cards: [
         {
           name: "Wasted Blob Fees",
@@ -293,14 +292,16 @@ function getFeesViews(
               blobFees={totals.parts.blob}
             />
           ),
-          endsRow: true,
+          // On the overview, the two cards with a bar are alone in the first
+          // row (see overviewFirstCards).
+          endsRow: variant === "overview",
         },
       ],
       chart: (
         <FeesByRollupChart
           {...buildChartDataProps(variant, categorized)}
           hasEthPrice={hasEthPrice}
-          headerControls={() => buildChartControls(variant, "fees-by-rollup")}
+          headerControls={() => buildChartControls(variant, "total-fees")}
         />
       ),
     },

@@ -340,7 +340,7 @@ describe("FeesTab", () => {
   describe("when the tab is on the detail page of a chart", () => {
     it.each([
       { page: "fees", cards: ["Total Fees", "ETH Burned"] },
-      { page: "fees-by-rollup", cards: ["Wasted Blob Fees"] },
+      { page: "total-fees", cards: ["Wasted Blob Fees"] },
       { page: "tx-fees-saved", cards: ["Total Tx Fees Saved"] },
       { page: "avg-fees", cards: ["Avg. Fee per Tx", "Avg. Max Blob Gas Fee"] },
       {
@@ -359,7 +359,7 @@ describe("FeesTab", () => {
     // FeeUnitChart.
     it.each([
       { page: "fees", charts: 1 },
-      { page: "fees-by-rollup", charts: 1 },
+      { page: "total-fees", charts: 1 },
       { page: "tx-fees-saved", charts: 1 },
       { page: "avg-fees", charts: 1 },
       { page: "blob-cost-per-kib", charts: 1 },
@@ -371,18 +371,15 @@ describe("FeesTab", () => {
     });
   });
 
-  describe("when the tab is on the detail page of the fees", () => {
-    it("should show the Total Fees card, which has a bar, in a row of its own", () => {
-      renderCards({ variant: "detail", page: "fees" });
+  describe("when the tab is on the detail page of a chart", () => {
+    it.each(["fees", "total-fees"] as const)(
+      "should not put the cards of the %s page in rows of their own",
+      (page) => {
+        renderCards({ variant: "detail", page });
 
-      const rowBreak = container.querySelector("[data-row-break]");
-
-      expect(container.querySelectorAll("[data-row-break]")).toHaveLength(1);
-      expect(rowBreak?.previousElementSibling?.textContent).toBe("");
-      expect(
-        rowBreak?.previousElementSibling?.previousElementSibling
-      ).toBeNull();
-    });
+        expect(container.querySelectorAll("[data-row-break]")).toHaveLength(0);
+      }
+    );
   });
 
   describe("when the tab is on the overview", () => {
