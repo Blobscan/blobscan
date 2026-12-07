@@ -27,14 +27,19 @@ let container: HTMLDivElement;
 
 function render(
   cards: MetricsSectionCard[],
-  cardLayout?: MetricsSectionCardLayout
+  cardLayout?: MetricsSectionCardLayout,
+  hasLargeBarCards?: boolean
 ) {
   container = document.createElement("div");
   const root = createRoot(container);
 
   act(() =>
     root.render(
-      <MetricsSectionLayout cards={cards} cardLayout={cardLayout}>
+      <MetricsSectionLayout
+        cards={cards}
+        cardLayout={cardLayout}
+        hasLargeBarCards={hasLargeBarCards}
+      >
         {null}
       </MetricsSectionLayout>
     )
@@ -60,6 +65,12 @@ function rows() {
   }
 
   return result;
+}
+
+// The class of the item around a card.
+function cardClass(name: string) {
+  return container.querySelector(`[data-card="${name}"]`)?.parentElement
+    ?.className;
 }
 
 // The empty items after the cards that keep the last row from growing.
@@ -113,6 +124,30 @@ describe("MetricsSectionLayout", () => {
       render([{ name: "A" }, { name: "B" }]);
 
       expect(fillers().length).toBeGreaterThan(0);
+    });
+  });
+
+  describe("when the cards with a bar are large", () => {
+    const cards = [{ name: "Bar", footer: <div /> }, { name: "Value" }];
+
+    it("should give the cards with a bar a larger width", () => {
+      render(cards, undefined, true);
+
+      expect(cardClass("Bar")).toContain("basis-72");
+    });
+
+    it("should give the other cards the usual width", () => {
+      render(cards, undefined, true);
+
+      expect(cardClass("Value")).toContain("basis-60");
+    });
+  });
+
+  describe("when the cards with a bar are not large", () => {
+    it("should give the cards with a bar the usual width", () => {
+      render([{ name: "Bar", footer: <div /> }]);
+
+      expect(cardClass("Bar")).toContain("basis-60");
     });
   });
 

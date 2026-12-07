@@ -77,6 +77,7 @@ export const StatsViewsLayout: FC<StatsViewsLayoutProps> = function ({
         variant === "overview" ? orderCards(cards, overviewFirstCards) : cards
       }
       chartColumns={CHART_COLUMNS[variant]}
+      hasLargeBarCards={variant === "detail"}
     >
       {shown.map((view) => (
         <Fragment key={view.page}>{view.chart}</Fragment>

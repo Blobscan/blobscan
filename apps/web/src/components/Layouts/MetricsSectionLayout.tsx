@@ -1,5 +1,6 @@
 import type { FC, ReactNode } from "react";
 import { Fragment } from "react";
+import cn from "classnames";
 
 import { Card } from "~/components/Cards/Card";
 import { MetricCard } from "~/components/Cards/MetricCard";
@@ -35,6 +36,11 @@ export type MetricsSectionLayoutProps = {
   cardLayout?: MetricsSectionCardLayout;
   /** The controls of the charts, for example the time frame. */
   controls?: ReactNode;
+  /**
+   * True to give the cards with a bar (a footer) a larger width, in the
+   * "fit" layout. The stats detail pages use it.
+   */
+  hasLargeBarCards?: boolean;
   /** The charts on each line on large screens. The default is 2. */
   chartColumns?: 1 | 2;
   /**
@@ -53,6 +59,7 @@ export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
   cards,
   cardLayout = "fit",
   controls,
+  hasLargeBarCards = false,
   chartColumns = 2,
   children,
 }) {
@@ -72,7 +79,12 @@ export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
         <div className="-mb-6 flex flex-wrap gap-x-6">
           {cards.map(({ endsRow, ...card }) => (
             <Fragment key={card.name}>
-              <div className="mb-6 flex min-w-fit grow basis-60">
+              <div
+                className={cn(
+                  "mb-6 flex min-w-fit grow",
+                  hasLargeBarCards && card.footer ? "basis-72" : "basis-60"
+                )}
+              >
                 <MetricCard {...card} isValueFull />
               </div>
               {endsRow && (
