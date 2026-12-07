@@ -42,13 +42,13 @@ vi.mock("~/hooks/useRollupRegistry", () => ({
 let unmount: (() => void) | undefined;
 
 function renderSelector(
-  category: CategorySelectorOption | null = null,
+  categories: CategorySelectorOption[] = [],
   rollups: RollupSelectorOption[] = [],
   onChange = vi.fn()
 ) {
   const rendered = renderInDocument(
     <CategoryRollupSelector
-      category={category}
+      categories={categories}
       rollups={rollups}
       onChange={onChange}
     />
@@ -159,24 +159,24 @@ describe("CategoryRollupSelector", () => {
 
   describe("when a category is selected and the user selects a rollup", () => {
     it("should call onChange with the category and the rollup", async () => {
-      const { container, onChange } = renderSelector(
-        getCategoryOption("rollup")
-      );
+      const { container, onChange } = renderSelector([
+        getCategoryOption("rollup"),
+      ]);
 
       await typeInSearchField(getSearchField(container), "base");
       await selectOption(findOptionByText("Base"));
 
       expect(onChange).toHaveBeenCalledWith({
-        category: getCategoryOption("rollup"),
+        categories: [getCategoryOption("rollup")],
         rollups: [getRollupOption("base")],
       });
     });
   });
 
   describe("when a category is selected and the user selects the other category", () => {
-    it("should call onChange with the new category in place of the old one", async () => {
+    it("should call onChange with the two categories", async () => {
       const { container, onChange } = renderSelector(
-        getCategoryOption("rollup"),
+        [getCategoryOption("rollup")],
         [getRollupOption("base")]
       );
 
@@ -184,7 +184,7 @@ describe("CategoryRollupSelector", () => {
       await selectOption(findOptionByText("Other"));
 
       expect(onChange).toHaveBeenCalledWith({
-        category: getCategoryOption("other"),
+        categories: [getCategoryOption("rollup"), getCategoryOption("other")],
         rollups: [getRollupOption("base")],
       });
     });
@@ -192,10 +192,10 @@ describe("CategoryRollupSelector", () => {
 
   describe("when a category and rollups are selected", () => {
     it("should show the badges of the category and the rollups", () => {
-      const { container } = renderSelector(getCategoryOption("rollup"), [
-        getRollupOption("base"),
-        getRollupOption("optimism"),
-      ]);
+      const { container } = renderSelector(
+        [getCategoryOption("rollup")],
+        [getRollupOption("base"), getRollupOption("optimism")]
+      );
 
       const badges = [...container.querySelectorAll("button")]
         .map((button) => button.textContent)
@@ -207,7 +207,7 @@ describe("CategoryRollupSelector", () => {
     describe("when the user clicks the clear button", () => {
       it("should call onChange with no category and no rollups", async () => {
         const { container, onChange } = renderSelector(
-          getCategoryOption("rollup"),
+          [getCategoryOption("rollup")],
           [getRollupOption("base")]
         );
 
@@ -221,7 +221,10 @@ describe("CategoryRollupSelector", () => {
           clearButton?.click();
         });
 
-        expect(onChange).toHaveBeenCalledWith({ category: null, rollups: [] });
+        expect(onChange).toHaveBeenCalledWith({
+          categories: [],
+          rollups: [],
+        });
       });
     });
   });

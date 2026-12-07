@@ -19,7 +19,7 @@ export const ListControlBar: FC = () => {
   const rangeType = state.range.type;
 
   const disableClear =
-    !state.categories && !state.rollups?.length && !state.range;
+    !state.categories?.length && !state.rollups?.length && !state.range;
 
   return (
     <ControlBarLayout
@@ -37,9 +37,9 @@ export const ListControlBar: FC = () => {
               badge with the clear button in full. */}
           <div className="min-w-0 flex-1 basis-0">
             <CategoryRollupSelector
-              category={state.categories}
+              categories={state.categories}
               rollups={state.rollups}
-              onChange={actions.setCategoryAndRollups}
+              onChange={actions.setCategoriesAndRollups}
             />
           </div>
         </div>
