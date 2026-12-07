@@ -19,7 +19,7 @@ import { BLOB_USAGE_RANGES } from "~/components/TimeseriesCharts/blob-usage-rang
 import { TooltipContent } from "~/components/Tooltip";
 import { useTimeseriesQuery } from "~/hooks/useTimeseriesQuery";
 import type { TimeseriesMetric } from "~/types";
-import { calculatePercentage, formatBytes } from "~/utils";
+import { calculatePercentage, formatBytes, formatShare } from "~/utils";
 import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
 import { useDistributionQuery } from "./helpers/datasets";
 import {
@@ -102,14 +102,19 @@ function BlobUsageProgress({ metrics }: { metrics?: AggregatedMetrics }) {
   );
 }
 
-/** The tooltip of a min. or max. marker: the average and its period. */
+/**
+ * The tooltip of the lowest or the highest average: the average, its share of
+ * the size of a blob, and its period.
+ */
 function PeriodUsageTooltip({
   heading,
   usage,
+  blobSize,
   granularity,
 }: {
   heading: string;
   usage: PeriodUsage;
+  blobSize: number;
   granularity: PeriodUsageExtremes["granularity"];
 }) {
   return (
@@ -117,7 +122,8 @@ function PeriodUsageTooltip({
       <span className="text-content-light dark:text-content-dark">
         {formatBytes(usage.value)}
       </span>{" "}
-      per blob {formatPeriod(usage.at, granularity)}
+      per blob ({formatShare(usage.value, blobSize)}){" "}
+      {formatPeriod(usage.at, granularity)}
     </TooltipContent>
   );
 }
@@ -167,6 +173,7 @@ function AvgBlobUsageRange({
                   <PeriodUsageTooltip
                     heading={`Lowest ${periodName} average`}
                     usage={extremes.min}
+                    blobSize={blobSize}
                     granularity={extremes.granularity}
                   />
                 ),
@@ -178,6 +185,7 @@ function AvgBlobUsageRange({
                   <PeriodUsageTooltip
                     heading={`Highest ${periodName} average`}
                     usage={extremes.max}
+                    blobSize={blobSize}
                     granularity={extremes.granularity}
                   />
                 ),

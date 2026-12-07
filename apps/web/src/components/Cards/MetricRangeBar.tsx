@@ -48,7 +48,8 @@ const LABEL_CLASS_NAME =
  * A scale from 0 to a total, with a band from the lowest to the highest
  * value, and a dot for one value, for example the average. It shows where
  * the value is between the two ends of the range. The labels of the ends are
- * above the ends of the band, and the ends of the scale are under the bar.
+ * above the ends of the band and show their amounts. Their tooltips also show
+ * the share of the total. The ends of the scale are under the bar.
  */
 export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
   value,
@@ -97,7 +98,7 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
           >
             {end.label}{" "}
             <span className="font-medium text-content-light dark:text-content-dark">
-              {formatShare(end.value, total)}
+              {formatAmount(end.value, type, "short")}
             </span>
           </animated.button>
         </TooltipTrigger>

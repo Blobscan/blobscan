@@ -58,11 +58,11 @@ describe("MetricRangeBar", () => {
       expect(dot()?.style.left).toBe("50%");
     });
 
-    it("should label the ends with their shares of the total", async () => {
+    it("should label the ends with their amounts", async () => {
       await render();
 
-      expect(label("Min")?.textContent).toBe("Min 20%");
-      expect(label("Max")?.textContent).toBe("Max 60%");
+      expect(label("Min")?.textContent).toBe("Min 20");
+      expect(label("Max")?.textContent).toBe("Max 60");
     });
 
     it("should put the labels on the outer sides of the band", async () => {
