@@ -73,9 +73,9 @@ describe("BlobSpaceTab", () => {
 
       expect(metric?.primary).toMatchObject({
         value: 6,
-        unit: "blobs",
         numberFormatOpts: { notation: "compact" },
       });
+      expect(metric?.primary.unit).toBeUndefined();
       expect(metric?.secondary).toBeUndefined();
     });
 

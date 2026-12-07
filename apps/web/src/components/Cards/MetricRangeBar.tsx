@@ -138,12 +138,7 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
         </Tooltip>
       </div>
       <BarScale
-        total={
-          <span className="px-1">
-            {formatAmount(total, type, "short", { total })}
-            {type === "count" && unit && ` ${unit}`}
-          </span>
-        }
+        total={<span>{formatAmount(total, type, "short", { total })}</span>}
       />
     </div>
   );

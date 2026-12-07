@@ -201,11 +201,12 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
         total={
           <Tooltip placement="bottom">
             <TooltipTrigger
-              className={amountClassName(TOTAL_AMOUNT_SEGMENT)}
+              // The negative margin puts the text at the end of the bar. The
+              // padding is only for the background of the active total.
+              className={cn(amountClassName(TOTAL_AMOUNT_SEGMENT), "-mr-1")}
               {...activeProps(TOTAL_AMOUNT_SEGMENT)}
             >
               {formatAmount(total, type, "short", { total })}
-              {type === "count" && unit && ` ${unit}`}
             </TooltipTrigger>
             {amountTooltip("Total", total, false)}
           </Tooltip>

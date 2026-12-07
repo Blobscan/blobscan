@@ -9,12 +9,14 @@ export type BarScaleProps = {
 
 /**
  * The line under a bar of a metric card: 0 at the left end and the total at
- * the right end.
+ * the right end. The texts are flush with the ends of the bar, and they have
+ * no unit of a count. The tooltips of a bar show the full amounts with their
+ * units.
  */
 export const BarScale: FC<BarScaleProps> = function ({ total }) {
   return (
     <div className={`${BAR_FOOTER_CLASS_NAME} h-[18px] justify-between`}>
-      <span className="px-1">0</span>
+      <span>0</span>
       {total}
     </div>
   );

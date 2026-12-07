@@ -80,7 +80,7 @@ describe("MetricRangeBar", () => {
     it("should show the ends of the scale under the bar", async () => {
       await render();
 
-      expect(container.textContent).toContain("0100 blobs");
+      expect(container.textContent).toContain("0100");
     });
   });
 

@@ -55,10 +55,10 @@ describe("MetricProgressBar", () => {
       expect(button("Used")?.style.width).toBe("25%");
     });
 
-    it("should show the scale from 0 to the short total", async () => {
+    it("should show the scale from 0 to the short total, with no unit", async () => {
       await render();
 
-      expect(scale()).toBe("0120M blobs");
+      expect(scale()).toBe("0120M");
     });
   });
 
@@ -67,14 +67,14 @@ describe("MetricProgressBar", () => {
       await render();
 
       await act(async () => {
-        amount("120M blobs")?.dispatchEvent(
+        amount("120M")?.dispatchEvent(
           new MouseEvent("mouseover", { bubbles: true })
         );
       });
 
       expect(isActive("Unused")).toBe(true);
       expect(isActive("Used")).toBe(false);
-      expect(amount("120M blobs")?.className).toContain("bg-neutral-100");
+      expect(amount("120M")?.className).toContain("bg-neutral-100");
     });
   });
 
@@ -108,7 +108,7 @@ describe("MetricProgressBar", () => {
     it("should show only the full total", async () => {
       await render({ markers: [{ label: "Target", value: 80_000_000 }] });
 
-      await act(async () => amount("120M blobs")?.focus());
+      await act(async () => amount("120M")?.focus());
 
       const tooltip = document.querySelector('[role="tooltip"]');
 
