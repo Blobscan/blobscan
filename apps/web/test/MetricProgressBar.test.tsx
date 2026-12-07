@@ -27,16 +27,10 @@ function button(label: string) {
   );
 }
 
-// The text of the line under the bar: 0, the total, then the amount used.
+// The text of the line under the bar: 0 and the total.
 function scale() {
-  return container.querySelector("[data-testid='bar-scale-value']")
-    ?.parentElement?.textContent;
-}
-
-function scaleValue() {
-  return container.querySelector<HTMLElement>(
-    "[data-testid='bar-scale-value']"
-  );
+  return container.querySelector('[role="group"]')?.nextElementSibling
+    ?.textContent;
 }
 
 function amount(text: string) {
@@ -61,33 +55,10 @@ describe("MetricProgressBar", () => {
       expect(button("Used")?.style.width).toBe("25%");
     });
 
-    it("should show the short amount used out of the total", async () => {
+    it("should show the scale from 0 to the short total", async () => {
       await render();
 
-      expect(scale()).toBe("0120M blobs30M");
-    });
-
-    it("should put the amount used under the end of the used part", async () => {
-      await render();
-
-      expect(scaleValue()?.style.left).toBe("25%");
-      expect(scaleValue()?.textContent).toBe("30M");
-    });
-  });
-
-  describe("when the pointer is on the used amount", () => {
-    it("should make only the used segment grow and mark the amount", async () => {
-      await render();
-
-      await act(async () => {
-        amount("30M")?.dispatchEvent(
-          new MouseEvent("mouseover", { bubbles: true })
-        );
-      });
-
-      expect(isActive("Used")).toBe(true);
-      expect(isActive("Unused")).toBe(false);
-      expect(amount("30M")?.className).toContain("bg-neutral-100");
+      expect(scale()).toBe("0120M blobs");
     });
   });
 
@@ -104,7 +75,6 @@ describe("MetricProgressBar", () => {
       expect(isActive("Unused")).toBe(true);
       expect(isActive("Used")).toBe(false);
       expect(amount("120M blobs")?.className).toContain("bg-neutral-100");
-      expect(amount("30M")?.className).not.toContain("bg-neutral-100");
     });
   });
 
@@ -175,7 +145,7 @@ describe("MetricProgressBar", () => {
         unit: undefined,
       });
 
-      expect(scale()).toBe("04 GiB1 GiB");
+      expect(scale()).toBe("04 GiB");
       expect(container.textContent).not.toContain("blobs");
     });
   });

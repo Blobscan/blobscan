@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatPeriod,
   getPeriodName,
+  getPeriodTotalUsageStats,
   getPeriodUsageExtremes,
 } from "~/components/Tabs/StatsTabs/helpers/usage";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
@@ -94,6 +95,77 @@ describe("getPeriodUsageExtremes", () => {
 
       expect(extremes?.min.at).toEqual(new Date(DAY_1));
       expect(extremes?.max.at).toEqual(new Date(DAY_1));
+    });
+  });
+});
+
+describe("getPeriodTotalUsageStats", () => {
+  describe("when the query has no data", () => {
+    it("should give undefined", () => {
+      expect(getPeriodTotalUsageStats(undefined)).toBeUndefined();
+    });
+  });
+
+  describe("when the selection has many datasets", () => {
+    it("should use the total of the selection in each period", () => {
+      const stats = getPeriodTotalUsageStats([
+        dataset("rollup-base", {
+          totalBlobs: [2, 1, 1],
+          totalBlobUsageSize: ["200", "100", "300"],
+          totalBlobSize: ["2000", "1000", "1000"],
+        }),
+        dataset("rollup-arbitrum", {
+          totalBlobs: [2, 1, 1],
+          totalBlobUsageSize: ["600", "100", "300"],
+          totalBlobSize: ["2000", "1000", "1000"],
+        }),
+      ]);
+
+      expect(stats?.min).toEqual({ value: 200, at: new Date(DAY_2) });
+      expect(stats?.max).toEqual({ value: 800, at: new Date(DAY_1) });
+    });
+
+    it("should give the average total of a period", () => {
+      const stats = getPeriodTotalUsageStats(
+        dataset("global", {
+          totalBlobs: [1, 1, 1],
+          totalBlobUsageSize: ["100", "200", "600"],
+          totalBlobSize: ["1000", "1000", "1000"],
+        })
+      );
+
+      expect(stats?.average).toBe(300);
+    });
+
+    it("should give the largest full size of one period", () => {
+      const stats = getPeriodTotalUsageStats(
+        dataset("global", {
+          totalBlobs: [1, 3, 2],
+          totalBlobUsageSize: ["100", "200", "600"],
+          totalBlobSize: ["1000", "3000", "2000"],
+        })
+      );
+
+      expect(stats?.maxBlobSize).toBe(3000);
+    });
+  });
+
+  describe("when the data has the current period", () => {
+    it("should not use the current period", () => {
+      const stats = getPeriodTotalUsageStats(
+        dataset(
+          "global",
+          {
+            totalBlobs: [1, 1, 1],
+            totalBlobUsageSize: ["100", "300", "1"],
+            totalBlobSize: ["1000", "1000", "1000"],
+          },
+          DAY_3
+        )
+      );
+
+      expect(stats?.min.value).toBe(100);
+      expect(stats?.average).toBe(200);
     });
   });
 });

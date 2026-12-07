@@ -32,9 +32,18 @@ export type MetricRangeBarProps = {
   type?: MetricProgressBarType;
   /** The unit of a count, for example "blobs". Not used with "bytes". */
   unit?: string;
+  /**
+   * What the labels of the ends show. "share" (the default) shows the share
+   * of the total, which is the place on the scale. "amount" shows the short
+   * amount, for a scale whose share has no meaning of its own. Only "share"
+   * shows the share in the tooltips.
+   */
+  labelFormat?: MetricRangeBarLabelFormat;
   /** The text that a screen reader reads for the bar. */
   ariaLabel: string;
 };
+
+export type MetricRangeBarLabelFormat = "share" | "amount";
 
 function toPosition(value: number, total: number) {
   return total > 0 ? Math.min(Math.max(value / total, 0), 1) : 0;
@@ -59,6 +68,7 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
   total,
   type = "count",
   unit,
+  labelFormat = "share",
   ariaLabel,
 }) {
   const position = toPosition(value, total);
@@ -72,8 +82,8 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
     <TooltipContent heading={heading}>
       <span className="text-content-light dark:text-content-dark">
         {formatAmount(amount, type, "full", unit)}
-      </span>{" "}
-      ({formatShare(amount, total)})
+      </span>
+      {labelFormat === "share" && ` (${formatShare(amount, total)})`}
     </TooltipContent>
   );
 
@@ -85,7 +95,10 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
 
     return {
       label: end.label,
-      value: formatShare(end.value, total),
+      value:
+        labelFormat === "share"
+          ? formatShare(end.value, total)
+          : formatAmount(end.value, type, "short"),
       position: endPosition,
       tooltip: end.tooltip ?? amountTooltip(end.label, end.value),
       // "end" puts the label on the left of its end.

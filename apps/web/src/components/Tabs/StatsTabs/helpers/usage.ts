@@ -4,15 +4,16 @@ import { combineDatasets } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesGranularity, TimeseriesMetric } from "~/types";
 
-/** The metrics that the per-period average usage size needs. */
+/** The metrics that the per-period usage needs. */
 export const PERIOD_USAGE_METRICS = [
   "totalBlobs",
   "totalBlobUsageSize",
+  "totalBlobSize",
 ] as const satisfies readonly TimeseriesMetric[];
 
-/** The average usage size of the blobs of one period. */
+/** A usage size of one period. */
 export type PeriodUsage = {
-  /** The average usage size of a blob in the period, in bytes. */
+  /** The usage size, in bytes. */
   value: number;
   /** The start of the period. */
   at: Date;
@@ -23,6 +24,21 @@ export type PeriodUsageExtremes = {
   max: PeriodUsage;
   /** The length of the periods. */
   granularity?: TimeseriesGranularity;
+};
+
+/** The total usage sizes of the periods. */
+export type PeriodTotalUsageStats = PeriodUsageExtremes & {
+  /** The average total usage size of one period, in bytes. */
+  average: number;
+  /** The largest full size of the blobs of one period, in bytes. */
+  maxBlobSize: number;
+};
+
+type PeriodRow = {
+  at: Date;
+  blobs: number;
+  usage: number;
+  size: number;
 };
 
 type Source = Record<string, unknown[] | undefined>;
@@ -36,15 +52,12 @@ function toArray(datasets?: TimeseriesDataset | TimeseriesDataset[]) {
 }
 
 /**
- * Returns the periods with the lowest and the highest average usage size of
- * a blob. The datasets of the selected categories and rollups are added
- * first, so each period has the average of the selection. A period with no
- * blobs has no average. The current period is not complete, so it is not
- * used. When many periods have the same value, the first one is used.
+ * Returns the blobs, the usage size and the full size of each period. The
+ * datasets of the selected categories and rollups are added first, so each
+ * period has the values of the selection. A period with no blobs is not
+ * used. The current period is not complete, so it is not used.
  */
-export function getPeriodUsageExtremes(
-  datasets?: TimeseriesDataset | TimeseriesDataset[]
-): PeriodUsageExtremes | undefined {
+function getPeriodRows(datasets?: TimeseriesDataset | TimeseriesDataset[]) {
   const selection = toArray(datasets);
 
   if (!selection?.length) {
@@ -57,8 +70,7 @@ export function getPeriodUsageExtremes(
   const currentPeriodTime = combined.currentPeriod?.timestamp
     ? new Date(combined.currentPeriod.timestamp).getTime()
     : undefined;
-  let min: PeriodUsage | undefined;
-  let max: PeriodUsage | undefined;
+  const rows: PeriodRow[] = [];
 
   timestamps.forEach((timestamp, i) => {
     const at = new Date(timestamp as string | number | Date);
@@ -74,20 +86,81 @@ export function getPeriodUsageExtremes(
       return;
     }
 
-    const value = Number(usage) / blobs;
+    rows.push({
+      at,
+      blobs,
+      usage: Number(usage),
+      size: Number(source.totalBlobSize?.[i] ?? 0),
+    });
+  });
+
+  return { rows, granularity: combined.granularity };
+}
+
+/**
+ * Returns the lowest and the highest value of the periods. When many periods
+ * have the same value, the first one is used.
+ */
+function getExtremes(
+  rows: PeriodRow[],
+  valueOf: (row: PeriodRow) => number
+): Pick<PeriodUsageExtremes, "min" | "max"> | undefined {
+  let min: PeriodUsage | undefined;
+  let max: PeriodUsage | undefined;
+
+  rows.forEach((row) => {
+    const value = valueOf(row);
 
     if (!min || value < min.value) {
-      min = { value, at };
+      min = { value, at: row.at };
     }
 
     if (!max || value > max.value) {
-      max = { value, at };
+      max = { value, at: row.at };
     }
   });
 
-  return min && max
-    ? { min, max, granularity: combined.granularity }
-    : undefined;
+  return min && max ? { min, max } : undefined;
+}
+
+/**
+ * Returns the periods with the lowest and the highest average usage size of
+ * a blob. See getPeriodRows for the periods that are used.
+ */
+export function getPeriodUsageExtremes(
+  datasets?: TimeseriesDataset | TimeseriesDataset[]
+): PeriodUsageExtremes | undefined {
+  const periods = getPeriodRows(datasets);
+  const extremes =
+    periods && getExtremes(periods.rows, ({ usage, blobs }) => usage / blobs);
+
+  return extremes && { ...extremes, granularity: periods.granularity };
+}
+
+/**
+ * Returns the periods with the lowest and the highest total usage size, the
+ * average total of a period, and the largest full size of the blobs of a
+ * period. See getPeriodRows for the periods that are used.
+ */
+export function getPeriodTotalUsageStats(
+  datasets?: TimeseriesDataset | TimeseriesDataset[]
+): PeriodTotalUsageStats | undefined {
+  const periods = getPeriodRows(datasets);
+  const extremes = periods && getExtremes(periods.rows, ({ usage }) => usage);
+
+  if (!periods || !extremes) {
+    return undefined;
+  }
+
+  const { rows, granularity } = periods;
+  const totalUsage = rows.reduce((acc, { usage }) => acc + usage, 0);
+
+  return {
+    ...extremes,
+    granularity,
+    average: totalUsage / rows.length,
+    maxBlobSize: Math.max(...rows.map(({ size }) => size)),
+  };
 }
 
 const PERIOD_FORMATS: Record<TimeseriesGranularity, string> = {

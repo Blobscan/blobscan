@@ -53,8 +53,8 @@ export type MetricProgressBarMarker = {
 type Segment = "used" | "unused";
 
 /**
- * The text of an amount. A short amount is under the bar, and a full amount
- * is in a tooltip.
+ * The text of an amount. A short amount is under the bar or in a label, and a
+ * full amount is in a tooltip.
  */
 export function formatAmount(
   amount: number,
@@ -78,9 +78,9 @@ const TOTAL_AMOUNT_SEGMENT: Segment = "unused";
 
 /**
  * A bar of two segments: the used part and the unused part of a total. Under
- * the bar is the amount used out of the total. When the pointer is on a
- * segment or on its amount, only that segment grows a little. A tooltip then
- * shows the full amount.
+ * the bar is the scale, from 0 to the total. When the pointer is on a segment
+ * or on the total, only that segment grows a little. A tooltip then shows the
+ * full amount.
  */
 export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
   value,
@@ -183,20 +183,6 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
         ))}
       </div>
       <BarScale
-        value={{
-          position: total > 0 ? Math.min(value / total, 1) : 0,
-          content: (
-            <Tooltip placement="bottom">
-              <TooltipTrigger
-                className={amountClassName("used")}
-                {...activeProps("used")}
-              >
-                {formatAmount(value, type, "short")}
-              </TooltipTrigger>
-              {usedTooltip}
-            </Tooltip>
-          ),
-        }}
         total={
           <Tooltip placement="bottom">
             <TooltipTrigger
