@@ -38,3 +38,45 @@ indexes only these transactions.
 
 `calculateTransactionFees()` in `packages/db/prisma/transaction-fees.ts`
 calculates these fees for one transaction.
+
+## Addresses
+
+The address terms count only canonical blob transactions. A transaction in a
+forked block is not counted.
+
+- **Sender**: the `from` address of a blob transaction.
+- **Receiver**: the `to` address of a blob transaction.
+- **Self-send**: a blob transaction whose sender is also its receiver.
+- **Self-sender**: an address whose received transactions are all
+  self-sends. It is a sender only.
+- **Active sender**: an address that sent at least one blob transaction in a
+  period.
+- **Active receiver**: an address that received at least one blob
+  transaction that is not a self-send in a period. A self-sender is not an
+  active receiver.
+- **Active address**: an address that is an active sender, an active
+  receiver, or both, in a period. Each address counts one time.
+  _Avoid_: unique address
+- **First seen**: the time of the first blob transaction of an address, as
+  sender or receiver.
+- **New address**: an active address whose first seen is in the period.
+  _Avoid_: unique address
+- **New sender**: an address whose first sent blob transaction is in the
+  period.
+  _Avoid_: unique sender
+- **New receiver**: an address whose first received blob transaction that is
+  not a self-send is in the period. A self-sender is never a new receiver.
+  _Avoid_: unique receiver
+- **Active days**: the number of UTC days on which an address is active.
+- **Returning address**: an active address that is not a new address.
+- **Churned address**: an address that was active in the previous period and
+  is not active in this period. It is used only for periods of one day or
+  longer.
+- **Total addresses**: all the addresses whose first seen is before the end
+  of the period.
+  _Avoid_: cumulative addresses, unique addresses
+
+Returning, churned and total also apply to one role. For example, a churned
+sender was an active sender in the previous period and is not an active
+sender in this period. An address can be a new sender and a new receiver in
+different periods, but it is a new address one time only.

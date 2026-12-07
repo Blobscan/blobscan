@@ -1,0 +1,259 @@
+# Spec: network address metrics
+
+## Context
+
+The stats page has one address metric now: `total_unique_senders` and `total_unique_receivers`. These columns count **new** addresses only, and many users read them as **active** addresses. They also have two errors:
+
+- They use `address.first_block_number_as_*`, which can point to a forked block.
+- `total_unique_receivers` counts a self-sender as a receiver.
+
+The address metrics of `docs/specs/address-metrics.md` added one row for each address and period (`address_{hourly,daily,weekly,monthly,yearly,all_time}_metrics`). A count of these rows is an exact distinct count of addresses at each level. This spec uses those tables to add network-wide address metrics to the network metrics tables.
+
+The decision to calculate the network metrics from the address metrics is in `docs/adr/0003-network-metrics-read-address-metrics.md`.
+
+## Terms
+
+The terms are in the Addresses section of `GLOSSARY.md`: sender, receiver, self-send, self-sender, active sender, active receiver, active address, first seen, new address, new sender, new receiver, active days, returning, churned and total. All of them count canonical transactions only.
+
+A summary of the rules that the SQL must follow:
+
+- An address is active in a period with at least one transaction. There is no larger threshold.
+- An active receiver has at least one received transaction that is not a self-send (`received_total_transactions > self_total_transactions`). Thus a self-sender is not an active receiver.
+- An active address counts one time, also when it is an active sender and an active receiver.
+- An address is new one time as an address, one time as a sender and one time as a receiver. These can be in different periods.
+
+## Goals
+
+- Show active, new, returning, churned and total senders, receivers and addresses on the stats page, for each granularity.
+- Show active senders and new addresses for each category and rollup.
+- Show the unique active addresses and the average active days for any time frame.
+- Correct `total_unique_senders` and `total_unique_receivers`, and keep their names.
+
+## Metrics
+
+### Columns in the network metrics tables
+
+Add these columns to `hourly_metrics`, `daily_metrics`, `weekly_metrics`, `monthly_metrics`, `yearly_metrics` and `all_time_metrics`. All are `INT`.
+
+| Metric | Senders | Receivers | Addresses |
+|---|---|---|---|
+| Active | `total_active_senders` | `total_active_receivers` | `total_active_addresses` |
+| New | `total_unique_senders` (existing) | `total_unique_receivers` (existing) | `total_new_addresses` |
+| Churned | `total_churned_senders` | `total_churned_receivers` | `total_churned_addresses` |
+| Total | `total_senders` | `total_receivers` | `total_addresses` |
+
+One more column: `total_active_rollups`, the number of rollups with at least one active sender.
+
+- That is 11 new columns. The two `total_unique_*` columns are calculated again with the new definition.
+- Returning is `active − new` for each role. It is not stored.
+
+### Calculation
+
+For a period P at a level, with the address table of the same level (`address_{level}_metrics`):
+
+| Metric | Calculation |
+|---|---|
+| Active senders | `COUNT(*) FILTER (WHERE sent_total_transactions > 0)` of the rows of P |
+| Active receivers | `COUNT(*) FILTER (WHERE received_total_transactions > self_total_transactions)` of the rows of P |
+| Active addresses | `COUNT(*)` of the rows of P that are an active sender or an active receiver |
+| New (each role) | The active rows of P whose address has no active row of the same role in an earlier period |
+| Churned (each role) | The active rows of P−1 whose address has no active row of the same role in P |
+| Total (each role) | The distinct addresses with an active row of the same role before the end of P |
+| Active rollups | `COUNT(DISTINCT address.rollup)` over the active senders of P, without NULL |
+
+- "Earlier period" and "before the end of P" read `address_daily_metrics` for the days before P. The unique key `(address, period_start)` makes the lookup of each address an index lookup.
+- At the hour level, they also read `address_hourly_metrics` for the earlier hours of the same day.
+- `total_*` reads the full daily table: 160k rows now, about 1 s (see the measurements in `docs/specs/address-metrics.md`).
+
+### Churned
+
+- Churned is calculated at the day level and above only. It is NULL at the hour level.
+- Churned is NULL for the current period. Until the period ends, an address that is not active yet would count as churned. The run after the period closes writes the value.
+
+### Dimensions
+
+The network metrics put a transaction in the category and the rollup of its sender. The address tables do not have the counterparty of a row, so receivers cannot get a rollup.
+
+| Row | Address columns |
+|---|---|
+| Global (`category = NULL`, `rollup = NULL`) | All |
+| Category and rollup | `total_active_senders`, `total_unique_senders` and `total_new_addresses`. The others are NULL. |
+
+- The category and the rollup come from `address.rollup` of the sender: `rollup` when it is not NULL, else `other`. This is the same rule as `aggregate_tx_hourly.sql`.
+- `total_new_addresses` in a rollup row counts the new addresses with that `address.rollup`. A rollup address is almost always a sender, so this shows new batcher keys.
+- `address.rollup` is the label at the time of the run, the same as the current network metrics.
+
+### All-time row
+
+`all_time_metrics` has the totals of all closed periods plus the current day:
+
+- Active and total, for each role: the addresses of `address_all_time_metrics` with an active role, plus the addresses of the current day in `address_daily_metrics` that are not in it.
+- New: the same as total. Churned: NULL.
+- Active rollups: the rollups with at least one active sender since Dencun.
+
+## Dagster
+
+### Asset order
+
+Each network level reads the address table of the same level, so it runs after it:
+
+| Asset | New dependency |
+|---|---|
+| `hourly_metrics` | `address_hourly_metrics`, same partition. `hourly_metrics_job` selects both assets, so one run of the live or the catch-up schedule runs `address_hourly_metrics` and then `hourly_metrics`. |
+| `daily_metrics` | `address_daily_metrics`, same partition |
+| `weekly_metrics` | `address_weekly_metrics`, same partition and the previous partition |
+| `monthly_metrics` | `address_monthly_metrics`, same partition and the previous partition |
+| `yearly_metrics` | `address_yearly_metrics`, same partition and the previous partition |
+| `all_time_metrics` | It also reads `address_all_time_metrics` and `address_daily_metrics`. Its schedule does not change. |
+
+- `daily_metrics` depends on the previous partition of `address_daily_metrics` too, for churned. Use `TimeWindowPartitionMapping(start_offset=-1)`.
+- `address_hourly_metrics` does not depend on `hourly_metrics` anymore. `address_daily_metrics` keeps its dependency on `address_hourly_metrics`.
+- The automation conditions do not change. A re-run of an address partition also runs the network partition of the same level.
+
+### SQL
+
+- A new SQL file, `aggregate_address_activity.sql`, has the calculation for all levels, with a different source table and `DATE_TRUNC`. It runs as an `UPDATE` of the network rows of the window, after the current SQL of the level, in the same transaction.
+- Remove the calculation of `total_unique_senders` and `total_unique_receivers` from `aggregate_tx_hourly.sql`. Remove their `SUM` from `aggregate.sql` and `aggregate_all_time.sql`.
+- `aggregate_all_time.sql` gets a second `UPDATE` for the all-time address columns.
+
+### Hours older than the retention
+
+`hourly_metrics` keeps its rows forever, but `address_hourly_metrics` keeps 30 days only. `delete_window` deletes the hourly rows before the insert.
+
+- For the hours of the window that are older than the retention, the asset copies the address columns of the current rows before `delete_window`, and writes them back after the insert, in the same transaction. Thus a catch-up or a backfill of an old hour keeps the values of the earlier runs.
+- The hours inside the retention get the `UPDATE` from `aggregate_address_activity.sql`.
+
+### Checks
+
+- Remove `total_unique_senders` and `total_unique_receivers` from `ROLLUP_COLUMNS`. They are not sums anymore.
+- Keep `total_unique_senders` in `DIMENSION_COLUMNS`, and add `total_active_senders` and `total_new_addresses`. The category rows of a sender are disjoint, so they add up to the global row.
+- Add blocking checks on `daily_metrics`:
+  - `total_active_addresses ≥ GREATEST(total_active_senders, total_active_receivers)`, and `≤` their sum
+  - each new value `≤` the active value of the same role
+  - each total value does not go down from one day to the next
+  - the sum of `total_new_addresses` up to a day equals `total_addresses` of that day
+
+### Re-runs
+
+- New, total and returning values of P depend on all the periods before P. A re-run of an old day does not run the later periods again. This occurs only after a reorg or a fix of the raw data. A backfill of the network assets corrects the later periods.
+- Churned of P depends on P−1. The partition mapping runs P again after P−1 changes.
+
+### Backfill
+
+1. The address assets must have the full history: the daily, weekly, monthly, yearly and all-time backfills of `docs/specs/address-metrics.md`.
+2. Run a backfill of `daily_metrics` for the full history (`BackfillPolicy.multi_run(30)`). The eager automation then runs `weekly_metrics`, `monthly_metrics` and `yearly_metrics` again.
+3. Run a backfill of `hourly_metrics` for the last 30 days. Older hours keep NULL in the new columns, and their `total_unique_*` keep the old values.
+4. Run `all_time_metrics` one time.
+
+The current columns are calculated again from the same sources, so their values do not change.
+
+## API
+
+### `stats.getTimeseries`
+
+- Add the 11 new columns to `timeseriesMetricsSchema`: `totalActiveSenders`, `totalActiveReceivers`, `totalActiveAddresses`, `totalNewAddresses`, `totalChurnedSenders`, `totalChurnedReceivers`, `totalChurnedAddresses`, `totalSenders`, `totalReceivers`, `totalAddresses` and `totalActiveRollups`.
+- No other change: the procedure reads the columns as all the other metrics.
+- Fill the gaps with zeros, the same as the other metrics, except the total columns: a gap takes the value of the last period before it.
+- Update the description of `totalUniqueSenders` and `totalUniqueReceivers` in the OpenAPI document: new senders and new receivers, canonical transactions only, and no self-senders as receivers.
+
+### `stats.getAddressActivity({ timeFrame })`
+
+A new procedure. A sum of the periods of a time frame counts an address one time for each period, so the web cannot calculate these values from the timeseries.
+
+Return, for each role (senders, receivers, addresses):
+
+| Value | Calculation |
+|---|---|
+| `uniqueActive` | `COUNT(DISTINCT address)` of the active rows in the time frame |
+| `new` | The addresses whose first active row of the role is in the time frame |
+| `avgActiveDays` | The active daily rows ÷ `uniqueActive`. It is in days. |
+
+Plus `activeRollups`: the rollups with at least one active sender in the time frame.
+
+- Read `address_hourly_metrics` for `1d`, and `address_daily_metrics` for the other time frames. `avgActiveDays` always reads the daily rows, so its value is in days also for `7d`.
+- For `All`, read `address_all_time_metrics`, plus the daily rows after `aggregated_until` whose address is not in it.
+- The current day is included. Its values are partial.
+- Global values only. There are no dimensions.
+- Cache the result with the TTL of the other stats procedures.
+
+## Web
+
+### Addresses tab
+
+Add an **Addresses** tab to the stats page, with a section page for each chart, the same as the other tabs.
+
+**Cards**
+
+| Card | Value | Note |
+|---|---|---|
+| Active Addresses | `uniqueActive` | The average daily active addresses (from the timeseries) under it |
+| New Addresses | `new` | |
+| Total Addresses | `totalAddresses` of the all-time row | It does not depend on the time frame. |
+| Avg. Active Days | `avgActiveDays` | Hidden for `1d`, where it is always 1 |
+| Active Rollups | `activeRollups` | |
+
+The cards show the role of the role selector (see "Charts"), except Active Rollups.
+
+**Charts**
+
+| Chart | Series |
+|---|---|
+| Active Addresses | Three lines: active senders, active receivers and active addresses |
+| Address Flow | Stacked bars: new and returning. A bar under the axis: churned. A line: net growth (`new − churned`). |
+| Total Addresses | A line: total |
+| New Senders and Receivers | The current chart, moved from the Transactions tab, with the new labels |
+| Active Senders by Rollup | The categorized chart of `totalActiveSenders` |
+| Active Rollups | A line: `totalActiveRollups` |
+
+- A role selector (Addresses, Senders, Receivers) controls the cards and the Address Flow and Total Addresses charts. The default is Addresses. The selector is kept in the URL, the same as the other chart filters.
+- The Address Flow chart hides the churned bars at the hour level, and for the current period.
+- The charts use `ChartBase`, with the legend at the bottom. The current period is partial, the same as the other charts.
+
+### Transactions tab
+
+- Move the Total Unique Senders and Total Unique Receivers cards and the unique addresses chart to the Addresses tab.
+- Rename them: "New Senders", "New Receivers", and "New Senders and Receivers".
+- Remove the total from the tooltip of that chart. It can count an address two times.
+- Keep the section page URL `total-unique-addresses`.
+
+## Tests
+
+- Dagster, with the expected values calculated in Python from `db-fixtures.json`, the same as the current tests:
+  - all the new columns at each level, for each role
+  - an address that sends and receives counts one time in active addresses
+  - a self-sender is an active sender and is not an active receiver or a new receiver
+  - an address that is a new sender and later a new receiver is a new address one time
+  - new and total at the hour level, with activity on an earlier day
+  - churned at a boundary (the first day of a month, the first week of a year), NULL at the hour level and for the current period
+  - a forked transaction does not make an address active or new
+  - the category and rollup rows have only their three columns
+  - an hour older than the retention keeps its address columns after a re-run
+  - the all-time row includes the current day
+  - the new checks fail on wrong data
+- API:
+  - `getTimeseries` returns the new columns and fills the gaps of the total columns with the last value
+  - `getAddressActivity`: an address that is active on many days counts one time, `avgActiveDays` for `7d` uses the daily rows, and the `All` case after `aggregated_until`
+- Web: the Address Flow chart (the stack, the churned bar, the net line), the role selector, and the hidden Avg. Active Days card for `1d`.
+
+## Known limitations
+
+- The hours older than 30 days at the time of the backfill have no address columns, and their `total_unique_*` values keep the old definition. Thus for those hours `total_unique_*` can be different from the values of the daily rows.
+- A re-run of an old day does not update the new and total values of the later periods (see "Re-runs").
+- Receivers have no rollup split.
+
+## Out of scope
+
+- **Engaged addresses**: the addresses that are active on at least N days in a time frame. "Active" stays at one transaction.
+- Active receivers by rollup. This needs a sender–receiver pair table.
+- Unique active senders by rollup for a time frame (in `getAddressActivity`).
+- Stickiness (`avg active days ÷ days in the time frame`).
+- Cohort retention (the share of the new addresses of a month that are active in each later month).
+- Removal of the `total_unique_*` names.
+
+## Delivery
+
+- Start from `origin/main`.
+- Two PRs:
+  1. The Prisma migration, the Dagster changes, the checks and `stats.getTimeseries` / `stats.getAddressActivity`. After the deploy, run the backfill.
+  2. The Addresses tab and the Transactions tab changes.
+- Changesets are `minor`. The changeset of PR 1 says that the values of `totalUniqueSenders` and `totalUniqueReceivers` change.
