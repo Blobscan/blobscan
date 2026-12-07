@@ -58,17 +58,8 @@ beforeEach(() => {
 
 describe("EthPriceTab", () => {
   describe("when the stats have the ETH prices", () => {
-    it("should show the max. and the avg. ETH price cards", () => {
-      expect(renderCards().map((c) => c.name)).toEqual([
-        "Max. ETH Price",
-        "Avg. ETH Price",
-      ]);
-    });
-
-    it("should show the date under the max. ETH price", () => {
-      expect(
-        renderCards().find((c) => c.name === "Max. ETH Price")?.secondaryValue
-      ).toBe("on Mar 14, 2026");
+    it("should show only the avg. ETH price card", () => {
+      expect(renderCards().map((c) => c.name)).toEqual(["Avg. ETH Price"]);
     });
 
     it("should show the price range under the avg. ETH price", () => {
