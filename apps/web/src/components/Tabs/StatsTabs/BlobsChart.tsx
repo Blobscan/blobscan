@@ -3,8 +3,8 @@ import { useState } from "react";
 import { z } from "@blobscan/zod";
 
 import type { TimeseriesChartProps } from "~/components/Charts/TimeseriesChartBase";
-import { Listbox } from "~/components/Selects";
-import type { SelectOption } from "~/components/Selects";
+import { ChartMetricSelect } from "~/components/Selects";
+import type { ChartMetricOption } from "~/components/Selects";
 import { TotalBlobGasUsedChart } from "~/components/TimeseriesCharts/TotalBlobGasUsedChart";
 import { TotalBlobSizeChart } from "~/components/TimeseriesCharts/TotalBlobSizeChart";
 import { TotalBlobsChart } from "~/components/TimeseriesCharts/TotalBlobsChart";
@@ -27,13 +27,11 @@ const CHARTS: Record<BlobMetric, TimeseriesChartComponent> = {
   gas: TotalBlobGasUsedChart,
 };
 
-const OPTION_BY_METRIC: Record<BlobMetric, SelectOption<BlobMetric>> = {
-  blobs: { value: "blobs", label: "Blobs" },
-  size: { value: "size", label: "Size" },
-  gas: { value: "gas", label: "Gas" },
-};
-
-const OPTIONS = BLOB_METRICS.map((metric) => OPTION_BY_METRIC[metric]);
+const OPTIONS: readonly ChartMetricOption<BlobMetric>[] = [
+  { value: "blobs", label: "Blobs", description: "Number of blobs" },
+  { value: "size", label: "Size", description: "Bytes, with padding" },
+  { value: "gas", label: "Gas", description: "Blob gas used" },
+];
 
 /** The metrics that the categorized query must have for the Blobs chart. */
 export const BLOB_CHART_METRICS = BLOB_METRICS.flatMap(
@@ -96,13 +94,12 @@ export function BlobsChart({
       {...chartProps}
       headerControls={
         <div className="flex items-center gap-3">
-          <div className="w-24">
-            <Listbox
-              options={OPTIONS}
-              selected={OPTION_BY_METRIC[metric]}
-              onChange={(option) => onMetricChange(option.value)}
-            />
-          </div>
+          <ChartMetricSelect
+            options={OPTIONS}
+            value={metric}
+            onChange={onMetricChange}
+            aria-label="Select the chart metric"
+          />
           {headerControls}
         </div>
       }
