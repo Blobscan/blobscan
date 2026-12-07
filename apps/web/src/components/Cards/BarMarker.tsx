@@ -77,8 +77,8 @@ const LINE_CLASS_NAME = "bg-amber-600 dark:bg-amber-400";
 
 /**
  * The labels of the markers of a bar, in one line above it. Two near labels
- * go to the outer sides of their lines. MetricProgressBar and MetricRangeBar
- * use them, so that the labels of the two bars look the same.
+ * go to the outer sides of their lines. The line is always there, so that
+ * a bar is at the same height with and without labels.
  */
 export const BarMarkerLabels: FC<{ markers: readonly BarMarkerProps[] }> =
   function ({ markers }) {
