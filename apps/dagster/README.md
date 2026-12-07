@@ -90,8 +90,16 @@ rolls it up into `daily_metrics`, `weekly_metrics`, `monthly_metrics`,
   with or without blobs, added together. A missed slot is not counted. The
   block count of an hour comes from the `block_time_boundary` rows that the indexer
   sends: the last block before each full hour and before each fork
-  activation time. The values of an hour are `NULL` when one of its
-  boundaries is missing, for example in the in-progress hour. Dagster gets the blob limits of each fork from
+  activation time. The values of an hour are `NULL` when a boundary that it
+  needs is missing, for example before the indexer sent boundaries. An hour
+  without its end boundary (the in-progress hour, or an hour that the indexer
+  did not complete yet) needs its start boundary. Its blocks then go up to its
+  last block with blobs: block numbers have no gaps, so the blocks without
+  blobs before that block count too. The blob gas used after that block is
+  zero, so the usage and the blob space cover the same blocks. A fork
+  activation after that block is not used yet. When the end boundary comes,
+  the late-data sensor aggregates the hour again with all its blocks. Dagster
+  gets the blob limits of each fork from
   `chain_forks.json`, for the chain of `CHAIN_ID`. `packages/chains` makes
   this file: do not edit it. After a change to `packages/chains`, run
   `pnpm --filter @blobscan/chains export:chain-forks`. A test in
@@ -111,9 +119,10 @@ rolls it up into `daily_metrics`, `weekly_metrics`, `monthly_metrics`,
   per-block value, for example the average blob gas limit of a block
   (`total_blob_gas_limit / total_chain_blocks`). Dagster calculates it from
   the same boundaries as `total_blob_gas_limit`, with the same rules: only the
-  global row has a value, and the value of an hour is `NULL` when one of its
-  boundaries is missing. It is also `NULL` for a chain that is not in
-  `chain_forks.json`. Thus the two values always come from the same hours.
+  global row has a value, the in-progress hour counts its blocks up to its
+  last block with blobs, and the value is `NULL` when a boundary that the
+  hour needs is missing. It is also `NULL` for a chain that is not in
+  `chain_forks.json`. Thus the two values always come from the same blocks.
   Rows from before this column was added are `NULL`. Backfill all the
   `hourly_metrics` partitions to fill them: the late-data sensor looks back
   only 30 days.

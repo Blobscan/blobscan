@@ -20,6 +20,7 @@ import dagster as dg
 import pytest
 from sqlalchemy import text
 
+from analytics.defs import assets as assets_module
 from analytics.defs.assets import (
     all_time_metrics,
     daily_metrics,
@@ -29,7 +30,13 @@ from analytics.defs.assets import (
     yearly_metrics,
 )
 from analytics.defs.checks import BLOB_USAGE_COLUMNS
-from analytics.defs.helpers import CHAIN_FORKS, GAS_PER_BLOB
+from analytics.defs.helpers import (
+    CHAIN_FORKS,
+    GAS_PER_BLOB,
+    ChainFork,
+    ChainForks,
+    build_tx_hourly_sql,
+)
 from analytics.defs.resources.postgres import PostgresResource
 
 if TYPE_CHECKING:
@@ -1745,22 +1752,181 @@ class TestBlobCapacityBoundaries:
         assert row["total_chain_blocks"] is None
         assert row["blob_space_utilization"] is None
 
-    def test_hour_with_transactions_and_no_boundaries_has_null_capacity(
-        self, postgres,
-    ):
+
+# The fixture boundaries have made-up block numbers, and the fixture blocks
+# have small numbers (1001 to 1008). The tests of an hour without its end
+# boundary thus set the block numbers of the boundaries that they need.
+# 2025-02-05 16:00 has blocks 1007 (16:00:00) and 1008 (16:59:59).
+# 2025-02-01 12:00 has block 1005 (12:05:00).
+_EARLY_BLOCK_HOUR = datetime(2025, 2, 1, 12, tzinfo=UTC)
+
+
+def _set_boundary(postgres: PostgresResource, time: datetime, block_number: int):
+    """Insert or change the boundary at a time, with the given block number."""
+    with postgres.get_connection() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO block_time_boundary (boundary_time, block_number, "
+                "block_hash, block_timestamp) VALUES (:boundary_time, "
+                ":block_number, :block_hash, :block_timestamp) "
+                "ON CONFLICT (boundary_time) DO UPDATE SET "
+                "block_number = EXCLUDED.block_number",
+            ),
+            {
+                "boundary_time": time.astimezone(UTC).replace(tzinfo=None),
+                "block_number": block_number,
+                "block_hash": f"0x{block_number:064x}",
+                "block_timestamp": (time - timedelta(seconds=12))
+                .astimezone(UTC)
+                .replace(tzinfo=None),
+            },
+        )
+        conn.commit()
+
+
+def _use_fork_at(
+    monkeypatch: pytest.MonkeyPatch,
+    activation: datetime,
+    max_blobs: int,
+    target_blobs: int,
+):
+    """Add a mainnet fork at the activation time, for the hourly SQL.
+
+    The hourly SQL is made one time, when the module is imported. Thus the
+    test makes it again from the changed forks.
+    """
+    monkeypatch.setitem(
+        CHAIN_FORKS, 1, _with_fork_at(activation, max_blobs, target_blobs),
+    )
+    monkeypatch.setattr(
+        assets_module, "AGGREGATE_TX_HOURLY_SQL", build_tx_hourly_sql(1),
+    )
+
+
+def _with_fork_at(activation: datetime, max_blobs: int, target_blobs: int):
+    """Return the mainnet forks with one more fork at the activation time."""
+    chain = CHAIN_FORKS[1]
+    fork = ChainFork(
+        fork="test",
+        activation_slot=0,
+        activation_date=activation,
+        max_blobs_per_block=max_blobs,
+        target_blobs_per_block=target_blobs,
+    )
+    forks = sorted([*chain.forks, fork], key=lambda f: f.activation_date)
+    return ChainForks(name=chain.name, forks=tuple(forks))
+
+
+def _hour_row(postgres: PostgresResource, hour: datetime) -> dict:
+    _run_asset(postgres, hour.strftime("%Y-%m-%dT%H:%M"), hourly_metrics)
+    return _query_metrics_table(postgres, "hourly_metrics", hour)[(None, None)]
+
+
+@pytest.mark.integration
+class TestBlobCapacityWithoutEndBoundary:
+    """An hour without its end boundary counts blocks up to its last blob block.
+
+    This is the in-progress hour, or an hour that the indexer did not complete
+    yet.
+    """
+
+    @pytest.fixture(autouse=True)
+    def restore_boundaries(self, postgres, clean_metrics):  # noqa: ARG002
+        times = (
+            _hour_boundary_times(HOURLY_PERIOD_START)
+            | _hour_boundary_times(_EARLY_BLOCK_HOUR)
+            | {HOURLY_PERIOD_START + timedelta(minutes=30)}
+            | {_EARLY_BLOCK_HOUR + timedelta(minutes=30)}
+        )
+        yield
+        _delete_boundaries(postgres, times)
+        _insert_boundaries(postgres, _FIXTURE_BOUNDARY_TIMES & times)
+        with postgres.get_connection() as conn:
+            _delete_all_tables(conn)
+            conn.commit()
+
+    def test_counts_the_blocks_up_to_the_last_block_with_blobs(self, postgres):
+        _set_boundary(postgres, HOURLY_PERIOD_START, 1000)
         _delete_boundaries(postgres, {HOURLY_PERIOD_END})
-        try:
-            _run_asset(postgres, HOURLY_PARTITION_KEY, hourly_metrics)
-            row = _query_metrics_table(
-                postgres, "hourly_metrics", HOURLY_PERIOD_START,
-            )[(None, None)]
-        finally:
-            _insert_boundaries(postgres, {HOURLY_PERIOD_END})
+        fork = CHAIN_FORKS[1].forks[0]
+
+        row = _hour_row(postgres, HOURLY_PERIOD_START)
+
+        # Blocks 1001 to 1008. The blocks without blobs count too.
+        assert row["total_chain_blocks"] == 8
+        assert row["total_blob_gas_limit"] == (
+            8 * fork.max_blobs_per_block * GAS_PER_BLOB
+        )
+        assert row["total_blob_gas_target"] == (
+            8 * fork.target_blobs_per_block * GAS_PER_BLOB
+        )
+        used = sum(tx["blobGasUsed"] for tx in _HOUR_TXS)
+        assert row["blob_space_utilization"] == pytest.approx(
+            used / (8 * fork.max_blobs_per_block * GAS_PER_BLOB),
+        )
+
+    def test_hour_without_its_start_boundary_has_null_capacity(self, postgres):
+        _delete_boundaries(postgres, {HOURLY_PERIOD_START})
+
+        row = _hour_row(postgres, HOURLY_PERIOD_START)
 
         assert row["total_transactions"] == len(_HOUR_TXS)
-        assert row["total_blob_gas_limit"] is None
         assert row["total_chain_blocks"] is None
+        assert row["total_blob_gas_limit"] is None
         assert row["blob_space_utilization"] is None
+
+    def test_fork_before_the_last_block_uses_the_activation_boundary(
+        self, postgres, monkeypatch,
+    ):
+        activation = HOURLY_PERIOD_START + timedelta(minutes=30)
+        _use_fork_at(monkeypatch, activation, 12, 8)
+        old = CHAIN_FORKS[1].forks[0]
+        _set_boundary(postgres, HOURLY_PERIOD_START, 1006)
+        _set_boundary(postgres, activation, 1007)
+        _delete_boundaries(postgres, {HOURLY_PERIOD_END})
+
+        row = _hour_row(postgres, HOURLY_PERIOD_START)
+
+        # Block 1007 is before the activation, and block 1008 is after it.
+        assert row["total_chain_blocks"] == 2
+        assert row["total_blob_gas_limit"] == GAS_PER_BLOB * (
+            old.max_blobs_per_block + 12
+        )
+        assert row["total_blob_gas_target"] == GAS_PER_BLOB * (
+            old.target_blobs_per_block + 8
+        )
+
+    def test_fork_before_the_last_block_needs_the_activation_boundary(
+        self, postgres, monkeypatch,
+    ):
+        activation = HOURLY_PERIOD_START + timedelta(minutes=30)
+        _use_fork_at(monkeypatch, activation, 12, 8)
+        _set_boundary(postgres, HOURLY_PERIOD_START, 1006)
+        _delete_boundaries(postgres, {activation, HOURLY_PERIOD_END})
+
+        row = _hour_row(postgres, HOURLY_PERIOD_START)
+
+        assert row["total_chain_blocks"] is None
+        assert row["total_blob_gas_limit"] is None
+
+    def test_fork_after_the_last_block_is_not_counted(self, postgres, monkeypatch):
+        activation = _EARLY_BLOCK_HOUR + timedelta(minutes=30)
+        _use_fork_at(monkeypatch, activation, 12, 8)
+        old = CHAIN_FORKS[1].forks[0]
+        _set_boundary(postgres, _EARLY_BLOCK_HOUR, 1004)
+        _delete_boundaries(
+            postgres, {activation, _EARLY_BLOCK_HOUR + timedelta(hours=1)},
+        )
+
+        row = _hour_row(postgres, _EARLY_BLOCK_HOUR)
+
+        # Only block 1005, before the activation. The part after the
+        # activation has no known blocks yet.
+        assert row["total_chain_blocks"] == 1
+        assert row["total_blob_gas_limit"] == old.max_blobs_per_block * GAS_PER_BLOB
+        assert row["total_blob_gas_target"] == (
+            old.target_blobs_per_block * GAS_PER_BLOB
+        )
 
 
 # ---------------------------------------------------------------------------
