@@ -10,7 +10,6 @@ import type { AggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metr
 import { BlobSpaceUtilizationChart } from "~/components/TimeseriesCharts/BlobSpaceUtilizationChart";
 import { TotalBlobGasComparisonChart } from "~/components/TimeseriesCharts/TotalBlobGasComparisonChart";
 import { TotalBlocksChart } from "~/components/TimeseriesCharts/TotalBlocksChart";
-import { calculatePercentage } from "~/utils";
 import { difference, markNetworkWide } from "./helpers/cards";
 import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
 import { useUtilizationQuery } from "./helpers/datasets";
@@ -18,12 +17,6 @@ import type { StatsSectionProps } from "./types";
 
 function toBlobCount(blobGas: bigint | undefined, gasPerBlob: bigint) {
   return blobGas === undefined ? undefined : Number(blobGas / gasPerBlob);
-}
-
-function toPercentage(share: number | undefined) {
-  return share !== undefined
-    ? calculatePercentage(share, 1, { decimals: 2 })
-    : undefined;
 }
 
 /** A bar with the blobs of the blob space that were used, and the target. */
@@ -64,7 +57,6 @@ function getBlobSpaceCards({
   gasPerBlob,
   isFiltered,
 }: StatsSectionProps): MetricCardProps[] {
-  const targetUtilization = toPercentage(metrics?.blobSpaceTargetUtilization);
   const calldataGasUsed = metrics?.totalBlobAsCalldataGasUsed;
   const blobGasUsed = metrics?.totalBlobGasUsed;
 
@@ -80,20 +72,21 @@ function getBlobSpaceCards({
     {
       name: "Blob Space Utilization",
       description:
-        "The blob gas used as a percentage of the blob gas limit of all the blocks. The second value compares the blob gas used with the blob gas target. With a filter, it is the part of the blob space that the selection used.",
+        "The number of blobs that the blob gas used can hold. The bar compares it with the blob gas limit and the blob gas target of all the blocks, in blobs. With a filter, it is the part of the blob space that the selection used.",
       metric: {
         primary: {
-          value: toPercentage(metrics?.blobSpaceUtilization),
-          type: "percentage",
+          value:
+            metrics && gasPerBlob
+              ? toBlobCount(metrics.totalBlobGasUsed, gasPerBlob) ?? null
+              : undefined,
+          // The same short format and unit as the bar under the value.
+          numberFormatOpts: {
+            notation: "compact",
+            compactDisplay: "short",
+            maximumFractionDigits: 2,
+          },
+          unit: "blobs",
         },
-        secondary:
-          targetUtilization !== undefined
-            ? {
-                value: targetUtilization,
-                type: "percentage",
-                label: "of target",
-              }
-            : undefined,
       },
       footer: <BlobSpaceProgress metrics={metrics} gasPerBlob={gasPerBlob} />,
     },

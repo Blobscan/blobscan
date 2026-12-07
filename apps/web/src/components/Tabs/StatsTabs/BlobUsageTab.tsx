@@ -19,12 +19,7 @@ import { BLOB_USAGE_RANGES } from "~/components/TimeseriesCharts/blob-usage-rang
 import { TooltipContent } from "~/components/Tooltip";
 import { useTimeseriesQuery } from "~/hooks/useTimeseriesQuery";
 import type { TimeseriesMetric } from "~/types";
-import {
-  calculatePercentage,
-  findBestBytesUnit,
-  formatBytesInWords,
-  formatShare,
-} from "~/utils";
+import { findBestBytesUnit, formatBytesInWords, formatShare } from "~/utils";
 import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
 import { useDistributionQuery } from "./helpers/datasets";
 import {
@@ -217,19 +212,16 @@ function getBlobUsageCards(
     {
       name: "Blob Usage",
       description:
-        "The total size of blob data after trailing zero bytes are removed. The second value is its percentage of the full size of the blobs. The bar shows both sizes.",
+        "The total size of blob data after trailing zero bytes are removed. The bar compares it with the full size of the blobs.",
       metric: {
-        primary: { value: totalBlobUsageSize, type: "bytes" },
-        secondary:
-          totalBlobUsageSize !== undefined && totalBlobSize
-            ? {
-                value: calculatePercentage(totalBlobUsageSize, totalBlobSize, {
-                  decimals: 2,
-                }),
-                type: "percentage",
-                label: "of blob size",
-              }
+        primary: {
+          value: totalBlobUsageSize,
+          type: "bytes",
+          // The unit of the bar under the value.
+          byteUnit: totalBlobSize
+            ? findBestBytesUnit(totalBlobSize)
             : undefined,
+        },
       },
       footer: <BlobUsageProgress metrics={metrics} />,
     },
@@ -240,7 +232,15 @@ function getBlobUsageCards(
           ? "The average blob size after trailing zero bytes are removed, in the time frame. The bar compares it with the full size of a blob. The band goes from the lowest to the highest average of one period of the time frame."
           : "The average blob size after trailing zero bytes are removed, for all time. The bar compares it with the full size of a blob. The band goes from the lowest to the highest daily average.",
       metric: {
-        primary: { value: metrics?.avgBlobUsageSize, type: "bytes" },
+        primary: {
+          value: metrics?.avgBlobUsageSize,
+          type: "bytes",
+          // The unit of the bar under the value: the unit of a blob size.
+          byteUnit:
+            totalBlobSize && metrics?.totalBlobs
+              ? findBestBytesUnit(Number(totalBlobSize) / metrics.totalBlobs)
+              : undefined,
+        },
       },
       footer: (
         <AvgBlobUsageRange

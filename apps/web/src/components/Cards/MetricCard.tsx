@@ -16,6 +16,7 @@ import {
   parseDecimalNumber,
   parseSuffixedNumber,
 } from "~/utils";
+import type { ByteUnit } from "~/utils";
 import { Card } from "./Card";
 import { MetricBreakdown, MetricBreakdownSkeleton } from "./MetricBreakdown";
 import type { MetricBreakdownProps } from "./MetricBreakdown";
@@ -33,6 +34,16 @@ type Metric = {
   value?: bigint | number | null;
   numberFormatOpts?: Intl.NumberFormatOptions;
   type?: MetricType;
+  /**
+   * The unit after a value that has no unit of its type, for example
+   * "blobs" after a count.
+   */
+  unit?: string;
+  /**
+   * The byte unit of a "bytes" value. Give it to use the unit of a bar under
+   * the value. The best unit for the value is used if not given.
+   */
+  byteUnit?: ByteUnit;
   /** A text after the value, for example "of target". */
   label?: string;
 };
@@ -117,10 +128,14 @@ function parseMetricValue(
     type,
     compact,
     numberFormatOpts,
+    unit: defaultUnit,
+    byteUnit,
   }: {
     type: MetricType;
     compact?: boolean;
     numberFormatOpts?: Intl.NumberFormatOptions;
+    unit?: string;
+    byteUnit?: ByteUnit;
   } = {
     type: "standard",
     compact: false,
@@ -133,7 +148,7 @@ function parseMetricValue(
 
   switch (type) {
     case "bytes":
-      formattedValue = formatBytes(value);
+      formattedValue = formatBytes(value, { unit: byteUnit });
       break;
     case "ethereum":
       formattedValue = prettyFormatWei(value, {
@@ -166,7 +181,7 @@ function parseMetricValue(
       break;
   }
 
-  const [value_ = "0", unit = ""] = formattedValue.split(" ");
+  const [value_ = "0", unit = defaultUnit ?? ""] = formattedValue.split(" ");
   const [numericPart, suffix] = parseSuffixedNumber(value_);
   const [integerPart, decimalPart] = parseDecimalNumber(
     numericPart ? numericPart.toString() : ""
@@ -216,11 +231,19 @@ function Metric({
   skeletonWidth = "60%",
 }: MetricProp & { compact?: boolean; skeletonWidth?: number | string }) {
   const hasSecondary = secondary !== undefined;
-  const { value, numberFormatOpts, type = "standard" } = primary;
+  const {
+    value,
+    numberFormatOpts,
+    type = "standard",
+    unit,
+    byteUnit,
+  } = primary;
   const parsedMetric = parseMetricValue(value ?? 0, {
     type,
     compact,
     numberFormatOpts,
+    unit,
+    byteUnit,
   });
 
   const isValueSet = value !== undefined;

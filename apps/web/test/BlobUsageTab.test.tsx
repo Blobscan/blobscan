@@ -103,25 +103,19 @@ describe("BlobUsageTab", () => {
       });
     });
 
-    it("should show the share of the blob size as the second value", () => {
-      const metric = card("Blob Usage")?.metric;
-
-      expect(metric?.secondary).toMatchObject({
-        value: 25,
-        type: "percentage",
-        label: "of blob size",
-      });
+    it("should show no second value", () => {
+      expect(card("Blob Usage")?.metric?.secondary).toBeUndefined();
     });
 
-    it("should round the share to two decimals", () => {
+    it("should show the usage size in the byte unit of the bar", () => {
       const metric = card("Blob Usage", {
         metrics: {
-          totalBlobUsageSize: BigInt(1),
-          totalBlobSize: BigInt(3),
+          totalBlobUsageSize: BigInt(300),
+          totalBlobSize: BigInt(3 * 1024 ** 3),
         },
       })?.metric;
 
-      expect(metric?.secondary?.value).toBe(33.33);
+      expect(metric?.primary.byteUnit).toBe("GiB");
     });
 
     it("should show a progress bar on the blob usage card", () => {

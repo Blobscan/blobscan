@@ -66,16 +66,25 @@ describe("BlobSpaceTab", () => {
       );
     });
 
-    it("should show the utilization of the limit and of the target", () => {
+    it("should show the blobs used in the short format of the bar", () => {
+      const metric = renderCards({ gasPerBlob: BigInt(100) }).find(
+        (c) => c.name === "Blob Space Utilization"
+      )?.metric;
+
+      expect(metric?.primary).toMatchObject({
+        value: 6,
+        unit: "blobs",
+        numberFormatOpts: { notation: "compact" },
+      });
+      expect(metric?.secondary).toBeUndefined();
+    });
+
+    it("should load the blobs used while the blob gas of a blob loads", () => {
       const metric = renderCards().find(
         (c) => c.name === "Blob Space Utilization"
       )?.metric;
 
-      expect(metric?.primary.value).toBe(60);
-      expect(metric?.secondary).toMatchObject({
-        value: 120,
-        label: "of target",
-      });
+      expect(metric?.primary.value).toBeUndefined();
     });
   });
 });

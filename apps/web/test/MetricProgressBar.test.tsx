@@ -117,22 +117,22 @@ describe("MetricProgressBar", () => {
   });
 
   describe("when it has a marker", () => {
-    it("should show the label of the marker with its share of the total", async () => {
+    it("should show the label of the marker with its short amount", async () => {
       await render({ markers: [{ label: "Target", value: 80_000_000 }] });
 
-      expect(amount("Target 66.7%")).toBeDefined();
+      expect(amount("Target 80M")).toBeDefined();
     });
   });
 
   describe("when the marker label has the focus", () => {
-    it("should show only the full marker amount", async () => {
+    it("should show the full marker amount and its share", async () => {
       await render({ markers: [{ label: "Target", value: 80_000_000 }] });
 
-      await act(async () => amount("Target 66.7%")?.focus());
+      await act(async () => amount("Target 80M")?.focus());
 
       const tooltip = document.querySelector('[role="tooltip"]');
 
-      expect(tooltip?.textContent).toBe("Target80,000,000 blobs");
+      expect(tooltip?.textContent).toBe("Target80,000,000 blobs (66.7%)");
     });
   });
 
@@ -166,7 +166,7 @@ describe("MetricProgressBar", () => {
   });
 
   describe("when it has two markers", () => {
-    it("should show the label of each marker with its share", async () => {
+    it("should show the label of each marker with its short amount", async () => {
       await render({
         markers: [
           { label: "Min", value: 24_000_000 },
@@ -174,8 +174,8 @@ describe("MetricProgressBar", () => {
         ],
       });
 
-      expect(container.textContent).toContain("Min 20%");
-      expect(container.textContent).toContain("Max 30%");
+      expect(container.textContent).toContain("Min 24M");
+      expect(container.textContent).toContain("Max 36M");
     });
   });
 });

@@ -39,8 +39,9 @@ export type MetricProgressBarProps = {
   unit?: string;
   /**
    * Reference amounts that markers show, for example a target, or the lowest
-   * and the highest values. The label of a marker shows its share of the
-   * total. Two near labels go to the outer sides of their lines.
+   * and the highest values. The label of a marker shows its short amount,
+   * and its tooltip shows the full amount and its share of the total. Two
+   * near labels go to the outer sides of their lines.
    */
   markers?: readonly MetricProgressBarMarker[];
   /** The text that a screen reader reads for the bar. */
@@ -52,7 +53,10 @@ export type MetricProgressBarType = "count" | "bytes";
 export type MetricProgressBarMarker = {
   label: string;
   value: number;
-  /** The content of the tooltip of the label. It shows the amount if not given. */
+  /**
+   * The content of the tooltip of the label. It shows the full amount and
+   * its share if not given.
+   */
   tooltip?: ReactNode;
 };
 
@@ -149,10 +153,9 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
       <BarMarkerLabels
         markers={placedMarkers.map((marker) => ({
           label: marker.label,
-          value: formatShare(marker.value, total),
+          value: formatAmount(marker.value, type, "short", { total }),
           position: marker.position,
-          tooltip:
-            marker.tooltip ?? amountTooltip(marker.label, marker.value, false),
+          tooltip: marker.tooltip ?? amountTooltip(marker.label, marker.value),
         }))}
       />
       <div
