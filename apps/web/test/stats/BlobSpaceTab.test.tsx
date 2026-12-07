@@ -52,8 +52,11 @@ const PROPS: StatsSectionProps = {
   isFiltered: false,
 };
 
+let container: HTMLDivElement;
+
 function renderCards(props: Partial<StatsSectionProps> = {}) {
-  const root = createRoot(document.createElement("div"));
+  container = document.createElement("div");
+  const root = createRoot(container);
 
   act(() => root.render(<BlobSpaceTab {...PROPS} {...props} />));
 
@@ -108,12 +111,23 @@ beforeEach(() => {
 
 describe("BlobSpaceTab", () => {
   describe("when the stats have the blob space utilization", () => {
-    it("should show it after the total blocks", () => {
-      const cards = renderCards();
-      const names = cards.map((c) => c.name);
+    it("should show it first, before the cards with no bar", () => {
+      expect(renderCards().map((c) => c.name)).toEqual([
+        "Blob Space Utilization",
+        "Total Blocks",
+        "Total Gas Saved",
+      ]);
+    });
 
-      expect(names.indexOf("Blob Space Utilization")).toBe(
-        names.indexOf("Total Blocks") + 1
+    it("should show it in a row of its own", () => {
+      renderCards();
+
+      const rowBreaks = container.querySelectorAll("[data-row-break]");
+
+      expect(rowBreaks).toHaveLength(1);
+      // Only the card of the utilization is before the row break.
+      expect(rowBreaks[0]?.previousElementSibling?.previousElementSibling).toBe(
+        null
       );
     });
 

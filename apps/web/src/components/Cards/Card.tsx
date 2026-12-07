@@ -7,10 +7,12 @@ export type CardProps = {
   children: ReactNode;
   className?: string;
   compact?: boolean;
+  /** Less padding than the default, but more than `compact`. */
+  dense?: boolean;
 };
 
 export const Card = React.forwardRef<HTMLDivElement, CardProps>(function (
-  { children, header, compact = false, className },
+  { children, header, compact = false, dense = false, className },
   ref
 ) {
   return (
@@ -31,7 +33,8 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(function (
         `,
         {
           "p-3": compact,
-          "p-6": !compact,
+          "p-4": !compact && dense,
+          "p-6": !compact && !dense,
         }
       )}
     >

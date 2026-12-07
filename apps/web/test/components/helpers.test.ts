@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { addDerivedColumns } from "~/components/TimeseriesCharts/helpers";
+import { addComputedColumns } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 
-describe("addDerivedColumns", () => {
+describe("addComputedColumns", () => {
   const dataset = {
     id: "global",
     source: {
@@ -20,7 +20,7 @@ describe("addDerivedColumns", () => {
 
   describe("when a chart shows the blob usage size distribution", () => {
     it("should give the share of the blobs of each range", () => {
-      const { source } = addDerivedColumns(dataset, [
+      const { source } = addComputedColumns(dataset, [
         "blobsUsage0To25Share",
         "blobsUsage25To50Share",
         "blobsUsage50To75Share",
@@ -36,7 +36,7 @@ describe("addDerivedColumns", () => {
 
   describe("when a chart shows the blob space target", () => {
     it("should give the target as a part of the limit", () => {
-      const { source } = addDerivedColumns(dataset, [
+      const { source } = addComputedColumns(dataset, [
         "blobSpaceUtilizationAtTarget",
       ]) as unknown as { source: Record<string, unknown[]> };
 

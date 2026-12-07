@@ -1,4 +1,6 @@
 import type { FC, ReactNode } from "react";
+import { Fragment } from "react";
+import cn from "classnames";
 
 import { Card } from "~/components/Cards/Card";
 import { MetricCard } from "~/components/Cards/MetricCard";
@@ -7,23 +9,26 @@ import type { MetricCardProps } from "~/components/Cards/MetricCard";
 /** A card of the section. */
 export type MetricsSectionCard = MetricCardProps & {
   /**
-   * In the "fit" layout, gives the card a larger minimum width. Use it for a
-   * card with much content, for example a range bar.
+   * True to start a new row after this card, in the "fit" layout. Use it to
+   * keep the cards with a bar in one row: a card without a bar in the same
+   * row grows to the height of the bar cards.
    */
-  wide?: boolean;
+  endsRow?: boolean;
 };
 
 /**
  * How the cards are placed. "fit" (the default) gives each card at least the
  * width of its full value, and the cards of a row share the rest of the
- * width. "grid" places the cards in columns of the same width, with compact
+ * width. A card with a bar has the width of two cards. "grid" places the cards in columns of the same width, with compact
  * values; a card can use `className` to span columns.
  */
 export type MetricsSectionCardLayout = "fit" | "grid";
 
 // The empty items after the cards. In the last row, they take the free space
 // of the missing cards, so that the cards of that row are not much wider
-// than the cards of the other rows. Their height is 0.
+// than the cards of the other rows. Their height is 0. When a card ends its
+// row, the cards set the rows, and each row fills the width: there are no
+// fillers.
 const FILLER_COUNT = 4;
 
 export type MetricsSectionLayoutProps = {
@@ -52,11 +57,13 @@ export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
   chartColumns = 2,
   children,
 }) {
+  const hasRowEnds = cards.some((card) => card.endsRow);
+
   return (
     <div className="flex flex-col gap-8">
       {cardLayout === "grid" ? (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-          {cards.map(({ wide: _wide, ...card }) => (
+          {cards.map(({ endsRow: _endsRow, ...card }) => (
             <MetricCard key={card.name} {...card} />
           ))}
         </div>
@@ -64,17 +71,28 @@ export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
         // The rows have a bottom margin, not a row gap, so that the row of
         // the fillers adds no height.
         <div className="-mb-6 flex flex-wrap gap-x-6">
-          {cards.map(({ wide, ...card }) => (
-            <div
-              key={card.name}
-              className={`mb-6 flex min-w-fit ${
-                wide ? "basis-[22rem]" : "basis-60"
-              } grow`}
-            >
-              <MetricCard {...card} isValueFull />
-            </div>
+          {cards.map(({ endsRow, ...card }) => (
+            <Fragment key={card.name}>
+              <div
+                className={cn(
+                  "mb-6 flex min-w-fit grow",
+                  // A card with a bar (a footer) has the width of two cards
+                  // and the gap between them.
+                  card.footer ? "basis-[31.5rem]" : "basis-60"
+                )}
+              >
+                <MetricCard {...card} isValueFull />
+              </div>
+              {endsRow && (
+                <div
+                  aria-hidden="true"
+                  data-row-break
+                  className="h-0 basis-full"
+                />
+              )}
+            </Fragment>
           ))}
-          {Array.from({ length: FILLER_COUNT }, (_, i) => (
+          {Array.from({ length: hasRowEnds ? 0 : FILLER_COUNT }, (_, i) => (
             <div key={i} aria-hidden="true" className="h-0 grow basis-60" />
           ))}
         </div>

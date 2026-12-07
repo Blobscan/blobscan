@@ -41,8 +41,8 @@ export function TransactionFeeDistribution({
       label: "Priority fee",
       legend: "Priority",
       amount: priorityFee,
-      color: "bg-positive-light dark:bg-positive-dark",
-      activeColor: "text-positive-light dark:text-positive-dark",
+      color: "bg-primary-350 dark:bg-primary-300",
+      activeColor: "text-primary-500 dark:text-primary-300",
       destination: "Paid to the block proposer",
     },
     {

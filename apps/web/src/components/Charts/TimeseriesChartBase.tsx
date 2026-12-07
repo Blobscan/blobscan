@@ -16,10 +16,10 @@ import type {
   PlacedChartMarker,
 } from "../TimeseriesCharts/fork-markers";
 import {
-  addDerivedColumns,
+  addComputedColumns,
   combineDatasets,
   getMetricColumns,
-  isDerivedMetric,
+  isComputedMetric,
 } from "../TimeseriesCharts/helpers";
 import type {
   ChartMetric,
@@ -35,8 +35,8 @@ type Timeseries = Pick<
   Pick<LineSeriesOption, "showSymbol"> & {
     type: "bar" | "line";
     /**
-     * A metric of the dataset, or a derived metric that the chart calculates
-     * from the dataset (see DERIVED_METRICS).
+     * A metric of the dataset, or a metric that the chart calculates from
+     * the dataset (see DERIVED_METRICS and SUM_METRICS).
      */
     metric: ChartMetric;
     /**
@@ -68,7 +68,12 @@ type ThemeColor = Record<ThemeMode, string>;
 export type TimeseriesChartProps = Prettify<
   Pick<
     ChartBaseProps,
-    "headerControls" | "compact" | "size" | "skeletonOpts" | "isLoading"
+    | "headerControls"
+    | "hideTitleUnit"
+    | "compact"
+    | "size"
+    | "skeletonOpts"
+    | "isLoading"
   > & {
     dataset?: TimeseriesDataset | TimeseriesDataset[];
     /**
@@ -196,10 +201,15 @@ export const TimeseriesChartBase: FC<TimeseriesChartBaseProps> = ({
     Array.isArray(datasetProp) &&
     !!datasetProp.length &&
     !!timeseries?.some(({ combined }) => combined);
+  const totalColumn = restProps.tooltipOpts?.totalColumn;
   const dataset = useMemo(() => {
-    const derivedMetrics = (timeseries ?? [])
-      .map(({ metric }) => metric)
-      .filter(isDerivedMetric);
+    // The tooltip can read its total from a computed column too.
+    const derivedMetrics = [
+      ...new Set([
+        ...(timeseries ?? []).map(({ metric }) => metric),
+        ...(totalColumn ? [totalColumn as ChartMetric] : []),
+      ]),
+    ].filter(isComputedMetric);
     const datasets =
       hasCombinedDataset && Array.isArray(datasetProp)
         ? [
@@ -218,12 +228,12 @@ export const TimeseriesChartBase: FC<TimeseriesChartBaseProps> = ({
     }
 
     const transform = (d: TimeseriesDataset) =>
-      addDerivedColumns(d, derivedMetrics);
+      addComputedColumns(d, derivedMetrics);
 
     return Array.isArray(datasets)
       ? datasets.map(transform)
       : transform(datasets);
-  }, [datasetProp, timeseries, hasCombinedDataset]);
+  }, [datasetProp, timeseries, hasCombinedDataset, totalColumn]);
   // All the datasets of a chart have the same granularity.
   const granularity = Array.isArray(datasetProp)
     ? datasetProp[0]?.granularity

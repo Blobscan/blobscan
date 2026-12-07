@@ -119,9 +119,9 @@ const TOTAL_AMOUNT_SEGMENT: Segment = "unused";
 
 /**
  * A bar of two segments: the used part and the unused part of a total. Under
- * the bar is the scale, from 0 to the total. When the pointer is on a segment
- * or on the total, only that segment grows a little. A tooltip then shows the
- * full amount.
+ * the bar is the total. The bar starts at 0, so the scale does not show it.
+ * When the pointer is on a segment or on the total, only that segment grows
+ * a little. A tooltip then shows the full amount.
  */
 export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
   value,

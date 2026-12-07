@@ -7,6 +7,7 @@ import React from "react";
 
 import type { TimeseriesMetric } from "~/types";
 import type { Axis } from "../Charts/ChartBase";
+import { getAxisUnitLabel } from "../Charts/ChartBase/helpers";
 import { TimeseriesChartBase } from "../Charts/TimeseriesChartBase";
 import type {
   TimeseriesChartBaseProps,
@@ -16,8 +17,8 @@ import {
   GLOBAL_MAIN_SERIES_COLOR,
   GLOBAL_SECONDARY_SERIES_COLOR,
 } from "./colors";
-import { DERIVED_METRICS } from "./helpers";
-import type { DerivedMetric } from "./helpers";
+import { getMetricColumns } from "./helpers";
+import type { ChartMetric, DerivedMetric, FormulaMetric } from "./helpers";
 
 export type TimeseriesChartComponent = FC<TimeseriesChartProps> & {
   displayName?: string;
@@ -63,11 +64,9 @@ export function createTimeseriesChart({
 
   Chart.displayName = componentName;
 
-  const { displayUnit, unit } = restBaseProps.yAxis;
-
   return Object.assign(React.memo(Chart), {
     requiredMetrics,
-    yUnit: displayUnit ?? unit,
+    yUnit: getAxisUnitLabel(restBaseProps.yAxis),
   });
 }
 
@@ -148,7 +147,7 @@ export function createMaxAvgMinChart({
 /**
  * Makes a chart that shows a total in stacked bars, one for each dataset, and
  * the average of all the datasets in a line on the right y-axis. The average
- * is a derived metric of the combined dataset, so it follows the category
+ * is a computed metric of the combined dataset, so it follows the category
  * and rollup filters.
  */
 export function createTotalWithAvgChart({
@@ -164,13 +163,11 @@ export function createTotalWithAvgChart({
   description?: ReactNode;
   avgLabel: string;
   totalLabel: string;
-  metrics: { total: TimeseriesMetric; avg: DerivedMetric };
+  metrics: { total: ChartMetric; avg: DerivedMetric | FormulaMetric };
   /** The axis of the total. The axis of the average has the same unit. */
   yAxis: Axis;
   componentName: string;
 }): TimeseriesChartComponent {
-  const { numerator, denominator } = DERIVED_METRICS[avg];
-
   return createTimeseriesChart({
     baseProps: {
       title,
@@ -193,7 +190,9 @@ export function createTotalWithAvgChart({
       skeletonOpts: { chart: { variant: "bar" } },
       tooltipOpts: { displayTotal: true, totalLabel },
     },
-    requiredMetrics: [numerator, denominator],
+    requiredMetrics: [
+      ...new Set([...getMetricColumns(total), ...getMetricColumns(avg)]),
+    ] as [TimeseriesMetric, ...TimeseriesMetric[]],
     componentName,
   });
 }

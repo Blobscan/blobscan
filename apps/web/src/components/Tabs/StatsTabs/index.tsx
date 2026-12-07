@@ -107,7 +107,37 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
     section: "fees",
     label: "Fees",
     description:
-      "The blob base fees that transactions paid, the fees that blobs saved compared with calldata, and the maximum blob gas fees that senders set.",
+      "The fees of blob transactions in each period by fee type: the execution base fees, the priority fees and the blob fees.",
+  },
+  "total-fees": {
+    section: "fees",
+    label: "Total Fees",
+    description:
+      "The total, execution, blob or wasted blob fees of blob transactions in each period by rollup and category.",
+  },
+  "tx-fees-saved": {
+    section: "fees",
+    label: "Tx Fees Saved",
+    description:
+      "The estimated cost to send the blob data as calldata, minus the blob fees, in each period by rollup and category.",
+  },
+  "avg-fees": {
+    section: "fees",
+    label: "Avg. Fees",
+    description:
+      "The average execution fee and blob fee of a blob transaction in each period.",
+  },
+  "blob-cost-per-kib": {
+    section: "fees",
+    label: "Blob Cost per KiB",
+    description:
+      "The blob fee of a KiB of blob data in each period by rollup and category.",
+  },
+  "blob-fee-headroom": {
+    section: "fees",
+    label: "Blob Fee Headroom",
+    description:
+      "The maximum blob fee that senders set, divided by the blob fee that they paid, in each period.",
   },
   "eth-price": {
     section: "price",

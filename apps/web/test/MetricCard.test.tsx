@@ -96,6 +96,23 @@ describe("MetricCard", () => {
       expect(container.querySelector("p")?.textContent).toBe("Bar");
     });
   });
+
+  describe("when the card has a bar", () => {
+    it("should use less padding than a card without a bar", async () => {
+      await render(<MetricCard name="Total Fees" footer={<p>Bar</p>} />);
+
+      expect(container.firstElementChild?.className).toContain("p-4");
+      expect(container.firstElementChild?.className).not.toContain("p-6");
+    });
+  });
+
+  describe("when the card has no bar", () => {
+    it("should use the default padding", async () => {
+      await render(<MetricCard name="ETH Burned" />);
+
+      expect(container.firstElementChild?.className).toContain("p-6");
+    });
+  });
 });
 
 describe("formatSecondaryValue", () => {

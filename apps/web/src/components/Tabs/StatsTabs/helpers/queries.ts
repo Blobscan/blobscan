@@ -5,6 +5,7 @@ import type { TimeseriesMetric } from "~/types";
 import { BLOB_CHART_METRICS } from "../BlobsChart";
 import type { StatsVariant } from "../types";
 import { SELECTION_BLOB_SPACE_METRICS } from "./datasets";
+import { FEE_SELECTION_METRICS, FEE_SELECTION_USD_METRICS } from "./fees";
 import {
   TIME_FRAME_CATEGORIZED_METRICS,
   TIME_FRAME_GLOBAL_METRICS,
@@ -33,6 +34,8 @@ export function getCategorizedMetrics(
       ? (["totalBlobBaseFeeUsd", "totalUsdPricedTransactions"] as const)
       : []),
     "totalTransactions",
+    ...FEE_SELECTION_METRICS,
+    ...(hasEthPrice ? FEE_SELECTION_USD_METRICS : []),
     ...SELECTION_BLOB_SPACE_METRICS,
     ...(variant === "detail" ? TIME_FRAME_CATEGORIZED_METRICS : []),
   ]);

@@ -1,4 +1,5 @@
 import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
+import { isIncompleteValue } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import type { OverallStats } from "~/types";
 import { performDiv } from "~/utils";
@@ -45,6 +46,19 @@ const BIGINT_TOTALS = [
   "totalMaxBlobGasFee",
 ] as const satisfies readonly MetricNameOfType<bigint>[];
 
+// The execution fees of each category and rollup. They need execution fee
+// data for all the transactions. When one period of a dataset has
+// transactions but no execution fee, the time frame total is not known.
+const EXECUTION_FEE_NUMBER_TOTALS = [
+  "totalExecutionBaseFeeUsd",
+  "totalPriorityFeeUsd",
+] as const satisfies readonly MetricNameOfType<number>[];
+
+const EXECUTION_FEE_BIGINT_TOTALS = [
+  "totalExecutionBaseFee",
+  "totalPriorityFee",
+] as const satisfies readonly MetricNameOfType<bigint>[];
+
 // The metrics that only the global dataset has. They are the same for all
 // the categories and rollups.
 const GLOBAL_NUMBER_TOTALS = [
@@ -63,6 +77,8 @@ const GLOBAL_BIGINT_TOTALS = [
 export const TIME_FRAME_CATEGORIZED_METRICS = [
   ...NUMBER_TOTALS,
   ...BIGINT_TOTALS,
+  ...EXECUTION_FEE_NUMBER_TOTALS,
+  ...EXECUTION_FEE_BIGINT_TOTALS,
 ] as const;
 
 /** The metrics of the global query of a detail page. */
@@ -163,6 +179,20 @@ function findExtreme(
   };
 }
 
+/**
+ * True when one period of a dataset has transactions but not the data that
+ * the metric needs (see isIncompleteValue).
+ */
+function hasIncompleteValues(datasets: TimeseriesDataset[], metric: string) {
+  return datasets.some((d) => {
+    const source = d.source as unknown as Source;
+
+    return (source.timestamp ?? []).some((_, i) =>
+      isIncompleteValue(source, metric, i)
+    );
+  });
+}
+
 function utilization(used: bigint | undefined, capacity: bigint | undefined) {
   if (used === undefined || !capacity) {
     return undefined;
@@ -246,6 +276,26 @@ export function aggregateTimeFrame(
 
   for (const name of BIGINT_TOTALS) {
     setMetric(metrics, name, sumBigInts(columnValues(categorized, name)));
+  }
+
+  for (const name of EXECUTION_FEE_NUMBER_TOTALS) {
+    setMetric(
+      metrics,
+      name,
+      hasIncompleteValues(categorized, name)
+        ? undefined
+        : sumNumbers(columnValues(categorized, name))
+    );
+  }
+
+  for (const name of EXECUTION_FEE_BIGINT_TOTALS) {
+    setMetric(
+      metrics,
+      name,
+      hasIncompleteValues(categorized, name)
+        ? undefined
+        : sumBigInts(columnValues(categorized, name))
+    );
   }
 
   // A period with blobs but no range counts is a period that Dagster did not

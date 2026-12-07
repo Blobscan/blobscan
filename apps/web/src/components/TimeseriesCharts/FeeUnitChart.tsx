@@ -16,7 +16,7 @@ type FeeUnitChartProps = Omit<TimeseriesChartProps, "headerControls"> & {
 
 /**
  * The options of the unit dropdown. etherUnit is the unit of the Ether
- * chart axis, for example "Gwei".
+ * chart axis, for example "Ether" or "Gwei".
  */
 export function getFeeUnitOptions(
   etherUnit?: string
@@ -27,7 +27,9 @@ export function getFeeUnitOptions(
       value: "eth",
       label: etherUnit ?? "ETH",
       description:
-        etherUnit && etherUnit !== "ETH" ? `Ether, in ${etherUnit}` : "Ether",
+        etherUnit && etherUnit !== "ETH" && etherUnit !== "Ether"
+          ? `Ether, in ${etherUnit}`
+          : "Ether",
     },
   ];
 }
@@ -63,6 +65,8 @@ export function FeeUnitChart({
     <Chart
       {...chartProps}
       isLoading={isLoading}
+      // The dropdown shows the unit, so the title does not.
+      hideTitleUnit
       headerControls={
         <div className="flex items-center gap-3">
           <ChartMetricSelect

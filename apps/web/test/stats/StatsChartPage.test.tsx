@@ -244,3 +244,45 @@ describe("StatsChartPage", () => {
     });
   });
 });
+
+describe("StatsChartPage with execution fees", () => {
+  describe("when all the periods have execution fee data", () => {
+    it("should add the execution fees of all the datasets", () => {
+      const metrics = renderMetrics("blobs", [
+        dataset("rollup-base", {
+          totalTransactions: [2, 2],
+          totalExecutionBaseFee: ["30", "10"],
+          totalPriorityFee: ["5", "5"],
+          totalExecutionBaseFeeUsd: [3, 1],
+        }),
+        dataset("rollup-arbitrum", {
+          totalTransactions: [1, 0],
+          totalExecutionBaseFee: ["20", null],
+          totalPriorityFee: ["1", null],
+          totalExecutionBaseFeeUsd: [2, null],
+        }),
+      ]);
+
+      expect(metrics?.totalExecutionBaseFee).toBe(BigInt(60));
+      expect(metrics?.totalPriorityFee).toBe(BigInt(11));
+      expect(metrics?.totalExecutionBaseFeeUsd).toBe(6);
+    });
+  });
+
+  describe("when a period has transactions but no execution fee data", () => {
+    it("should not give a partial sum", () => {
+      const metrics = renderMetrics("blobs", [
+        dataset("rollup-base", {
+          totalTransactions: [2, 2],
+          totalExecutionBaseFee: ["30", null],
+          totalPriorityFee: ["5", null],
+          totalExecutionBaseFeeUsd: [3, null],
+        }),
+      ]);
+
+      expect(metrics?.totalExecutionBaseFee).toBeUndefined();
+      expect(metrics?.totalPriorityFee).toBeUndefined();
+      expect(metrics?.totalExecutionBaseFeeUsd).toBeUndefined();
+    });
+  });
+});

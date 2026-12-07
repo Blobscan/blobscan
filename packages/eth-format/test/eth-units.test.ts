@@ -5,6 +5,7 @@ import {
   shiftDecimal,
   formatWei,
   countIntegerDigits,
+  getEtherUnitLabel,
 } from "../index";
 
 test("converts wei", () => {
@@ -506,5 +507,13 @@ describe("countIntegerDigits", () => {
     expect(countIntegerDigits("1.23123123123123123123123e+10")).toBe(11);
     expect(countIntegerDigits("1.23123123123123123123123e+100")).toBe(101);
     expect(countIntegerDigits("1.23123123123123123123123e+200")).toBe(201);
+  });
+});
+
+describe("getEtherUnitLabel", () => {
+  test("gives the name of each unit as the formatted values show it", () => {
+    expect(getEtherUnitLabel("wei")).toBe("wei");
+    expect(getEtherUnitLabel("Gwei")).toBe("Gwei");
+    expect(getEtherUnitLabel("ether")).toBe("Ether");
   });
 });

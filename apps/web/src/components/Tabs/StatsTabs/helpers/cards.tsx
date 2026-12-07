@@ -10,6 +10,7 @@ import {
   MetricProgressBarSkeleton,
 } from "~/components/Cards/MetricProgressBar";
 import { MetricRangeBar } from "~/components/Cards/MetricRangeBar";
+import { EthFiatDisplay } from "~/components/Displays/EthFiatDisplay";
 import { FiatDisplay } from "~/components/Displays/FiatDisplay";
 import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
 import { TooltipContent } from "~/components/Tooltip";
@@ -34,11 +35,15 @@ export function difference<T extends bigint | number>(a?: T, b?: T) {
  * The values of a fee card: the amount in ether, and the amount in USD under
  * it when the network has an ETH price, as on the address page. The USD
  * amount loads while the stats load, or while `hasEthPrice` is not known.
+ * Null shows that a value is not known, for example the execution fees of a
+ * period with no execution fee data. A small amount, for example the price
+ * of a unit of gas, shows the significant digits of a part of a cent.
  */
 export function buildFeeValues(
   hasEthPrice: boolean | undefined,
-  { usd, eth }: { usd?: number | null; eth?: bigint },
-  isLoading: boolean
+  { usd, eth }: { usd?: number | null; eth?: bigint | number | null },
+  isLoading: boolean,
+  { isSmallAmount = false }: { isSmallAmount?: boolean } = {}
 ): Pick<
   MetricCardProps,
   "metric" | "secondaryValue" | "isSecondaryValueLoading"
@@ -47,10 +52,16 @@ export function buildFeeValues(
     metric: { primary: { value: eth, type: "ethereum" } },
     secondaryValue:
       hasEthPrice && usd !== undefined && usd !== null ? (
-        <FiatDisplay amount={usd} />
+        isSmallAmount ? (
+          <EthFiatDisplay amount={usd} />
+        ) : (
+          <FiatDisplay amount={usd} />
+        )
       ) : undefined,
     isSecondaryValueLoading:
-      hasEthPrice === undefined || (hasEthPrice && isLoading),
+      // A value that is not known has no USD value.
+      eth !== null &&
+      (hasEthPrice === undefined || (hasEthPrice === true && isLoading)),
   };
 }
 
@@ -217,8 +228,6 @@ export function buildAvgPriceCard({
 
   return {
     name,
-    // The range bar needs more width than a value.
-    wide: true,
     description:
       variant === "detail"
         ? `The average ${subject} in the time frame. ${range} The markers show the lowest and the highest averages of one period of the time frame.`
