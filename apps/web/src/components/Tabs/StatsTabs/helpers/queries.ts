@@ -1,3 +1,4 @@
+import { TotalBlobGasUsedChart } from "~/components/TimeseriesCharts/TotalBlobGasUsedChart";
 import { BLOB_SPACE_CAPACITY_METRICS } from "~/components/TimeseriesCharts/blob-space-capacity";
 import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
 import type { TimeseriesMetric } from "~/types";
@@ -25,6 +26,7 @@ export function getCategorizedMetrics(
 ): Metrics {
   return unique([
     ...BLOB_CHART_METRICS,
+    ...TotalBlobGasUsedChart.requiredMetrics,
     "totalBlobUsageSize",
     "totalBlobBaseFee",
     ...(hasEthPrice

@@ -23,7 +23,7 @@ const bundleAnalyzer = withBundleAnalyzer({
 const OLD_STAT_PAGE_DESTINATIONS: Record<string, string> = {
   "total-blobs": "/stats/blobs",
   "total-blob-size": "/stats/blobs?metric=size",
-  "total-blob-gas-used": "/stats/blobs?metric=gas",
+  "total-blob-gas-used": "/stats/gas",
   "total-blob-usage-size": "/stats/blob-usage",
   "blob-usage-size-distribution": "/stats/blob-usage",
   "total-blocks": "/stats/blob-space",
@@ -33,8 +33,8 @@ const OLD_STAT_PAGE_DESTINATIONS: Record<string, string> = {
   "total-unique-addresses": "/stats/transactions",
   "total-blob-base-fees": "/stats/fees",
   "avg-blob-base-fee": "/stats/fees",
-  "blob-gas-price": "/stats/fees",
-  "avg-blob-gas-price": "/stats/fees",
+  "blob-gas-price": "/stats/gas",
+  "avg-blob-gas-price": "/stats/gas",
 };
 
 const config: NextConfig = {

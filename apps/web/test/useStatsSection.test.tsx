@@ -69,7 +69,7 @@ describe("useStatsSection", () => {
 
   describe("when the URL has a section of the old page", () => {
     it("should select the blobs section and be ready", () => {
-      router.query = { section: "gas" };
+      router.query = { section: "network" };
 
       const { section, isReady } = renderSection(true);
 

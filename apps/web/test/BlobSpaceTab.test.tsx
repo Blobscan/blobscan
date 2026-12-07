@@ -66,16 +66,12 @@ describe("BlobSpaceTab", () => {
       );
     });
 
-    it("should show the blobs used in the short format of the bar", () => {
+    it("should show the blobs used as the main value, with no unit", () => {
       const metric = renderCards({ gasPerBlob: BigInt(100) }).find(
         (c) => c.name === "Blob Space Utilization"
       )?.metric;
 
-      expect(metric?.primary).toMatchObject({
-        value: 6,
-        numberFormatOpts: { notation: "compact" },
-      });
-      expect(metric?.primary.unit).toBeUndefined();
+      expect(metric?.primary).toEqual({ value: 6 });
       expect(metric?.secondary).toBeUndefined();
     });
 

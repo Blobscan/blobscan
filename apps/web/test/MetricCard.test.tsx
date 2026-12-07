@@ -46,6 +46,47 @@ describe("MetricCard", () => {
     });
   });
 
+  // The value animates, so the tests read its placeholder. The placeholder
+  // has the final format of the value, with 8 in place of each number.
+  describe("when the value is a large number", () => {
+    it("should show it in compact notation", async () => {
+      await render(
+        <MetricCard
+          name="Total Blob Gas Used"
+          metric={{ primary: { value: 2_500_000_000 } }}
+        />
+      );
+
+      expect(container.textContent).toContain("8.8B");
+    });
+
+    it("should show the full value when the card asks for it", async () => {
+      await render(
+        <MetricCard
+          name="Total Blob Gas Used"
+          metric={{ primary: { value: 2_500_000_000 } }}
+          isValueFull
+        />
+      );
+
+      expect(container.textContent).toContain("8,888,888,888");
+    });
+  });
+
+  describe("when the value has a unit", () => {
+    it("should show the unit after the value", async () => {
+      await render(
+        <MetricCard
+          name="Total Blob Size"
+          metric={{ primary: { value: 2 * 1024 ** 3, type: "bytes" } }}
+        />
+      );
+
+      // The placeholder "8", the animated value, then the unit.
+      expect(container.textContent).toMatch(/GiB$/);
+    });
+  });
+
   describe("when the card has a footer but no value", () => {
     it("should show the footer", async () => {
       await render(

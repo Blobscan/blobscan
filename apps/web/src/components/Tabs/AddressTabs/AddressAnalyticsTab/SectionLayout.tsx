@@ -37,7 +37,12 @@ export const SectionLayout: FC<SectionLayoutProps> = function ({
   );
 
   return (
-    <MetricsSectionLayout cards={cards} controls={controls}>
+    <MetricsSectionLayout
+      cards={cards}
+      // Its cards use the columns of the grid: one card has the full width.
+      cardLayout="grid"
+      controls={controls}
+    >
       {charts.map((chart) => (
         <SectionChart
           key={chart.title}

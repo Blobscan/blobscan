@@ -23,9 +23,6 @@ vi.mock("~/components/Cards/MetricCard", () => ({
 vi.mock("~/components/TimeseriesCharts/FeeUnitChart", () => ({
   FeeUnitChart: () => null,
 }));
-vi.mock("~/components/TimeseriesCharts/BlobGasPriceChart", () => ({
-  BlobGasPriceChart: () => null,
-}));
 
 const PROPS: StatsSectionProps = {
   variant: "overview",
@@ -34,7 +31,6 @@ const PROPS: StatsSectionProps = {
     totalBlobAsCalldataFee: BigInt(250),
     totalBlobBaseFeeUsd: 10,
     totalBlobAsCalldataFeeUsd: 25,
-    avgBlobGasPrice: 3,
   },
   categorized: { isLoading: false },
   global: { isLoading: false },
@@ -58,29 +54,12 @@ beforeEach(() => {
 });
 
 describe("FeesTab", () => {
-  describe("when the max. blob gas price has a date", () => {
-    it("should show the date under the max. blob gas price", () => {
-      const cards = renderCards({
-        metrics: {
-          ...PROPS.metrics,
-          maxBlobGasPrice: BigInt(9),
-          maxBlobGasPriceAt: new Date("2026-03-14T22:30:00Z"),
-        },
-      });
+  describe("when the tab shows its cards", () => {
+    it("should not show the blob gas price cards, which are in the Gas tab", () => {
+      const names = renderCards().map((c) => c.name);
 
-      expect(card(cards, "Max. Blob Gas Price")?.secondaryValue).toBe(
-        "on Mar 14, 2026"
-      );
-    });
-  });
-
-  describe("when the max. blob gas price has no date", () => {
-    it("should show no date", () => {
-      const cards = renderCards();
-
-      expect(
-        card(cards, "Max. Blob Gas Price")?.secondaryValue
-      ).toBeUndefined();
+      expect(names).not.toContain("Max. Blob Gas Price");
+      expect(names).not.toContain("Avg. Blob Gas Price");
     });
   });
 
@@ -119,22 +98,6 @@ describe("FeesTab", () => {
       expect(
         card(cards, "Total Blob Fees")?.metric?.primary.value
       ).toBeUndefined();
-    });
-  });
-
-  describe("when a filter is set", () => {
-    it("should mark only the blob gas price cards as network-wide", () => {
-      const marked = renderCards({ isFiltered: true })
-        .filter((c) => c.badge)
-        .map((c) => c.name);
-
-      expect(marked).toEqual(["Max. Blob Gas Price", "Avg. Blob Gas Price"]);
-    });
-  });
-
-  describe("when the tab shows the blob gas price cards", () => {
-    it("should not show a min. blob gas price card", () => {
-      expect(card(renderCards(), "Min. Blob Gas Price")).toBeUndefined();
     });
   });
 

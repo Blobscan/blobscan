@@ -6,6 +6,7 @@ export type StatPageName =
   | "blob-usage"
   | "blob-space"
   | "transactions"
+  | "gas"
   | "fees"
   | "eth-price";
 

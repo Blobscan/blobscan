@@ -25,12 +25,6 @@ function getBlobsCards({ metrics }: StatsSectionProps): MetricCardProps[] {
       description: "The total size of blobs, including padding bytes.",
       metric: { primary: { value: metrics?.totalBlobSize, type: "bytes" } },
     },
-    {
-      name: "Total Blob Gas Used",
-      description:
-        "The total blob gas used. Blob gas is separate from execution gas.",
-      metric: { primary: { value: metrics?.totalBlobGasUsed } },
-    },
   ];
 }
 

@@ -5,6 +5,7 @@ export const STATS_SECTIONS = [
   "usage",
   "space",
   "transactions",
+  "gas",
   "fees",
   "price",
 ] as const;

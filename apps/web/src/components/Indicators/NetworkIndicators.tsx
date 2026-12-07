@@ -138,7 +138,7 @@ export function NetworkIndicators() {
       icon: <Icon src={GasIcon} />,
       value: latestBlobGasPrice && (
         <div>
-          <Link href={routes.statPage("fees")}>
+          <Link href={routes.statPage("gas")}>
             {prettyFormatWei(latestBlobGasPrice, {
               numberFormatOpts: {
                 notation: "standard",

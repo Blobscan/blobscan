@@ -5,6 +5,7 @@ import {
   CircleStackIcon,
   CubeIcon,
   CurrencyDollarIcon,
+  FireIcon,
 } from "@heroicons/react/24/outline";
 
 import { BlobIcon } from "~/components/BlobIcon";
@@ -18,6 +19,7 @@ import { BlobUsageTab } from "./BlobUsageTab";
 import { BlobsTab } from "./BlobsTab";
 import { EthPriceTab } from "./EthPriceTab";
 import { FeesTab } from "./FeesTab";
+import { GasTab } from "./GasTab";
 import { TransactionsTab } from "./TransactionsTab";
 import type { StatsSectionProps } from "./types";
 
@@ -40,7 +42,7 @@ export const STATS_SECTIONS: Record<StatsSection, StatsSectionConfig> = {
     Component: BlobsTab,
     page: "blobs",
     description:
-      "The blobs of each period by rollup and category: their number, their size and the blob gas that they used.",
+      "The blobs of each period by rollup and category: their number and their size.",
   },
   usage: {
     label: "Blob Usage",
@@ -66,13 +68,21 @@ export const STATS_SECTIONS: Record<StatsSection, StatsSectionConfig> = {
     description:
       "The blob transactions of each period, and the new addresses that send and receive them.",
   },
+  gas: {
+    label: "Gas",
+    icon: FireIcon,
+    Component: GasTab,
+    page: "gas",
+    description:
+      "The blob gas that blobs used in each period by rollup and category, and the price of blob gas.",
+  },
   fees: {
     label: "Fees",
     icon: CurrencyDollarIcon,
     Component: FeesTab,
     page: "fees",
     description:
-      "The blob base fees that transactions paid, the fees that blobs saved compared with calldata, and the price of blob gas.",
+      "The blob base fees that transactions paid, the fees that blobs saved compared with calldata, and the maximum blob gas fees that senders set.",
   },
   price: {
     label: "ETH Price",

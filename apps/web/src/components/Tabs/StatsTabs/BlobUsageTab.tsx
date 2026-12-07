@@ -1,7 +1,6 @@
 import type { FC } from "react";
 import { useMemo } from "react";
 
-import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import {
   MetricDistribution,
   MetricDistributionSkeleton,
@@ -11,6 +10,7 @@ import {
   MetricProgressBarSkeleton,
 } from "~/components/Cards/MetricProgressBar";
 import { MetricRangeBar } from "~/components/Cards/MetricRangeBar";
+import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import type { AggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
 import { BlobUsageSizeDistributionChart } from "~/components/TimeseriesCharts/BlobUsageSizeDistributionChart";
@@ -205,7 +205,7 @@ function getBlobUsageCards(
   { variant, metrics, isFiltered }: StatsSectionProps,
   extremes: PeriodUsageExtremes | undefined,
   isExtremesLoading: boolean
-): MetricCardProps[] {
+): MetricsSectionCard[] {
   const { totalBlobUsageSize, totalBlobSize } = metrics ?? {};
 
   return [
@@ -258,7 +258,7 @@ function getBlobUsageCards(
         <BlobUsageDistribution metrics={metrics} isFiltered={isFiltered} />
       ),
       // The legend of the distribution needs the width of two cards.
-      className: "sm:col-span-2",
+      isWide: true,
     },
   ];
 }

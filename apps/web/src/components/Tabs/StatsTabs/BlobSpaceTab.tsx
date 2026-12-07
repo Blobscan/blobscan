@@ -81,12 +81,6 @@ function getBlobSpaceCards({
             metrics && gasPerBlob
               ? toBlobCount(metrics.totalBlobGasUsed, gasPerBlob) ?? null
               : undefined,
-          // The same short format as the bar under the value.
-          numberFormatOpts: {
-            notation: "compact",
-            compactDisplay: "short",
-            maximumFractionDigits: 2,
-          },
         },
       },
       footer: <BlobSpaceProgress metrics={metrics} gasPerBlob={gasPerBlob} />,

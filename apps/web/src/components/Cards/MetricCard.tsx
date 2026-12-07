@@ -103,6 +103,12 @@ export type MetricCardProps = Partial<{
    * when it has no value.
    */
   footer: ReactNode;
+  /**
+   * True to show the full value of a large number, with no compact notation
+   * such as "1.2B". The layout of the card must give it the width of the
+   * value.
+   */
+  isValueFull: boolean;
   /** Classes of the card, for example its place in a grid. */
   className: string;
   /** A small mark after the name, for example the scope of the value. */
@@ -127,12 +133,14 @@ function parseMetricValue(
   {
     type,
     compact,
+    isValueFull,
     numberFormatOpts,
     unit: defaultUnit,
     byteUnit,
   }: {
     type: MetricType;
     compact?: boolean;
+    isValueFull?: boolean;
     numberFormatOpts?: Intl.NumberFormatOptions;
     unit?: string;
     byteUnit?: ByteUnit;
@@ -141,7 +149,8 @@ function parseMetricValue(
     compact: false,
   }
 ) {
-  const isHugeNumber = value > 1e9;
+  // A large number has a compact notation, unless the full value is asked.
+  const isHugeNumber = !isValueFull && value > 1e9;
   const inputMode = compact ? "compact" : "standard";
   const mode = isHugeNumber ? "compact" : inputMode;
   let formattedValue: string;
@@ -228,8 +237,13 @@ function Metric({
   primary,
   secondary,
   compact,
+  isValueFull,
   skeletonWidth = "60%",
-}: MetricProp & { compact?: boolean; skeletonWidth?: number | string }) {
+}: MetricProp & {
+  compact?: boolean;
+  isValueFull?: boolean;
+  skeletonWidth?: number | string;
+}) {
   const hasSecondary = secondary !== undefined;
   const {
     value,
@@ -241,6 +255,7 @@ function Metric({
   const parsedMetric = parseMetricValue(value ?? 0, {
     type,
     compact,
+    isValueFull,
     numberFormatOpts,
     unit,
     byteUnit,
@@ -264,46 +279,45 @@ function Metric({
   return (
     <ContentReveal isLoading={!isValueSet}>
       {isValueSet ? (
-        <div className="flex gap-2 dark:text-warmGray-50">
+        // The value and its unit are in the flow of the card, so that a card
+        // can be as wide as its value.
+        <div className="flex items-baseline gap-1 whitespace-nowrap dark:text-warmGray-50">
           <MetricLayout compact={compact}>
             {value === null ? (
               "N/A"
             ) : (
-              <animated.div>
-                {valueProps.value.to(formatDisplayedValue)}
-              </animated.div>
-            )}
-          </MetricLayout>
-          {value !== null && (
-            <div className="absolute flex items-end  gap-1">
-              {/* Render an invisible component that fills the maximum space the metric value is going
-            to take up to prevent the metric unit from jumping around when the metric value animation
-            is running
-            */}
-              <div className="invisible">
-                <MetricLayout compact={compact}>
+              // The invisible placeholder has the largest width of the value
+              // while it animates, so that the unit does not move. The
+              // animated value is on the placeholder.
+              <div className="grid">
+                <span
+                  aria-hidden="true"
+                  className="invisible col-start-1 row-start-1"
+                >
                   {createPlaceholder(
                     formatDisplayedValue(parsedMetric.numericPart)
                   )}
-                </MetricLayout>
+                </span>
+                <animated.span className="col-start-1 row-start-1">
+                  {valueProps.value.to(formatDisplayedValue)}
+                </animated.span>
               </div>
-              <div
-                className={cn(
-                  "relative left-0.5 text-xs text-contentSecondary-light dark:text-contentSecondary-dark md:left-0",
-                  { " sm:text-xs": compact },
-                  { " sm:text-sm": !compact },
-                  { "bottom-1": !hasSecondary },
-                  { "bottom-0.5 text-xs": hasSecondary }
-                )}
-              >
-                {parsedMetric?.unit}
-              </div>
-              {secondary && (
-                <div className="relative bottom-1 text-xs text-contentTertiary-light dark:text-contentTertiary-dark">
-                  ({formatSecondaryValue(secondary)}
-                  {secondary.label ? ` ${secondary.label}` : ""})
-                </div>
+            )}
+          </MetricLayout>
+          {value !== null && parsedMetric.unit && (
+            <div
+              className={cn(
+                "text-xs text-contentSecondary-light dark:text-contentSecondary-dark",
+                { "sm:text-sm": !compact && !hasSecondary }
               )}
+            >
+              {parsedMetric.unit}
+            </div>
+          )}
+          {value !== null && secondary && (
+            <div className="text-xs text-contentTertiary-light dark:text-contentTertiary-dark">
+              ({formatSecondaryValue(secondary)}
+              {secondary.label ? ` ${secondary.label}` : ""})
             </div>
           )}
         </div>
@@ -328,6 +342,7 @@ export const MetricCard: FC<MetricCardProps> = function ({
   description,
   breakdown,
   footer,
+  isValueFull = false,
   className,
   badge,
 }) {
@@ -368,6 +383,7 @@ export const MetricCard: FC<MetricCardProps> = function ({
           <Metric
             {...metric}
             compact={compact}
+            isValueFull={isValueFull}
             skeletonWidth={skeletonOpts?.primaryWidth}
           />
         )}

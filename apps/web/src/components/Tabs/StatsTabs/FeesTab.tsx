@@ -4,28 +4,18 @@ import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import { BlobBaseFeesChart } from "~/components/TimeseriesCharts/BlobBaseFeesChart";
 import { BlobBaseFeesUsdChart } from "~/components/TimeseriesCharts/BlobBaseFeesUsdChart";
-import { BlobGasPriceChart } from "~/components/TimeseriesCharts/BlobGasPriceChart";
 import { FeeUnitChart } from "~/components/TimeseriesCharts/FeeUnitChart";
-import {
-  buildFeeMetric,
-  difference,
-  formatExtremeDate,
-  markNetworkWide,
-} from "./helpers/cards";
+import { buildFeeMetric, difference } from "./helpers/cards";
 import {
   buildChartControls,
   buildChartDataProps,
-  buildChartProps,
   CHART_COLUMNS,
 } from "./helpers/charts";
 import type { StatsSectionProps } from "./types";
 
-const GAS_PRICE_FORMAT = { maximumFractionDigits: 9 };
-
 function getFeesCards({
   metrics,
   hasEthPrice,
-  isFiltered,
 }: StatsSectionProps): MetricCardProps[] {
   return [
     {
@@ -56,36 +46,6 @@ function getFeesCards({
         }),
       },
     },
-    markNetworkWide(
-      {
-        name: "Max. Blob Gas Price",
-        description:
-          "The highest price per unit of blob gas in the selected scope.",
-        metric: {
-          primary: {
-            value: metrics?.maxBlobGasPrice,
-            type: "ethereum",
-            numberFormatOpts: GAS_PRICE_FORMAT,
-          },
-        },
-        secondaryValue: formatExtremeDate(metrics?.maxBlobGasPriceAt),
-      },
-      isFiltered
-    ),
-    markNetworkWide(
-      {
-        name: "Avg. Blob Gas Price",
-        description: "The average price per unit of blob gas.",
-        metric: {
-          primary: {
-            value: metrics?.avgBlobGasPrice,
-            type: "ethereum",
-            numberFormatOpts: GAS_PRICE_FORMAT,
-          },
-        },
-      },
-      isFiltered
-    ),
     {
       name: "Avg. Max Blob Gas Fee",
       description:
@@ -98,7 +58,7 @@ function getFeesCards({
 }
 
 export const FeesTab: FC<StatsSectionProps> = function (props) {
-  const { variant, categorized, global, hasEthPrice, isFiltered } = props;
+  const { variant, categorized, hasEthPrice } = props;
 
   return (
     <MetricsSectionLayout
@@ -111,11 +71,6 @@ export const FeesTab: FC<StatsSectionProps> = function (props) {
         usdChart={hasEthPrice ? BlobBaseFeesUsdChart : undefined}
         defaultUnit="usd"
         headerControls={() => buildChartControls(variant, "fees")}
-      />
-      <BlobGasPriceChart
-        {...buildChartProps(variant, global, "fees", {
-          isNetworkWide: isFiltered,
-        })}
       />
     </MetricsSectionLayout>
   );
