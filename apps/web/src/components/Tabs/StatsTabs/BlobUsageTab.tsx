@@ -143,7 +143,7 @@ function AvgBlobUsageRange({
   isLoading: boolean;
 }) {
   if (!metrics || isLoading) {
-    return <MetricProgressBarSkeleton hasMarker />;
+    return <MetricProgressBarSkeleton />;
   }
 
   const { avgBlobUsageSize, totalBlobSize, totalBlobs } = metrics;

@@ -7,11 +7,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
 import { useAnimatedPercentage } from "~/hooks/useAnimatedPercentage";
 import { formatBytes, formatNumber, formatShare } from "~/utils";
 import { BarMarkerLabels, BarMarkerLine } from "./BarMarker";
+import { BarScale } from "./BarScale";
 import {
   ACTIVE_ITEM_CLASS_NAME,
   ACTIVE_SEGMENT_CLASS_NAME,
   BAR_FILL_CLASS_NAME,
-  BAR_FOOTER_CLASS_NAME,
   BAR_TRACK_CLASS_NAME,
   SEGMENT_BUTTON_CLASS_NAME,
   SEGMENT_CLASS_NAME,
@@ -132,18 +132,17 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
 
   return (
     <div className="flex flex-col">
-      {placedMarkers.length > 0 && (
-        <BarMarkerLabels
-          markers={placedMarkers.map((marker) => ({
-            label: marker.label,
-            value: formatShare(marker.value, total),
-            position: marker.position,
-            tooltip:
-              marker.tooltip ??
-              amountTooltip(marker.label, marker.value, false),
-          }))}
-        />
-      )}
+      {/* The line of the labels is always there, so that a bar is at the
+          same height with and without markers. */}
+      <BarMarkerLabels
+        markers={placedMarkers.map((marker) => ({
+          label: marker.label,
+          value: formatShare(marker.value, total),
+          position: marker.position,
+          tooltip:
+            marker.tooltip ?? amountTooltip(marker.label, marker.value, false),
+        }))}
+      />
       <div
         className="relative flex h-2 w-full"
         role="group"
@@ -183,47 +182,55 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
           <BarMarkerLine key={marker.label} position={marker.position} />
         ))}
       </div>
-      <div className={cn(BAR_FOOTER_CLASS_NAME, "gap-0.5")}>
-        <Tooltip placement="bottom">
-          <TooltipTrigger
-            className={amountClassName("used")}
-            {...activeProps("used")}
-          >
-            {formatAmount(value, type, "short")}
-          </TooltipTrigger>
-          {usedTooltip}
-        </Tooltip>
-        /
-        <Tooltip placement="bottom">
-          <TooltipTrigger
-            className={amountClassName(TOTAL_AMOUNT_SEGMENT)}
-            {...activeProps(TOTAL_AMOUNT_SEGMENT)}
-          >
-            {formatAmount(total, type, "short")}
-          </TooltipTrigger>
-          {amountTooltip("Total", total, false)}
-        </Tooltip>
-        {type === "count" && unit}
-      </div>
+      <BarScale
+        value={{
+          position: total > 0 ? Math.min(value / total, 1) : 0,
+          content: (
+            <Tooltip placement="bottom">
+              <TooltipTrigger
+                className={amountClassName("used")}
+                {...activeProps("used")}
+              >
+                {formatAmount(value, type, "short")}
+              </TooltipTrigger>
+              {usedTooltip}
+            </Tooltip>
+          ),
+        }}
+        total={
+          <Tooltip placement="bottom">
+            <TooltipTrigger
+              className={amountClassName(TOTAL_AMOUNT_SEGMENT)}
+              {...activeProps(TOTAL_AMOUNT_SEGMENT)}
+            >
+              {formatAmount(total, type, "short")}
+              {type === "count" && unit && ` ${unit}`}
+            </TooltipTrigger>
+            {amountTooltip("Total", total, false)}
+          </Tooltip>
+        }
+      />
     </div>
   );
 };
 
-/** The skeleton of a progress bar while the data loads. */
-export const MetricProgressBarSkeleton: FC<{ hasMarker?: boolean }> =
-  function ({ hasMarker = false }) {
-    return (
-      <div className="flex flex-col">
-        {hasMarker && <div className="h-5" />}
-        {/* Each skeleton container has the height of the content that it
-            replaces. The skeleton adds a line break, which is otherwise as
-            high as a line of text. */}
-        <Skeleton height={8} containerClassName="flex h-2" />
-        <Skeleton
-          width={120}
-          height={14}
-          containerClassName="mt-1.5 flex h-[18px] items-center"
-        />
-      </div>
-    );
-  };
+/**
+ * The skeleton of a progress bar or a range bar while the data loads. It has
+ * the line of the labels, so that it is as high as the bar.
+ */
+export const MetricProgressBarSkeleton: FC = function () {
+  return (
+    <div className="flex flex-col">
+      <div className="h-5" />
+      {/* Each skeleton container has the height of the content that it
+          replaces. The skeleton adds a line break, which is otherwise as
+          high as a line of text. */}
+      <Skeleton height={8} containerClassName="flex h-2" />
+      <Skeleton
+        width={120}
+        height={14}
+        containerClassName="mt-1.5 flex h-[18px] items-center"
+      />
+    </div>
+  );
+};

@@ -6,13 +6,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
 import { useAnimatedPercentage } from "~/hooks/useAnimatedPercentage";
 import { formatShare } from "~/utils";
 import { BarMarkerLabels } from "./BarMarker";
+import { BarScale } from "./BarScale";
 import { formatAmount } from "./MetricProgressBar";
 import type { MetricProgressBarType } from "./MetricProgressBar";
-import {
-  BAR_FILL_CLASS_NAME,
-  BAR_FOOTER_CLASS_NAME,
-  BAR_TRACK_CLASS_NAME,
-} from "./bar-segments";
+import { BAR_FILL_CLASS_NAME, BAR_TRACK_CLASS_NAME } from "./bar-segments";
 
 export type MetricRangeBarEnd = {
   /** The text of the label of the end, for example "Min". */
@@ -98,11 +95,13 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
 
   return (
     <div className="flex flex-col">
-      {range && (
-        <BarMarkerLabels
-          markers={[endMarker(range.min, true), endMarker(range.max, false)]}
-        />
-      )}
+      {/* The line of the labels is always there, so that the bar is at the
+          same height as the bars of the other cards. */}
+      <BarMarkerLabels
+        markers={
+          range ? [endMarker(range.min, true), endMarker(range.max, false)] : []
+        }
+      />
       <div
         className={cn("relative h-2 w-full rounded-md", BAR_TRACK_CLASS_NAME)}
         role="group"
@@ -138,13 +137,14 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
           {amountTooltip(valueLabel, value)}
         </Tooltip>
       </div>
-      <div className={cn(BAR_FOOTER_CLASS_NAME, "justify-between px-1")}>
-        <span>0</span>
-        <span>
-          {formatAmount(total, type, "short")}
-          {type === "count" && unit && ` ${unit}`}
-        </span>
-      </div>
+      <BarScale
+        total={
+          <span className="px-1">
+            {formatAmount(total, type, "short")}
+            {type === "count" && unit && ` ${unit}`}
+          </span>
+        }
+      />
     </div>
   );
 };

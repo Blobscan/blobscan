@@ -35,7 +35,7 @@ function BlobSpaceProgress({
   gasPerBlob?: bigint;
 }) {
   if (!metrics || !gasPerBlob) {
-    return <MetricProgressBarSkeleton hasMarker />;
+    return <MetricProgressBarSkeleton />;
   }
 
   const used = toBlobCount(metrics.totalBlobGasUsed, gasPerBlob);

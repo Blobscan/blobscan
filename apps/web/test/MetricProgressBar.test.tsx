@@ -27,6 +27,18 @@ function button(label: string) {
   );
 }
 
+// The text of the line under the bar: 0, the total, then the amount used.
+function scale() {
+  return container.querySelector("[data-testid='bar-scale-value']")
+    ?.parentElement?.textContent;
+}
+
+function scaleValue() {
+  return container.querySelector<HTMLElement>(
+    "[data-testid='bar-scale-value']"
+  );
+}
+
 function amount(text: string) {
   return [...container.querySelectorAll<HTMLElement>("button")].find(
     (b) => !b.hasAttribute("aria-label") && b.textContent === text
@@ -52,7 +64,14 @@ describe("MetricProgressBar", () => {
     it("should show the short amount used out of the total", async () => {
       await render();
 
-      expect(container.textContent).toContain("30M/120Mblobs");
+      expect(scale()).toBe("0120M blobs30M");
+    });
+
+    it("should put the amount used under the end of the used part", async () => {
+      await render();
+
+      expect(scaleValue()?.style.left).toBe("25%");
+      expect(scaleValue()?.textContent).toBe("30M");
     });
   });
 
@@ -77,14 +96,14 @@ describe("MetricProgressBar", () => {
       await render();
 
       await act(async () => {
-        amount("120M")?.dispatchEvent(
+        amount("120M blobs")?.dispatchEvent(
           new MouseEvent("mouseover", { bubbles: true })
         );
       });
 
       expect(isActive("Unused")).toBe(true);
       expect(isActive("Used")).toBe(false);
-      expect(amount("120M")?.className).toContain("bg-neutral-100");
+      expect(amount("120M blobs")?.className).toContain("bg-neutral-100");
       expect(amount("30M")?.className).not.toContain("bg-neutral-100");
     });
   });
@@ -119,7 +138,7 @@ describe("MetricProgressBar", () => {
     it("should show only the full total", async () => {
       await render({ markers: [{ label: "Target", value: 80_000_000 }] });
 
-      await act(async () => amount("120M")?.focus());
+      await act(async () => amount("120M blobs")?.focus());
 
       const tooltip = document.querySelector('[role="tooltip"]');
 
@@ -156,7 +175,7 @@ describe("MetricProgressBar", () => {
         unit: undefined,
       });
 
-      expect(container.textContent).toContain("1 GiB/4 GiB");
+      expect(scale()).toBe("04 GiB1 GiB");
       expect(container.textContent).not.toContain("blobs");
     });
   });

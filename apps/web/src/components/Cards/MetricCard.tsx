@@ -318,7 +318,10 @@ export const MetricCard: FC<MetricCardProps> = function ({
             "sm:gap-2": !compact,
             "sm:gap-1": compact,
           },
-          "flex flex-col justify-between gap-1",
+          // The card is as high as the highest card of its row. The footer
+          // goes to the bottom, so that the bars of a row are at the same
+          // height.
+          "flex h-full flex-col gap-1",
           "relative overflow-hidden"
         )}
       >
@@ -373,7 +376,7 @@ export const MetricCard: FC<MetricCardProps> = function ({
               <MetricBreakdownSkeleton />
             </div>
           ))}
-        {footer && <div>{footer}</div>}
+        {footer && <div className="mt-auto">{footer}</div>}
       </div>
     </Card>
   );
