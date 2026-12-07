@@ -2,4 +2,4 @@
 "@blobscan/web": patch
 ---
 
-Fixed the search of the rollup and category selects. The search now finds an option by its name, and not only by its identifier.
+Fixed the rollup and category select search to also find options by their name.
