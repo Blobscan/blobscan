@@ -3,7 +3,7 @@ import type { FC } from "react";
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import { EthPriceChart } from "~/components/TimeseriesCharts/EthPriceChart";
-import { formatExtremeDate } from "./helpers/cards";
+import { formatExtremeDate, PriceRangeBar } from "./helpers/cards";
 import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
 import type { StatsSectionProps } from "./types";
 
@@ -21,6 +21,18 @@ function getEthPriceCards({ metrics }: StatsSectionProps): MetricCardProps[] {
       name: "Avg. ETH Price",
       description: "The average ETH price in USD in the selected scope.",
       metric: { primary: { value: metrics?.avgEthPrice, type: "fiat" } },
+      footer: (
+        <PriceRangeBar
+          isLoading={!metrics}
+          min={metrics?.minEthPrice}
+          minAt={metrics?.minEthPriceAt}
+          max={metrics?.maxEthPrice}
+          maxAt={metrics?.maxEthPriceAt}
+          avg={metrics?.avgEthPrice}
+          type="fiat"
+          ariaLabel="ETH price range"
+        />
+      ),
     },
     {
       name: "Min. ETH Price",

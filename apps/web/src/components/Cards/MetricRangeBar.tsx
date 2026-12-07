@@ -15,6 +15,11 @@ export type MetricRangeBarEnd = {
   /** The text of the label of the end, for example "Min". */
   label: string;
   value: number;
+  /**
+   * A line under the amount in the tooltip of the end, for example the date
+   * of the value.
+   */
+  detail?: string;
   /** The content of the tooltip of the label. It shows the amount if not given. */
   tooltip?: ReactNode;
 };
@@ -24,10 +29,14 @@ export type MetricRangeBarProps = {
   value: number;
   /** The text of the value in its tooltip, for example "Average". */
   valueLabel: string;
-  /** The lowest and the highest values. The band goes from one to the other. */
+  /** The lowest and the highest values. */
   range?: { min: MetricRangeBarEnd; max: MetricRangeBarEnd };
-  /** The end of the scale. The scale starts at 0. */
-  total: number;
+  /**
+   * The end of a scale that starts at 0. A band then goes from the lowest to
+   * the highest value. Without a total, the scale goes from the lowest to the
+   * highest value, and the bar fills up to the dot.
+   */
+  total?: number;
   /** See MetricProgressBar. */
   type?: MetricProgressBarType;
   /** The unit of a count, for example "blobs". Not used with "bytes". */
@@ -36,21 +45,30 @@ export type MetricRangeBarProps = {
   ariaLabel: string;
 };
 
-function toPosition(value: number, total: number) {
-  return total > 0 ? Math.min(Math.max(value / total, 0), 1) : 0;
+function toPosition(value: number, start: number, end: number) {
+  return end > start
+    ? Math.min(Math.max((value - start) / (end - start), 0), 1)
+    : 0;
 }
 
 // A label of an end goes to the outer side of the band. Near an end of the
 // scale, it goes to the inner side, so that it stays on the card.
 const OUTER_LABEL_LIMIT = 0.25;
 
+const SCALE_AMOUNT_CLASS_NAME =
+  "cursor-default rounded px-1 py-px transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800";
+
 /**
- * A scale from 0 to a total, with a band from the lowest to the highest
- * value, and a dot for one value, for example the average. It shows where
- * the value is between the two ends of the range. The labels of the ends are
- * above the ends of the band and show their short amounts. Their tooltips
- * show the full amounts and their shares of the total. The ends of the scale
- * are under the bar.
+ * A bar that shows where one value, for example the average, is between the
+ * lowest and the highest values. The dot shows the value.
+ *
+ * With a total, the scale goes from 0 to the total. A band goes from the
+ * lowest to the highest value, and the labels of its ends are above the bar.
+ * Their tooltips show the full amounts and their shares of the total.
+ *
+ * Without a total, the lowest value is at the left end of the bar and the
+ * highest value is at the right end. Their amounts are under the bar, and
+ * their tooltips show the full amounts and their details, for example dates.
  */
 export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
   value,
@@ -61,37 +79,61 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
   unit,
   ariaLabel,
 }) {
-  const position = toPosition(value, total);
-  const minPosition = range ? toPosition(range.min.value, total) : position;
-  const maxPosition = range ? toPosition(range.max.value, total) : position;
+  const isScaledToRange = total === undefined;
+  const start = isScaledToRange ? range?.min.value ?? value : 0;
+  const end = isScaledToRange ? range?.max.value ?? value : total;
+  const position = toPosition(value, start, end);
+  const minPosition = range ? toPosition(range.min.value, start, end) : 0;
+  const maxPosition = range ? toPosition(range.max.value, start, end) : 0;
   const dot = useAnimatedPercentage(position, 1);
-  const bandStart = useAnimatedPercentage(minPosition, 1);
-  const bandEnd = useAnimatedPercentage(maxPosition, 1);
-
-  const amountTooltip = (heading: string, amount: number) => (
-    <TooltipContent heading={heading}>
-      <span className="text-content-light dark:text-content-dark">
-        {formatAmount(amount, type, "full", { unit, total })}
-      </span>{" "}
-      ({formatShare(amount, total)})
-    </TooltipContent>
+  const bandStart = useAnimatedPercentage(isScaledToRange ? 0 : minPosition, 1);
+  const bandEnd = useAnimatedPercentage(
+    isScaledToRange ? position : maxPosition,
+    1
   );
 
-  const endMarker = (end: MetricRangeBarEnd, isMin: boolean) => {
+  const amountTooltip = (heading: string, amount: number, detail?: string) => (
+    <TooltipContent heading={heading}>
+      <span className="text-content-light dark:text-content-dark">
+        {formatAmount(amount, type, "full", { unit, total: end })}
+      </span>
+      {!isScaledToRange && ` (${formatShare(amount, end)})`}
+      {detail && <div>{detail}</div>}
+    </TooltipContent>
+  );
+  const endTooltip = (rangeEnd: MetricRangeBarEnd) =>
+    rangeEnd.tooltip ??
+    amountTooltip(rangeEnd.label, rangeEnd.value, rangeEnd.detail);
+
+  const endMarker = (rangeEnd: MetricRangeBarEnd, isMin: boolean) => {
     const endPosition = isMin ? minPosition : maxPosition;
     const isOuter = isMin
       ? endPosition >= OUTER_LABEL_LIMIT
       : endPosition <= 1 - OUTER_LABEL_LIMIT;
 
     return {
-      label: end.label,
-      value: formatAmount(end.value, type, "short", { total }),
+      label: rangeEnd.label,
+      value: formatAmount(rangeEnd.value, type, "short", { total: end }),
       position: endPosition,
-      tooltip: end.tooltip ?? amountTooltip(end.label, end.value),
+      tooltip: endTooltip(rangeEnd),
       // "end" puts the label on the left of its end.
       align: isMin === isOuter ? ("end" as const) : ("start" as const),
     };
   };
+
+  const scaleAmount = (rangeEnd: MetricRangeBarEnd, isMin: boolean) => (
+    <Tooltip placement="bottom">
+      <TooltipTrigger
+        aria-label={rangeEnd.label}
+        // The negative margin puts the text at the end of the bar. The
+        // padding is only for the background of the active amount.
+        className={cn(SCALE_AMOUNT_CLASS_NAME, isMin ? "-ml-1" : "-mr-1")}
+      >
+        {formatAmount(rangeEnd.value, type, "short", { total: end })}
+      </TooltipTrigger>
+      {endTooltip(rangeEnd)}
+    </Tooltip>
+  );
 
   return (
     <div className="flex flex-col">
@@ -99,7 +141,9 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
           same height as the bars of the other cards. */}
       <BarMarkerLabels
         markers={
-          range ? [endMarker(range.min, true), endMarker(range.max, false)] : []
+          range && !isScaledToRange
+            ? [endMarker(range.min, true), endMarker(range.max, false)]
+            : []
         }
       />
       <div
@@ -137,9 +181,20 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
           {amountTooltip(valueLabel, value)}
         </Tooltip>
       </div>
-      <BarScale
-        total={<span>{formatAmount(total, type, "short", { total })}</span>}
-      />
+      {isScaledToRange ? (
+        range && (
+          <BarScale
+            start={scaleAmount(range.min, true)}
+            total={scaleAmount(range.max, false)}
+          />
+        )
+      ) : (
+        <BarScale
+          total={
+            <span>{formatAmount(end, type, "short", { total: end })}</span>
+          }
+        />
+      )}
     </div>
   );
 };

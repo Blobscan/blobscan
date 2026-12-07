@@ -3,12 +3,15 @@ import { animated } from "@react-spring/web";
 import cn from "classnames";
 import Skeleton from "react-loading-skeleton";
 
+import { formatWei, prettyFormatWei } from "@blobscan/eth-format";
+
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
 import { useAnimatedPercentage } from "~/hooks/useAnimatedPercentage";
 import {
   findBestBytesUnit,
   formatBytes,
   formatBytesInWords,
+  formatFiat,
   formatNumber,
   formatShare,
 } from "~/utils";
@@ -48,7 +51,11 @@ export type MetricProgressBarProps = {
   ariaLabel: string;
 };
 
-export type MetricProgressBarType = "count" | "bytes";
+/**
+ * "ethereum" shows an amount of wei in its best unit, for example "12 Gwei".
+ * "fiat" shows an amount of USD, for example "$4.81K".
+ */
+export type MetricProgressBarType = "count" | "bytes" | "ethereum" | "fiat";
 
 export type MetricProgressBarMarker = {
   label: string;
@@ -85,6 +92,18 @@ export function formatAmount(
     return length === "short"
       ? formatBytes(amount, { decimals: 1, unit: byteUnit })
       : formatBytesInWords(amount, { decimals: 2, unit: byteUnit });
+  }
+
+  if (type === "ethereum") {
+    return length === "short"
+      ? prettyFormatWei(amount)
+      : formatWei(Math.round(amount));
+  }
+
+  if (type === "fiat") {
+    return length === "short"
+      ? `$${formatNumber(amount, "compact")}`
+      : formatFiat(amount, { maximumFractionDigits: 2 });
   }
 
   const formatted =

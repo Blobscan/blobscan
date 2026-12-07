@@ -2,7 +2,10 @@
 import { act } from "react-dom/test-utils";
 import { describe, expect, it } from "vitest";
 
-import { MetricProgressBar } from "~/components/Cards/MetricProgressBar";
+import {
+  formatAmount,
+  MetricProgressBar,
+} from "~/components/Cards/MetricProgressBar";
 import { setupReducedMotionRoot } from "./helpers/reduced-motion-root";
 
 const { container, render: renderNode } = setupReducedMotionRoot();
@@ -190,6 +193,32 @@ describe("MetricProgressBar", () => {
 
       expect(container.textContent).toContain("Min 24M");
       expect(container.textContent).toContain("Max 36M");
+    });
+  });
+});
+
+describe("formatAmount", () => {
+  describe("when the amount is wei", () => {
+    it("should show the short amount in its best unit", () => {
+      expect(formatAmount(12_500_000_000, "ethereum", "short")).toBe(
+        "12.5 Gwei"
+      );
+    });
+
+    it("should show the full amount with all its digits", () => {
+      expect(formatAmount(12_345_678_901, "ethereum", "full")).toBe(
+        "12.345678901 Gwei"
+      );
+    });
+  });
+
+  describe("when the amount is USD", () => {
+    it("should show the short amount in compact notation", () => {
+      expect(formatAmount(4812.34, "fiat", "short")).toBe("$4.81K");
+    });
+
+    it("should show the full amount with two decimals", () => {
+      expect(formatAmount(4812.345, "fiat", "full")).toBe("$4,812.35");
     });
   });
 });

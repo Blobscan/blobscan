@@ -8,6 +8,8 @@ import type {
   MetricCardProps,
   MetricProp,
 } from "~/components/Cards/MetricCard";
+import { MetricProgressBarSkeleton } from "~/components/Cards/MetricProgressBar";
+import { MetricRangeBar } from "~/components/Cards/MetricRangeBar";
 
 /**
  * The date of a maximum or minimum value, for the text under the value of a
@@ -58,4 +60,62 @@ export function markNetworkWide(
     ),
     badge: <NetworkWideBadge />,
   };
+}
+
+type Price = number | bigint | null | undefined;
+
+export type PriceRangeBarProps = {
+  isLoading: boolean;
+  min: Price;
+  minAt?: Date | null;
+  max: Price;
+  maxAt?: Date | null;
+  avg: Price;
+  type: "ethereum" | "fiat";
+  ariaLabel: string;
+};
+
+/**
+ * A bar from the lowest to the highest price, with a dot at the average
+ * price. The tooltips of the ends show the full prices and their dates. The
+ * bar loads while the stats load. It is not there when a price is not known.
+ */
+export function PriceRangeBar({
+  isLoading,
+  min,
+  minAt,
+  max,
+  maxAt,
+  avg,
+  type,
+  ariaLabel,
+}: PriceRangeBarProps) {
+  if (isLoading) {
+    return <MetricProgressBarSkeleton />;
+  }
+
+  if (min == null || max == null || avg == null) {
+    return null;
+  }
+
+  return (
+    <MetricRangeBar
+      value={Number(avg)}
+      valueLabel="Average"
+      range={{
+        min: {
+          label: "Min",
+          value: Number(min),
+          detail: formatExtremeDate(minAt),
+        },
+        max: {
+          label: "Max",
+          value: Number(max),
+          detail: formatExtremeDate(maxAt),
+        },
+      }}
+      type={type}
+      ariaLabel={ariaLabel}
+    />
+  );
 }

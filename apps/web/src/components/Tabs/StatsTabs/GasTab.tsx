@@ -4,7 +4,11 @@ import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout"
 import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
 import { BlobGasPriceChart } from "~/components/TimeseriesCharts/BlobGasPriceChart";
 import { TotalBlobGasUsedChart } from "~/components/TimeseriesCharts/TotalBlobGasUsedChart";
-import { formatExtremeDate, markNetworkWide } from "./helpers/cards";
+import {
+  formatExtremeDate,
+  markNetworkWide,
+  PriceRangeBar,
+} from "./helpers/cards";
 import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
 import type { StatsSectionProps } from "./types";
 
@@ -48,6 +52,18 @@ function getGasCards({
             numberFormatOpts: GAS_PRICE_FORMAT,
           },
         },
+        footer: (
+          <PriceRangeBar
+            isLoading={!metrics}
+            min={metrics?.minBlobGasPrice}
+            minAt={metrics?.minBlobGasPriceAt}
+            max={metrics?.maxBlobGasPrice}
+            maxAt={metrics?.maxBlobGasPriceAt}
+            avg={metrics?.avgBlobGasPrice}
+            type="ethereum"
+            ariaLabel="Blob gas price range"
+          />
+        ),
       },
       isFiltered
     ),

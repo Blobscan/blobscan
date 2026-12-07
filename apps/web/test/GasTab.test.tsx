@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
+import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { act } from "react-dom/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { GasTab } from "~/components/Tabs/StatsTabs/GasTab";
+import { PriceRangeBar } from "~/components/Tabs/StatsTabs/helpers/cards";
+import type { PriceRangeBarProps } from "~/components/Tabs/StatsTabs/helpers/cards";
 import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
 
 const { shown } = vi.hoisted(() => ({
@@ -92,6 +95,32 @@ describe("GasTab", () => {
       expect(
         card(renderCards(), "Max. Blob Gas Price")?.secondaryValue
       ).toBeUndefined();
+    });
+  });
+
+  describe("when the stats have the lowest and the highest gas prices", () => {
+    it("should show their range under the avg. blob gas price", () => {
+      const maxAt = new Date("2026-03-14T22:30:00Z");
+      const footer = card(
+        renderCards({
+          metrics: {
+            ...PROPS.metrics,
+            minBlobGasPrice: BigInt(1),
+            maxBlobGasPrice: BigInt(9),
+            maxBlobGasPriceAt: maxAt,
+          },
+        }),
+        "Avg. Blob Gas Price"
+      )?.footer as ReactElement<PriceRangeBarProps>;
+
+      expect(footer.type).toBe(PriceRangeBar);
+      expect(footer.props).toMatchObject({
+        min: BigInt(1),
+        max: BigInt(9),
+        maxAt,
+        avg: 3,
+        type: "ethereum",
+      });
     });
   });
 

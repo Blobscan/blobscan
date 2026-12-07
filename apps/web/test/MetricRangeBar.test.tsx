@@ -119,6 +119,60 @@ describe("MetricRangeBar", () => {
     });
   });
 
+  describe("when the bar has no total", () => {
+    const PRICE_RANGE = {
+      min: { label: "Min", value: 1000, detail: "on Jan 2, 2026" },
+      max: { label: "Max", value: 5000, detail: "on Mar 14, 2026" },
+    };
+
+    function scaleAmount(name: string) {
+      return container.querySelector<HTMLElement>(
+        `button[aria-label="${name}"]`
+      );
+    }
+
+    it("should put the lowest and the highest values at the ends of the bar", async () => {
+      await render({ total: undefined, range: PRICE_RANGE, value: 2000 });
+
+      expect(dot()?.style.left).toBe("25%");
+    });
+
+    it("should fill the bar up to the value", async () => {
+      await render({ total: undefined, range: PRICE_RANGE, value: 2000 });
+
+      expect(band()?.style.left).toBe("0%");
+      expect(band()?.style.right).toBe("75%");
+    });
+
+    it("should show the short amounts of the ends under the bar", async () => {
+      await render({
+        total: undefined,
+        range: PRICE_RANGE,
+        value: 2000,
+        type: "fiat",
+      });
+
+      expect(scaleAmount("Min")?.textContent).toBe("$1K");
+      expect(scaleAmount("Max")?.textContent).toBe("$5K");
+      expect(container.textContent).not.toContain("Max $5K");
+    });
+
+    it("should show the full amount and the date of an end in its tooltip", async () => {
+      await render({
+        total: undefined,
+        range: PRICE_RANGE,
+        value: 2000,
+        type: "fiat",
+      });
+
+      await act(async () => scaleAmount("Max")?.focus());
+
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+        "Max$5,000.00on Mar 14, 2026"
+      );
+    });
+  });
+
   describe("when a value is out of the scale", () => {
     it("should keep it on the bar", async () => {
       await render({
