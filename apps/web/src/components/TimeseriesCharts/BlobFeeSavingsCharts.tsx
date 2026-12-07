@@ -59,7 +59,7 @@ function createTxFeesSavedChart({
 }): TimeseriesChartComponent {
   return createTimeseriesChart({
     baseProps: {
-      title: "Tx Fees Saved by Rollup",
+      title: "Tx Fees Saved",
       description: SAVED_DESCRIPTION,
       yAxis,
       // The ratio has no unit. It is the same in ether and in USD.
