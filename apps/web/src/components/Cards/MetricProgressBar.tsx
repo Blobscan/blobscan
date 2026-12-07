@@ -1,4 +1,4 @@
-import type { FC } from "react";
+import type { FC, ReactNode } from "react";
 import { animated } from "@react-spring/web";
 import cn from "classnames";
 import Skeleton from "react-loading-skeleton";
@@ -6,7 +6,7 @@ import Skeleton from "react-loading-skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
 import { useAnimatedPercentage } from "~/hooks/useAnimatedPercentage";
 import { formatBytes, formatNumber, formatShare } from "~/utils";
-import { BarMarkerLabel, BarMarkerLine } from "./BarMarker";
+import { BarMarkerLabels, BarMarkerLine } from "./BarMarker";
 import {
   ACTIVE_ITEM_CLASS_NAME,
   ACTIVE_SEGMENT_CLASS_NAME,
@@ -29,15 +29,23 @@ export type MetricProgressBarProps = {
   /** The unit of a count, for example "blobs". Not used with "bytes". */
   unit?: string;
   /**
-   * A reference amount that a marker shows, for example a target. The label
-   * of the marker shows its share of the total.
+   * Reference amounts that markers show, for example a target, or the lowest
+   * and the highest values. The label of a marker shows its share of the
+   * total. Two near labels go to the outer sides of their lines.
    */
-  marker?: { label: string; value: number };
+  markers?: readonly MetricProgressBarMarker[];
   /** The text that a screen reader reads for the bar. */
   ariaLabel: string;
 };
 
 export type MetricProgressBarType = "count" | "bytes";
+
+export type MetricProgressBarMarker = {
+  label: string;
+  value: number;
+  /** The content of the tooltip of the label. It shows the amount if not given. */
+  tooltip?: ReactNode;
+};
 
 type Segment = "used" | "unused";
 
@@ -76,14 +84,19 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
   total,
   type = "count",
   unit,
-  marker,
+  markers = [],
   ariaLabel,
 }) {
   const { activePart, activeProps } = useActivePart<Segment>();
   const unused = Math.max(total - value, 0);
   const usedPercentage = useAnimatedPercentage(value, total);
-  const markerPosition =
-    marker && total > 0 ? Math.min(marker.value / total, 1) : undefined;
+  const placedMarkers =
+    total > 0
+      ? markers.map((marker) => ({
+          ...marker,
+          position: Math.min(Math.max(marker.value / total, 0), 1),
+        }))
+      : [];
 
   const amountTooltip = (heading: string, amount: number, withShare = true) => (
     <TooltipContent heading={heading}>
@@ -116,11 +129,15 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
 
   return (
     <div className="flex flex-col">
-      {marker && markerPosition !== undefined && (
-        <BarMarkerLabel
-          label={`${marker.label} ${formatShare(marker.value, total)}`}
-          position={markerPosition}
-          tooltip={amountTooltip(marker.label, marker.value, false)}
+      {placedMarkers.length > 0 && (
+        <BarMarkerLabels
+          markers={placedMarkers.map((marker) => ({
+            label: `${marker.label} ${formatShare(marker.value, total)}`,
+            position: marker.position,
+            tooltip:
+              marker.tooltip ??
+              amountTooltip(marker.label, marker.value, false),
+          }))}
         />
       )}
       <div
@@ -158,9 +175,9 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
           </TooltipTrigger>
           {amountTooltip("Unused", unused)}
         </Tooltip>
-        {markerPosition !== undefined && (
-          <BarMarkerLine position={markerPosition} />
-        )}
+        {placedMarkers.map((marker) => (
+          <BarMarkerLine key={marker.label} position={marker.position} />
+        ))}
       </div>
       <div className="mt-1.5 flex items-center gap-0.5 whitespace-nowrap text-xs text-contentSecondary-light dark:text-contentSecondary-dark">
         <Tooltip placement="bottom">

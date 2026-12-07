@@ -117,7 +117,7 @@ describe("MetricProgressBar", () => {
 
   describe("when the total has the focus", () => {
     it("should show only the full total", async () => {
-      await render({ marker: { label: "Target", value: 80_000_000 } });
+      await render({ markers: [{ label: "Target", value: 80_000_000 }] });
 
       await act(async () => amount("120M")?.focus());
 
@@ -129,7 +129,7 @@ describe("MetricProgressBar", () => {
 
   describe("when it has a marker", () => {
     it("should show the label of the marker with its share of the total", async () => {
-      await render({ marker: { label: "Target", value: 80_000_000 } });
+      await render({ markers: [{ label: "Target", value: 80_000_000 }] });
 
       expect(amount("Target 66.7%")).toBeDefined();
     });
@@ -137,7 +137,7 @@ describe("MetricProgressBar", () => {
 
   describe("when the marker label has the focus", () => {
     it("should show only the full marker amount", async () => {
-      await render({ marker: { label: "Target", value: 80_000_000 } });
+      await render({ markers: [{ label: "Target", value: 80_000_000 }] });
 
       await act(async () => amount("Target 66.7%")?.focus());
 
@@ -158,6 +158,20 @@ describe("MetricProgressBar", () => {
 
       expect(container.textContent).toContain("1 GiB/4 GiB");
       expect(container.textContent).not.toContain("blobs");
+    });
+  });
+
+  describe("when it has two markers", () => {
+    it("should show the label of each marker with its share", async () => {
+      await render({
+        markers: [
+          { label: "Min", value: 24_000_000 },
+          { label: "Max", value: 36_000_000 },
+        ],
+      });
+
+      expect(container.textContent).toContain("Min 20%");
+      expect(container.textContent).toContain("Max 30%");
     });
   });
 });

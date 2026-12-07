@@ -58,14 +58,14 @@ beforeEach(() => {
 describe("BlobUsageTab", () => {
   describe("when the stats have the usage size and the blob size", () => {
     it("should show the share of the blob size as the main value", () => {
-      const metric = card("Total Blob Usage Size")?.metric;
+      const metric = card("Blob Usage")?.metric;
 
       expect(metric?.primary).toMatchObject({ value: 25, type: "percentage" });
       expect(metric?.secondary).toBeUndefined();
     });
 
     it("should round the share to two decimals", () => {
-      const metric = card("Total Blob Usage Size", {
+      const metric = card("Blob Usage", {
         metrics: {
           totalBlobUsageSize: BigInt(1),
           totalBlobSize: BigInt(3),
@@ -75,8 +75,8 @@ describe("BlobUsageTab", () => {
       expect(metric?.primary.value).toBe(33.33);
     });
 
-    it("should show a progress bar on the total usage size card", () => {
-      expect(card("Total Blob Usage Size")?.footer).toBeTruthy();
+    it("should show a progress bar on the blob usage card", () => {
+      expect(card("Blob Usage")?.footer).toBeTruthy();
     });
 
     it("should show only the size on the average usage size card", () => {
@@ -89,7 +89,7 @@ describe("BlobUsageTab", () => {
 
   describe("when the stats have no blob size", () => {
     it("should show that the share is unavailable", () => {
-      const metric = card("Total Blob Usage Size", {
+      const metric = card("Blob Usage", {
         metrics: { totalBlobUsageSize: BigInt(300) },
       })?.metric;
 
@@ -99,11 +99,25 @@ describe("BlobUsageTab", () => {
 
   describe("when the stats are not loaded", () => {
     it("should load the share", () => {
-      const metric = card("Total Blob Usage Size", {
+      const metric = card("Blob Usage", {
         metrics: undefined,
       })?.metric;
 
       expect(metric?.primary.value).toBeUndefined();
+    });
+  });
+
+  describe("when the tab is on the overview", () => {
+    it("should show no bar on the average usage size card", () => {
+      expect(card("Avg. Blob Usage Size")?.footer).toBeUndefined();
+    });
+  });
+
+  describe("when the tab is on a detail page", () => {
+    it("should show a bar on the average usage size card", () => {
+      expect(
+        card("Avg. Blob Usage Size", { variant: "detail" })?.footer
+      ).toBeTruthy();
     });
   });
 });
