@@ -347,14 +347,17 @@ export const MetricCard: FC<MetricCardProps> = function ({
   badge,
 }) {
   const isValueSet = metric?.primary.value !== undefined;
+  // A card with a bar (a footer) uses less space, so that it is not much
+  // higher than the cards without a bar.
+  const hasBar = !!footer;
 
   return (
-    <Card compact={compact} className={className}>
+    <Card compact={compact} dense={hasBar} className={className}>
       <div
         className={cn(
           {
-            "sm:gap-2": !compact,
-            "sm:gap-1": compact,
+            "sm:gap-2": !compact && !hasBar,
+            "sm:gap-1": compact || hasBar,
           },
           // The card is as high as the highest card of its row. The footer
           // goes to the bottom, so that the bars of a row are at the same
