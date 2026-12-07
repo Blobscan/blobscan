@@ -19,22 +19,16 @@ const bundleAnalyzer = withBundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
 });
 
-/** The section page of each old single chart page. */
+/**
+ * The new page of each old single chart page that has no page of the same
+ * name. The other old pages keep their names.
+ */
 const OLD_STAT_PAGE_DESTINATIONS: Record<string, string> = {
   "total-blobs": "/stats/blobs",
   "total-blob-size": "/stats/blobs?metric=size",
-  "total-blob-gas-used": "/stats/gas",
-  "total-blob-usage-size": "/stats/blob-usage",
-  "blob-usage-size-distribution": "/stats/blob-usage",
-  "total-blocks": "/stats/blob-space",
-  "blob-space-utilization": "/stats/blob-space",
-  "total-blob-gas-used-comparison": "/stats/blob-space",
-  "total-transactions": "/stats/transactions",
-  "total-unique-addresses": "/stats/transactions",
   "total-blob-base-fees": "/stats/fees",
   "avg-blob-base-fee": "/stats/fees",
-  "blob-gas-price": "/stats/gas",
-  "avg-blob-gas-price": "/stats/gas",
+  "avg-blob-gas-price": "/stats/blob-gas-price",
 };
 
 const config: NextConfig = {
@@ -42,9 +36,9 @@ const config: NextConfig = {
   output: process.env.NEXT_BUILD_OUTPUT as NextConfig["output"],
   async redirects() {
     return [
-      // The old single chart pages are now sections. Keep their URLs for old
+      // Some old single chart pages have new names. Keep their URLs for old
       // links and bookmarks. They come before the wildcard rule below, so
-      // they go directly to the section page.
+      // they go directly to the new page.
       ...Object.entries(OLD_STAT_PAGE_DESTINATIONS).flatMap(
         ([name, destination]) =>
           ["/stat", "/stats"].map((prefix) => ({
@@ -53,7 +47,7 @@ const config: NextConfig = {
             permanent: true,
           }))
       ),
-      // The section pages moved from /stat to /stats.
+      // The chart pages moved from /stat to /stats.
       {
         source: "/stat/:name",
         destination: "/stats/:name",

@@ -124,6 +124,26 @@ describe("GasTab", () => {
     });
   });
 
+  describe("when the tab is on the detail page of a chart", () => {
+    it("should show only the cards of the blob gas price chart", () => {
+      const names = renderCards({
+        variant: "detail",
+        page: "blob-gas-price",
+      }).map((c) => c.name);
+
+      expect(names).toEqual(["Max. Blob Gas Price", "Avg. Blob Gas Price"]);
+    });
+
+    it("should show only the card of the blob gas used chart", () => {
+      const names = renderCards({
+        variant: "detail",
+        page: "total-blob-gas-used",
+      }).map((c) => c.name);
+
+      expect(names).toEqual(["Total Blob Gas Used"]);
+    });
+  });
+
   describe("when a filter is set", () => {
     it("should mark only the blob gas price cards as network-wide", () => {
       const marked = renderCards({ isFiltered: true })

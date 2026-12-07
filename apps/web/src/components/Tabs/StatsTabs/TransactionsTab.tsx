@@ -1,52 +1,68 @@
 import type { FC } from "react";
 
-import type { MetricCardProps } from "~/components/Cards/MetricCard";
-import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import { TotalTransactionsChart } from "~/components/TimeseriesCharts/TotalTransactionsChart";
 import { TotalUniqueAddressesChart } from "~/components/TimeseriesCharts/TotalUniqueAddressesChart";
-import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
+import { buildChartProps } from "./helpers/charts";
+import { StatsViewsLayout } from "./helpers/views";
+import type { StatsChartView } from "./helpers/views";
 import type { StatsSectionProps } from "./types";
 
-function getTransactionsCards({
+function getTransactionsViews({
+  variant,
   metrics,
-}: StatsSectionProps): MetricCardProps[] {
+  categorized,
+  global,
+  isFiltered,
+}: StatsSectionProps): StatsChartView[] {
   return [
     {
-      name: "Total Transactions",
-      description: "The number of transactions that contain blobs.",
-      metric: { primary: { value: metrics?.totalTransactions } },
+      page: "total-transactions",
+      cards: [
+        {
+          name: "Total Transactions",
+          description: "The number of transactions that contain blobs.",
+          metric: { primary: { value: metrics?.totalTransactions } },
+        },
+      ],
+      chart: (
+        <TotalTransactionsChart
+          {...buildChartProps(variant, categorized, "total-transactions")}
+        />
+      ),
     },
     {
-      name: "Total Unique Receivers",
-      description:
-        "The number of addresses whose first received blob transaction is in the selected period.",
-      metric: { primary: { value: metrics?.totalUniqueReceivers } },
-    },
-    {
-      name: "Total Unique Senders",
-      description:
-        "The number of addresses whose first sent blob transaction is in the selected period.",
-      metric: { primary: { value: metrics?.totalUniqueSenders } },
+      page: "total-unique-addresses",
+      cards: [
+        {
+          name: "Total Unique Receivers",
+          description:
+            "The number of addresses whose first received blob transaction is in the selected period.",
+          metric: { primary: { value: metrics?.totalUniqueReceivers } },
+        },
+        {
+          name: "Total Unique Senders",
+          description:
+            "The number of addresses whose first sent blob transaction is in the selected period.",
+          metric: { primary: { value: metrics?.totalUniqueSenders } },
+        },
+      ],
+      chart: (
+        <TotalUniqueAddressesChart
+          {...buildChartProps(variant, global, "total-unique-addresses", {
+            isNetworkWide: isFiltered,
+          })}
+        />
+      ),
     },
   ];
 }
 
 export const TransactionsTab: FC<StatsSectionProps> = function (props) {
-  const { variant, categorized, global, isFiltered } = props;
-
   return (
-    <MetricsSectionLayout
-      cards={getTransactionsCards(props)}
-      chartColumns={CHART_COLUMNS[variant]}
-    >
-      <TotalTransactionsChart
-        {...buildChartProps(variant, categorized, "transactions")}
-      />
-      <TotalUniqueAddressesChart
-        {...buildChartProps(variant, global, "transactions", {
-          isNetworkWide: isFiltered,
-        })}
-      />
-    </MetricsSectionLayout>
+    <StatsViewsLayout
+      variant={props.variant}
+      views={getTransactionsViews(props)}
+      page={props.page}
+    />
   );
 };

@@ -1,9 +1,10 @@
-import type { FC } from "react";
+import type { FC, ReactNode } from "react";
 import { animated } from "@react-spring/web";
 import cn from "classnames";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
 import { useAnimatedPercentage } from "~/hooks/useAnimatedPercentage";
+import { BarMarkerLabels, BarMarkerLine } from "./BarMarker";
 import { BarScale } from "./BarScale";
 import { formatAmount } from "./MetricProgressBar";
 import type { MetricProgressBarType } from "./MetricProgressBar";
@@ -20,6 +21,14 @@ export type MetricRangeBarEnd = {
   detail?: string;
 };
 
+export type MetricRangeBarMarker = {
+  /** The text of the label, for example "Min avg". */
+  label: string;
+  value: number;
+  /** The content of the tooltip of the label. */
+  tooltip: ReactNode;
+};
+
 export type MetricRangeBarProps = {
   /** The value that the dot shows, for example an average. */
   value: number;
@@ -27,6 +36,12 @@ export type MetricRangeBarProps = {
   valueLabel: string;
   /** The lowest and the highest values: the ends of the bar. */
   range: { min: MetricRangeBarEnd; max: MetricRangeBarEnd };
+  /**
+   * Values that markers show on the bar, for example the lowest and the
+   * highest averages of one period. The label of a marker is above the bar
+   * and shows its short amount.
+   */
+  markers?: readonly MetricRangeBarMarker[];
   /** See MetricProgressBar. */
   type?: MetricProgressBarType;
   /** The unit of a count, for example "blobs". Not used with "bytes". */
@@ -39,15 +54,19 @@ function toPosition(value: number, start: number, end: number) {
   return Math.min(Math.max((value - start) / (end - start), 0), 1);
 }
 
+// The part of the bar at each end where a marker label goes to the inner side
+// of its line.
+const EDGE_LABEL_LIMIT = 0.25;
+
 const SCALE_AMOUNT_CLASS_NAME =
   "cursor-default rounded px-1 py-px transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800";
 
 /**
  * A bar from the lowest to the highest value, with a dot at one value, for
  * example the average. The bar has no fill: it is not a part of a total. The
- * amounts of the ends
- * are under the bar, and their tooltips show the full amounts and their
- * details, for example dates.
+ * amounts of the ends are under the bar, and their tooltips show the full
+ * amounts and their details, for example dates. Markers can show other
+ * values on the bar.
  *
  * When the lowest and the highest values are the same, the bar has no
  * length, so it is not shown.
@@ -56,6 +75,7 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
   value,
   valueLabel,
   range: { min, max },
+  markers = [],
   type = "count",
   unit,
   ariaLabel,
@@ -67,6 +87,11 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
   if (isFlat) {
     return null;
   }
+
+  const placedMarkers = markers.map((marker) => ({
+    ...marker,
+    position: toPosition(marker.value, min.value, max.value),
+  }));
 
   const amountTooltip = (heading: string, amount: number, detail?: string) => (
     <TooltipContent heading={heading}>
@@ -93,14 +118,34 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
 
   return (
     <div className="flex flex-col">
-      {/* An empty line, as high as the line of the labels of the other bars,
-          so that the bar is at the same height as them. */}
-      <div className="h-5" />
+      {/* The line of the labels is always there, so that the bar is at the
+          same height as the bars of the other cards. */}
+      <BarMarkerLabels
+        markers={placedMarkers.map((marker) => ({
+          label: marker.label,
+          value: formatAmount(marker.value, type, "short", {
+            total: max.value,
+          }),
+          position: marker.position,
+          tooltip: marker.tooltip,
+          // Near an end of the bar, the label goes to the inner side of its
+          // line, so that it stays on the card.
+          align:
+            marker.position < EDGE_LABEL_LIMIT
+              ? ("start" as const)
+              : marker.position > 1 - EDGE_LABEL_LIMIT
+              ? ("end" as const)
+              : undefined,
+        }))}
+      />
       <div
         className={cn("relative h-2 w-full rounded-md", BAR_TRACK_CLASS_NAME)}
         role="group"
         aria-label={ariaLabel}
       >
+        {placedMarkers.map((marker) => (
+          <BarMarkerLine key={marker.label} position={marker.position} />
+        ))}
         <Tooltip>
           <TooltipTrigger asChild>
             <animated.button

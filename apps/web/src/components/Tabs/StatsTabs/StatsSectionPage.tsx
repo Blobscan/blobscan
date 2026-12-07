@@ -11,10 +11,10 @@ import { useBlobParams } from "~/hooks/useBlobParams";
 import { useChain } from "~/hooks/useChain";
 import { useIsMainnet } from "~/hooks/useIsMainnet";
 import { useStatsFilters } from "~/hooks/useStatsFilters";
-import type { StatsSection } from "~/hooks/useStatsSection";
 import { useTimeseriesQuery } from "~/hooks/useTimeseriesQuery";
 import { useUrlState } from "~/hooks/useUrlState";
 import ErrorPage from "~/pages/_error";
+import type { StatPageName } from "~/routes";
 import {
   granularityParamSchema,
   timeFrameParamSchema,
@@ -22,7 +22,7 @@ import {
 import { getTimeFrameGranularity, isTimeFrameGranularity } from "~/utils";
 import { aggregateTimeFrame } from "./helpers/metrics";
 import { getCategorizedMetrics, getGlobalMetrics } from "./helpers/queries";
-import { STATS_SECTIONS } from "./index";
+import { STATS_CHART_PAGES, STATS_SECTIONS } from "./index";
 
 const timeParamsSchema = timeFrameParamSchema.merge(granularityParamSchema);
 
@@ -39,18 +39,18 @@ function toSingle(datasets?: TimeseriesDataset | TimeseriesDataset[]) {
 }
 
 export type StatsSectionPageProps = {
-  section: StatsSection;
+  /** The chart that the page shows. */
+  page: StatPageName;
 };
 
 /**
- * The detail page of a stats section: a control bar with the time frame, the
- * granularity and the filters, the cards of the selection and full charts.
+ * The detail page of a stats chart: a control bar with the time frame, the
+ * granularity and the filters, the cards of the chart for the selection, and
+ * the full chart.
  */
-export const StatsSectionPage: FC<StatsSectionPageProps> = function ({
-  section,
-}) {
-  const config = STATS_SECTIONS[section];
-  const { Component, label, description, isNetworkWide } = config;
+export const StatsSectionPage: FC<StatsSectionPageProps> = function ({ page }) {
+  const { section, label, description } = STATS_CHART_PAGES[page];
+  const { Component, isNetworkWide } = STATS_SECTIONS[section];
   const isCategorized = !isNetworkWide;
 
   const chain = useChain();
@@ -134,6 +134,7 @@ export const StatsSectionPage: FC<StatsSectionPageProps> = function ({
           hasEthPrice={hasEthPrice}
           gasPerBlob={gasPerBlob}
           isFiltered={isCategorized && isFiltered}
+          page={page}
           markers={markers}
         />
       </div>

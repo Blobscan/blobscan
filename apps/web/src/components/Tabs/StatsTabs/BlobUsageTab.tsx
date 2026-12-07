@@ -10,22 +10,20 @@ import {
   MetricProgressBarSkeleton,
 } from "~/components/Cards/MetricProgressBar";
 import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
-import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import type { AggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
 import { BlobUsageSizeDistributionChart } from "~/components/TimeseriesCharts/BlobUsageSizeDistributionChart";
 import { TotalBlobUsageSizeChart } from "~/components/TimeseriesCharts/TotalBlobUsageSizeChart";
 import { BLOB_USAGE_RANGES } from "~/components/TimeseriesCharts/blob-usage-ranges";
 import { TooltipContent } from "~/components/Tooltip";
 import { findBestBytesUnit, formatBytesInWords, formatShare } from "~/utils";
-import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
+import { buildChartProps } from "./helpers/charts";
 import { useDistributionQuery } from "./helpers/datasets";
-import {
-  formatPeriod,
-  getPeriodName,
-  getPeriodUsageExtremes,
-} from "./helpers/usage";
+import { formatPeriod, getPeriodName } from "./helpers/periods";
+import { getPeriodUsageExtremes } from "./helpers/usage";
 import type { PeriodUsage, PeriodUsageExtremes } from "./helpers/usage";
-import type { StatsSectionProps } from "./types";
+import { StatsViewsLayout } from "./helpers/views";
+import type { StatsChartView } from "./helpers/views";
+import type { StatsQuery, StatsSectionProps } from "./types";
 
 /** A bar with the blobs in each usage size range. */
 function BlobUsageDistribution({
@@ -188,13 +186,13 @@ function AvgBlobUsageProgress({
   );
 }
 
-function getBlobUsageCards(
+function getBlobUsageViews(
   { variant, metrics, isFiltered, categorized }: StatsSectionProps,
+  distribution: StatsQuery,
   extremes: PeriodUsageExtremes | undefined
-): MetricsSectionCard[] {
+): StatsChartView[] {
   const { totalBlobUsageSize, totalBlobSize } = metrics ?? {};
-
-  return [
+  const sizeCards: MetricsSectionCard[] = [
     {
       name: "Total Blob Usage",
       description:
@@ -237,21 +235,47 @@ function getBlobUsageCards(
         />
       ),
     },
+  ];
+
+  return [
     {
-      name: "Blob Usage Distribution",
-      description:
-        "The number of blobs in each usage size range, and their share of all the blobs. The usage size shows how full a blob is, not how much of its data is useful to an application.",
-      footer: (
-        <BlobUsageDistribution metrics={metrics} isFiltered={isFiltered} />
+      page: "total-blob-usage-size",
+      cards: sizeCards,
+      chart: (
+        <TotalBlobUsageSizeChart
+          {...buildChartProps(variant, categorized, "total-blob-usage-size")}
+        />
       ),
-      // The legend of the distribution needs the width of two cards.
-      isWide: true,
+    },
+    {
+      page: "blob-usage-size-distribution",
+      cards: [
+        {
+          name: "Blob Usage Distribution",
+          description:
+            "The number of blobs in each usage size range, and their share of all the blobs. The usage size shows how full a blob is, not how much of its data is useful to an application.",
+          footer: (
+            <BlobUsageDistribution metrics={metrics} isFiltered={isFiltered} />
+          ),
+          // The legend of the distribution needs the width of two cards.
+          isWide: true,
+        },
+      ],
+      chart: (
+        <BlobUsageSizeDistributionChart
+          {...buildChartProps(
+            variant,
+            distribution,
+            "blob-usage-size-distribution"
+          )}
+        />
+      ),
     },
   ];
 }
 
 export const BlobUsageTab: FC<StatsSectionProps> = function (props) {
-  const { variant, categorized } = props;
+  const { variant, categorized, page } = props;
   const distribution = useDistributionQuery(props);
   // Only a detail page has the periods of its time frame. The overview cards
   // are all-time values, and its charts show only the last days.
@@ -262,16 +286,10 @@ export const BlobUsageTab: FC<StatsSectionProps> = function (props) {
   );
 
   return (
-    <MetricsSectionLayout
-      cards={getBlobUsageCards(props, extremes)}
-      chartColumns={CHART_COLUMNS[variant]}
-    >
-      <TotalBlobUsageSizeChart
-        {...buildChartProps(variant, categorized, "blob-usage")}
-      />
-      <BlobUsageSizeDistributionChart
-        {...buildChartProps(variant, distribution, "blob-usage")}
-      />
-    </MetricsSectionLayout>
+    <StatsViewsLayout
+      variant={variant}
+      views={getBlobUsageViews(props, distribution, extremes)}
+      page={page}
+    />
   );
 };

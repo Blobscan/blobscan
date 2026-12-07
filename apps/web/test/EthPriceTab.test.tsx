@@ -9,6 +9,7 @@ import { EthPriceTab } from "~/components/Tabs/StatsTabs/EthPriceTab";
 import { PriceRangeBar } from "~/components/Tabs/StatsTabs/helpers/cards";
 import type { PriceRangeBarProps } from "~/components/Tabs/StatsTabs/helpers/cards";
 import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
+import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 
 const { shown } = vi.hoisted(() => ({
   shown: { cards: [] as MetricCardProps[] },
@@ -44,13 +45,33 @@ const PROPS: StatsSectionProps = {
   isFiltered: false,
 };
 
-function renderCards() {
+function renderCards(props: Partial<StatsSectionProps> = {}) {
   const root = createRoot(document.createElement("div"));
 
-  act(() => root.render(<EthPriceTab {...PROPS} />));
+  act(() => root.render(<EthPriceTab {...PROPS} {...props} />));
 
   return shown.cards;
 }
+
+function rangeProps(props?: Partial<StatsSectionProps>) {
+  const footer = renderCards(props).find((c) => c.name === "Avg. ETH Price")
+    ?.footer as ReactElement<PriceRangeBarProps>;
+
+  return footer.props;
+}
+
+// Two days with average prices of 3000 and 3500.
+const DAILY_PRICES = {
+  datasets: {
+    id: "global",
+    granularity: "day",
+    source: {
+      timestamp: ["2026-12-01T00:00:00.000Z", "2026-12-02T00:00:00.000Z"],
+      avgEthPrice: [3000, 3500],
+    },
+  } as unknown as TimeseriesDataset,
+  isLoading: false,
+};
 
 beforeEach(() => {
   shown.cards = [];
@@ -75,6 +96,31 @@ describe("EthPriceTab", () => {
         avg: 3100,
         type: "fiat",
       });
+    });
+  });
+
+  describe("when the tab is on the detail page", () => {
+    it("should give the lowest and the highest daily averages to the bar", () => {
+      const { averages } = rangeProps({
+        variant: "detail",
+        global: DAILY_PRICES,
+      });
+
+      expect(averages?.min.value).toBe(3000);
+      expect(averages?.max.value).toBe(3500);
+      expect(averages?.granularity).toBe("day");
+    });
+
+    it("should load the bar while the periods load", () => {
+      expect(
+        rangeProps({ variant: "detail", global: { isLoading: true } }).isLoading
+      ).toBe(true);
+    });
+  });
+
+  describe("when the tab is on the overview", () => {
+    it("should give no averages to the bar", () => {
+      expect(rangeProps({ global: DAILY_PRICES }).averages).toBeUndefined();
     });
   });
 });

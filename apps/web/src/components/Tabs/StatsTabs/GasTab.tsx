@@ -1,7 +1,5 @@
 import type { FC } from "react";
 
-import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
-import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
 import { BlobGasPriceChart } from "~/components/TimeseriesCharts/BlobGasPriceChart";
 import { TotalBlobGasUsedChart } from "~/components/TimeseriesCharts/TotalBlobGasUsedChart";
 import {
@@ -9,64 +7,91 @@ import {
   markNetworkWide,
   PriceRangeBar,
 } from "./helpers/cards";
-import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
+import { buildChartProps } from "./helpers/charts";
+import { StatsViewsLayout } from "./helpers/views";
+import type { StatsChartView } from "./helpers/views";
 import type { StatsSectionProps } from "./types";
 
 const GAS_PRICE_FORMAT = { maximumFractionDigits: 9 };
 
-function getGasCards({
+function getGasViews({
+  variant,
   metrics,
+  categorized,
+  global,
   isFiltered,
-}: StatsSectionProps): MetricsSectionCard[] {
+}: StatsSectionProps): StatsChartView[] {
   return [
     {
-      name: "Total Blob Gas Used",
-      description:
-        "The total blob gas used. Blob gas is separate from execution gas.",
-      metric: { primary: { value: metrics?.totalBlobGasUsed } },
+      page: "total-blob-gas-used",
+      cards: [
+        {
+          name: "Total Blob Gas Used",
+          description:
+            "The total blob gas used. Blob gas is separate from execution gas.",
+          metric: { primary: { value: metrics?.totalBlobGasUsed } },
+        },
+      ],
+      chart: (
+        <TotalBlobGasUsedChart
+          {...buildChartProps(variant, categorized, "total-blob-gas-used")}
+        />
+      ),
     },
-    markNetworkWide(
-      {
-        name: "Max. Blob Gas Price",
-        description:
-          "The highest price per unit of blob gas in the selected scope.",
-        metric: {
-          primary: {
-            value: metrics?.maxBlobGasPrice,
-            type: "ethereum",
-            numberFormatOpts: GAS_PRICE_FORMAT,
+    {
+      page: "blob-gas-price",
+      cards: [
+        markNetworkWide(
+          {
+            name: "Max. Blob Gas Price",
+            description:
+              "The highest price per unit of blob gas in the selected scope.",
+            metric: {
+              primary: {
+                value: metrics?.maxBlobGasPrice,
+                type: "ethereum",
+                numberFormatOpts: GAS_PRICE_FORMAT,
+              },
+            },
+            secondaryValue: formatExtremeDate(metrics?.maxBlobGasPriceAt),
           },
-        },
-        secondaryValue: formatExtremeDate(metrics?.maxBlobGasPriceAt),
-      },
-      isFiltered
-    ),
-    markNetworkWide(
-      {
-        name: "Avg. Blob Gas Price",
-        description: "The average price per unit of blob gas.",
-        metric: {
-          primary: {
-            value: metrics?.avgBlobGasPrice,
-            type: "ethereum",
-            numberFormatOpts: GAS_PRICE_FORMAT,
-          },
-        },
-        footer: (
-          <PriceRangeBar
-            isLoading={!metrics}
-            min={metrics?.minBlobGasPrice}
-            minAt={metrics?.minBlobGasPriceAt}
-            max={metrics?.maxBlobGasPrice}
-            maxAt={metrics?.maxBlobGasPriceAt}
-            avg={metrics?.avgBlobGasPrice}
-            type="ethereum"
-            ariaLabel="Blob gas price range"
-          />
+          isFiltered
         ),
-      },
-      isFiltered
-    ),
+        markNetworkWide(
+          {
+            name: "Avg. Blob Gas Price",
+            description: "The average price per unit of blob gas.",
+            metric: {
+              primary: {
+                value: metrics?.avgBlobGasPrice,
+                type: "ethereum",
+                numberFormatOpts: GAS_PRICE_FORMAT,
+              },
+            },
+            footer: (
+              <PriceRangeBar
+                isLoading={!metrics}
+                min={metrics?.minBlobGasPrice}
+                minAt={metrics?.minBlobGasPriceAt}
+                max={metrics?.maxBlobGasPrice}
+                maxAt={metrics?.maxBlobGasPriceAt}
+                avg={metrics?.avgBlobGasPrice}
+                type="ethereum"
+                ariaLabel="Blob gas price range"
+              />
+            ),
+          },
+          isFiltered
+        ),
+      ],
+      chart: (
+        <BlobGasPriceChart
+          {...buildChartProps(variant, global, "blob-gas-price", {
+            isNetworkWide: isFiltered,
+          })}
+        />
+      ),
+    },
   ];
 }
 
@@ -76,21 +101,11 @@ function getGasCards({
  * change it.
  */
 export const GasTab: FC<StatsSectionProps> = function (props) {
-  const { variant, categorized, global, isFiltered } = props;
-
   return (
-    <MetricsSectionLayout
-      cards={getGasCards(props)}
-      chartColumns={CHART_COLUMNS[variant]}
-    >
-      <TotalBlobGasUsedChart
-        {...buildChartProps(variant, categorized, "gas")}
-      />
-      <BlobGasPriceChart
-        {...buildChartProps(variant, global, "gas", {
-          isNetworkWide: isFiltered,
-        })}
-      />
-    </MetricsSectionLayout>
+    <StatsViewsLayout
+      variant={props.variant}
+      views={getGasViews(props)}
+      page={props.page}
+    />
   );
 };

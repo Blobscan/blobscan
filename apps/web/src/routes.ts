@@ -1,12 +1,20 @@
 import type { BlobPosition } from "./types";
 
-/** The detail pages of the stats sections, in `pages/stats/`. */
+/**
+ * The detail pages of the stats charts, in `pages/stats/`. Each page shows one
+ * chart and its cards.
+ */
 export type StatPageName =
   | "blobs"
-  | "blob-usage"
-  | "blob-space"
-  | "transactions"
-  | "gas"
+  | "total-blob-usage-size"
+  | "blob-usage-size-distribution"
+  | "total-blocks"
+  | "blob-space-utilization"
+  | "total-blob-gas-used-comparison"
+  | "total-transactions"
+  | "total-unique-addresses"
+  | "total-blob-gas-used"
+  | "blob-gas-price"
   | "fees"
   | "eth-price";
 

@@ -1,0 +1,100 @@
+import dayjs from "@blobscan/dayjs";
+
+import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
+import type { TimeseriesGranularity, TimeseriesMetric } from "~/types";
+
+/** The value of a metric in one period. */
+export type PeriodValue = {
+  value: number;
+  /** The start of the period. */
+  at: Date;
+};
+
+export type PeriodValueExtremes = {
+  min: PeriodValue;
+  max: PeriodValue;
+  /** The length of the periods. */
+  granularity?: TimeseriesGranularity;
+};
+
+type Source = Record<string, unknown[] | undefined>;
+
+/**
+ * Returns the periods with the lowest and the highest values of a metric in
+ * one dataset, for example the lowest and the highest daily average ETH
+ * prices. A period with no value is not used. The current period is not
+ * complete, so it is not used. When many periods have the same value, the
+ * first one is used.
+ */
+export function getPeriodValueExtremes(
+  dataset: TimeseriesDataset | undefined,
+  metric: TimeseriesMetric
+): PeriodValueExtremes | undefined {
+  if (!dataset) {
+    return undefined;
+  }
+
+  const source = dataset.source as unknown as Source;
+  const values = source[metric] ?? [];
+  const currentPeriodTime = dataset.currentPeriod?.timestamp
+    ? new Date(dataset.currentPeriod.timestamp).getTime()
+    : undefined;
+  let min: PeriodValue | undefined;
+  let max: PeriodValue | undefined;
+
+  (source.timestamp ?? []).forEach((timestamp, i) => {
+    const at = new Date(timestamp as string | number | Date);
+    const raw = values[i];
+
+    if (
+      at.getTime() === currentPeriodTime ||
+      raw === null ||
+      raw === undefined
+    ) {
+      return;
+    }
+
+    const value = Number(raw);
+
+    if (!min || value < min.value) {
+      min = { value, at };
+    }
+
+    if (!max || value > max.value) {
+      max = { value, at };
+    }
+  });
+
+  return min && max
+    ? { min, max, granularity: dataset.granularity }
+    : undefined;
+}
+
+const PERIOD_FORMATS: Record<TimeseriesGranularity, string> = {
+  hour: "[on] MMM D, YYYY [at] HH:mm [UTC]",
+  day: "[on] MMM D, YYYY",
+  week: "[in the week of] MMM D, YYYY",
+  month: "[in] MMMM YYYY",
+  year: "[in] YYYY",
+};
+
+/** The text of the period of a value, for example "on Dec 3, 2026". */
+export function formatPeriod(
+  at: Date,
+  granularity: TimeseriesGranularity = "day"
+) {
+  return dayjs.utc(at).format(PERIOD_FORMATS[granularity]);
+}
+
+const PERIOD_NAMES: Record<TimeseriesGranularity, string> = {
+  hour: "hourly",
+  day: "daily",
+  week: "weekly",
+  month: "monthly",
+  year: "yearly",
+};
+
+/** The adjective of a period length, for example "daily". */
+export function getPeriodName(granularity: TimeseriesGranularity = "day") {
+  return PERIOD_NAMES[granularity];
+}

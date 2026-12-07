@@ -1,6 +1,7 @@
 import type { AggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
 import type { ChartMarker } from "~/components/TimeseriesCharts/fork-markers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
+import type { StatPageName } from "~/routes";
 
 /** The datasets of one timeseries query, and its loading state. */
 export type StatsQuery = {
@@ -33,6 +34,11 @@ export type StatsSectionProps = {
   gasPerBlob?: bigint;
   /** True when a category or rollup filter is set. Only on a detail page. */
   isFiltered: boolean;
+  /**
+   * The detail page that shows the section. A detail page shows only the
+   * chart of the page and its cards. Not used on the overview.
+   */
+  page?: StatPageName;
   /** The fork activations, to mark on the charts of the blob limits. */
   markers?: readonly ChartMarker[];
 };

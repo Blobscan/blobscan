@@ -3,6 +3,7 @@ import { act } from "react-dom/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { MetricRangeBar } from "~/components/Cards/MetricRangeBar";
+import { TooltipContent } from "~/components/Tooltip";
 import { setupReducedMotionRoot } from "./helpers/reduced-motion-root";
 
 const { container, render: renderNode } = setupReducedMotionRoot();
@@ -78,6 +79,42 @@ describe("MetricRangeBar", () => {
       await act(async () => dot()?.focus());
 
       expect(tooltip()).toBe("Average$2,000.00");
+    });
+  });
+
+  describe("when the bar has markers", () => {
+    const MARKERS = [
+      {
+        label: "Min avg",
+        value: 2000,
+        tooltip: <TooltipContent>Lowest daily average</TooltipContent>,
+      },
+      {
+        label: "Max avg",
+        value: 4000,
+        tooltip: <TooltipContent>Highest daily average</TooltipContent>,
+      },
+    ];
+
+    function markerLabel(name: string) {
+      return [...container.querySelectorAll<HTMLElement>("button")].find((b) =>
+        b.textContent?.startsWith(name)
+      );
+    }
+
+    it("should label each marker with its short amount", async () => {
+      await render({ markers: MARKERS });
+
+      expect(markerLabel("Min avg")?.textContent).toBe("Min avg $2K");
+      expect(markerLabel("Max avg")?.textContent).toBe("Max avg $4K");
+    });
+
+    it("should show the tooltip of a marker", async () => {
+      await render({ markers: MARKERS });
+
+      await act(async () => markerLabel("Max avg")?.focus());
+
+      expect(tooltip()).toBe("Highest daily average");
     });
   });
 

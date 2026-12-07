@@ -1,19 +1,19 @@
 import type { FC } from "react";
 
-import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import {
   MetricProgressBar,
   MetricProgressBarSkeleton,
 } from "~/components/Cards/MetricProgressBar";
-import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import type { AggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
 import { BlobSpaceUtilizationChart } from "~/components/TimeseriesCharts/BlobSpaceUtilizationChart";
 import { TotalBlobGasComparisonChart } from "~/components/TimeseriesCharts/TotalBlobGasComparisonChart";
 import { TotalBlocksChart } from "~/components/TimeseriesCharts/TotalBlocksChart";
 import { difference, markNetworkWide } from "./helpers/cards";
-import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
+import { buildChartProps } from "./helpers/charts";
 import { useUtilizationQuery } from "./helpers/datasets";
-import type { StatsSectionProps } from "./types";
+import { StatsViewsLayout } from "./helpers/views";
+import type { StatsChartView } from "./helpers/views";
+import type { StatsQuery, StatsSectionProps } from "./types";
 
 function toBlobCount(blobGas: bigint | undefined, gasPerBlob: bigint) {
   return blobGas === undefined ? undefined : Number(blobGas / gasPerBlob);
@@ -54,73 +54,98 @@ function BlobSpaceProgress({
   );
 }
 
-function getBlobSpaceCards({
-  metrics,
-  gasPerBlob,
-  isFiltered,
-}: StatsSectionProps): MetricCardProps[] {
+function getBlobSpaceViews(
+  props: StatsSectionProps,
+  utilization: StatsQuery
+): StatsChartView[] {
+  const { variant, metrics, gasPerBlob, global, isFiltered, markers } = props;
   const calldataGasUsed = metrics?.totalBlobAsCalldataGasUsed;
   const blobGasUsed = metrics?.totalBlobGasUsed;
 
   return [
-    markNetworkWide(
-      {
-        name: "Total Blocks",
-        description: "The number of blocks that contain blob transactions.",
-        metric: { primary: { value: metrics?.totalBlocks } },
-      },
-      isFiltered
-    ),
     {
-      name: "Blob Space Utilization",
-      description:
-        "The number of blobs that the blob gas used can hold. The bar compares it with the blob gas limit and the blob gas target of all the blocks, in blobs. With a filter, it is the part of the blob space that the selection used.",
-      metric: {
-        primary: {
-          value:
-            metrics && gasPerBlob
-              ? toBlobCount(metrics.totalBlobGasUsed, gasPerBlob) ?? null
-              : undefined,
-        },
-      },
-      footer: <BlobSpaceProgress metrics={metrics} gasPerBlob={gasPerBlob} />,
+      page: "total-blocks",
+      cards: [
+        markNetworkWide(
+          {
+            name: "Total Blocks",
+            description: "The number of blocks that contain blob transactions.",
+            metric: { primary: { value: metrics?.totalBlocks } },
+          },
+          isFiltered
+        ),
+      ],
+      chart: (
+        <TotalBlocksChart
+          {...buildChartProps(variant, global, "total-blocks", {
+            isNetworkWide: isFiltered,
+          })}
+        />
+      ),
     },
     {
-      name: "Total Gas Saved",
-      description:
-        "The estimated gas needed to send blob data as calldata, minus the blob gas used.",
-      metric: {
-        primary: {
-          value: difference(calldataGasUsed, blobGasUsed),
+      page: "blob-space-utilization",
+      cards: [
+        {
+          name: "Blob Space Utilization",
+          description:
+            "The number of blobs that the blob gas used can hold. The bar compares it with the blob gas limit and the blob gas target of all the blocks, in blobs. With a filter, it is the part of the blob space that the selection used.",
+          metric: {
+            primary: {
+              value:
+                metrics && gasPerBlob
+                  ? toBlobCount(metrics.totalBlobGasUsed, gasPerBlob) ?? null
+                  : undefined,
+            },
+          },
+          footer: (
+            <BlobSpaceProgress metrics={metrics} gasPerBlob={gasPerBlob} />
+          ),
         },
-      },
+      ],
+      chart: (
+        <BlobSpaceUtilizationChart
+          {...buildChartProps(variant, utilization, "blob-space-utilization")}
+          markers={variant === "detail" ? markers : undefined}
+        />
+      ),
+    },
+    {
+      page: "total-blob-gas-used-comparison",
+      cards: [
+        {
+          name: "Total Gas Saved",
+          description:
+            "The estimated gas needed to send blob data as calldata, minus the blob gas used.",
+          metric: {
+            primary: {
+              value: difference(calldataGasUsed, blobGasUsed),
+            },
+          },
+        },
+      ],
+      chart: (
+        <TotalBlobGasComparisonChart
+          {...buildChartProps(
+            variant,
+            global,
+            "total-blob-gas-used-comparison",
+            { isNetworkWide: isFiltered }
+          )}
+        />
+      ),
     },
   ];
 }
 
 export const BlobSpaceTab: FC<StatsSectionProps> = function (props) {
-  const { variant, global, isFiltered, markers } = props;
   const utilization = useUtilizationQuery(props);
 
   return (
-    <MetricsSectionLayout
-      cards={getBlobSpaceCards(props)}
-      chartColumns={CHART_COLUMNS[variant]}
-    >
-      <TotalBlocksChart
-        {...buildChartProps(variant, global, "blob-space", {
-          isNetworkWide: isFiltered,
-        })}
-      />
-      <BlobSpaceUtilizationChart
-        {...buildChartProps(variant, utilization, "blob-space")}
-        markers={variant === "detail" ? markers : undefined}
-      />
-      <TotalBlobGasComparisonChart
-        {...buildChartProps(variant, global, "blob-space", {
-          isNetworkWide: isFiltered,
-        })}
-      />
-    </MetricsSectionLayout>
+    <StatsViewsLayout
+      variant={props.variant}
+      views={getBlobSpaceViews(props, utilization)}
+      page={props.page}
+    />
   );
 };

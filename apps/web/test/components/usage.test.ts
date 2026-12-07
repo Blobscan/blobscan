@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  formatPeriod,
-  getPeriodName,
-  getPeriodUsageExtremes,
-} from "~/components/Tabs/StatsTabs/helpers/usage";
+import { getPeriodUsageExtremes } from "~/components/Tabs/StatsTabs/helpers/usage";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 
 const DAY_1 = "2026-12-01T00:00:00.000Z";
@@ -94,44 +90,6 @@ describe("getPeriodUsageExtremes", () => {
 
       expect(extremes?.min.at).toEqual(new Date(DAY_1));
       expect(extremes?.max.at).toEqual(new Date(DAY_1));
-    });
-  });
-});
-
-describe("formatPeriod", () => {
-  describe("when the periods are days", () => {
-    it("should give the date", () => {
-      expect(formatPeriod(new Date(DAY_2), "day")).toBe("on Dec 2, 2026");
-    });
-  });
-
-  describe("when the periods are hours", () => {
-    it("should give the date and the UTC hour", () => {
-      expect(formatPeriod(new Date("2026-12-02T14:00:00.000Z"), "hour")).toBe(
-        "on Dec 2, 2026 at 14:00 UTC"
-      );
-    });
-  });
-
-  describe("when the periods are weeks", () => {
-    it("should give the start of the week", () => {
-      expect(formatPeriod(new Date(DAY_1), "week")).toBe(
-        "in the week of Dec 1, 2026"
-      );
-    });
-  });
-});
-
-describe("getPeriodName", () => {
-  describe("when the granularity is known", () => {
-    it("should give its adjective", () => {
-      expect(getPeriodName("week")).toBe("weekly");
-    });
-  });
-
-  describe("when the granularity is not known", () => {
-    it("should use daily", () => {
-      expect(getPeriodName(undefined)).toBe("daily");
     });
   });
 });

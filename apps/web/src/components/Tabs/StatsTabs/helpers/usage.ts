@@ -1,5 +1,3 @@
-import dayjs from "@blobscan/dayjs";
-
 import { combineDatasets } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesGranularity, TimeseriesMetric } from "~/types";
@@ -88,33 +86,4 @@ export function getPeriodUsageExtremes(
   return min && max
     ? { min, max, granularity: combined.granularity }
     : undefined;
-}
-
-const PERIOD_FORMATS: Record<TimeseriesGranularity, string> = {
-  hour: "[on] MMM D, YYYY [at] HH:mm [UTC]",
-  day: "[on] MMM D, YYYY",
-  week: "[in the week of] MMM D, YYYY",
-  month: "[in] MMMM YYYY",
-  year: "[in] YYYY",
-};
-
-/** The text of the period of a value, for example "on Dec 3, 2026". */
-export function formatPeriod(
-  at: Date,
-  granularity: TimeseriesGranularity = "day"
-) {
-  return dayjs.utc(at).format(PERIOD_FORMATS[granularity]);
-}
-
-const PERIOD_NAMES: Record<TimeseriesGranularity, string> = {
-  hour: "hourly",
-  day: "daily",
-  week: "weekly",
-  month: "monthly",
-  year: "yearly",
-};
-
-/** The adjective of a period length, for example "daily". */
-export function getPeriodName(granularity: TimeseriesGranularity = "day") {
-  return PERIOD_NAMES[granularity];
 }
