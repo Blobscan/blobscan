@@ -2,11 +2,7 @@ import type { FC } from "react";
 
 import { BlobGasPriceChart } from "~/components/TimeseriesCharts/BlobGasPriceChart";
 import { TotalBlobGasUsedChart } from "~/components/TimeseriesCharts/TotalBlobGasUsedChart";
-import {
-  formatExtremeDate,
-  markNetworkWide,
-  PriceRangeBar,
-} from "./helpers/cards";
+import { markNetworkWide, PriceRangeBar } from "./helpers/cards";
 import { buildChartProps } from "./helpers/charts";
 import { useGlobalPeriodExtremes } from "./helpers/periods";
 import type { PeriodValueExtremes } from "./helpers/periods";
@@ -42,23 +38,9 @@ function getGasViews(
       cards: [
         markNetworkWide(
           {
-            name: "Max. Blob Gas Price",
-            description:
-              "The highest price per unit of blob gas in the selected scope.",
-            metric: {
-              primary: {
-                value: metrics?.maxBlobGasPrice,
-                type: "ethereum",
-                numberFormatOpts: GAS_PRICE_FORMAT,
-              },
-            },
-            secondaryValue: formatExtremeDate(metrics?.maxBlobGasPriceAt),
-          },
-          isFiltered
-        ),
-        markNetworkWide(
-          {
             name: "Avg. Blob Gas Price",
+            // The labels of the markers need the width of two cards.
+            isWide: true,
             description:
               variant === "detail"
                 ? "The average price per unit of blob gas in the time frame. The bar shows the lowest and the highest prices, and their dates. The markers show the lowest and the highest averages of one period of the time frame."

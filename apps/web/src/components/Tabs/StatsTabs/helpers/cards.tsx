@@ -47,10 +47,10 @@ export function buildFeeMetric(
  * Marks a card as network-wide when a filter is set: the filters do not
  * change its value.
  */
-export function markNetworkWide(
-  card: MetricCardProps,
+export function markNetworkWide<T extends MetricCardProps>(
+  card: T,
   isFiltered: boolean
-): MetricCardProps {
+): T {
   if (!isFiltered) {
     return card;
   }

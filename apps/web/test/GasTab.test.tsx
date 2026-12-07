@@ -63,7 +63,6 @@ describe("GasTab", () => {
     it("should show the gas used and the gas price cards", () => {
       expect(renderCards().map((c) => c.name)).toEqual([
         "Total Blob Gas Used",
-        "Max. Blob Gas Price",
         "Avg. Blob Gas Price",
       ]);
     });
@@ -72,30 +71,6 @@ describe("GasTab", () => {
       expect(
         card(renderCards(), "Total Blob Gas Used")?.metric?.primary.value
       ).toBe(BigInt(600));
-    });
-  });
-
-  describe("when the max. blob gas price has a date", () => {
-    it("should show the date under the max. blob gas price", () => {
-      const cards = renderCards({
-        metrics: {
-          ...PROPS.metrics,
-          maxBlobGasPrice: BigInt(9),
-          maxBlobGasPriceAt: new Date("2026-03-14T22:30:00Z"),
-        },
-      });
-
-      expect(card(cards, "Max. Blob Gas Price")?.secondaryValue).toBe(
-        "on Mar 14, 2026"
-      );
-    });
-  });
-
-  describe("when the max. blob gas price has no date", () => {
-    it("should show no date", () => {
-      expect(
-        card(renderCards(), "Max. Blob Gas Price")?.secondaryValue
-      ).toBeUndefined();
     });
   });
 
@@ -126,13 +101,13 @@ describe("GasTab", () => {
   });
 
   describe("when the tab is on the detail page of a chart", () => {
-    it("should show only the cards of the blob gas price chart", () => {
+    it("should show only the card of the blob gas price chart", () => {
       const names = renderCards({
         variant: "detail",
         page: "blob-gas-price",
       }).map((c) => c.name);
 
-      expect(names).toEqual(["Max. Blob Gas Price", "Avg. Blob Gas Price"]);
+      expect(names).toEqual(["Avg. Blob Gas Price"]);
     });
 
     it("should give the lowest and the highest daily average gas prices to the bar", () => {
@@ -173,12 +148,12 @@ describe("GasTab", () => {
   });
 
   describe("when a filter is set", () => {
-    it("should mark only the blob gas price cards as network-wide", () => {
+    it("should mark only the blob gas price card as network-wide", () => {
       const marked = renderCards({ isFiltered: true })
         .filter((c) => c.badge)
         .map((c) => c.name);
 
-      expect(marked).toEqual(["Max. Blob Gas Price", "Avg. Blob Gas Price"]);
+      expect(marked).toEqual(["Avg. Blob Gas Price"]);
     });
   });
 
