@@ -40,28 +40,32 @@ function renderOption(props: { selected?: boolean; focused?: boolean }) {
   return container.firstElementChild;
 }
 
+async function openListbox() {
+  act(() => {
+    root.render(
+      <Listbox
+        options={OPTIONS}
+        selected={OPTIONS[0] as SelectOption<string>}
+        onChange={vi.fn()}
+      />
+    );
+  });
+
+  const button = container.querySelector("button");
+
+  await act(async () => {
+    button?.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, button: 0 })
+    );
+    button?.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
 describe("SelectLayout", () => {
   describe("when the user opens a select", () => {
     it("should show the options in a popover card", async () => {
-      act(() => {
-        root.render(
-          <Listbox
-            options={OPTIONS}
-            selected={OPTIONS[0] as SelectOption<string>}
-            onChange={vi.fn()}
-          />
-        );
-      });
-
-      const button = container.querySelector("button");
-
-      await act(async () => {
-        button?.dispatchEvent(
-          new MouseEvent("mousedown", { bubbles: true, button: 0 })
-        );
-        button?.click();
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      });
+      await openListbox();
 
       const listbox = document.querySelector('[role="listbox"]');
 
@@ -74,6 +78,17 @@ describe("SelectLayout", () => {
           "max-h-60",
         ])
       );
+    });
+
+    it("should make the options panel at least as wide as the select and wide enough for the options", async () => {
+      await openListbox();
+
+      const panel = document.querySelector('[role="listbox"]')?.parentElement;
+
+      expect(classes(panel)).toEqual(
+        expect.arrayContaining(["min-w-full", "w-max"])
+      );
+      expect(classes(panel)).not.toContain("w-full");
     });
   });
 });

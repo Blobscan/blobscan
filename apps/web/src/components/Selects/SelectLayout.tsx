@@ -128,7 +128,7 @@ export const SelectLayout = React.forwardRef<HTMLDivElement, SelectLayoutProps>(
           <div
             className={cn(
               getPopoverCardClassName("menu"),
-              "absolute z-50 mt-1 max-h-60 w-full overflow-auto text-sm focus:outline-none",
+              "absolute z-50 mt-1 max-h-60 w-max min-w-full max-w-xs overflow-auto text-sm focus:outline-none",
               "transition-colors dark:[&::-webkit-scrollbar-corner]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gray-300 dark:[&::-webkit-scrollbar-thumb]:bg-primary-800 dark:hover:[&::-webkit-scrollbar-thumb]:bg-accentHighlight-dark/60 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-gray-100 dark:[&::-webkit-scrollbar-track]:bg-surface-dark/60 [&::-webkit-scrollbar]:max-h-1.5 [&::-webkit-scrollbar]:max-w-1.5"
             )}
           >
