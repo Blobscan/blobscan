@@ -11,7 +11,10 @@ export type CategorySelectorProps<M extends TMultiple = false> = Omit<
   "options" | "nullable" | "placeholder"
 >;
 
-const CATEGORIES: Category[] = ["other", "rollup"];
+// The options are in the alphabetical order of their labels.
+const CATEGORIES = (Object.keys(CATEGORY_LABELS) as Category[]).sort((a, b) =>
+  CATEGORY_LABELS[a].localeCompare(CATEGORY_LABELS[b])
+);
 
 export const CATEGORY_OPTIONS: CategorySelectorOption[] = CATEGORIES.map(
   (category) => ({
@@ -24,12 +27,16 @@ export const CATEGORY_OPTIONS: CategorySelectorOption[] = CATEGORIES.map(
 export function CategorySelector<M extends TMultiple = false>(
   props: CategorySelectorProps<M>
 ) {
+  // The width shows the "Category" placeholder and the selected badge with
+  // the clear button in full.
   return (
-    <Combobox
-      {...props}
-      options={CATEGORY_OPTIONS}
-      placeholder="Category"
-      nullable
-    />
+    <div className="w-36 shrink-0">
+      <Combobox
+        {...props}
+        options={CATEGORY_OPTIONS}
+        placeholder="Category"
+        nullable
+      />
+    </div>
   );
 }

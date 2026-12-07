@@ -34,12 +34,10 @@ export const ListControlBar: FC = () => {
             <SortToggle type={state.sort} onChange={actions.setSort} />
           </div>
 
-          <div className="w-36 shrink-0">
-            <CategorySelector
-              selected={state.categories}
-              onChange={actions.setCategory}
-            />
-          </div>
+          <CategorySelector
+            selected={state.categories}
+            onChange={actions.setCategory}
+          />
 
           <div className="min-w-0 flex-1 basis-0">
             <RollupSelector

@@ -112,7 +112,9 @@ export function Combobox<
         return true;
       }
 
-      return queryWords.every((w) => String(o.value).toLowerCase().includes(w));
+      const text = `${o.value} ${o.searchText ?? ""}`.toLowerCase();
+
+      return queryWords.every((w) => text.includes(w));
     });
   }, [options, query]);
 

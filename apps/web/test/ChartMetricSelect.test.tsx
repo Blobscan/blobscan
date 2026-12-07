@@ -5,6 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChartMetricSelect } from "~/components/Selects";
 import type { ChartMetricOption } from "~/components/Selects";
+import {
+  getOptions,
+  openOptions,
+  selectOption,
+} from "./helpers/select-options";
 
 type Metric = "blobs" | "size";
 
@@ -41,20 +46,6 @@ function renderSelect(value: Metric, onChange: (value: Metric) => void) {
   return container.querySelector("button");
 }
 
-async function open(button: HTMLButtonElement | null) {
-  await act(async () => {
-    button?.dispatchEvent(
-      new MouseEvent("mousedown", { bubbles: true, button: 0 })
-    );
-    button?.click();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-}
-
-function getOptions() {
-  return [...document.querySelectorAll<HTMLElement>('[role="option"]')];
-}
-
 afterEach(() => {
   unmount?.();
   unmount = undefined;
@@ -74,7 +65,7 @@ describe("ChartMetricSelect", () => {
 
   describe("when the user opens the menu", () => {
     it("should show each option with its description", async () => {
-      await open(renderSelect("blobs", vi.fn()));
+      await openOptions(renderSelect("blobs", vi.fn()));
 
       expect(getOptions().map((o) => o.textContent)).toEqual([
         "BlobsNumber of blobs",
@@ -83,7 +74,7 @@ describe("ChartMetricSelect", () => {
     });
 
     it("should mark the selected option", async () => {
-      await open(renderSelect("size", vi.fn()));
+      await openOptions(renderSelect("size", vi.fn()));
 
       expect(getOptions().map((o) => o.getAttribute("aria-selected"))).toEqual([
         "false",
@@ -96,10 +87,8 @@ describe("ChartMetricSelect", () => {
     it("should give the value of the option", async () => {
       const onChange = vi.fn();
 
-      await open(renderSelect("blobs", onChange));
-      await act(async () => {
-        getOptions()[1]?.click();
-      });
+      await openOptions(renderSelect("blobs", onChange));
+      await selectOption(getOptions()[1]);
 
       expect(onChange).toHaveBeenCalledWith("size");
     });

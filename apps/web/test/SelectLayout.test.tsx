@@ -13,6 +13,7 @@ import {
 
 import { Combobox, Listbox } from "~/components/Selects";
 import type { SelectOption } from "~/components/Selects/SelectLayout";
+import { openOptions } from "./helpers/select-options";
 
 const ONE_DAY: SelectOption<string> = { value: "1d", label: "1 day" };
 const SEVEN_DAYS: SelectOption<string> = { value: "7d", label: "7 days" };
@@ -39,16 +40,6 @@ afterAll(() => {
 
 function classes(element: Element | null | undefined) {
   return (element?.getAttribute("class") ?? "").split(/\s+/);
-}
-
-async function click(element: Element | null | undefined) {
-  await act(async () => {
-    element?.dispatchEvent(
-      new MouseEvent("mousedown", { bubbles: true, button: 0 })
-    );
-    (element as HTMLElement | null | undefined)?.click();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
 }
 
 /**
@@ -90,7 +81,7 @@ async function openListbox() {
     );
   });
 
-  await click(container.querySelector("button"));
+  await openOptions(container.querySelector("button"));
 
   const listbox = document.querySelector('[role="listbox"]');
   const rows = [...document.querySelectorAll('[role="option"]')].map(
@@ -107,7 +98,9 @@ async function openCombobox(options: readonly SelectOption<string>[]) {
     );
   });
 
-  await click(container.querySelector('button[aria-haspopup="listbox"]'));
+  await openOptions(
+    container.querySelector<HTMLElement>('button[aria-haspopup="listbox"]')
+  );
 
   return document.querySelector('[role="listbox"]');
 }

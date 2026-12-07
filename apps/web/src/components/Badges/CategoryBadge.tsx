@@ -36,7 +36,7 @@ export const CategoryBadge: FC<CategoryBadgeProps> = function ({
   ...props
 }) {
   const { icon } = CATEGORY_STYLES[category];
-  const label = CATEGORY_LABELS[category] ?? category;
+  const label = CATEGORY_LABELS[category];
   const subRollup = category === "rollup" ? rollup : undefined;
 
   return (
