@@ -56,3 +56,19 @@ export async function typeInSearchField(
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
+
+/**
+ * Gives the button that opens the options panel of a combobox.
+ */
+export function getComboboxToggle(container: HTMLElement) {
+  return container.querySelector<HTMLElement>(
+    'button[aria-haspopup="listbox"]'
+  );
+}
+
+/**
+ * Gives the search field of a combobox.
+ */
+export function getSearchField(container: HTMLElement) {
+  return container.querySelector<HTMLInputElement>('input[role="combobox"]');
+}

@@ -13,7 +13,7 @@ import {
 
 import { Combobox, Listbox } from "~/components/Selects";
 import type { SelectOption } from "~/components/Selects/SelectLayout";
-import { openOptions } from "./helpers/select-options";
+import { getComboboxToggle, openOptions } from "./helpers/select-options";
 
 const ONE_DAY: SelectOption<string> = { value: "1d", label: "1 day" };
 const SEVEN_DAYS: SelectOption<string> = { value: "7d", label: "7 days" };
@@ -98,9 +98,7 @@ async function openCombobox(options: readonly SelectOption<string>[]) {
     );
   });
 
-  await openOptions(
-    container.querySelector<HTMLElement>('button[aria-haspopup="listbox"]')
-  );
+  await openOptions(getComboboxToggle(container));
 
   return document.querySelector('[role="listbox"]');
 }

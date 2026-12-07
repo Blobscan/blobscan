@@ -105,13 +105,15 @@ export function Combobox<
   }, [activeOptionIndex]);
 
   const filtered = useMemo(() => {
-    const queryWords = query.trim().toLowerCase().split(" ");
+    const normalizedQuery = query.trim().toLowerCase();
+
+    if (!normalizedQuery) {
+      return options;
+    }
+
+    const queryWords = normalizedQuery.split(/\s+/);
 
     return options.filter((o) => {
-      if (!queryWords) {
-        return true;
-      }
-
       const text = `${o.value} ${o.searchText ?? ""}`.toLowerCase();
 
       return queryWords.every((w) => text.includes(w));

@@ -1,44 +1,38 @@
 // @vitest-environment happy-dom
-import { createRoot } from "react-dom/client";
-import { act } from "react-dom/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Combobox } from "~/components/Selects";
 import type { SelectOption } from "~/components/Selects";
-import { getOptions, typeInSearchField } from "./helpers/select-options";
+import { renderInDocument } from "./helpers/render";
+import {
+  getOptions,
+  getSearchField,
+  typeInSearchField,
+} from "./helpers/select-options";
 
+// The value of each option is not a part of its search text, so the tests
+// can tell a search by value from a search by search text.
 const OPTIONS: SelectOption<string>[] = [
-  { value: "arb", label: "Arbitrum One", searchText: "Arbitrum One" },
+  { value: "zksync", label: "Era", searchText: "Era" },
   { value: "op", label: "OP Mainnet", searchText: "Optimism" },
 ];
 
 let unmount: (() => void) | undefined;
 
 function renderCombobox() {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const rendered = renderInDocument(
+    <Combobox
+      options={OPTIONS}
+      selected={null}
+      nullable
+      onChange={vi.fn()}
+      placeholder="Rollup"
+    />
+  );
 
-  const container = document.createElement("div");
-  document.body.appendChild(container);
-  const root = createRoot(container);
+  unmount = rendered.unmount;
 
-  act(() => {
-    root.render(
-      <Combobox
-        options={OPTIONS}
-        selected={null}
-        nullable
-        onChange={vi.fn()}
-        placeholder="Rollup"
-      />
-    );
-  });
-
-  unmount = () => {
-    act(() => root.unmount());
-    container.remove();
-  };
-
-  return container.querySelector<HTMLInputElement>('input[role="combobox"]');
+  return getSearchField(rendered.container);
 }
 
 afterEach(() => {
@@ -60,10 +54,19 @@ describe("Combobox", () => {
 
   describe("when the user types a part of the value of an option", () => {
     it("should show the option", async () => {
-      await typeInSearchField(renderCombobox(), "arb");
+      await typeInSearchField(renderCombobox(), "zks");
+
+      expect(getOptions().map((option) => option.textContent)).toEqual(["Era"]);
+    });
+  });
+
+  describe("when the user types only spaces", () => {
+    it("should show all the options", async () => {
+      await typeInSearchField(renderCombobox(), "   ");
 
       expect(getOptions().map((option) => option.textContent)).toEqual([
-        "Arbitrum One",
+        "Era",
+        "OP Mainnet",
       ]);
     });
   });

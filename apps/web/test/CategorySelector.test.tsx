@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { createRoot } from "react-dom/client";
 import { act } from "react-dom/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -8,8 +7,12 @@ import {
   CategorySelector,
 } from "~/components/Selectors/CategorySelector";
 import type { CategorySelectorOption } from "~/components/Selectors/CategorySelector";
+import type { Category } from "~/types";
+import { renderInDocument } from "./helpers/render";
 import {
+  getComboboxToggle,
   getOptions,
+  getSearchField,
   openOptions,
   selectOption,
   typeInSearchField,
@@ -21,32 +24,27 @@ function renderSelector(
   selected: CategorySelectorOption | null,
   onChange = vi.fn()
 ) {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-
-  const container = document.createElement("div");
-  document.body.appendChild(container);
-  const root = createRoot(container);
-
-  act(() => {
-    root.render(<CategorySelector selected={selected} onChange={onChange} />);
-  });
-
-  unmount = () => {
-    act(() => root.unmount());
-    container.remove();
-  };
-
-  return { container, onChange };
-}
-
-function getToggle(container: HTMLElement) {
-  return [...container.querySelectorAll("button")].find((button) =>
-    button.querySelector("svg")
+  const rendered = renderInDocument(
+    <CategorySelector selected={selected} onChange={onChange} />
   );
+
+  unmount = rendered.unmount;
+
+  return { container: rendered.container, onChange };
 }
 
-function getSearchField(container: HTMLElement) {
-  return container.querySelector<HTMLInputElement>('input[role="combobox"]');
+function getCategoryOption(category: Category) {
+  const option = CATEGORY_OPTIONS.find((o) => o.value === category);
+
+  if (!option) {
+    throw new Error(`No option for the "${category}" category`);
+  }
+
+  return option;
+}
+
+function findOptionByText(text: string) {
+  return getOptions().find((option) => option.textContent === text);
 }
 
 afterEach(() => {
@@ -65,10 +63,10 @@ describe("CategorySelector", () => {
   });
 
   describe("when the user opens the options", () => {
-    it("should show a badge for each category", async () => {
+    it("should show a badge for each category in alphabetical order", async () => {
       const { container } = renderSelector(null);
 
-      await openOptions(getToggle(container));
+      await openOptions(getComboboxToggle(container));
 
       const options = getOptions();
 
@@ -96,21 +94,39 @@ describe("CategorySelector", () => {
     it("should call onChange with the option of the category", async () => {
       const { container, onChange } = renderSelector(null);
 
-      await openOptions(getToggle(container));
-      await selectOption(getOptions()[1]);
+      await openOptions(getComboboxToggle(container));
+      await selectOption(findOptionByText("Rollup"));
 
-      expect(onChange).toHaveBeenCalledWith(CATEGORY_OPTIONS[1]);
+      expect(onChange).toHaveBeenCalledWith(getCategoryOption("rollup"));
     });
   });
 
   describe("when a category is selected", () => {
     it("should show the badge of the category in place of the search field", () => {
-      const { container } = renderSelector(
-        CATEGORY_OPTIONS[1] as CategorySelectorOption
-      );
+      const { container } = renderSelector(getCategoryOption("rollup"));
 
       expect(getSearchField(container)).toBeNull();
       expect(container.textContent).toContain("Rollup");
+    });
+
+    describe("when the user clicks the clear button", () => {
+      it("should call onChange with no category", async () => {
+        const { container, onChange } = renderSelector(
+          getCategoryOption("rollup")
+        );
+
+        const clearButton = container.querySelector<HTMLElement>(
+          '[aria-label="Clear all"]'
+        );
+
+        expect(clearButton).not.toBeNull();
+
+        await act(async () => {
+          clearButton?.click();
+        });
+
+        expect(onChange).toHaveBeenCalledWith(null);
+      });
     });
   });
 });
