@@ -7,8 +7,6 @@ import type { ChartMetricOption } from "~/components/Selects";
 import { BlobBaseFeesChart } from "~/components/TimeseriesCharts/BlobBaseFeesChart";
 import { BlobBaseFeesUsdChart } from "~/components/TimeseriesCharts/BlobBaseFeesUsdChart";
 import {
-  TxFeesSavedChart,
-  TxFeesSavedUsdChart,
   WastedBlobFeesChart,
   WastedBlobFeesUsdChart,
 } from "~/components/TimeseriesCharts/BlobFeeSavingsCharts";
@@ -24,19 +22,13 @@ import {
 import type { TimeseriesChartComponent } from "~/components/TimeseriesCharts/factories";
 import type { FeeUnit } from "~/components/Toggles";
 
-export const FEE_METRICS = [
-  "total",
-  "execution",
-  "blob",
-  "wasted",
-  "saved",
-] as const;
+export const FEE_METRICS = ["total", "execution", "blob", "wasted"] as const;
 
 /** The fee that the Fees by Rollup chart shows for each period. */
 export type FeeMetric = (typeof FEE_METRICS)[number];
 
-// The charts of each fee show the total by rollup and category in bars. The
-// charts of the paid fees also show the average per transaction in a line.
+// The charts of each fee have the same form: the total by rollup and
+// category in bars, and the average per transaction in a line.
 const CHARTS: Record<
   FeeMetric,
   { eth: TimeseriesChartComponent; usd: TimeseriesChartComponent }
@@ -45,7 +37,6 @@ const CHARTS: Record<
   execution: { eth: ExecutionFeesChart, usd: ExecutionFeesUsdChart },
   blob: { eth: BlobBaseFeesChart, usd: BlobBaseFeesUsdChart },
   wasted: { eth: WastedBlobFeesChart, usd: WastedBlobFeesUsdChart },
-  saved: { eth: TxFeesSavedChart, usd: TxFeesSavedUsdChart },
 };
 
 const OPTIONS: readonly ChartMetricOption<FeeMetric>[] = [
@@ -61,11 +52,6 @@ const OPTIONS: readonly ChartMetricOption<FeeMetric>[] = [
     label: "Wasted",
     description: "Blob fees of unused blob space",
   },
-  {
-    value: "saved",
-    label: "Saved",
-    description: "Calldata cost minus blob fees",
-  },
 ];
 
 export type FeesByRollupChartProps = Omit<
@@ -80,7 +66,7 @@ export type FeesByRollupChartProps = Omit<
 /**
  * The fees of each period by rollup and category, in ETH or in USD. A
  * selector in the header selects the fee: the total fee, the execution fee,
- * the blob fee, the wasted blob fee or the tx fees saved.
+ * the blob fee or the wasted blob fee.
  */
 export function FeesByRollupChart({
   hasEthPrice,

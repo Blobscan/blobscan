@@ -97,6 +97,7 @@ describe("addDerivedColumns with blob cost metrics", () => {
     source: {
       timestamp: [new Date("2026-11-01"), new Date("2026-11-02")],
       totalBlobs: [2, 0],
+      totalTransactions: [2, 0],
       totalBlobBaseFee: ["4096", null],
       totalBlobMaxFee: ["12288", null],
       totalBlobAsCalldataFee: ["10000", null],
@@ -141,6 +142,24 @@ describe("addDerivedColumns with blob cost metrics", () => {
       // A quarter of the blob space is unused.
       expect(columns(["totalWastedBlobFee"]).totalWastedBlobFee).toEqual([
         1024,
+        null,
+      ]);
+    });
+  });
+
+  describe("when a chart shows the average wasted blob fee", () => {
+    it("should divide the wasted blob fee by the transactions", () => {
+      expect(columns(["wastedBlobFeePerTx"]).wastedBlobFeePerTx).toEqual([
+        512,
+        null,
+      ]);
+    });
+  });
+
+  describe("when a chart shows the savings ratio", () => {
+    it("should divide the calldata cost by the blob fee", () => {
+      expect(columns(["blobSavingsRatio"]).blobSavingsRatio).toEqual([
+        10000 / 4096,
         null,
       ]);
     });

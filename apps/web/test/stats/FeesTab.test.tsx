@@ -373,6 +373,15 @@ describe("FeesTab", () => {
     });
   });
 
+  describe("when the tab is on the detail page of the fees", () => {
+    it("should show the tx fees saved in a chart of their own", () => {
+      renderCards({ variant: "detail", page: "fees" });
+
+      // The Fees chart, the Fees by Rollup chart and the Tx Fees Saved chart.
+      expect(shown.chartUnits).toHaveLength(3);
+    });
+  });
+
   describe("when the tab shows the fee charts", () => {
     it("should show the fees in Ether, not in Gwei", () => {
       renderCards({ hasEthPrice: true });

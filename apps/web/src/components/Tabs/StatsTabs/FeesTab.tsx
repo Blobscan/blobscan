@@ -19,6 +19,10 @@ import {
 } from "~/components/TimeseriesCharts/BlobCostPerKibChart";
 import { BlobFeeHeadroomChart } from "~/components/TimeseriesCharts/BlobFeeHeadroomChart";
 import {
+  TxFeesSavedChart,
+  TxFeesSavedUsdChart,
+} from "~/components/TimeseriesCharts/BlobFeeSavingsCharts";
+import {
   FeeBreakdownChart,
   FeeBreakdownUsdChart,
 } from "~/components/TimeseriesCharts/FeeBreakdownChart";
@@ -285,8 +289,8 @@ function getFeesViews(
           ...buildFeeValues(hasEthPrice, totals.calldataSavings, !metrics),
         },
       ],
-      // The total fees by fee type and by rollup are on one page, so the
-      // view has two charts.
+      // The total fees by fee type and by rollup, and the fees that blobs
+      // saved, are on one page, so the view has three charts.
       chart: (
         <>
           {feeChart(selection, "fees", FeeBreakdownChart, FeeBreakdownUsdChart)}
@@ -295,6 +299,7 @@ function getFeesViews(
             hasEthPrice={hasEthPrice}
             headerControls={() => buildChartControls(variant, "fees")}
           />
+          {feeChart(categorized, "fees", TxFeesSavedChart, TxFeesSavedUsdChart)}
         </>
       ),
     },

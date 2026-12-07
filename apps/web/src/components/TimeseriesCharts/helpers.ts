@@ -232,6 +232,12 @@ export const DERIVED_METRICS = {
     numerator: "totalBlobBaseFeeUsd",
     denominator: "totalBlobs",
   },
+  // The cost of the blob data as calldata, divided by the blob fee: how
+  // many times less the blobs cost.
+  blobSavingsRatio: {
+    numerator: "totalBlobAsCalldataFee",
+    denominator: "totalBlobBaseFee",
+  },
   // The maximum blob fee that the senders set, divided by the blob fee that
   // they paid.
   blobFeeHeadroom: {
@@ -262,6 +268,14 @@ function wastedBlobFee([fee = 0, size = 0, usage = 0]: number[]) {
   return size ? (fee * (size - usage)) / size : null;
 }
 
+// The wasted blob fee of a transaction. The last column is the count of the
+// transactions.
+function wastedBlobFeePerTx([fee = 0, size = 0, usage = 0, txs = 0]: number[]) {
+  const wasted = wastedBlobFee([fee, size, usage]);
+
+  return wasted === null || !txs ? null : wasted / txs;
+}
+
 function feePerKib([fee = 0, usage = 0]: number[]) {
   return usage ? (fee * BYTES_PER_KIB) / usage : null;
 }
@@ -290,6 +304,26 @@ export const FORMULA_METRICS = {
   totalWastedBlobFeeUsd: {
     columns: ["totalBlobBaseFeeUsd", "totalBlobSize", "totalBlobUsageSize"],
     compute: wastedBlobFee,
+  },
+  // The average wasted blob fee of a transaction. The USD form divides by
+  // the transactions that have a USD fee (see avgBlobBaseFeeUsd).
+  wastedBlobFeePerTx: {
+    columns: [
+      "totalBlobBaseFee",
+      "totalBlobSize",
+      "totalBlobUsageSize",
+      "totalTransactions",
+    ],
+    compute: wastedBlobFeePerTx,
+  },
+  wastedBlobFeeUsdPerTx: {
+    columns: [
+      "totalBlobBaseFeeUsd",
+      "totalBlobSize",
+      "totalBlobUsageSize",
+      "totalUsdPricedTransactions",
+    ],
+    compute: wastedBlobFeePerTx,
   },
   // The blob fee of a KiB of the data in the blobs. The unused blob space
   // is not in it.

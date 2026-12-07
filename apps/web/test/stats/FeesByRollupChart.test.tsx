@@ -40,8 +40,6 @@ vi.mock("~/components/TimeseriesCharts/BlobFeeSavingsCharts", async () => {
   return {
     WastedBlobFeesChart: fakeChart("wasted-eth"),
     WastedBlobFeesUsdChart: fakeChart("wasted-usd"),
-    TxFeesSavedChart: fakeChart("saved-eth"),
-    TxFeesSavedUsdChart: fakeChart("saved-usd"),
   };
 });
 
@@ -109,6 +107,30 @@ describe("FeesByRollupChart", () => {
     });
   });
 
+  describe("when the user opens the fee selector", () => {
+    it("should not give the tx fees saved, which are not a fee", async () => {
+      const container = renderChart({ hasEthPrice: true });
+
+      await selectFee(container, "Total");
+
+      const button = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Select the fee"]'
+      );
+
+      await act(async () => {
+        button?.click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      const labels = [
+        ...document.querySelectorAll<HTMLElement>('[role="option"]'),
+      ].map((o) => o.textContent);
+
+      expect(labels.length).toBeGreaterThan(0);
+      expect(labels.some((label) => label?.startsWith("Saved"))).toBe(false);
+    });
+  });
+
   describe("when the user selects a fee", () => {
     it("should show the chart of that fee", async () => {
       const container = renderChart({ hasEthPrice: true });
@@ -125,13 +147,6 @@ describe("FeesByRollupChart", () => {
 
       await selectFee(container, "Wasted");
       expect(shownChart(container)).toBe("wasted-usd");
-    });
-
-    it("should show the tx fees saved by rollup", async () => {
-      const container = renderChart({ hasEthPrice: true });
-
-      await selectFee(container, "Saved");
-      expect(shownChart(container)).toBe("saved-usd");
     });
   });
 });
