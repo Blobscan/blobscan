@@ -10,6 +10,9 @@ import { BarMarkerLabels, BarMarkerLine } from "./BarMarker";
 import {
   ACTIVE_ITEM_CLASS_NAME,
   ACTIVE_SEGMENT_CLASS_NAME,
+  BAR_FILL_CLASS_NAME,
+  BAR_FOOTER_CLASS_NAME,
+  BAR_TRACK_CLASS_NAME,
   SEGMENT_BUTTON_CLASS_NAME,
   SEGMENT_CLASS_NAME,
   useActivePart,
@@ -112,8 +115,8 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
     cn(
       SEGMENT_CLASS_NAME,
       segment === "used"
-        ? "rounded-l-md bg-primary-700 dark:bg-primary-500"
-        : "rounded-r-md bg-primary-200 dark:bg-primary-800",
+        ? cn("rounded-l-md", BAR_FILL_CLASS_NAME)
+        : cn("rounded-r-md", BAR_TRACK_CLASS_NAME),
       {
         "rounded-r-md": segment === "used" && unused === 0,
         "rounded-l-md": segment === "unused" && value === 0,
@@ -132,7 +135,8 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
       {placedMarkers.length > 0 && (
         <BarMarkerLabels
           markers={placedMarkers.map((marker) => ({
-            label: `${marker.label} ${formatShare(marker.value, total)}`,
+            label: marker.label,
+            value: formatShare(marker.value, total),
             position: marker.position,
             tooltip:
               marker.tooltip ??
@@ -179,7 +183,7 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
           <BarMarkerLine key={marker.label} position={marker.position} />
         ))}
       </div>
-      <div className="mt-1.5 flex items-center gap-0.5 whitespace-nowrap text-xs text-contentSecondary-light dark:text-contentSecondary-dark">
+      <div className={cn(BAR_FOOTER_CLASS_NAME, "gap-0.5")}>
         <Tooltip placement="bottom">
           <TooltipTrigger
             className={amountClassName("used")}

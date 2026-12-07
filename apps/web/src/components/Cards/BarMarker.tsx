@@ -1,12 +1,15 @@
 import type { FC, ReactNode } from "react";
 import { animated } from "@react-spring/web";
+import cn from "classnames";
 
 import { Tooltip, TooltipTrigger } from "~/components/Tooltip";
 import { useAnimatedPercentage } from "~/hooks/useAnimatedPercentage";
 
 export type BarMarkerProps = {
-  /** The text of the marker, for example "Target" or "Avg. 31%". */
+  /** The name of the marker, for example "Target" or "Min". */
   label: string;
+  /** The value after the name, in bold, for example "31%". */
+  value?: string;
   /** The place of the marker on the bar, from 0 (left) to 1 (right). */
   position: number;
   /** The content of a tooltip that opens on the label, if given. */
@@ -21,12 +24,11 @@ export type BarMarkerProps = {
 
 export type BarMarkerAlign = "center" | "start" | "end";
 
-// The arrow under a label is 8px wide. With "start" or "end", the label moves
-// 4px back, so that the middle of the arrow is on the line.
+// With "start" or "end", a small space separates the label from its line.
 const ALIGN_CLASS_NAMES: Record<BarMarkerAlign, string> = {
-  center: "-translate-x-1/2 items-center",
-  start: "-translate-x-1 items-start",
-  end: "-translate-x-[calc(100%-4px)] items-end",
+  center: "-translate-x-1/2",
+  start: "pl-1",
+  end: "-translate-x-full pr-1",
 };
 
 // When two labels are nearer than this part of the bar, they move to the two
@@ -63,19 +65,20 @@ export function getMarkerAlignments(
   });
 }
 
-// The marker classes use the accent color of the charts (LINE_ACCENT_COLOR),
-// so that a marker has the color of the reference lines of the charts.
-
 const LABEL_CLASS_NAME =
-  "whitespace-nowrap rounded bg-amber-100 px-1 text-[11px] font-medium text-amber-800 dark:bg-amber-400/20 dark:text-amber-300";
+  "cursor-default whitespace-nowrap text-[11px] leading-none text-contentSecondary-light dark:text-contentSecondary-dark";
 
-const ACCENT_BORDER_CLASS_NAME = "border-t-amber-600 dark:border-t-amber-400";
+const VALUE_CLASS_NAME =
+  "font-medium text-content-light dark:text-content-dark";
 
-const ACCENT_BACKGROUND_CLASS_NAME = "bg-amber-600 dark:bg-amber-400";
+// A marker line uses the accent color of the charts (LINE_ACCENT_COLOR), so
+// that it has the color of the reference lines of the charts.
+const LINE_CLASS_NAME = "bg-amber-600 dark:bg-amber-400";
 
 /**
  * The labels of the markers of a bar, in one line above it. Two near labels
- * go to the outer sides of their lines.
+ * go to the outer sides of their lines. MetricProgressBar and MetricRangeBar
+ * use them, so that the labels of the two bars look the same.
  */
 export const BarMarkerLabels: FC<{ markers: readonly BarMarkerProps[] }> =
   function ({ markers }) {
@@ -98,39 +101,54 @@ export const BarMarkerLabels: FC<{ markers: readonly BarMarkerProps[] }> =
   };
 
 /**
- * The label of a marker. It moves from the left end to its place with the
- * same animation as the bar segments. With a tooltip, the label is a button
- * that opens it. The parent must have a relative position.
+ * The label of a marker: its name and its value. It moves from the left end
+ * to its place with the same animation as the bar segments. With a tooltip,
+ * the label is a button that opens it. The parent must have a relative
+ * position.
  */
 const BarMarkerLabel: FC<BarMarkerProps> = function ({
   label,
+  value,
   position,
   tooltip,
   align = "center",
 }) {
   const percentage = useAnimatedPercentage(position, 1);
+  const className = cn(
+    LABEL_CLASS_NAME,
+    "absolute bottom-1.5",
+    ALIGN_CLASS_NAMES[align]
+  );
+  const style = { left: percentage.value.to((v) => `${v * 100}%`) };
+  const content = (
+    <>
+      {label}
+      {value && (
+        <>
+          {" "}
+          <span className={VALUE_CLASS_NAME}>{value}</span>
+        </>
+      )}
+    </>
+  );
+
+  if (!tooltip) {
+    return (
+      <animated.span className={className} style={style}>
+        {content}
+      </animated.span>
+    );
+  }
 
   return (
-    <>
-      <animated.div
-        className={`absolute bottom-0 flex flex-col ${ALIGN_CLASS_NAMES[align]}`}
-        style={{ left: percentage.value.to((value) => `${value * 100}%`) }}
-      >
-        {tooltip ? (
-          <Tooltip>
-            <TooltipTrigger className={`${LABEL_CLASS_NAME} cursor-default`}>
-              {label}
-            </TooltipTrigger>
-            {tooltip}
-          </Tooltip>
-        ) : (
-          <span className={LABEL_CLASS_NAME}>{label}</span>
-        )}
-        <span
-          className={`h-0 w-0 border-x-4 border-t-4 border-x-transparent ${ACCENT_BORDER_CLASS_NAME}`}
-        />
-      </animated.div>
-    </>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <animated.button type="button" className={className} style={style}>
+          {content}
+        </animated.button>
+      </TooltipTrigger>
+      {tooltip}
+    </Tooltip>
   );
 };
 
@@ -146,7 +164,7 @@ export const BarMarkerLine: FC<Pick<BarMarkerProps, "position">> = function ({
   return (
     <animated.div
       aria-hidden="true"
-      className={`pointer-events-none absolute -inset-y-0.5 w-0.5 -translate-x-1/2 ${ACCENT_BACKGROUND_CLASS_NAME}`}
+      className={`pointer-events-none absolute -inset-y-0.5 w-0.5 -translate-x-1/2 ${LINE_CLASS_NAME}`}
       style={{ left: percentage.value.to((value) => `${value * 100}%`) }}
     />
   );

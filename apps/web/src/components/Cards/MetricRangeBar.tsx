@@ -5,8 +5,14 @@ import cn from "classnames";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
 import { useAnimatedPercentage } from "~/hooks/useAnimatedPercentage";
 import { formatShare } from "~/utils";
+import { BarMarkerLabels } from "./BarMarker";
 import { formatAmount } from "./MetricProgressBar";
 import type { MetricProgressBarType } from "./MetricProgressBar";
+import {
+  BAR_FILL_CLASS_NAME,
+  BAR_FOOTER_CLASS_NAME,
+  BAR_TRACK_CLASS_NAME,
+} from "./bar-segments";
 
 export type MetricRangeBarEnd = {
   /** The text of the label of the end, for example "Min". */
@@ -41,9 +47,6 @@ function toPosition(value: number, total: number) {
 // scale, it goes to the inner side, so that it stays on the card.
 const OUTER_LABEL_LIMIT = 0.25;
 
-const LABEL_CLASS_NAME =
-  "absolute bottom-1 cursor-default whitespace-nowrap text-[11px] leading-none text-contentSecondary-light dark:text-contentSecondary-dark";
-
 /**
  * A scale from 0 to a total, with a band from the lowest to the highest
  * value, and a dot for one value, for example the average. It shows where
@@ -77,47 +80,31 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
     </TooltipContent>
   );
 
-  const endLabel = (end: MetricRangeBarEnd, isMin: boolean) => {
+  const endMarker = (end: MetricRangeBarEnd, isMin: boolean) => {
     const endPosition = isMin ? minPosition : maxPosition;
     const isOuter = isMin
       ? endPosition >= OUTER_LABEL_LIMIT
       : endPosition <= 1 - OUTER_LABEL_LIMIT;
-    // A label on the left of its end moves back by its full width.
-    const isLeft = isMin === isOuter;
-    const left = (isMin ? bandStart : bandEnd).value.to((v) => `${v * 100}%`);
 
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <animated.button
-            type="button"
-            className={cn(
-              LABEL_CLASS_NAME,
-              isLeft ? "-translate-x-full pr-1" : "pl-1"
-            )}
-            style={{ left }}
-          >
-            {end.label}{" "}
-            <span className="font-medium text-content-light dark:text-content-dark">
-              {formatShare(end.value, total)}
-            </span>
-          </animated.button>
-        </TooltipTrigger>
-        {end.tooltip ?? amountTooltip(end.label, end.value)}
-      </Tooltip>
-    );
+    return {
+      label: end.label,
+      value: formatShare(end.value, total),
+      position: endPosition,
+      tooltip: end.tooltip ?? amountTooltip(end.label, end.value),
+      // "end" puts the label on the left of its end.
+      align: isMin === isOuter ? ("end" as const) : ("start" as const),
+    };
   };
 
   return (
     <div className="flex flex-col">
       {range && (
-        <div className="relative h-5">
-          {endLabel(range.min, true)}
-          {endLabel(range.max, false)}
-        </div>
+        <BarMarkerLabels
+          markers={[endMarker(range.min, true), endMarker(range.max, false)]}
+        />
       )}
       <div
-        className="relative h-2 w-full rounded-md bg-black/5 dark:bg-white/10"
+        className={cn("relative h-2 w-full rounded-md", BAR_TRACK_CLASS_NAME)}
         role="group"
         aria-label={ariaLabel}
       >
@@ -125,7 +112,10 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
           <animated.div
             aria-hidden="true"
             data-testid="range-band"
-            className="absolute inset-y-0 min-w-[2px] rounded-md bg-primary-300 dark:bg-primary-500"
+            className={cn(
+              "absolute inset-y-0 min-w-[2px] rounded-md",
+              BAR_FILL_CLASS_NAME
+            )}
             style={{
               left: bandStart.value.to((v) => `${v * 100}%`),
               right: bandEnd.value.to((v) => `${(1 - v) * 100}%`),
@@ -142,13 +132,13 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
               className="group absolute top-1/2 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-default items-center justify-center rounded-full"
               style={{ left: dot.value.to((v) => `${v * 100}%`) }}
             >
-              <span className="block h-3.5 w-3.5 rounded-full border-2 border-surface-light bg-primary-700 transition-transform group-hover:scale-125 dark:border-surface-dark dark:bg-primary-300" />
+              <span className="block h-3.5 w-3.5 rounded-full border-[3px] border-primary-700 bg-surface-light transition-transform group-hover:scale-125 dark:border-primary-300 dark:bg-surface-dark" />
             </animated.button>
           </TooltipTrigger>
           {amountTooltip(valueLabel, value)}
         </Tooltip>
       </div>
-      <div className="mt-1.5 flex justify-between whitespace-nowrap text-[11px] text-hint-light dark:text-hint-dark">
+      <div className={cn(BAR_FOOTER_CLASS_NAME, "justify-between px-1")}>
         <span>0</span>
         <span>
           {formatAmount(total, type, "short")}
