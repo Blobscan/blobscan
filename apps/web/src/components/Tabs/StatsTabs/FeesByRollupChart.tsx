@@ -20,7 +20,7 @@ import type { FeeUnit } from "~/components/Toggles";
 
 export const FEE_METRICS = ["total", "execution", "blob"] as const;
 
-/** The fee that the Fees chart shows for each period. */
+/** The fee that the Fees by Rollup chart shows for each period. */
 export type FeeMetric = (typeof FEE_METRICS)[number];
 
 // The charts of each fee have the same form: the total by rollup and
@@ -44,7 +44,10 @@ const OPTIONS: readonly ChartMetricOption<FeeMetric>[] = [
   { value: "blob", label: "Blob", description: "Blob base fees" },
 ];
 
-export type FeesChartProps = Omit<TimeseriesChartProps, "headerControls"> & {
+export type FeesByRollupChartProps = Omit<
+  TimeseriesChartProps,
+  "headerControls"
+> & {
   /** True when the network has an ETH price: the chart can show USD. */
   hasEthPrice?: boolean;
   headerControls?: (unit: FeeUnit) => ReactNode;
@@ -55,11 +58,11 @@ export type FeesChartProps = Omit<TimeseriesChartProps, "headerControls"> & {
  * selector in the header selects the fee: the total fee, the execution fee
  * or the blob fee.
  */
-export function FeesChart({
+export function FeesByRollupChart({
   hasEthPrice,
   headerControls,
   ...chartProps
-}: FeesChartProps) {
+}: FeesByRollupChartProps) {
   const [metric, setMetric] = useState<FeeMetric>("total");
   const { eth, usd } = CHARTS[metric];
 

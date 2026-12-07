@@ -11,9 +11,9 @@ import { MetricProgressBarSkeleton } from "~/components/Cards/MetricProgressBar"
 import { MetricRangeBar } from "~/components/Cards/MetricRangeBar";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import {
-  EthBurnedChart,
-  EthBurnedUsdChart,
-} from "~/components/TimeseriesCharts/EthBurnedChart";
+  FeeBreakdownChart,
+  FeeBreakdownUsdChart,
+} from "~/components/TimeseriesCharts/FeeBreakdownChart";
 import {
   FeePerTxComparisonChart,
   FeePerTxComparisonUsdChart,
@@ -25,7 +25,7 @@ import {
   PRIORITY_FEE_COLOR,
 } from "~/components/TimeseriesCharts/colors";
 import type { TimeseriesChartComponent } from "~/components/TimeseriesCharts/factories";
-import { FeesChart } from "./FeesChart";
+import { FeesByRollupChart } from "./FeesByRollupChart";
 import { buildFeeValues } from "./helpers/cards";
 import {
   buildChartControls,
@@ -235,12 +235,12 @@ export const FeesTab: FC<StatsSectionProps> = function (props) {
       cards={getFeesCards(props, selection, maxFeeExtremes)}
       chartColumns={CHART_COLUMNS[variant]}
     >
-      <FeesChart
+      {feeChart(selection, FeeBreakdownChart, FeeBreakdownUsdChart)}
+      <FeesByRollupChart
         {...buildChartDataProps(variant, categorized)}
         hasEthPrice={hasEthPrice}
         headerControls={() => buildChartControls(variant, "fees")}
       />
-      {feeChart(selection, EthBurnedChart, EthBurnedUsdChart)}
       {/* The overview shows two charts on each line, so it shows two. */}
       {variant === "detail" &&
         feeChart(

@@ -3,8 +3,8 @@ import { createRoot } from "react-dom/client";
 import { act } from "react-dom/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { FeesChart } from "~/components/Tabs/StatsTabs/FeesChart";
-import type { FeesChartProps } from "~/components/Tabs/StatsTabs/FeesChart";
+import { FeesByRollupChart } from "~/components/Tabs/StatsTabs/FeesByRollupChart";
+import type { FeesByRollupChartProps } from "~/components/Tabs/StatsTabs/FeesByRollupChart";
 
 // The fake charts show their name (see fakeChart).
 vi.mock("~/components/TimeseriesCharts/TotalFeesChart", async () => {
@@ -36,14 +36,14 @@ vi.mock("~/components/TimeseriesCharts/BlobBaseFeesUsdChart", async () => {
 
 let unmount: (() => void) | undefined;
 
-function renderChart(props: FeesChartProps) {
+function renderChart(props: FeesByRollupChartProps) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
 
-  act(() => root.render(<FeesChart {...props} />));
+  act(() => root.render(<FeesByRollupChart {...props} />));
 
   unmount = () => {
     act(() => root.unmount());
@@ -85,7 +85,7 @@ afterEach(() => {
   unmount = undefined;
 });
 
-describe("FeesChart", () => {
+describe("FeesByRollupChart", () => {
   describe("when it renders", () => {
     it("should show the total fees in USD", () => {
       expect(shownChart(renderChart({ hasEthPrice: true }))).toBe("total-usd");
