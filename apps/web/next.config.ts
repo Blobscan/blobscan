@@ -19,16 +19,38 @@ const bundleAnalyzer = withBundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
 });
 
+/**
+ * The new page of each old single chart page that has no page of the same
+ * name. The other old pages keep their names.
+ */
+const OLD_STAT_PAGE_DESTINATIONS: Record<string, string> = {
+  "total-blobs": "/stats/blobs",
+  "total-blob-size": "/stats/blobs?metric=size",
+  "total-blob-base-fees": "/stats/fees",
+  "avg-blob-base-fee": "/stats/fees",
+  "avg-blob-gas-price": "/stats/blob-gas-price",
+};
+
 const config: NextConfig = {
   reactStrictMode: true,
   output: process.env.NEXT_BUILD_OUTPUT as NextConfig["output"],
   async redirects() {
     return [
-      // The old URL of the blob gas price chart. Keep it for old links and
-      // bookmarks.
+      // Some old single chart pages have new names. Keep their URLs for old
+      // links and bookmarks. They come before the wildcard rule below, so
+      // they go directly to the new page.
+      ...Object.entries(OLD_STAT_PAGE_DESTINATIONS).flatMap(
+        ([name, destination]) =>
+          ["/stat", "/stats"].map((prefix) => ({
+            source: `${prefix}/${name}`,
+            destination,
+            permanent: true,
+          }))
+      ),
+      // The chart pages moved from /stat to /stats.
       {
-        source: "/stat/avg-blob-gas-price",
-        destination: "/stat/blob-gas-price",
+        source: "/stat/:name",
+        destination: "/stats/:name",
         permanent: true,
       },
     ];

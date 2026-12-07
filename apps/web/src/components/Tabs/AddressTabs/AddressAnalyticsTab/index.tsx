@@ -8,22 +8,21 @@ import {
   GlobeAltIcon,
 } from "@heroicons/react/24/outline";
 
-import { z } from "@blobscan/zod";
-
 import { BlobIcon } from "~/components/BlobIcon";
 import {
   DEFAULT_CHART_TIME_FRAME,
   getTimeFrameOption,
   TimeFrameSelector,
 } from "~/components/Selectors";
-import { TabsBase } from "~/components/Tabs/TabsBase";
+import { SectionTabs } from "~/components/Tabs/SectionTabs";
+import type { SectionConfig } from "~/components/Tabs/SectionTabs";
 import type { FeeUnit } from "~/components/Toggles";
 import { api } from "~/api-client";
 import { useIsMainnet } from "~/hooks/useIsMainnet";
+import { useSectionParam } from "~/hooks/useSectionParam";
 import { useUrlState } from "~/hooks/useUrlState";
 import { feeUnitParamsSchema } from "~/schemas/feeUnit";
 import { timeFrameParamSchema } from "~/schemas/filters";
-import type { RenderableIcon } from "~/types/icons";
 import { ActivityTab } from "./ActivityTab";
 import { BlobUsageTab } from "./BlobUsageTab";
 import { BlobsTab } from "./BlobsTab";
@@ -44,30 +43,28 @@ export const ADDRESS_SECTIONS = [
 
 export type AddressSection = (typeof ADDRESS_SECTIONS)[number];
 
-export const SECTION_LABELS: Record<AddressSection, string> = {
-  activity: "Activity",
-  transactions: "Transactions",
-  blobs: "Blobs",
-  usage: "Blob Usage",
-  fees: "Fees",
-  network: "Network",
-};
+const controlParamsSchema = timeFrameParamSchema.merge(feeUnitParamsSchema);
 
-const controlParamsSchema = timeFrameParamSchema
-  .merge(feeUnitParamsSchema)
-  .merge(z.object({ section: z.enum(ADDRESS_SECTIONS).optional() }));
-
-/** The icon and the component of each section. ADDRESS_SECTIONS gives the order. */
-const SECTIONS: Record<
-  AddressSection,
-  { icon: RenderableIcon; Component: FC<AnalyticsSectionProps> }
-> = {
-  activity: { icon: CalendarDaysIcon, Component: ActivityTab },
-  transactions: { icon: ArrowsRightLeftIcon, Component: TransactionsTab },
-  blobs: { icon: BlobIcon, Component: BlobsTab },
-  usage: { icon: CircleStackIcon, Component: BlobUsageTab },
-  fees: { icon: CurrencyDollarIcon, Component: FeesTab },
-  network: { icon: GlobeAltIcon, Component: NetworkTab },
+/** The label, the icon and the component of each section. ADDRESS_SECTIONS gives the order. */
+const SECTIONS: Record<AddressSection, SectionConfig<AnalyticsSectionProps>> = {
+  activity: {
+    label: "Activity",
+    icon: CalendarDaysIcon,
+    Component: ActivityTab,
+  },
+  transactions: {
+    label: "Transactions",
+    icon: ArrowsRightLeftIcon,
+    Component: TransactionsTab,
+  },
+  blobs: { label: "Blobs", icon: BlobIcon, Component: BlobsTab },
+  usage: {
+    label: "Blob Usage",
+    icon: CircleStackIcon,
+    Component: BlobUsageTab,
+  },
+  fees: { label: "Fees", icon: CurrencyDollarIcon, Component: FeesTab },
+  network: { label: "Network", icon: GlobeAltIcon, Component: NetworkTab },
 };
 
 export type AddressAnalyticsTabProps = {
@@ -86,7 +83,11 @@ export const AddressAnalyticsTab: FC<AddressAnalyticsTabProps> = function ({
   const showUsd = isMainnet === true;
   const timeFrame = state?.timeFrame ?? DEFAULT_CHART_TIME_FRAME;
   const unit: FeeUnit = showUsd ? state?.unit ?? "eth" : "eth";
-  const section: AddressSection = state?.section ?? "activity";
+  const {
+    section,
+    setSection,
+    isReady: isSectionReady,
+  } = useSectionParam(ADDRESS_SECTIONS, { defaultSection: "activity" });
   const enabled = isReady && !!address;
   const queryOpts = { enabled, refetchOnWindowFocus: false };
 
@@ -142,27 +143,17 @@ export const AddressAnalyticsTab: FC<AddressAnalyticsTabProps> = function ({
   };
 
   // Wait for the URL selection before the section bar sets its first position.
-  if (!isReady) {
+  if (!isReady || !isSectionReady) {
     return null;
   }
 
   return (
-    <TabsBase
-      fullWidth
+    <SectionTabs
+      sections={ADDRESS_SECTIONS}
+      config={SECTIONS}
       selected={section}
-      onChange={(value) =>
-        updateState({ section: value !== "activity" ? value : undefined })
-      }
-      tabs={ADDRESS_SECTIONS.map((value) => {
-        const { icon, Component } = SECTIONS[value];
-
-        return {
-          value,
-          label: SECTION_LABELS[value],
-          icon,
-          content: <Component {...sectionProps} />,
-        };
-      })}
+      onChange={setSection}
+      sectionProps={sectionProps}
     />
   );
 };

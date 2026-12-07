@@ -17,6 +17,8 @@ import type {
 } from "../TimeseriesCharts/fork-markers";
 import {
   addDerivedColumns,
+  combineDatasets,
+  getMetricColumns,
   isDerivedMetric,
 } from "../TimeseriesCharts/helpers";
 import type {
@@ -51,6 +53,14 @@ type Timeseries = Pick<
       NonNullable<LineSeriesOption["lineStyle"]>,
       "type" | "width"
     >;
+    /** 1 puts the series on the right y-axis (see `y2Axis`). */
+    yAxisIndex?: 0 | 1;
+    /**
+     * Draw one series for the sum of all the datasets, not one series for
+     * each dataset. A derived metric divides the sums, so it is the average
+     * of all the datasets.
+     */
+    combined?: boolean;
   };
 
 type ThemeColor = Record<ThemeMode, string>;
@@ -74,6 +84,8 @@ export type TimeseriesChartBaseProps = Prettify<
     dataset?: TimeseriesDataset | TimeseriesDataset[];
     timeseries?: [Timeseries, ...Timeseries[]];
     yAxis: Axis;
+    /** A second y-axis on the right, for the series with `yAxisIndex` 1. */
+    y2Axis?: Axis;
   } & Pick<TimeseriesChartProps, "markers">
 >;
 
@@ -119,25 +131,51 @@ function createMarkerLine(
   };
 }
 
+/**
+ * Makes the series of the chart. With many datasets, a series gives one
+ * series for each dataset. A combined series uses the combined dataset, which
+ * is the last dataset.
+ */
 function getSeries(
   dataset: TimeseriesDataset | TimeseriesDataset[],
   seriesProp: [Timeseries, ...Timeseries[]],
-  themeMode: ThemeMode
+  themeMode: ThemeMode,
+  hasCombinedDataset: boolean
 ) {
   if (Array.isArray(dataset)) {
-    return seriesProp.flatMap(({ color, showArea, ...series }) =>
-      dataset.map((d, i) => ({
+    const datasets = hasCombinedDataset ? dataset.slice(0, -1) : dataset;
+
+    return seriesProp.flatMap(({ color, showArea, combined, ...series }) => {
+      const style = getSeriesStyle({ color, showArea }, themeMode);
+      const encode = { x: "timestamp", y: series.metric };
+
+      if (combined) {
+        const combinedDataset = dataset[dataset.length - 1];
+
+        return [
+          {
+            ...series,
+            ...style,
+            datasetIndex: dataset.length - 1,
+            datasetId: combinedDataset?.id,
+            id: combinedDataset?.id,
+            encode,
+          },
+        ];
+      }
+
+      return datasets.map((d, i) => ({
         ...series,
-        ...getSeriesStyle({ color, showArea }, themeMode),
+        ...style,
         datasetIndex: i,
         datasetId: d.id,
         id: d.id,
-        encode: { x: "timestamp", y: series.metric },
-      }))
-    );
+        encode,
+      }));
+    });
   }
 
-  return seriesProp.map(({ color, showArea, ...series }) => ({
+  return seriesProp.map(({ color, showArea, combined: _, ...series }) => ({
     ...series,
     ...getSeriesStyle({ color, showArea }, themeMode),
     encode: { x: "timestamp", y: series.metric },
@@ -147,28 +185,45 @@ function getSeries(
 export const TimeseriesChartBase: FC<TimeseriesChartBaseProps> = ({
   dataset: datasetProp,
   yAxis,
+  y2Axis,
   timeseries,
   markers,
   ...restProps
 }) => {
   const { resolvedTheme } = useTheme();
   const themeMode = resolvedTheme as ThemeMode;
+  const hasCombinedDataset =
+    Array.isArray(datasetProp) &&
+    !!datasetProp.length &&
+    !!timeseries?.some(({ combined }) => combined);
   const dataset = useMemo(() => {
     const derivedMetrics = (timeseries ?? [])
       .map(({ metric }) => metric)
       .filter(isDerivedMetric);
+    const datasets =
+      hasCombinedDataset && Array.isArray(datasetProp)
+        ? [
+            ...datasetProp,
+            combineDatasets(
+              datasetProp,
+              (timeseries ?? [])
+                .filter(({ combined }) => combined)
+                .flatMap(({ metric }) => getMetricColumns(metric))
+            ),
+          ]
+        : datasetProp;
 
-    if (!datasetProp || !derivedMetrics.length) {
-      return datasetProp;
+    if (!datasets || !derivedMetrics.length) {
+      return datasets;
     }
 
     const transform = (d: TimeseriesDataset) =>
       addDerivedColumns(d, derivedMetrics);
 
-    return Array.isArray(datasetProp)
-      ? datasetProp.map(transform)
-      : transform(datasetProp);
-  }, [datasetProp, timeseries]);
+    return Array.isArray(datasets)
+      ? datasets.map(transform)
+      : transform(datasets);
+  }, [datasetProp, timeseries, hasCombinedDataset]);
   // All the datasets of a chart have the same granularity.
   const granularity = Array.isArray(datasetProp)
     ? datasetProp[0]?.granularity
@@ -178,7 +233,12 @@ export const TimeseriesChartBase: FC<TimeseriesChartBaseProps> = ({
       return undefined;
     }
 
-    const chartSeries = getSeries(dataset, timeseries, themeMode);
+    const chartSeries = getSeries(
+      dataset,
+      timeseries,
+      themeMode,
+      hasCombinedDataset
+    );
     const firstDataset = Array.isArray(dataset) ? dataset[0] : dataset;
     const placedMarkers =
       markers && firstDataset
@@ -198,7 +258,14 @@ export const TimeseriesChartBase: FC<TimeseriesChartBaseProps> = ({
       },
       ...otherSeries,
     ];
-  }, [dataset, timeseries, themeMode, markers, granularity]);
+  }, [
+    dataset,
+    timeseries,
+    themeMode,
+    hasCombinedDataset,
+    markers,
+    granularity,
+  ]);
   const axes = useMemo<ChartBaseProps["axes"]>(
     () => ({
       x: {
@@ -206,8 +273,9 @@ export const TimeseriesChartBase: FC<TimeseriesChartBaseProps> = ({
         granularity,
       },
       y: yAxis,
+      y2: y2Axis,
     }),
-    [granularity, yAxis]
+    [granularity, yAxis, y2Axis]
   );
 
   return (

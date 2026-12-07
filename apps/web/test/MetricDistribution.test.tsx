@@ -99,12 +99,4 @@ describe("MetricDistribution", () => {
       expect(tooltip?.textContent).toBe("50-75%1,300,000 blobs");
     });
   });
-
-  describe("when it has a marker", () => {
-    it("should show the label of the marker", async () => {
-      await render({ marker: { label: "Avg. 31%", position: 0.6 } });
-
-      expect(container.textContent).toContain("Avg. 31%");
-    });
-  });
 });

@@ -1,5 +1,27 @@
 import type { BlobPosition } from "./types";
 
+/**
+ * The detail pages of the stats charts, at `/stats/<name>`. Each page shows
+ * one chart and its cards. `STATS_CHART_PAGES` gives the section, the title
+ * and the description of each page.
+ */
+export const STAT_PAGE_NAMES = [
+  "blobs",
+  "total-blob-usage-size",
+  "blob-usage-size-distribution",
+  "total-blocks",
+  "blob-space-utilization",
+  "total-blob-gas-used-comparison",
+  "total-transactions",
+  "total-unique-addresses",
+  "total-blob-gas-used",
+  "blob-gas-price",
+  "fees",
+  "eth-price",
+] as const;
+
+export type StatPageName = (typeof STAT_PAGE_NAMES)[number];
+
 export const routes = {
   blobs: "/blobs",
   blocks: "/blocks",
@@ -16,5 +38,5 @@ export const routes = {
       : `/blob/${id}`,
   block: (id: string | number) => `/block/${id}`,
   tx: (hash: string) => `/tx/${hash}`,
-  stat: (name: string) => `/stat/${name}`,
+  statPage: (name: StatPageName) => `/stats/${name}`,
 };

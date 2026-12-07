@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 
 import type { TimeseriesChartProps } from "../Charts/TimeseriesChartBase";
-import { FeeUnitToggle } from "../Toggles";
+import { ChartMetricSelect } from "../Selects";
+import type { ChartMetricOption } from "../Selects";
 import type { FeeUnit } from "../Toggles";
 import type { TimeseriesChartComponent } from "./factories";
 
@@ -14,9 +15,27 @@ type FeeUnitChartProps = Omit<TimeseriesChartProps, "headerControls"> & {
 };
 
 /**
- * Shows a fee chart in ETH or in USD. The chart header has an ETH/USD toggle
- * before the other header controls. Without a USD chart, it shows only
- * the ETH chart and no toggle.
+ * The options of the unit dropdown. etherUnit is the unit of the Ether
+ * chart axis, for example "Gwei".
+ */
+export function getFeeUnitOptions(
+  etherUnit?: string
+): ChartMetricOption<FeeUnit>[] {
+  return [
+    { value: "usd", label: "USD", description: "US dollars" },
+    {
+      value: "eth",
+      label: etherUnit ?? "ETH",
+      description:
+        etherUnit && etherUnit !== "ETH" ? `Ether, in ${etherUnit}` : "Ether",
+    },
+  ];
+}
+
+/**
+ * Shows a fee chart in ETH or in USD. The chart header has a unit dropdown
+ * before the other header controls. Without a USD chart, it shows only the
+ * ETH chart and no dropdown.
  */
 export function FeeUnitChart({
   ethChart: EthChart,
@@ -46,10 +65,11 @@ export function FeeUnitChart({
       isLoading={isLoading}
       headerControls={
         <div className="flex items-center gap-3">
-          <FeeUnitToggle
-            unit={unit}
-            etherUnit={EthChart.yUnit}
+          <ChartMetricSelect
+            options={getFeeUnitOptions(EthChart.yUnit)}
+            value={unit}
             onChange={setUnit}
+            aria-label="Select the fee unit"
           />
           {headerControls?.(unit)}
         </div>

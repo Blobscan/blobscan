@@ -27,11 +27,22 @@ function toUrlQuery<T extends Record<string, unknown>>(
   return query;
 }
 
+export type UpdateStateOptions = {
+  /**
+   * Replace the current history entry. Use it for a URL change that the user
+   * did not ask for, so that the back button does not go to the old URL.
+   */
+  replace?: boolean;
+};
+
 export function useUrlState<T extends z.ZodObject>(
   schema: T
 ): {
   state: z.infer<T> | null;
-  updateState: (updates: Partial<z.infer<T>>) => void;
+  updateState: (
+    updates: Partial<z.infer<T>>,
+    opts?: UpdateStateOptions
+  ) => void;
   isReady: boolean;
 } {
   const router = useRouter();
@@ -50,7 +61,7 @@ export function useUrlState<T extends z.ZodObject>(
   }, [router, schema]);
 
   const updateState = useCallback(
-    (updates: Partial<z.infer<T>>) => {
+    (updates: Partial<z.infer<T>>, { replace }: UpdateStateOptions = {}) => {
       if (!router) {
         return;
       }
@@ -69,9 +80,13 @@ export function useUrlState<T extends z.ZodObject>(
 
       const query = toUrlQuery(nextState);
 
-      router.push({ pathname: router.pathname, query }, undefined, {
-        shallow: true,
-      });
+      const url = { pathname: router.pathname, query };
+
+      if (replace) {
+        router.replace(url, undefined, { shallow: true });
+      } else {
+        router.push(url, undefined, { shallow: true });
+      }
     },
     [router, schema]
   );

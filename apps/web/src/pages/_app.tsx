@@ -62,7 +62,7 @@ function App({ Component, pageProps }: NextAppProps) {
       highlightColor={resolvedTheme === "dark" ? "#7D80AB" : "#E2CFFF"}
     >
       <AppLayout>
-        {(router.pathname !== "/stat/eth-price" || isMainnet === true) && (
+        {(router.pathname !== "/stats/eth-price" || isMainnet === true) && (
           <Component {...pageProps} />
         )}
       </AppLayout>

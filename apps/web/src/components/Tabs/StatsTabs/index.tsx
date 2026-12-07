@@ -1,0 +1,179 @@
+import type { FC } from "react";
+import {
+  ArrowsRightLeftIcon,
+  ArrowTrendingUpIcon,
+  CircleStackIcon,
+  CubeIcon,
+  CurrencyDollarIcon,
+  FireIcon,
+} from "@heroicons/react/24/outline";
+
+import { BlobIcon } from "~/components/BlobIcon";
+import { SectionTabs } from "~/components/Tabs/SectionTabs";
+import type { SectionConfig } from "~/components/Tabs/SectionTabs";
+import type { StatsSection } from "~/hooks/useStatsSection";
+import { useStatsSection } from "~/hooks/useStatsSection";
+import type { StatPageName } from "~/routes";
+import { BlobSpaceTab } from "./BlobSpaceTab";
+import { BlobUsageTab } from "./BlobUsageTab";
+import { BlobsTab } from "./BlobsTab";
+import { EthPriceTab } from "./EthPriceTab";
+import { FeesTab } from "./FeesTab";
+import { GasTab } from "./GasTab";
+import { TransactionsTab } from "./TransactionsTab";
+import type { StatsSectionProps } from "./types";
+
+export type { StatsQuery, StatsSectionProps, StatsVariant } from "./types";
+
+export type StatsSectionConfig = SectionConfig<StatsSectionProps> & {
+  /** The ETH price is the same for all the network: no filters. */
+  isNetworkWide?: boolean;
+};
+
+/** The detail page of one chart. */
+export type StatsChartPageConfig = {
+  /** The section of the chart. Its component shows the chart and its cards. */
+  section: StatsSection;
+  /** The title of the page, before "Stats". */
+  label: string;
+  /** The text under the title of the page. */
+  description: string;
+};
+
+/**
+ * The detail page of each chart. A section with one chart has the name of
+ * the section, for example "fees". The other pages have the old names of
+ * the single chart pages, for example "blob-gas-price".
+ */
+export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
+  blobs: {
+    section: "blobs",
+    label: "Blobs",
+    description:
+      "The blobs of each period by rollup and category: their number and their size.",
+  },
+  "total-blob-usage-size": {
+    section: "usage",
+    label: "Blob Usage",
+    description:
+      "The size of blob data after trailing zero bytes are removed, in each period by rollup and category.",
+  },
+  "blob-usage-size-distribution": {
+    section: "usage",
+    label: "Blob Usage Distribution",
+    description:
+      "The number of blobs in each usage size range, in each period. The usage size shows how full a blob is.",
+  },
+  "total-blocks": {
+    section: "space",
+    label: "Blocks",
+    description: "The blocks that contain blob transactions, in each period.",
+  },
+  "blob-space-utilization": {
+    section: "space",
+    label: "Blob Space Utilization",
+    description:
+      "The part of the blob space of the blocks that blobs used, in each period, compared with the blob gas target.",
+  },
+  "total-blob-gas-used-comparison": {
+    section: "space",
+    label: "Gas Saved",
+    description:
+      "The blob gas used, compared with the estimated gas needed to send the same data as calldata, in each period.",
+  },
+  "total-transactions": {
+    section: "transactions",
+    label: "Transactions",
+    description: "The blob transactions of each period by rollup and category.",
+  },
+  "total-unique-addresses": {
+    section: "transactions",
+    label: "Unique Addresses",
+    description:
+      "The new addresses that send and receive blob transactions, in each period.",
+  },
+  "total-blob-gas-used": {
+    section: "gas",
+    label: "Blob Gas Used",
+    description:
+      "The blob gas that blobs used in each period by rollup and category.",
+  },
+  "blob-gas-price": {
+    section: "gas",
+    label: "Blob Gas Price",
+    description: "The price of blob gas in each period.",
+  },
+  fees: {
+    section: "fees",
+    label: "Fees",
+    description:
+      "The blob base fees that transactions paid, the fees that blobs saved compared with calldata, and the maximum blob gas fees that senders set.",
+  },
+  "eth-price": {
+    section: "price",
+    label: "ETH Price",
+    description: "The price of ETH in USD in each period.",
+  },
+};
+
+/** The label, the icon and the component of each section. */
+export const STATS_SECTION_CONFIG: Record<StatsSection, StatsSectionConfig> = {
+  blobs: {
+    label: "Blobs",
+    icon: BlobIcon,
+    Component: BlobsTab,
+  },
+  usage: {
+    label: "Blob Usage",
+    icon: CircleStackIcon,
+    Component: BlobUsageTab,
+  },
+  space: {
+    label: "Blob Space",
+    icon: CubeIcon,
+    Component: BlobSpaceTab,
+  },
+  transactions: {
+    label: "Transactions",
+    icon: ArrowsRightLeftIcon,
+    Component: TransactionsTab,
+  },
+  gas: {
+    label: "Gas",
+    icon: FireIcon,
+    Component: GasTab,
+  },
+  fees: {
+    label: "Fees",
+    icon: CurrencyDollarIcon,
+    Component: FeesTab,
+  },
+  price: {
+    label: "ETH Price",
+    icon: ArrowTrendingUpIcon,
+    Component: EthPriceTab,
+    isNetworkWide: true,
+  },
+};
+
+/** The tabs of the stats overview: one section for each group of metrics. */
+export const StatsTabs: FC<StatsSectionProps> = function (props) {
+  const { section, setSection, sections, isReady } = useStatsSection(
+    props.hasEthPrice
+  );
+
+  // Wait for the URL selection before the tab bar sets its first position.
+  if (!isReady) {
+    return null;
+  }
+
+  return (
+    <SectionTabs
+      sections={sections}
+      config={STATS_SECTION_CONFIG}
+      selected={section}
+      onChange={setSection}
+      sectionProps={props}
+    />
+  );
+};

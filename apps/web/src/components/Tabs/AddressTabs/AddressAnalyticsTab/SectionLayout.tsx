@@ -1,10 +1,11 @@
 import type { FC, ReactNode } from "react";
+import { useMemo } from "react";
 
-import { Card } from "~/components/Cards/Card";
-import { MetricCard } from "~/components/Cards/MetricCard";
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
-import { SectionCharts } from "./SectionCharts";
+import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
+import { SectionChart } from "./SectionChart";
 import type { ChartSpec } from "./helpers/charts";
+import { buildDataset } from "./helpers/charts";
 import type { AnalyticsSectionProps } from "./types";
 
 export type SectionLayoutProps = Pick<
@@ -18,8 +19,8 @@ export type SectionLayoutProps = Pick<
 };
 
 /**
- * The layout of a section of the Analytics tab: the metric cards, then one
- * card with the controls and the charts.
+ * The layout of a section of the Analytics tab: the metric cards, the
+ * controls, then one card for each chart.
  */
 export const SectionLayout: FC<SectionLayoutProps> = function ({
   cards,
@@ -30,26 +31,29 @@ export const SectionLayout: FC<SectionLayoutProps> = function ({
   roles,
   mainRole,
 }) {
+  const dataset = useMemo(
+    () => (timeseries ? buildDataset(timeseries) : undefined),
+    [timeseries]
+  );
+
   return (
-    <div className="flex flex-col gap-8">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-        {cards.map((card) => (
-          <MetricCard key={card.name} {...card} />
-        ))}
-      </div>
-      <Card>
-        {/* The Card gap is too small between the controls and the charts. */}
-        <div className="flex flex-col gap-10">
-          <div className="flex flex-wrap items-center gap-4">{controls}</div>
-          <SectionCharts
-            charts={charts}
-            data={timeseries}
-            roles={roles}
-            mainRole={mainRole}
-            isLoading={isTimeseriesLoading}
-          />
-        </div>
-      </Card>
-    </div>
+    <MetricsSectionLayout
+      cards={cards}
+      // Its cards use the columns of the grid: one card has the full width.
+      cardLayout="grid"
+      controls={controls}
+    >
+      {charts.map((chart) => (
+        <SectionChart
+          key={chart.title}
+          chart={chart}
+          data={timeseries}
+          dataset={dataset}
+          roles={roles}
+          mainRole={mainRole}
+          isLoading={isTimeseriesLoading}
+        />
+      ))}
+    </MetricsSectionLayout>
   );
 };

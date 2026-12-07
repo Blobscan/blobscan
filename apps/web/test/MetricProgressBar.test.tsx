@@ -2,7 +2,10 @@
 import { act } from "react-dom/test-utils";
 import { describe, expect, it } from "vitest";
 
-import { MetricProgressBar } from "~/components/Cards/MetricProgressBar";
+import {
+  formatAmount,
+  MetricProgressBar,
+} from "~/components/Cards/MetricProgressBar";
 import { setupReducedMotionRoot } from "./helpers/reduced-motion-root";
 
 const { container, render: renderNode } = setupReducedMotionRoot();
@@ -27,6 +30,12 @@ function button(label: string) {
   );
 }
 
+// The text of the line under the bar: 0 and the total.
+function scale() {
+  return container.querySelector('[role="group"]')?.nextElementSibling
+    ?.textContent;
+}
+
 function amount(text: string) {
   return [...container.querySelectorAll<HTMLElement>("button")].find(
     (b) => !b.hasAttribute("aria-label") && b.textContent === text
@@ -49,26 +58,10 @@ describe("MetricProgressBar", () => {
       expect(button("Used")?.style.width).toBe("25%");
     });
 
-    it("should show the short amount used out of the total", async () => {
+    it("should show the scale from 0 to the short total, with no unit", async () => {
       await render();
 
-      expect(container.textContent).toContain("30M/120Mblobs");
-    });
-  });
-
-  describe("when the pointer is on the used amount", () => {
-    it("should make only the used segment grow and mark the amount", async () => {
-      await render();
-
-      await act(async () => {
-        amount("30M")?.dispatchEvent(
-          new MouseEvent("mouseover", { bubbles: true })
-        );
-      });
-
-      expect(isActive("Used")).toBe(true);
-      expect(isActive("Unused")).toBe(false);
-      expect(amount("30M")?.className).toContain("bg-neutral-100");
+      expect(scale()).toBe("0120M");
     });
   });
 
@@ -85,7 +78,6 @@ describe("MetricProgressBar", () => {
       expect(isActive("Unused")).toBe(true);
       expect(isActive("Used")).toBe(false);
       expect(amount("120M")?.className).toContain("bg-neutral-100");
-      expect(amount("30M")?.className).not.toContain("bg-neutral-100");
     });
   });
 
@@ -99,6 +91,20 @@ describe("MetricProgressBar", () => {
 
       expect(tooltip?.textContent).toContain("Used");
       expect(tooltip?.textContent).toContain("30,000,000 blobs (25%)");
+    });
+  });
+
+  describe("when a marker compares the used amount", () => {
+    it("should show the share of the marker in the used tooltip", async () => {
+      await render({
+        markers: [{ label: "Target", value: 60_000_000, isUsedCompared: true }],
+      });
+
+      await act(async () => button("Used")?.focus());
+
+      const tooltip = document.querySelector('[role="tooltip"]');
+
+      expect(tooltip?.textContent).toContain("50% of target");
     });
   });
 
@@ -117,7 +123,7 @@ describe("MetricProgressBar", () => {
 
   describe("when the total has the focus", () => {
     it("should show only the full total", async () => {
-      await render({ marker: { label: "Target", value: 80_000_000 } });
+      await render({ markers: [{ label: "Target", value: 80_000_000 }] });
 
       await act(async () => amount("120M")?.focus());
 
@@ -127,23 +133,102 @@ describe("MetricProgressBar", () => {
     });
   });
 
-  describe("when it has a marker", () => {
-    it("should show the label of the marker with its share of the total", async () => {
-      await render({ marker: { label: "Target", value: 80_000_000 } });
+  describe("when it has no markers", () => {
+    it("should have no line of labels above the bar", async () => {
+      await render();
 
-      expect(amount("Target 66.7%")).toBeDefined();
+      expect(
+        container.querySelector('[role="group"]')?.previousElementSibling
+      ).toBeNull();
+    });
+  });
+
+  describe("when it has a marker", () => {
+    it("should show the label of the marker with its short amount", async () => {
+      await render({ markers: [{ label: "Target", value: 80_000_000 }] });
+
+      expect(amount("Target 80M")).toBeDefined();
     });
   });
 
   describe("when the marker label has the focus", () => {
-    it("should show only the full marker amount", async () => {
-      await render({ marker: { label: "Target", value: 80_000_000 } });
+    it("should show the full marker amount and its share", async () => {
+      await render({ markers: [{ label: "Target", value: 80_000_000 }] });
 
-      await act(async () => amount("Target 66.7%")?.focus());
+      await act(async () => amount("Target 80M")?.focus());
 
       const tooltip = document.querySelector('[role="tooltip"]');
 
-      expect(tooltip?.textContent).toBe("Target80,000,000 blobs");
+      expect(tooltip?.textContent).toBe("Target80,000,000 blobs (66.7%)");
+    });
+  });
+
+  describe("when the amounts are bytes", () => {
+    it("should show each amount in its byte unit, with no count unit", async () => {
+      await render({
+        type: "bytes",
+        value: 1024 ** 3,
+        total: 4 * 1024 ** 3,
+        unit: undefined,
+      });
+
+      expect(scale()).toBe("04 GiB");
+      expect(container.textContent).not.toContain("blobs");
+    });
+
+    it("should show the amounts of the tooltips in the unit of the total, with its name", async () => {
+      await render({
+        type: "bytes",
+        value: 512 * 1024 ** 2,
+        total: 4 * 1024 ** 3,
+        unit: undefined,
+      });
+
+      await act(async () => button("Used")?.focus());
+
+      const tooltip = document.querySelector('[role="tooltip"]');
+
+      expect(tooltip?.textContent).toContain("0.5 gibibytes (12.5%)");
+    });
+  });
+
+  describe("when it has two markers", () => {
+    it("should show the label of each marker with its short amount", async () => {
+      await render({
+        markers: [
+          { label: "Min", value: 24_000_000 },
+          { label: "Max", value: 36_000_000 },
+        ],
+      });
+
+      expect(container.textContent).toContain("Min 24M");
+      expect(container.textContent).toContain("Max 36M");
+    });
+  });
+});
+
+describe("formatAmount", () => {
+  describe("when the amount is wei", () => {
+    it("should show the short amount in its best unit", () => {
+      expect(formatAmount(12_500_000_000, "ethereum", "short")).toBe(
+        "12.5 Gwei"
+      );
+    });
+
+    it("should show the full amount with all its digits", () => {
+      expect(formatAmount(12_345_678_901, "ethereum", "full")).toBe(
+        "12.345678901 Gwei"
+      );
+    });
+  });
+
+  describe("when the amount is USD", () => {
+    it("should show the short amount in compact notation", () => {
+      expect(formatAmount(4812.34, "fiat", "short")).toBe("$4.81K");
+    });
+
+    it("should show the full amount with two decimals", () => {
+      expect(formatAmount(4812.345, "fiat", "full")).toBe("$4,812.35");
     });
   });
 });
