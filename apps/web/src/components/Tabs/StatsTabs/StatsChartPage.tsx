@@ -2,7 +2,6 @@ import type { FC } from "react";
 import { useMemo } from "react";
 
 import { TimeseriesControlBar } from "~/components/ControlBars/TimeseriesControlBar";
-import { Header } from "~/components/Header";
 import { DEFAULT_CHART_TIME_FRAME } from "~/components/Selectors";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { getForkMarkers } from "~/components/TimeseriesCharts/fork-markers";
@@ -14,12 +13,14 @@ import { useStatsFilters } from "~/hooks/useStatsFilters";
 import { useTimeseriesQuery } from "~/hooks/useTimeseriesQuery";
 import { useUrlState } from "~/hooks/useUrlState";
 import ErrorPage from "~/pages/_error";
+import { routes, STAT_PAGE_NAMES } from "~/routes";
 import type { StatPageName } from "~/routes";
 import {
   granularityParamSchema,
   timeFrameParamSchema,
 } from "~/schemas/filters";
 import { getTimeFrameGranularity, isTimeFrameGranularity } from "~/utils";
+import { StatsChartPageHeader } from "./StatsChartPageHeader";
 import { aggregateTimeFrame } from "./helpers/metrics";
 import { getCategorizedMetrics, getGlobalMetrics } from "./helpers/queries";
 import { STATS_CHART_PAGES, STATS_SECTION_CONFIG } from "./index";
@@ -115,12 +116,27 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
   }
 
   const title = `${label} Stats`;
+  const sectionLabel = STATS_SECTION_CONFIG[section].label;
+  const charts = STAT_PAGE_NAMES.filter(
+    (name) => STATS_CHART_PAGES[name].section === section
+  ).map((name) => ({
+    label: STATS_CHART_PAGES[name].label,
+    href: routes.statPage(name),
+    isCurrent: name === page,
+  }));
 
   return (
     <>
       <SeoMetaTags title={title} description={description} />
       <div className="flex flex-col gap-8">
-        <Header>{title}</Header>
+        <StatsChartPageHeader
+          title={label}
+          section={{
+            label: sectionLabel,
+            href: `${routes.stats}?tab=${section}`,
+          }}
+          charts={charts}
+        />
         <div>{description}</div>
         <TimeseriesControlBar isCategorizedTimeseries={isCategorized} />
         <Component

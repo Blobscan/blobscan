@@ -73,4 +73,4 @@ const IconButton: FC<IconButtonProps> = ({
   );
 };
 
-export { IconButton };
+export { IconButton, iconVariants };
