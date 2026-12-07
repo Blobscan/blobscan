@@ -118,8 +118,6 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
 
   return (
     <div className="flex flex-col">
-      {/* The line of the labels is always there, so that the bar is at the
-          same height as the bars of the other cards. */}
       <BarMarkerLabels
         markers={placedMarkers.map((marker) => ({
           label: marker.label,

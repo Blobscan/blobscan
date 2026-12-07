@@ -20,7 +20,7 @@ export const BarScale: FC<BarScaleProps> = function ({
   total,
 }) {
   return (
-    <div className={`${BAR_FOOTER_CLASS_NAME} h-[18px] justify-between`}>
+    <div className={`${BAR_FOOTER_CLASS_NAME} h-4 justify-between`}>
       {start}
       {total}
     </div>

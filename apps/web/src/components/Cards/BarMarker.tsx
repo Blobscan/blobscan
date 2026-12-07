@@ -77,16 +77,21 @@ const LINE_CLASS_NAME = "bg-amber-600 dark:bg-amber-400";
 
 /**
  * The labels of the markers of a bar, in one line above it. Two near labels
- * go to the outer sides of their lines. The line is always there, so that
- * a bar is at the same height with and without labels.
+ * go to the outer sides of their lines. A bar with no markers has no line, so
+ * that its card is not higher than necessary. The bar is at the bottom of its
+ * card, thus the bars of a row stay at the same height.
  */
 export const BarMarkerLabels: FC<{ markers: readonly BarMarkerProps[] }> =
   function ({ markers }) {
     const alignments = getMarkerAlignments(markers);
 
+    if (markers.length === 0) {
+      return null;
+    }
+
     return (
       <div
-        className="relative h-5"
+        className="relative h-4"
         aria-hidden={markers.some((m) => m.tooltip) ? undefined : true}
       >
         {markers.map((marker, i) => (
@@ -116,7 +121,7 @@ const BarMarkerLabel: FC<BarMarkerProps> = function ({
   const percentage = useAnimatedPercentage(position, 1);
   const className = cn(
     LABEL_CLASS_NAME,
-    "absolute bottom-1.5",
+    "absolute bottom-1",
     ALIGN_CLASS_NAMES[align]
   );
   const style = { left: percentage.value.to((v) => `${v * 100}%`) };

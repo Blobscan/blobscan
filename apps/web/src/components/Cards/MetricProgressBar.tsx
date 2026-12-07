@@ -185,8 +185,6 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
 
   return (
     <div className="flex flex-col">
-      {/* The line of the labels is always there, so that a bar is at the
-          same height with and without markers. */}
       <BarMarkerLabels
         markers={placedMarkers.map((marker) => ({
           label: marker.label,
@@ -255,12 +253,11 @@ export const MetricProgressBar: FC<MetricProgressBarProps> = function ({
 
 /**
  * The skeleton of a progress bar or a range bar while the data loads. It has
- * the line of the labels, so that it is as high as the bar.
+ * no line of marker labels.
  */
 export const MetricProgressBarSkeleton: FC = function () {
   return (
     <div className="flex flex-col">
-      <div className="h-5" />
       {/* Each skeleton container has the height of the content that it
           replaces. The skeleton adds a line break, which is otherwise as
           high as a line of text. */}
@@ -268,7 +265,7 @@ export const MetricProgressBarSkeleton: FC = function () {
       <Skeleton
         width={120}
         height={14}
-        containerClassName="mt-1.5 flex h-[18px] items-center"
+        containerClassName="mt-1 flex h-4 items-center"
       />
     </div>
   );

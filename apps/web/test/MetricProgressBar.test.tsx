@@ -133,6 +133,16 @@ describe("MetricProgressBar", () => {
     });
   });
 
+  describe("when it has no markers", () => {
+    it("should have no line of labels above the bar", async () => {
+      await render();
+
+      expect(
+        container.querySelector('[role="group"]')?.previousElementSibling
+      ).toBeNull();
+    });
+  });
+
   describe("when it has a marker", () => {
     it("should show the label of the marker with its short amount", async () => {
       await render({ markers: [{ label: "Target", value: 80_000_000 }] });

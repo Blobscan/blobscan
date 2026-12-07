@@ -150,12 +150,12 @@ export const MetricDistribution: FC<MetricDistributionProps> = function ({
             />
           ))}
       </div>
-      <div className="mt-2 flex justify-between gap-1">
+      <div className="mt-1.5 flex justify-between gap-1">
         {parts.map((part, i) => (
           <Tooltip key={part.label} placement="bottom">
             <TooltipTrigger
               className={cn(
-                "flex cursor-default flex-col whitespace-nowrap rounded px-1 py-0.5 text-left text-xs transition-colors",
+                "flex cursor-default flex-col whitespace-nowrap rounded px-1 py-px text-left text-xs transition-colors",
                 { [ACTIVE_ITEM_CLASS_NAME]: activePart === i }
               )}
               {...activeProps(i)}
@@ -193,9 +193,9 @@ export const MetricDistributionSkeleton: FC<{
           replaces. The skeleton adds a line break, which is otherwise as
           high as a line of text. */}
       <Skeleton height={8} containerClassName="flex h-2" />
-      <div className="mt-2 flex justify-between gap-1">
+      <div className="mt-1.5 flex justify-between gap-1">
         {Array.from({ length: partCount }, (_, i) => (
-          <div key={i} className="flex flex-col px-1 py-0.5">
+          <div key={i} className="flex flex-col px-1 py-px">
             <Skeleton
               width={48}
               height={12}
