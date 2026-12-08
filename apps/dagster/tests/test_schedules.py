@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 import dagster as dg
 
 from analytics.defs.assets import hourly_partitions
+from analytics.defs.jobs import LIVE_RUN_TAGS
 from analytics.defs.schedules import (
     CATCH_UP_HOURS,
     all_time_metrics_schedule,
@@ -46,6 +47,10 @@ class TestLiveHourlySchedule:
             window = hourly_partitions.time_window_for_partition_key(key)
             assert window.start <= at < window.end, (at, key)
 
+    def test_runs_before_backfills(self):
+        at = datetime(2024, 3, 15, 14, 37, tzinfo=UTC)
+        assert _run_live(live_hourly_schedule, at).tags == LIVE_RUN_TAGS
+
     def test_hourly_key_format(self):
         at = datetime(2024, 3, 15, 14, 37, 12, tzinfo=UTC)
         assert _run_live(live_hourly_schedule, at).partition_key == "2024-03-15T14:00"
@@ -58,6 +63,11 @@ class TestHourlyCatchUpSchedule:
 
     def _keys(self, execution_time: datetime) -> list[str]:
         return [r.partition_key for r in self._run(execution_time)]
+
+    def test_runs_before_backfills(self):
+        requests = self._run(datetime(2024, 3, 15, 14, 5, tzinfo=UTC))
+        assert requests
+        assert all(r.tags == LIVE_RUN_TAGS for r in requests)
 
     def test_returns_last_completed_hours(self):
         # Fires at 15:05 → should re-aggregate 14:00, 13:00 and 12:00
@@ -107,6 +117,9 @@ class TestHourlyCatchUpSchedule:
 
 
 class TestAllTimeMetricsSchedule:
+    def test_runs_before_backfills(self):
+        assert all_time_metrics_schedule.tags == LIVE_RUN_TAGS
+
     def test_runs_every_10_minutes_after_the_cascade(self):
         assert all_time_metrics_schedule.cron_schedule == "5-59/10 * * * *"
 

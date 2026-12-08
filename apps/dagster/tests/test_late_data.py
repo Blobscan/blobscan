@@ -18,7 +18,7 @@ import pytest
 from sqlalchemy import text
 
 from analytics.defs.assets import hourly_metrics, hourly_partitions
-from analytics.defs.jobs import hourly_metrics_job
+from analytics.defs.jobs import LIVE_RUN_TAGS, hourly_metrics_job
 from analytics.defs.late_data import (
     LATE_DATA_TAG,
     MAX_HOURS_PER_RUN,
@@ -299,6 +299,7 @@ def test_run_request_aggregates_the_range():
         "dagster/asset_partition_range_end": "2025-02-05T18:00",
         LATE_DATA_TAG: "true",
         "dagster/max_retries": str(MAX_RETRIES),
+        **LIVE_RUN_TAGS,
     }
 
 

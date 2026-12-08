@@ -225,9 +225,24 @@ other, and the error is logged.
 
 ## Concurrency
 
-`dagster.yaml` allows at most 5 concurrent runs and at most 3 backfill runs,
-so live refreshes keep running during a backfill. Each metrics asset has its
-own concurrency pool (`metrics/<table>`). Set each pool's limit to 1, so at
+`dagster.yaml` allows at most 5 concurrent runs, and at most 2 runs per
+backfill (`applyLimitPerUniqueValue` on `dagster/backfill`), so live refreshes
+keep running during a backfill. The limit is per backfill because Declarative
+Automation launches its runs as backfills too, each with its own id: with one
+limit for all backfills, its runs waited behind a long backfill.
+
+The runs that keep the metrics current (the live and catch-up schedules,
+`all_time_metrics_schedule`, Declarative Automation through
+`default_automation_condition_sensor`, and `metrics_late_data_sensor`) carry
+`dagster/priority: 10` (`LIVE_RUN_TAGS` in `jobs.py`). The run queue starts
+higher priorities first, and their steps get a freed pool slot first, so they
+don't wait for a backfill that queued its runs earlier. They can still wait for
+the backfill runs that already hold a table's slots: with a pool limit of 1
+(below), a live run waits for the backfill run in progress and then goes next;
+a pool limit above the per-backfill limit (3, for example) always leaves it a
+free slot, at the cost of more concurrent writes to the table.
+
+Each metrics asset has its own concurrency pool (`metrics/<table>`). Set each pool's limit to 1, so at
 most one run writes a metrics table at a time, for scheduled, automation and
 backfill runs:
 

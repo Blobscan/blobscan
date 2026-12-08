@@ -21,9 +21,16 @@ concurrency:
   runs:
     max_concurrent_runs: 5
     tag_concurrency_limits:
-      # Leave room for live runs while a backfill is in progress.
+      # Leave room for live runs while a backfill is in progress: at most 2
+      # runs PER BACKFILL (applyLimitPerUniqueValue). Declarative Automation
+      # launches its runs as backfills too, each with its own id, so a long
+      # backfill no longer takes their turn. Keep the limit below the pool
+      # limit of the metrics tables, so a backfill always leaves a slot that
+      # the live runs (dagster/priority 10, see jobs.py) take first.
       - key: "dagster/backfill"
-        limit: 3
+        value:
+          applyLimitPerUniqueValue: true
+        limit: 2
 
 # Run retries: only the runs with a dagster/max_retries tag are retried, such
 # as the runs of metrics_late_data_sensor. The other runs keep 0 retries.
