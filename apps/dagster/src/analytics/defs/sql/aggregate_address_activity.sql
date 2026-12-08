@@ -6,15 +6,17 @@
 --
 -- One address row exists for each address and period with a transaction, so
 -- a count of rows is a distinct count of addresses. An address is:
--- - an active sender when it sent a transaction in the period,
--- - an active receiver when it received a transaction that is not a
---   self-send. Thus a self-sender is not a receiver.
+-- - an active sender or receiver when its row has is_sender or is_receiver
+--   (generated columns of the address tables). A self-sender is not a
+--   receiver.
 -- - new in a role when it has no active row of that role in an earlier period.
 --
 -- The earlier periods are the days of address_daily_metrics before the day of
--- the window, plus the rows of {{source_table}} of that day before the window.
--- The second part has rows only at the hour level: at the other levels, a
--- period starts at midnight.
+-- the window, plus the rows of {{source_table}} of the day before and of the
+-- same day, before the window. At the hour level, the hours of the day before
+-- make the result correct also when Dagster has not updated the daily row of
+-- that day yet. At the other levels, these rows are already in the first
+-- part, or there are none.
 --
 -- The category and the rollup of an address come from address.rollup, the
 -- same as the sender rollup of aggregate_tx_hourly.sql.
@@ -24,8 +26,8 @@ WITH window_rows AS (
   SELECT
     s.period_start::TIMESTAMP                                AS period_start,
     s.address,
-    s.sent_total_transactions > 0                            AS is_sender,
-    s.received_total_transactions > s.self_total_transactions AS is_receiver,
+    s.is_sender,
+    s.is_receiver,
     a.rollup
   FROM {{source_table}} s
     JOIN address a ON a.address = s.address
@@ -41,20 +43,18 @@ current_rows AS (
 earlier AS (
   SELECT
     e.address,
-    BOOL_OR(e.sent_total_transactions > 0)                              AS was_sender,
-    BOOL_OR(e.received_total_transactions > e.self_total_transactions)  AS was_receiver
+    BOOL_OR(e.is_sender)    AS was_sender,
+    BOOL_OR(e.is_receiver)  AS was_receiver
   FROM (
-    SELECT d.address, d.sent_total_transactions, d.received_total_transactions,
-      d.self_total_transactions
+    SELECT d.address, d.is_sender, d.is_receiver
     FROM address_daily_metrics d
     WHERE d.period_start < DATE_TRUNC('day', (:from)::TIMESTAMP)
 
     UNION ALL
 
-    SELECT s.address, s.sent_total_transactions, s.received_total_transactions,
-      s.self_total_transactions
+    SELECT s.address, s.is_sender, s.is_receiver
     FROM {{source_table}} s
-    WHERE s.period_start >= DATE_TRUNC('day', (:from)::TIMESTAMP)
+    WHERE s.period_start >= DATE_TRUNC('day', (:from)::TIMESTAMP) - INTERVAL '1 day'
       AND s.period_start < (:from)::TIMESTAMP
   ) e
   GROUP BY e.address
@@ -100,6 +100,11 @@ flagged AS (
 global_counts AS (
   SELECT
     period_start,
+    -- The churned addresses are not known until the period ends. At the hour
+    -- level they are not calculated: an address that posts less often than
+    -- each hour would churn in most hours.
+    '{{trunc}}' <> 'hour'
+      AND period_start + INTERVAL '1 {{trunc}}' <= now()::TIMESTAMP AS has_churned,
     COUNT(*) FILTER (WHERE is_sender)                  AS active_senders,
     COUNT(*) FILTER (WHERE is_receiver)                AS active_receivers,
     COUNT(*) FILTER (WHERE is_sender OR is_receiver)   AS active_addresses,
@@ -139,18 +144,9 @@ global_values AS (
     g.new_senders,
     g.new_receivers,
     g.new_addresses,
-    -- The churned addresses are not known until the period ends. At the hour
-    -- level they are not calculated: an address that posts less often than
-    -- each hour would churn in most hours.
-    CASE WHEN '{{trunc}}' <> 'hour'
-      AND g.period_start + INTERVAL '1 {{trunc}}' <= now()::TIMESTAMP
-      THEN COALESCE(ch.senders, 0) END                         AS churned_senders,
-    CASE WHEN '{{trunc}}' <> 'hour'
-      AND g.period_start + INTERVAL '1 {{trunc}}' <= now()::TIMESTAMP
-      THEN COALESCE(ch.receivers, 0) END                       AS churned_receivers,
-    CASE WHEN '{{trunc}}' <> 'hour'
-      AND g.period_start + INTERVAL '1 {{trunc}}' <= now()::TIMESTAMP
-      THEN COALESCE(ch.addresses, 0) END                       AS churned_addresses,
+    CASE WHEN g.has_churned THEN COALESCE(ch.senders, 0) END    AS churned_senders,
+    CASE WHEN g.has_churned THEN COALESCE(ch.receivers, 0) END  AS churned_receivers,
+    CASE WHEN g.has_churned THEN COALESCE(ch.addresses, 0) END  AS churned_addresses,
     t.senders + SUM(g.new_senders) OVER w                      AS senders,
     t.receivers + SUM(g.new_receivers) OVER w                  AS receivers,
     t.addresses + SUM(g.new_addresses) OVER w                  AS addresses,
@@ -162,7 +158,11 @@ global_values AS (
 ),
 
 -- The category and the rollup rows have only the active senders, the new
--- senders and the new addresses.
+-- senders and the new addresses. The category and the rollup of an address
+-- are the ones of its transactions only when it sends. Thus these rows count
+-- only the new addresses that sent in the period: the row of a sender always
+-- exists, but an address that only received can have no row of its category.
+-- The new addresses of these rows do not add up to the global row.
 dimension_values AS (
   SELECT
     period_start,
@@ -173,7 +173,8 @@ dimension_values AS (
     NULL::BIGINT                             AS active_addresses,
     COUNT(*) FILTER (WHERE is_new_sender)    AS new_senders,
     NULL::BIGINT                             AS new_receivers,
-    COUNT(*) FILTER (WHERE is_new_address)   AS new_addresses,
+    COUNT(*) FILTER (WHERE is_new_address
+      AND is_sender)                         AS new_addresses,
     NULL::BIGINT                             AS churned_senders,
     NULL::BIGINT                             AS churned_receivers,
     NULL::BIGINT                             AS churned_addresses,

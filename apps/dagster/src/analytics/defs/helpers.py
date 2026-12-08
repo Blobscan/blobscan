@@ -127,25 +127,47 @@ def build_chain_forks_sql(chain_id: int | None) -> str:
     return f"SELECT {columns} WHERE FALSE\nUNION ALL\n" + "\nUNION ALL\n".join(rows)
 
 
-TRUNC_UNITS = frozenset({"day", "week", "month", "year"})
+def render_sql_template(
+    template: str,
+    name: str,
+    *,
+    trunc_units: frozenset[str] | None = None,
+    **placeholders: str,
+) -> TextClause:
+    """Replace each ``{{key}}`` of ``template`` with its value in ``placeholders``.
 
-
-def build_aggregate_sql(source: str, target: str, trunc: str):
-    if trunc not in TRUNC_UNITS:
-        msg = f"Invalid trunc {trunc!r}, expected one of {sorted(TRUNC_UNITS)}"
+    ``name`` identifies the template in the errors. With ``trunc_units``, the
+    ``trunc`` placeholder must be one of these units. The template must have
+    no other placeholder: the error then occurs at import time, not as a
+    Postgres syntax error at run time.
+    """
+    trunc = placeholders.get("trunc")
+    if trunc_units is not None and trunc not in trunc_units:
+        msg = f"Invalid trunc {trunc!r}, expected one of {sorted(trunc_units)}"
         raise ValueError(msg)
 
-    sql = (
-        SQL_TEMPLATE.replace("{{source_table}}", source)
-        .replace("{{target_table}}", target)
-        .replace("{{trunc}}", trunc)
-    )
-    # Fail at import time rather than with a Postgres syntax error at run time
+    sql = template
+    for key, value in placeholders.items():
+        sql = sql.replace(f"{{{{{key}}}}}", value)
     if "{{" in sql or "}}" in sql:
-        msg = "Unresolved placeholder in aggregate SQL template"
+        msg = f"Unresolved placeholder in {name} SQL template"
         raise ValueError(msg)
 
     return text(sql)
+
+
+TRUNC_UNITS = frozenset({"day", "week", "month", "year"})
+
+
+def build_aggregate_sql(source: str, target: str, trunc: str) -> TextClause:
+    return render_sql_template(
+        SQL_TEMPLATE,
+        "aggregate",
+        trunc_units=TRUNC_UNITS,
+        source_table=source,
+        target_table=target,
+        trunc=trunc,
+    )
 
 
 TX_HOURLY_SQL_TEMPLATE = (SQL_DIR / "aggregate_tx_hourly.sql").read_text()
@@ -157,14 +179,12 @@ BOUNDED_HOURS_SQL = (SQL_DIR / "bounded_hours.sql").read_text()
 
 def build_tx_hourly_sql(chain_id: int | None) -> TextClause:
     """Return the transaction SQL of hourly_metrics for the forks of a chain."""
-    sql = TX_HOURLY_SQL_TEMPLATE.replace(
-        "{{chain_forks}}", build_chain_forks_sql(chain_id),
-    ).replace("{{bounded_hours}}", BOUNDED_HOURS_SQL)
-    if "{{" in sql or "}}" in sql:
-        msg = "Unresolved placeholder in transaction hourly SQL template"
-        raise ValueError(msg)
-
-    return text(sql)
+    return render_sql_template(
+        TX_HOURLY_SQL_TEMPLATE,
+        "transaction hourly",
+        chain_forks=build_chain_forks_sql(chain_id),
+        bounded_hours=BOUNDED_HOURS_SQL,
+    )
 
 
 AGGREGATE_TX_HOURLY_SQL = build_tx_hourly_sql(get_chain_id())
@@ -187,45 +207,31 @@ AGGREGATE_ADDRESS_ALL_TIME_SQL = text(
 ADDRESS_HOURLY_RETENTION = timedelta(days=30)
 
 
-def build_address_sql(target: str, trunc: str):
+def build_address_sql(target: str, trunc: str) -> TextClause:
     """Return the address metrics SQL that writes ``target`` per ``trunc``."""
-    if trunc not in ADDRESS_TRUNC_UNITS:
-        msg = f"Invalid trunc {trunc!r}, expected one of {sorted(ADDRESS_TRUNC_UNITS)}"
-        raise ValueError(msg)
-
-    sql = ADDRESS_SQL_TEMPLATE.replace("{{target_table}}", target).replace(
-        "{{trunc}}", trunc,
+    return render_sql_template(
+        ADDRESS_SQL_TEMPLATE,
+        "address",
+        trunc_units=ADDRESS_TRUNC_UNITS,
+        target_table=target,
+        trunc=trunc,
     )
-    if "{{" in sql or "}}" in sql:
-        msg = "Unresolved placeholder in address SQL template"
-        raise ValueError(msg)
-
-    return text(sql)
 
 
 ADDRESS_ROLLUP_SQL_TEMPLATE = (SQL_DIR / "aggregate_address_rollup.sql").read_text()
 ADDRESS_ROLLUP_TRUNC_UNITS = frozenset({"week", "month", "year"})
 
 
-def build_address_rollup_sql(source: str, target: str, trunc: str):
+def build_address_rollup_sql(source: str, target: str, trunc: str) -> TextClause:
     """Return the SQL that writes ``target`` per ``trunc`` from ``source`` rows."""
-    if trunc not in ADDRESS_ROLLUP_TRUNC_UNITS:
-        msg = (
-            f"Invalid trunc {trunc!r}, expected one of "
-            f"{sorted(ADDRESS_ROLLUP_TRUNC_UNITS)}"
-        )
-        raise ValueError(msg)
-
-    sql = (
-        ADDRESS_ROLLUP_SQL_TEMPLATE.replace("{{source_table}}", source)
-        .replace("{{target_table}}", target)
-        .replace("{{trunc}}", trunc)
+    return render_sql_template(
+        ADDRESS_ROLLUP_SQL_TEMPLATE,
+        "address rollup",
+        trunc_units=ADDRESS_ROLLUP_TRUNC_UNITS,
+        source_table=source,
+        target_table=target,
+        trunc=trunc,
     )
-    if "{{" in sql or "}}" in sql:
-        msg = "Unresolved placeholder in address rollup SQL template"
-        raise ValueError(msg)
-
-    return text(sql)
 
 
 def address_hourly_retention_cutoff(now: datetime | None = None) -> datetime:
@@ -271,23 +277,14 @@ def build_address_activity_sql(source: str, target: str, trunc: str) -> TextClau
 
     ``source`` is the address metrics table of the same level.
     """
-    if trunc not in ADDRESS_ACTIVITY_TRUNC_UNITS:
-        msg = (
-            f"Invalid trunc {trunc!r}, expected one of "
-            f"{sorted(ADDRESS_ACTIVITY_TRUNC_UNITS)}"
-        )
-        raise ValueError(msg)
-
-    sql = (
-        ADDRESS_ACTIVITY_SQL_TEMPLATE.replace("{{source_table}}", source)
-        .replace("{{target_table}}", target)
-        .replace("{{trunc}}", trunc)
+    return render_sql_template(
+        ADDRESS_ACTIVITY_SQL_TEMPLATE,
+        "address activity",
+        trunc_units=ADDRESS_ACTIVITY_TRUNC_UNITS,
+        source_table=source,
+        target_table=target,
+        trunc=trunc,
     )
-    if "{{" in sql or "}}" in sql:
-        msg = "Unresolved placeholder in address activity SQL template"
-        raise ValueError(msg)
-
-    return text(sql)
 
 
 def address_activity_cutoff(now: datetime | None = None) -> datetime:
@@ -358,6 +355,22 @@ def delete_window(conn: Connection, table: str, params: dict) -> None:
     )
 
 
+def _execute_in_order(
+    conn: Connection, sqls: Sequence[TextClause], params: dict, t0: float,
+) -> list[tuple[int, int]]:
+    """Run ``sqls`` in order. Returns (rowcount, elapsed_ms) for each one.
+
+    The time from ``t0`` to the first statement is added to the first one.
+    """
+    results = []
+    for sql in sqls:
+        res = conn.execute(sql, params)
+        t1 = time.perf_counter()
+        results.append((res.rowcount, int((t1 - t0) * 1000)))
+        t0 = t1
+    return results
+
+
 def execute_sqls_window(
     *,
     context: dg.AssetExecutionContext,
@@ -379,17 +392,10 @@ def execute_sqls_window(
     )
     params = {"from": start, "to": end}
 
-    results = []
     with postgres.transaction() as conn:
         t0 = time.perf_counter()
         delete_window(conn, table, params)
-        for sql in sqls:
-            res = conn.execute(sql, params)
-            t1 = time.perf_counter()
-            results.append((res.rowcount, int((t1 - t0) * 1000)))
-            t0 = t1
-
-    return results
+        return _execute_in_order(conn, sqls, params, t0)
 
 
 def execute_sql_window(
@@ -446,18 +452,14 @@ def execute_metrics_window(
         start if activity.start is None else max(start, min(activity.start, end))
     )
 
-    results = []
     with postgres.transaction() as conn:
         t0 = time.perf_counter()
         if kept_until > start:
             _keep_address_activity(conn, table, {"from": start, "to": kept_until})
         delete_window(conn, table, params)
-        for sql in sqls:
-            res = conn.execute(sql, params)
-            t1 = time.perf_counter()
-            results.append((res.rowcount, int((t1 - t0) * 1000)))
-            t0 = t1
+        results = _execute_in_order(conn, sqls, params, t0)
 
+        t0 = time.perf_counter()
         if kept_until > start:
             _restore_address_activity(conn, table)
         rowcount = 0

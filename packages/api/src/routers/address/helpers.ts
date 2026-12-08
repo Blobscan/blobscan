@@ -5,7 +5,6 @@ import type { TimeFrame } from "@blobscan/zod";
 import { timeFrameSchema, z } from "@blobscan/zod";
 
 import { getPeriodStart } from "../../middlewares/withStatFilters";
-import { getTimeFrameDays } from "../../time-frames";
 
 export const addressInputSchema = z.object({
   // The same as the address filters of the transactions: no format check, and
@@ -77,26 +76,6 @@ export function getAddressGranularity(
   timeFrame: TimeFrame
 ): AddressGranularity {
   return timeFrame === "1d" || timeFrame === "7d" ? "hour" : "day";
-}
-
-/**
- * Returns the start of the first period of the time frame. The periods are
- * the `days` closed periods before the current period, and the current
- * period, the same as stats.getTimeseries with `includeCurrentPeriod`.
- * Returns undefined for `All`.
- */
-export function getTimeFrameStart(
-  timeFrame: TimeFrame,
-  granularity: AddressGranularity,
-  now = dayjs()
-) {
-  if (timeFrame === "All") {
-    return undefined;
-  }
-
-  return getPeriodStart(now, granularity)
-    .subtract(getTimeFrameDays(timeFrame), "day")
-    .toDate();
 }
 
 export function getCurrentPeriodStart(

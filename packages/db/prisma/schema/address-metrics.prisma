@@ -66,6 +66,11 @@ model AddressHourlyMetrics {
   /// @zod.number.int().nonnegative()
   selfTotalBlobs        Int @default(0) @map("self_total_blobs")
 
+  // The roles of the row, generated from the counters. A self-sender is not
+  // a receiver (see docs/specs/network-address-metrics.md).
+  isSender   Boolean @default(dbgenerated()) @map("is_sender")
+  isReceiver Boolean @default(dbgenerated()) @map("is_receiver")
+
   @@unique([address, periodStart])
   @@index([periodStart])
   @@map("address_hourly_metrics")
@@ -119,6 +124,11 @@ model AddressDailyMetrics {
   selfTotalTransactions Int @default(0) @map("self_total_transactions")
   /// @zod.number.int().nonnegative()
   selfTotalBlobs        Int @default(0) @map("self_total_blobs")
+
+  // The roles of the row, generated from the counters. A self-sender is not
+  // a receiver (see docs/specs/network-address-metrics.md).
+  isSender   Boolean @default(dbgenerated()) @map("is_sender")
+  isReceiver Boolean @default(dbgenerated()) @map("is_receiver")
 
   @@unique([address, periodStart])
   @@index([periodStart])
@@ -176,6 +186,11 @@ model AddressWeeklyMetrics {
   /// @zod.number.int().nonnegative()
   selfTotalBlobs        Int @default(0) @map("self_total_blobs")
 
+  // The roles of the row, generated from the counters. A self-sender is not
+  // a receiver (see docs/specs/network-address-metrics.md).
+  isSender   Boolean @default(dbgenerated()) @map("is_sender")
+  isReceiver Boolean @default(dbgenerated()) @map("is_receiver")
+
   @@unique([address, periodStart])
   @@index([periodStart])
   @@map("address_weekly_metrics")
@@ -231,6 +246,11 @@ model AddressMonthlyMetrics {
   /// @zod.number.int().nonnegative()
   selfTotalBlobs        Int @default(0) @map("self_total_blobs")
 
+  // The roles of the row, generated from the counters. A self-sender is not
+  // a receiver (see docs/specs/network-address-metrics.md).
+  isSender   Boolean @default(dbgenerated()) @map("is_sender")
+  isReceiver Boolean @default(dbgenerated()) @map("is_receiver")
+
   @@unique([address, periodStart])
   @@index([periodStart])
   @@map("address_monthly_metrics")
@@ -285,6 +305,11 @@ model AddressYearlyMetrics {
   selfTotalTransactions Int @default(0) @map("self_total_transactions")
   /// @zod.number.int().nonnegative()
   selfTotalBlobs        Int @default(0) @map("self_total_blobs")
+
+  // The roles of the row, generated from the counters. A self-sender is not
+  // a receiver (see docs/specs/network-address-metrics.md).
+  isSender   Boolean @default(dbgenerated()) @map("is_sender")
+  isReceiver Boolean @default(dbgenerated()) @map("is_receiver")
 
   @@unique([address, periodStart])
   @@index([periodStart])
@@ -346,6 +371,11 @@ model AddressAllTimeMetrics {
   selfTotalTransactions Int @default(0) @map("self_total_transactions")
   /// @zod.number.int().nonnegative()
   selfTotalBlobs        Int @default(0) @map("self_total_blobs")
+
+  // The roles of the row, generated from the counters. A self-sender is not
+  // a receiver (see docs/specs/network-address-metrics.md).
+  isSender   Boolean @default(dbgenerated()) @map("is_sender")
+  isReceiver Boolean @default(dbgenerated()) @map("is_receiver")
 
   @@map("address_all_time_metrics")
 }

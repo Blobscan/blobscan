@@ -4,8 +4,8 @@ import { timeFrameSchema, z } from "@blobscan/zod";
 
 import type { TRPCContext } from "../../context";
 import { publicProcedure } from "../../procedures";
+import { getTimeFrameStart } from "../../time-frames";
 import { cacheTRPCQuery, normalize } from "../../utils";
-import { getTimeFrameStart } from "../address/helpers";
 import { buildStatsPath } from "./helpers";
 
 // The current day is included, and Dagster updates the address metrics every
@@ -58,9 +58,7 @@ export const outputSchema = z
       receivers: roleActivitySchema.describe(
         "The addresses that received a blob transaction that is not a self-send."
       ),
-      addresses: roleActivitySchema.describe(
-        "The addresses in either role."
-      ),
+      addresses: roleActivitySchema.describe("The addresses in either role."),
       activeRollups: z
         .number()
         .int()
@@ -74,207 +72,182 @@ export const outputSchema = z
 
 type Output = z.input<typeof outputSchema>;
 
+type Role = "senders" | "receivers" | "addresses";
+
+/** The values of one role, before the mean is calculated. */
 type RoleCounts = {
-  active_senders: number;
-  active_receivers: number;
-  active_addresses: number;
-  new_senders: number;
-  new_receivers: number;
-  new_addresses: number;
-  active_rollups: number;
+  uniqueActive: number;
+  new: number;
+  activeDays: number;
 };
 
-type ActiveDays = {
-  sender_days: number;
-  receiver_days: number;
-  address_days: number;
-  senders: number;
-  receivers: number;
-  addresses: number;
-};
+type ActivityCounts = Record<Role, RoleCounts> & { activeRollups: number };
 
-// The roles of an address row. A self-sender is not a receiver.
-const IS_SENDER = Prisma.sql`sent_total_transactions > 0`;
-const IS_RECEIVER = Prisma.sql`received_total_transactions > self_total_transactions`;
+/** A row with one column for each role, for example `active_senders`. */
+type RoleRow<P extends string> = Record<`${P}_${Role}`, number | null>;
+
+type FrameRow = RoleRow<"active" | "new"> & { active_rollups: number | null };
+
+// The active roles of an address row (generated columns of the address
+// metrics tables). An address is active when it has at least one of them.
+const IS_ACTIVE = Prisma.sql`(is_sender OR is_receiver)`;
 
 /**
  * Returns the active and the new addresses of each role, and the active
  * rollups, for a time frame that is not `All`.
  *
- * An address is new in a role when it has no active row of that role before
- * the time frame: the daily rows before the day of the start, and for the
- * hourly rows, the hours of that day before the start. A daily time frame
- * starts at midnight, so the second part has no rows.
+ * The active addresses and the rollups are distinct counts of the address
+ * metrics rows of the time frame. An address is new in one period only, so
+ * the new addresses of the time frame are the sum of the new addresses of
+ * its periods in the network metrics.
  */
 async function getTimeFrameCounts(
   prisma: TRPCContext["prisma"],
   timeFrame: Exclude<TimeFrame, "All">
-): Promise<RoleCounts> {
-  const granularity = timeFrame === "1d" ? "hour" : "day";
-  const source = Prisma.raw(
-    granularity === "hour" ? "address_hourly_metrics" : "address_daily_metrics"
+) {
+  const isHourly = timeFrame === "1d";
+  const addressTable = Prisma.raw(
+    isHourly ? "address_hourly_metrics" : "address_daily_metrics"
   );
-  const start = getTimeFrameStart(timeFrame, granularity) as Date;
-  // The midnight of the start. For a daily time frame, it is the start.
-  const startDay = new Date(
-    Date.UTC(
-      start.getUTCFullYear(),
-      start.getUTCMonth(),
-      start.getUTCDate()
-    )
+  const networkTable = Prisma.raw(
+    isHourly ? "hourly_metrics" : "daily_metrics"
   );
+  const start = getTimeFrameStart(timeFrame, isHourly ? "hour" : "day");
 
-  const earlierRows = (address: Prisma.Sql, role: Prisma.Sql) => Prisma.sql`(
-    EXISTS (
-      SELECT 1 FROM address_daily_metrics e
-      WHERE e.address = ${address} AND e.period_start < ${startDay}::DATE
-        AND ${role}
-    )
-    OR EXISTS (
-      SELECT 1 FROM ${source} e
-      WHERE e.address = ${address}
-        AND e.period_start >= ${startDay}::TIMESTAMP
-        AND e.period_start < ${start}::TIMESTAMP
-        AND ${role}
-    )
-  )`;
-
-  const anyRole = Prisma.sql`TRUE`;
-  const fAddress = Prisma.sql`f.address`;
-
-  const [row] = await prisma.$queryRaw<RoleCounts[]>`
+  const [row] = await prisma.$queryRaw<FrameRow[]>`
     WITH frame AS (
       SELECT
-        address,
-        BOOL_OR(${IS_SENDER})    AS is_sender,
-        BOOL_OR(${IS_RECEIVER})  AS is_receiver
-      FROM ${source}
-      WHERE period_start >= ${start}::TIMESTAMP
-      GROUP BY address
+        m.address,
+        BOOL_OR(m.is_sender)    AS is_sender,
+        BOOL_OR(m.is_receiver)  AS is_receiver,
+        a.rollup
+      FROM ${addressTable} m
+        JOIN address a ON a.address = m.address
+      WHERE m.period_start >= ${start}::TIMESTAMP
+      GROUP BY m.address, a.rollup
     ),
-    flagged AS (
+    new_addresses AS (
       SELECT
-        f.is_sender,
-        f.is_receiver,
-        a.rollup,
-        f.is_sender
-          AND NOT ${earlierRows(fAddress, IS_SENDER)}    AS is_new_sender,
-        f.is_receiver
-          AND NOT ${earlierRows(fAddress, IS_RECEIVER)}  AS is_new_receiver,
-        NOT ${earlierRows(fAddress, anyRole)}            AS is_new_address
-      FROM frame f
-        JOIN address a ON a.address = f.address
+        SUM(total_unique_senders)::INT    AS new_senders,
+        SUM(total_unique_receivers)::INT  AS new_receivers,
+        SUM(total_new_addresses)::INT     AS new_addresses
+      FROM ${networkTable}
+      WHERE category IS NULL
+        AND rollup IS NULL
+        AND period_start >= ${start}::TIMESTAMP
+    ),
+    active AS (
+      SELECT
+        COUNT(*) FILTER (WHERE is_sender)::INT                AS active_senders,
+        COUNT(*) FILTER (WHERE is_receiver)::INT              AS active_receivers,
+        COUNT(*) FILTER (WHERE ${IS_ACTIVE})::INT             AS active_addresses,
+        COUNT(DISTINCT rollup) FILTER (WHERE is_sender)::INT  AS active_rollups
+      FROM frame
     )
-    SELECT
-      COUNT(*) FILTER (WHERE is_sender)::INT                  AS active_senders,
-      COUNT(*) FILTER (WHERE is_receiver)::INT                AS active_receivers,
-      COUNT(*) FILTER (WHERE is_sender OR is_receiver)::INT   AS active_addresses,
-      COUNT(*) FILTER (WHERE is_new_sender)::INT              AS new_senders,
-      COUNT(*) FILTER (WHERE is_new_receiver)::INT            AS new_receivers,
-      COUNT(*) FILTER (WHERE is_new_address
-        AND (is_sender OR is_receiver))::INT                  AS new_addresses,
-      COUNT(DISTINCT rollup) FILTER (WHERE is_sender)::INT    AS active_rollups
-    FROM flagged
+    SELECT * FROM active CROSS JOIN new_addresses
   `;
 
-  return row as RoleCounts;
+  return row;
 }
 
 /**
  * Returns the active addresses of each role and the active rollups since the
- * start. Since the start, each active address is also new.
- *
- * The roles of each address come from address_all_time_metrics (the closed
- * days until aggregated_until) and from the daily rows after
- * aggregated_until, the same as the all-time row of the network metrics.
+ * start. Since the start, each active address is also new. Dagster
+ * calculates these values for the all-time row of the network metrics, from
+ * the address all-time metrics and the daily rows after them.
  */
 async function getAllTimeCounts(
   prisma: TRPCContext["prisma"]
-): Promise<RoleCounts> {
-  const [row] = await prisma.$queryRaw<RoleCounts[]>`
-    WITH aggregated AS (
-      SELECT MAX(aggregated_until) AS until FROM address_all_time_metrics
-    ),
-    roles AS (
-      SELECT
-        r.address,
-        SUM(r.sent_total_transactions) > 0 AS is_sender,
-        SUM(r.received_total_transactions) > SUM(r.self_total_transactions)
-          AS is_receiver
-      FROM (
-        SELECT address, sent_total_transactions, received_total_transactions,
-          self_total_transactions
-        FROM address_all_time_metrics
+): Promise<FrameRow | undefined> {
+  const allTime = await prisma.allTimeMetrics.findFirst({
+    where: { category: null, rollup: null },
+    select: {
+      totalActiveSenders: true,
+      totalActiveReceivers: true,
+      totalActiveAddresses: true,
+      totalUniqueSenders: true,
+      totalUniqueReceivers: true,
+      totalNewAddresses: true,
+      totalActiveRollups: true,
+    },
+  });
 
-        UNION ALL
+  if (!allTime) {
+    return undefined;
+  }
 
-        SELECT d.address, d.sent_total_transactions,
-          d.received_total_transactions, d.self_total_transactions
-        FROM address_daily_metrics d
-          CROSS JOIN aggregated g
-        WHERE g.until IS NULL OR d.period_start > g.until
-      ) r
-      GROUP BY r.address
-    )
-    SELECT
-      COUNT(*) FILTER (WHERE r.is_sender)::INT                   AS active_senders,
-      COUNT(*) FILTER (WHERE r.is_receiver)::INT                 AS active_receivers,
-      COUNT(*) FILTER (WHERE r.is_sender OR r.is_receiver)::INT  AS active_addresses,
-      COUNT(*) FILTER (WHERE r.is_sender)::INT                   AS new_senders,
-      COUNT(*) FILTER (WHERE r.is_receiver)::INT                 AS new_receivers,
-      COUNT(*) FILTER (WHERE r.is_sender OR r.is_receiver)::INT  AS new_addresses,
-      COUNT(DISTINCT a.rollup) FILTER (WHERE r.is_sender)::INT   AS active_rollups
-    FROM roles r
-      JOIN address a ON a.address = r.address
-  `;
-
-  return row as RoleCounts;
+  return {
+    active_senders: allTime.totalActiveSenders,
+    active_receivers: allTime.totalActiveReceivers,
+    active_addresses: allTime.totalActiveAddresses,
+    new_senders: allTime.totalUniqueSenders,
+    new_receivers: allTime.totalUniqueReceivers,
+    new_addresses: allTime.totalNewAddresses,
+    active_rollups: allTime.totalActiveRollups,
+  };
 }
 
 /**
- * Returns the active days of each role: the daily rows of the role, and the
- * addresses with at least one of these rows. The daily rows are read also
- * for the hourly time frame, so that the value is in days.
+ * Returns the active days of each role: the daily rows of the role. The
+ * daily rows are read also for the hourly time frame, so that the value is
+ * in days.
  */
 async function getActiveDays(
   prisma: TRPCContext["prisma"],
   timeFrame: TimeFrame
-): Promise<ActiveDays> {
+) {
   const start = getTimeFrameStart(timeFrame, "day");
   const where = start
     ? Prisma.sql`WHERE period_start >= ${start}::DATE`
     : Prisma.empty;
 
-  const [row] = await prisma.$queryRaw<ActiveDays[]>`
+  const [row] = await prisma.$queryRaw<RoleRow<"days">[]>`
     SELECT
-      COUNT(*) FILTER (WHERE ${IS_SENDER})::INT                         AS sender_days,
-      COUNT(*) FILTER (WHERE ${IS_RECEIVER})::INT                       AS receiver_days,
-      COUNT(*) FILTER (WHERE ${IS_SENDER} OR ${IS_RECEIVER})::INT       AS address_days,
-      COUNT(DISTINCT address) FILTER (WHERE ${IS_SENDER})::INT          AS senders,
-      COUNT(DISTINCT address) FILTER (WHERE ${IS_RECEIVER})::INT        AS receivers,
-      COUNT(DISTINCT address)
-        FILTER (WHERE ${IS_SENDER} OR ${IS_RECEIVER})::INT              AS addresses
+      COUNT(*) FILTER (WHERE is_sender)::INT       AS days_senders,
+      COUNT(*) FILTER (WHERE is_receiver)::INT     AS days_receivers,
+      COUNT(*) FILTER (WHERE ${IS_ACTIVE})::INT    AS days_addresses
     FROM address_daily_metrics
     ${where}
   `;
 
-  return row as ActiveDays;
+  return row;
 }
 
-function average(days: number, addresses: number) {
-  return addresses ? days / addresses : 0;
+async function getActivityCounts(
+  prisma: TRPCContext["prisma"],
+  timeFrame: TimeFrame
+): Promise<ActivityCounts> {
+  const [counts, days] = await Promise.all([
+    timeFrame === "All"
+      ? getAllTimeCounts(prisma)
+      : getTimeFrameCounts(prisma, timeFrame),
+    getActiveDays(prisma, timeFrame),
+  ]);
+
+  const roleCounts = (role: Role): RoleCounts => ({
+    uniqueActive: counts?.[`active_${role}`] ?? 0,
+    new: counts?.[`new_${role}`] ?? 0,
+    activeDays: days?.[`days_${role}`] ?? 0,
+  });
+
+  return {
+    senders: roleCounts("senders"),
+    receivers: roleCounts("receivers"),
+    addresses: roleCounts("addresses"),
+    activeRollups: counts?.active_rollups ?? 0,
+  };
 }
 
-function buildRoleActivity(
-  uniqueActive: number,
-  newAddresses: number,
-  days: number,
-  addresses: number
-): RoleActivity {
+/** The mean active days are the active daily rows ÷ the unique active addresses. */
+function toRoleActivity({
+  uniqueActive,
+  new: newAddresses,
+  activeDays,
+}: RoleCounts): RoleActivity {
   return {
     uniqueActive,
     new: newAddresses,
-    avgActiveDays: average(days, addresses),
+    avgActiveDays: uniqueActive ? activeDays / uniqueActive : 0,
   };
 }
 
@@ -286,35 +259,15 @@ const getActivity = cacheTRPCQuery(
     ctx: TRPCContext;
     input: Input;
   }): Promise<Output> => {
-    const [counts, activeDays] = await Promise.all([
-      timeFrame === "All"
-        ? getAllTimeCounts(prisma)
-        : getTimeFrameCounts(prisma, timeFrame),
-      getActiveDays(prisma, timeFrame),
-    ]);
+    const counts = await getActivityCounts(prisma, timeFrame);
 
     return {
       data: {
         timeFrame,
-        senders: buildRoleActivity(
-          counts.active_senders,
-          counts.new_senders,
-          activeDays.sender_days,
-          activeDays.senders
-        ),
-        receivers: buildRoleActivity(
-          counts.active_receivers,
-          counts.new_receivers,
-          activeDays.receiver_days,
-          activeDays.receivers
-        ),
-        addresses: buildRoleActivity(
-          counts.active_addresses,
-          counts.new_addresses,
-          activeDays.address_days,
-          activeDays.addresses
-        ),
-        activeRollups: counts.active_rollups,
+        senders: toRoleActivity(counts.senders),
+        receivers: toRoleActivity(counts.receivers),
+        addresses: toRoleActivity(counts.addresses),
+        activeRollups: counts.activeRollups,
       },
     };
   },

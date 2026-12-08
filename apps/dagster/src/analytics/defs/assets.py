@@ -115,9 +115,11 @@ def hourly_metrics(
 ) -> dg.MaterializeResult:
     """Aggregate the network metrics of each hour.
 
-    address_hourly_metrics keeps only the last 30 days. The address activity
-    of the older hours is not calculated again: these hours keep the values
-    of their earlier runs.
+    The address activity of an hour reads the address hourly rows of its day
+    and of the day before, so it does not wait for address_daily_metrics of
+    the day before. address_hourly_metrics keeps only the last 30 days. The
+    address activity of the older hours is not calculated again: these hours
+    keep the values of their earlier runs.
     """
     (
         (tx_rowcount, tx_query_ms),

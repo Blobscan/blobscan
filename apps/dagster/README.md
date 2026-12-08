@@ -158,13 +158,20 @@ addresses (see `docs/adr/0003-network-metrics-read-address-metrics.md`).
   the new receivers. They count only canonical transactions, and a
   self-sender is not a receiver.
 - The category and rollup rows have only `total_active_senders`,
-  `total_unique_senders` and `total_new_addresses`.
+  `total_unique_senders` and `total_new_addresses`. Their
+  `total_new_addresses` counts only the new addresses that sent in the
+  period: an address that only received can have no row of its category.
 - The churned columns are `NULL` at the hour level, in the all-time row and
   for the current period.
+- The address activity of an hour also reads the address hourly rows of the
+  day before. Thus it does not wait for `address_daily_metrics` of that day.
 - `address_hourly_metrics` keeps 30 days, but `hourly_metrics` keeps all
   hours. The address activity of an hour is calculated only when all the
   hours of its day are still in `address_hourly_metrics`. A run of an older
   hour keeps the values of its earlier runs.
+- `stats.getAddressActivity` reads the all-time row for the `All` time
+  frame, and adds up the new values of the network rows for the other time
+  frames.
 - The new and total values of a period depend on all the periods before it. A
   re-run of an old day does not run the later periods again. A backfill of
   the network levels corrects them.

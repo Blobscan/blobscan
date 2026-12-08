@@ -86,3 +86,37 @@ ALTER TABLE "yearly_metrics"
     ADD COLUMN "total_receivers" INTEGER,
     ADD COLUMN "total_addresses" INTEGER,
     ADD COLUMN "total_active_rollups" INTEGER;
+
+-- The roles of an address row. They are generated, so Dagster and the API use
+-- one definition: a sender sent a transaction, and a receiver received a
+-- transaction that is not a self-send. Thus a self-sender is not a receiver.
+
+-- address_hourly_metrics
+ALTER TABLE "address_hourly_metrics"
+    ADD COLUMN "is_sender" BOOLEAN NOT NULL GENERATED ALWAYS AS ("sent_total_transactions" > 0) STORED,
+    ADD COLUMN "is_receiver" BOOLEAN NOT NULL GENERATED ALWAYS AS ("received_total_transactions" > "self_total_transactions") STORED;
+
+-- address_daily_metrics
+ALTER TABLE "address_daily_metrics"
+    ADD COLUMN "is_sender" BOOLEAN NOT NULL GENERATED ALWAYS AS ("sent_total_transactions" > 0) STORED,
+    ADD COLUMN "is_receiver" BOOLEAN NOT NULL GENERATED ALWAYS AS ("received_total_transactions" > "self_total_transactions") STORED;
+
+-- address_weekly_metrics
+ALTER TABLE "address_weekly_metrics"
+    ADD COLUMN "is_sender" BOOLEAN NOT NULL GENERATED ALWAYS AS ("sent_total_transactions" > 0) STORED,
+    ADD COLUMN "is_receiver" BOOLEAN NOT NULL GENERATED ALWAYS AS ("received_total_transactions" > "self_total_transactions") STORED;
+
+-- address_monthly_metrics
+ALTER TABLE "address_monthly_metrics"
+    ADD COLUMN "is_sender" BOOLEAN NOT NULL GENERATED ALWAYS AS ("sent_total_transactions" > 0) STORED,
+    ADD COLUMN "is_receiver" BOOLEAN NOT NULL GENERATED ALWAYS AS ("received_total_transactions" > "self_total_transactions") STORED;
+
+-- address_yearly_metrics
+ALTER TABLE "address_yearly_metrics"
+    ADD COLUMN "is_sender" BOOLEAN NOT NULL GENERATED ALWAYS AS ("sent_total_transactions" > 0) STORED,
+    ADD COLUMN "is_receiver" BOOLEAN NOT NULL GENERATED ALWAYS AS ("received_total_transactions" > "self_total_transactions") STORED;
+
+-- address_all_time_metrics
+ALTER TABLE "address_all_time_metrics"
+    ADD COLUMN "is_sender" BOOLEAN NOT NULL GENERATED ALWAYS AS ("sent_total_transactions" > 0) STORED,
+    ADD COLUMN "is_receiver" BOOLEAN NOT NULL GENERATED ALWAYS AS ("received_total_transactions" > "self_total_transactions") STORED;

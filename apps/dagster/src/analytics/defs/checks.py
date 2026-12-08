@@ -150,8 +150,8 @@ _REQUIRED_VALUE_COUNTS = {
 # - the global-only columns (blocks, blob gas price, ETH price, blob gas
 #   limit and target), which only the global row has.
 # - the address activity columns that the dimension rows do not have, and
-#   total_new_addresses: a new address that only received in the hour has no
-#   transaction of its category, so that category row can be missing.
+#   total_new_addresses: the dimension rows count only the new addresses
+#   that sent, and the global row counts all of them.
 # total_active_senders and total_unique_senders add up: the category and the
 # rollup of a sender are the ones of its address.
 DIMENSION_COLUMNS = (

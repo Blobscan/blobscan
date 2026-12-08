@@ -1,4 +1,3 @@
-import type { Category, Rollup } from "@blobscan/db/prisma/enums";
 import {
   blockAllComputedFieldsSchema,
   transactionAllComputedFieldsSchema,
@@ -10,6 +9,7 @@ import {
   DailyMetricsSchema,
   TransactionSchema,
 } from "@blobscan/db";
+import type { Category, Rollup } from "@blobscan/db/prisma/enums";
 import {
   blobStorageSchema,
   dbCategorySchema,
@@ -86,13 +86,14 @@ const ADDRESS_ACTIVITY_DESCRIPTIONS = {
     "The new senders: the addresses that sent their first blob transaction in the period.",
   totalUniqueReceivers:
     "The new receivers: the addresses that received their first blob transaction in the period. A self-sender is not a receiver. Global series only.",
-  totalActiveSenders: "The addresses that sent a blob transaction in the period.",
+  totalActiveSenders:
+    "The addresses that sent a blob transaction in the period.",
   totalActiveReceivers:
     "The addresses that received a blob transaction in the period. Global series only.",
   totalActiveAddresses:
     "The addresses that sent or received a blob transaction in the period. An address counts one time. Global series only.",
   totalNewAddresses:
-    "The addresses with their first blob transaction, in either role, in the period.",
+    "The addresses with their first blob transaction, in either role, in the period. A category or rollup series counts only the new addresses that sent in the period.",
   totalChurnedSenders:
     "The senders of the period before that did not send in the period. Null for hours, for the current period and for all-time values. Global series only.",
   totalChurnedReceivers:

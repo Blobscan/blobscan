@@ -91,7 +91,7 @@ describe("getOverall", () => {
             "totalExecutionBaseFee": null,
             "totalExecutionBaseFeeUsd": null,
             "totalMaxBlobGasFee": 910n,
-            "totalNewAddresses": 6,
+            "totalNewAddresses": 4,
             "totalPriorityFee": null,
             "totalPriorityFeeUsd": null,
             "totalReceivers": null,

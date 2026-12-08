@@ -89,8 +89,46 @@ describe("getAddressActivity", () => {
       expect(data.senders.uniqueActive).toBe(3);
       expect(data.receivers.uniqueActive).toBe(2);
       expect(data.addresses.uniqueActive).toBe(5);
-      // With no daily rows, an address has no earlier activity.
-      expect(data.addresses.new).toBe(5);
+    });
+
+    it("should add up the new addresses of the hours of the network metrics", async () => {
+      const hours = {
+        category: null,
+        rollup: null,
+        periodStart: { gte: new Date("2023-08-31T00:00:00Z") },
+      };
+      const { count } = await ctx.prisma.hourlyMetrics.updateMany({
+        where: hours,
+        data: {
+          totalUniqueSenders: 1,
+          totalUniqueReceivers: 2,
+          totalNewAddresses: 3,
+        },
+      });
+
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "1d",
+      });
+
+      expect(count).toBeGreaterThan(1);
+      expect(data.senders.new).toBe(count);
+      expect(data.receivers.new).toBe(2 * count);
+      expect(data.addresses.new).toBe(3 * count);
+    });
+
+    it("should divide the active days by the unique active addresses", async () => {
+      // address5 sends on 2023-08-31. Without its hours, it is not active in
+      // the hours of the last day, but its daily row is still an active day.
+      await ctx.prisma.addressHourlyMetrics.deleteMany({
+        where: { address: "address5" },
+      });
+
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "1d",
+      });
+
+      expect(data.senders.uniqueActive).toBe(2);
+      expect(data.senders.avgActiveDays).toBeCloseTo(3 / 2);
     });
   });
 
@@ -114,27 +152,29 @@ describe("getAddressActivity", () => {
       });
     });
 
-    it("should add the daily rows after aggregated_until", async () => {
-      const newSender = "address7";
-
-      await ctx.prisma.address.create({ data: { address: newSender } });
-      await ctx.prisma.addressAllTimeMetrics.updateMany({
-        data: { aggregatedUntil: new Date("2023-08-31") },
-      });
-      await ctx.prisma.addressDailyMetrics.create({
-        data: {
-          address: newSender,
-          periodStart: new Date("2023-09-01"),
-          sentTotalTransactions: 1,
-        },
+    it("should read the all-time row of the network metrics", async () => {
+      await ctx.prisma.allTimeMetrics.updateMany({
+        where: { category: null, rollup: null },
+        data: { totalActiveSenders: 42, totalNewAddresses: 43 },
       });
 
       const { data } = await uncachedCaller.getAddressActivity({
         timeFrame: "All",
       });
 
-      expect(data.senders.uniqueActive).toBe(8);
-      expect(data.addresses.new).toBe(10);
+      expect(data.senders.uniqueActive).toBe(42);
+      expect(data.addresses.new).toBe(43);
+    });
+
+    it("should give zeros when the all-time row is missing", async () => {
+      await ctx.prisma.allTimeMetrics.deleteMany();
+
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "All",
+      });
+
+      expect(data.senders).toMatchObject({ uniqueActive: 0, new: 0 });
+      expect(data.activeRollups).toBe(0);
     });
   });
 });

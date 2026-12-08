@@ -4,8 +4,9 @@
 --
 -- The roles of each address come from address_all_time_metrics (the closed
 -- days until aggregated_until) and from the rows of address_daily_metrics
--- after aggregated_until, the same as the API. Thus the current day is
--- included, the same as in the other all-time metrics. Since the start, each
+-- after aggregated_until. Thus the current day is included, the same as in
+-- the other all-time metrics. stats.getAddressActivity reads the result for
+-- the All time frame. Since the start, each
 -- active address is also new and in the total. The churned values are NULL.
 WITH aggregated AS (
   SELECT MAX(aggregated_until) AS until FROM address_all_time_metrics
@@ -14,18 +15,15 @@ WITH aggregated AS (
 roles AS (
   SELECT
     r.address,
-    SUM(r.sent_total_transactions) > 0                               AS is_sender,
-    SUM(r.received_total_transactions) > SUM(r.self_total_transactions)
-                                                                     AS is_receiver
+    BOOL_OR(r.is_sender)    AS is_sender,
+    BOOL_OR(r.is_receiver)  AS is_receiver
   FROM (
-    SELECT a.address, a.sent_total_transactions, a.received_total_transactions,
-      a.self_total_transactions
+    SELECT a.address, a.is_sender, a.is_receiver
     FROM address_all_time_metrics a
 
     UNION ALL
 
-    SELECT d.address, d.sent_total_transactions, d.received_total_transactions,
-      d.self_total_transactions
+    SELECT d.address, d.is_sender, d.is_receiver
     FROM address_daily_metrics d
       CROSS JOIN aggregated g
     WHERE g.until IS NULL OR d.period_start > g.until
@@ -62,7 +60,8 @@ global_values AS (
 ),
 
 -- The category and the rollup rows have only the active senders, the new
--- senders and the new addresses.
+-- senders and the new addresses. They count only the senders, the same as
+-- aggregate_address_activity.sql.
 dimension_values AS (
   SELECT
     category,
@@ -72,7 +71,7 @@ dimension_values AS (
     NULL::BIGINT                       AS active_addresses,
     COUNT(*) FILTER (WHERE is_sender)  AS new_senders,
     NULL::BIGINT                       AS new_receivers,
-    COUNT(*)                           AS new_addresses,
+    COUNT(*) FILTER (WHERE is_sender)  AS new_addresses,
     NULL::BIGINT                       AS senders,
     NULL::BIGINT                       AS receivers,
     NULL::BIGINT                       AS addresses,
