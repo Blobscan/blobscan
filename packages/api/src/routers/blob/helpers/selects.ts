@@ -145,7 +145,7 @@ export function createBlobTransactionSelect(expands: Expands) {
  * `GET /blobs/{id}` lists and counts only these transactions.
  * `GET /v2/blobs/{id}/transactions` lists and counts them by default.
  */
-export const canonicalBlobTransactionsWhere = {
+const canonicalBlobTransactionsWhere = {
   block: { transactionForks: { none: {} } },
 } satisfies Prisma.BlobsOnTransactionsWhereInput;
 
