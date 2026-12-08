@@ -175,6 +175,9 @@ does not report these failures until the backfill ends.
 ## Alerts
 
 - `metrics_run_failure_alert`: any failed run.
+- `backfill_failure_alert`: a backfill that ends failed (`FAILED` or
+  `COMPLETED_FAILED`). A backfill that fails cancels its queued runs, so no
+  run alert fires for it.
 - `hourly_metrics_staleness_alert`: `hourly_metrics` not updated for 30
   minutes; alerts once when it goes stale and once when it recovers.
 - `metrics_late_data_sensor`: hours re-aggregated because of
@@ -184,8 +187,16 @@ does not report these failures until the backfill ends.
   report the new failures of the checks other than `data_is_fresh`, because a
   backfill rewrites the levels one after the other. It reports them after the
   backfill if they still fail.
+- `run_queue_backlog_alert`: a run that keeps the metrics current (a live or
+  catch-up schedule run, a Declarative Automation run, or a manual run) has
+  waited in the queue for more than 20 minutes; alerts once when that starts
+  and once when the queue moves again. The alert names the backfills that hold
+  the queue: a backfill can take every run and pool slot a metrics table has
+  (see [Concurrency](#concurrency)), and the live runs of that table then wait
+  until it ends. The runs of a backfill waiting for each other don't count.
 
-`metrics_run_failure_alert` is enabled by default.
+`metrics_run_failure_alert`, `backfill_failure_alert` and
+`run_queue_backlog_alert` are enabled by default.
 `hourly_metrics_staleness_alert`, `metrics_check_alert` and
 `metrics_late_data_sensor` are stopped by default, the same as the live
 schedules: enable them after you enable the schedules and the initial backfill

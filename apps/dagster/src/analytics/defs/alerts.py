@@ -6,6 +6,7 @@ import re
 import time
 import urllib.parse
 import urllib.request
+from collections import Counter
 from typing import TYPE_CHECKING
 
 import dagster as dg
@@ -26,10 +27,12 @@ from analytics.defs.checks import CONSISTENCY_CHECK_KEYS, METRICS_CHECK_KEYS
 
 if TYPE_CHECKING:
     import logging
+    from collections.abc import Mapping, Sequence
 
     from dagster._core.storage.asset_check_execution_record import (
         AssetCheckExecutionRecord,
     )
+    from dagster._core.storage.dagster_run import RunRecord
 
 # hourly_metrics is refreshed every 10 minutes by the live schedule, so not
 # being updated for this long means the pipeline is stuck.
@@ -48,6 +51,14 @@ BACKFILL_FAILURE_STATUSES = (
 _BACKFILLS_PER_EVALUATION = 50
 
 _PLANNED = AssetCheckExecutionRecordStatus.PLANNED
+
+# A run that keeps the metrics current (a live or catch-up schedule run, or a
+# Declarative Automation run) waiting this long in the queue is stuck behind
+# something: the live schedule runs every 10 minutes.
+QUEUED_RUN_ALERT_AFTER_SECONDS = 20 * 60
+_QUEUED_RUNS_PER_EVALUATION = 1000
+_AUTOMATION_TAG = "dagster/from_automation_condition"
+_BACKFILL_TAG = "dagster/backfill"
 
 
 # ntfy priority for the Slack shortcode an alert starts with. ntfy renders the
@@ -287,6 +298,101 @@ def backfill_failure_alert(context: dg.SensorEvaluationContext):
 
     context.update_cursor(str(reported_until))
     return dg.SkipReason(f"{len(new_failures)} failed backfill(s) reported")
+
+
+def is_live_run(tags: Mapping[str, str]) -> bool:
+    """Whether a run keeps the metrics current, as opposed to a backfill's.
+
+    Declarative Automation launches its runs as backfills too, so they carry
+    the backfill tag; they are told apart by the automation tag.
+    """
+    return _BACKFILL_TAG not in tags or _AUTOMATION_TAG in tags
+
+
+def _run_origin(tags: Mapping[str, str]) -> str:
+    if _AUTOMATION_TAG in tags:
+        return "automation"
+    return "schedule" if "dagster/schedule_name" in tags else "other"
+
+
+def _minutes(seconds: float) -> int:
+    return int(seconds // 60)
+
+
+def describe_queue_backlog(
+    waiting: Sequence[RunRecord], backfills: Sequence[PartitionBackfill], now: float,
+) -> str:
+    """Describe the live runs stuck in the queue and the backfills holding it."""
+    oldest = min(r.create_timestamp.timestamp() for r in waiting)
+    origins = Counter(_run_origin(r.dagster_run.tags) for r in waiting)
+    text = (
+        f":warning: {len(waiting)} run(s) that keep the metrics current have"
+        f" waited in the queue for up to {_minutes(now - oldest)} minutes ("
+        + ", ".join(f"{origin}: {n}" for origin, n in sorted(origins.items()))
+        + ")."
+    )
+    if backfills:
+        text += "\nHeld by " + ", ".join(
+            f"backfill `{b.backfill_id}` (started"
+            f" {_minutes(now - b.backfill_timestamp)} minutes ago)"
+            for b in backfills
+        )
+        text += ". They start when it frees its slots, or if it is canceled."
+    return text
+
+
+# Running by default: without live schedules or automation there are no runs
+# to wait, so it cannot alert before they are enabled.
+@dg.sensor(
+    name="run_queue_backlog_alert",
+    minimum_interval_seconds=5 * 60,
+    default_status=dg.DefaultSensorStatus.RUNNING,
+)
+def run_queue_backlog_alert(context: dg.SensorEvaluationContext):
+    """Alert once when live runs pile up behind a backfill, once when they clear.
+
+    A backfill can hold every run and pool slot a metrics table has, so the
+    live schedule and automation runs of that table wait in the queue until
+    it ends, and the metrics stop being current. The cursor stores whether
+    we're currently in a backlog episode.
+    """
+    now = time.time()
+    queued = context.instance.get_run_records(
+        filters=dg.RunsFilter(statuses=[dg.DagsterRunStatus.QUEUED]),
+        limit=_QUEUED_RUNS_PER_EVALUATION,
+    )
+    waiting = [
+        r for r in queued
+        if is_live_run(r.dagster_run.tags)
+        and now - r.create_timestamp.timestamp() > QUEUED_RUN_ALERT_AFTER_SECONDS
+    ]
+    in_backlog = bool(waiting)
+    was_in_backlog = context.cursor == "backlog"
+
+    if in_backlog and not was_in_backlog:
+        backfills = [
+            b for b in context.instance.get_backfills(
+                filters=BulkActionsFilter(statuses=[BulkActionStatus.REQUESTED]),
+                limit=_BACKFILLS_PER_EVALUATION,
+            )
+            if _AUTOMATION_TAG not in b.tags
+        ]
+        send_alert(
+            describe_queue_backlog(waiting, backfills, now),
+            context.log,
+            ui_path=f"/runs/b/{backfills[0].backfill_id}" if backfills else "/runs",
+        )
+    elif was_in_backlog and not in_backlog:
+        send_alert(
+            ":white_check_mark: The run queue is moving again: no run that keeps"
+            " the metrics current has waited more than"
+            f" {_minutes(QUEUED_RUN_ALERT_AFTER_SECONDS)} minutes.",
+            context.log,
+            ui_path="/runs",
+        )
+
+    context.update_cursor("backlog" if in_backlog else "clear")
+    return dg.SkipReason(f"{len(waiting)} live run(s) waiting too long")
 
 
 def check_description(record: AssetCheckExecutionRecord) -> str | None:
