@@ -2,10 +2,9 @@
 -- scans and joins them with hash joins. Do not join them by hash for each blob
 -- row: blob and transaction are much larger than the shared buffers, so each
 -- lookup by hash can read a page from disk. Postgres runs INSERT ... SELECT in
--- one process, so a week of about 150,000 blobs took 1.5 to 3.5 minutes with
--- lookups by hash, and 2 to 10 seconds with range scans (measured on staging,
--- 2026-12-08).
-WITH window_blobs AS MATERIALIZED (
+-- one process, so a week took 85 to 203 seconds with lookups by hash, and 5.6
+-- to 9.9 seconds with range scans (measured on staging, 2026-12-08).
+WITH tx_blobs AS MATERIALIZED (
   SELECT
     bl_tx.blob_hash,
     bl_tx.tx_hash,
@@ -19,7 +18,10 @@ WITH window_blobs AS MATERIALIZED (
     )
 ),
 -- A transaction has the block timestamp of its blobs, so the transactions of
--- the window are the transactions of the window blobs.
+-- the window are the transactions of tx_blobs. The indexer writes the two
+-- timestamps from the same block in one database transaction. For the rows
+-- that are older than the two columns, the migrations copied the timestamp
+-- from block to transaction, and from transaction to blobs_on_transactions.
 window_txs AS (
   SELECT tx.hash, tx.from_id
   FROM transaction tx
@@ -27,26 +29,28 @@ window_txs AS (
 ),
 window_block_range AS (
   SELECT MIN(block_number) AS first_block, MAX(block_number) AS last_block
-  FROM window_blobs
+  FROM tx_blobs
 ),
 -- Most blobs of the window were first seen in the window. Read them by their
 -- first block number.
 new_blobs AS MATERIALIZED (
   SELECT b.versioned_hash, b.first_block_number, b.size, b.usage_size
-  FROM blob b, window_block_range r
+  FROM blob b
+    CROSS JOIN window_block_range r
   WHERE b.first_block_number BETWEEN r.first_block AND r.last_block
 ),
 -- A blob that was first seen before the window is not in new_blobs. There are
 -- only a few, so read them by hash. Keep this lookup in its own CTE: in a
 -- LATERAL join, Postgres did the lookup for all the blob rows.
 old_blob_hashes AS MATERIALIZED (
-  SELECT DISTINCT wb.blob_hash
-  FROM window_blobs wb
-    LEFT JOIN new_blobs nb ON nb.versioned_hash = wb.blob_hash
+  SELECT DISTINCT tb.blob_hash
+  FROM tx_blobs tb
+    LEFT JOIN new_blobs nb ON nb.versioned_hash = tb.blob_hash
   WHERE nb.versioned_hash IS NULL
 ),
-window_blob_data AS (
-  SELECT * FROM new_blobs
+window_blobs AS (
+  SELECT nb.versioned_hash, nb.first_block_number, nb.size, nb.usage_size
+  FROM new_blobs nb
   UNION ALL
   SELECT b.versioned_hash, b.first_block_number, b.size, b.usage_size
   FROM blob b
@@ -54,17 +58,17 @@ window_blob_data AS (
 ),
 base AS (
   SELECT
-    DATE_TRUNC('hour', wb.block_timestamp) AS period_start,
+    DATE_TRUNC('hour', tb.block_timestamp) AS period_start,
     CASE WHEN f.rollup IS NOT NULL THEN 'rollup'::category ELSE 'other'::category END AS category,
     f.rollup,
-    wb.blob_hash,
-    wb.block_number,
-    b.first_block_number,
-    b.size,
-    b.usage_size
-  FROM window_blobs wb
-    JOIN window_blob_data b ON b.versioned_hash = wb.blob_hash
-    JOIN window_txs tx ON tx.hash = wb.tx_hash
+    tb.blob_hash,
+    tb.block_number,
+    wb.first_block_number,
+    wb.size,
+    wb.usage_size
+  FROM tx_blobs tb
+    JOIN window_blobs wb ON wb.versioned_hash = tb.blob_hash
+    JOIN window_txs tx ON tx.hash = tb.tx_hash
     JOIN address f ON f.address = tx.from_id
 )
 INSERT INTO hourly_metrics (
