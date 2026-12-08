@@ -1,5 +1,12 @@
 # @blobscan/optimism-decoder
 
+## 0.1.37
+
+### Patch Changes
+
+- Updated dependencies [[`731f269`](https://github.com/Blobscan/blobscan/commit/731f2691b6c70b4aea221a37b287f164257d1a86)]:
+  - @blobscan/db@0.38.0
+
 ## 0.1.36
 
 ### Patch Changes

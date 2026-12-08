@@ -1,5 +1,13 @@
 # @blobscan/blob-propagator
 
+## 0.11.9
+
+### Patch Changes
+
+- Updated dependencies [[`731f269`](https://github.com/Blobscan/blobscan/commit/731f2691b6c70b4aea221a37b287f164257d1a86)]:
+  - @blobscan/db@0.38.0
+  - @blobscan/blob-storage-manager@0.15.8
+
 ## 0.11.8
 
 ### Patch Changes
