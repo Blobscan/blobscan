@@ -9,7 +9,6 @@ import type { TRPCContext } from "../../context";
 import { withSortFilterSchema } from "../../middlewares/withFilters";
 import type { StatsFilters } from "../../middlewares/withStatFilters";
 import {
-  getLastClosedPeriodStart,
   getPeriodStart,
   withStatFiltersSchema,
   withStatFilters,
@@ -413,9 +412,9 @@ function isLastClosedPeriodMissing(
     return false;
   }
 
-  const lastClosedPeriodStart = getLastClosedPeriodStart(
-    granularity,
-    currentPeriodStart
+  const lastClosedPeriodStart = dayjs(currentPeriodStart).subtract(
+    1,
+    granularity
   );
 
   return dayjs(latestTimestamp).isBefore(lastClosedPeriodStart);

@@ -121,17 +121,6 @@ export function getPeriodStart(
   return utcDate.startOf(granularity);
 }
 
-/**
- * Returns the start of the last closed period: the period before the period
- * that contains the date.
- */
-export function getLastClosedPeriodStart(
-  granularity: MetricsGranularity,
-  date: dayjs.ConfigType = dayjs()
-) {
-  return getPeriodStart(date, granularity).subtract(1, granularity);
-}
-
 function buildPeriodStartWhereClause({
   chain,
   timeFrame,
@@ -143,7 +132,10 @@ function buildPeriodStartWhereClause({
 }): PeriodStartStatFilter["periodStart"] {
   // The current period is not complete. getTimeseries adds it when it is
   // requested.
-  const lastClosedPeriodStart = getLastClosedPeriodStart(granularity);
+  const lastClosedPeriodStart = getPeriodStart(dayjs(), granularity).subtract(
+    1,
+    granularity
+  );
   const lte = lastClosedPeriodStart.toISOString();
 
   if (!timeFrame || timeFrame === "All") {

@@ -3,7 +3,6 @@ import { Prisma } from "@blobscan/db";
 import { z } from "@blobscan/zod";
 
 import type { TRPCContext } from "../../context";
-import { getLastClosedPeriodStart } from "../../middlewares/withStatFilters";
 import { publicProcedure } from "../../procedures";
 import { cacheTRPCQuery, normalize } from "../../utils";
 import { includeCurrentPeriodSchema } from "../../zod-schemas";
@@ -176,7 +175,7 @@ const getAddressTimeseries = cacheTRPCQuery(
     // period.
     const end = includeCurrentPeriod
       ? currentPeriodStart
-      : getLastClosedPeriodStart(granularity, currentPeriodStart).toDate();
+      : dayjs(currentPeriodStart).utc().subtract(1, granularity).toDate();
     const rows = await findAddressRows(prisma, address, granularity, {
       gte: getTimeFrameStart(timeFrame, granularity),
       lte: end,
