@@ -1,6 +1,4 @@
 import type { FC, ReactNode } from "react";
-import NextLink from "next/link";
-import { ArrowRightIcon } from "@heroicons/react/20/solid";
 import Skeleton from "react-loading-skeleton";
 
 import "react-loading-skeleton/dist/skeleton.css";
@@ -32,13 +30,6 @@ export type RankingCardProps = {
   isLoading?: boolean;
   /** True when the request of the rows failed. */
   isError?: boolean;
-  /** The URL of the page with the full ranking. */
-  viewAllHref: string;
-  /**
-   * The accessible name of the "View all" link. Give it when a page has two
-   * cards with the same title.
-   */
-  viewAllLabel?: string;
   /** True when the network has an ETH price. Then a fee shows its USD value. */
   hasEthPrice?: boolean;
 };
@@ -61,10 +52,7 @@ function RowSkeleton() {
   );
 }
 
-/**
- * A card with the first rows of a ranking. The "View all" link opens the
- * page with the full ranking.
- */
+/** A card with the first rows of a ranking. */
 export const RankingCard: FC<RankingCardProps> = function ({
   title,
   description,
@@ -72,8 +60,6 @@ export const RankingCard: FC<RankingCardProps> = function ({
   items,
   isLoading = false,
   isError = false,
-  viewAllHref,
-  viewAllLabel,
   hasEthPrice,
 }) {
   const isRowsLoading = isLoading || items === undefined;
@@ -88,20 +74,10 @@ export const RankingCard: FC<RankingCardProps> = function ({
       dense
       className="h-full"
       header={
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="flex min-w-0 items-center gap-1.5 text-base">
-            <span className="truncate">{title}</span>
-            {description && <HelpIcon description={description} />}
-          </h3>
-          <NextLink
-            href={viewAllHref}
-            aria-label={viewAllLabel ?? `View all: ${title}`}
-            className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-link-light hover:underline dark:text-link-dark"
-          >
-            View all
-            <ArrowRightIcon aria-hidden="true" className="h-4 w-4" />
-          </NextLink>
-        </div>
+        <h3 className="flex min-w-0 items-center gap-1.5 text-base">
+          <span className="truncate">{title}</span>
+          {description && <HelpIcon description={description} />}
+        </h3>
       }
     >
       {isError ? (

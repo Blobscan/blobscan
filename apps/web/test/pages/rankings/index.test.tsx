@@ -99,9 +99,6 @@ async function renderPage({
     selectorButton: container.querySelector<HTMLElement>(
       'button[aria-haspopup="listbox"]'
     ),
-    viewAllLinks: [...container.querySelectorAll("a")]
-      .filter((link) => link.textContent?.includes("View all"))
-      .map((link) => link.getAttribute("href")),
   };
 }
 
@@ -140,21 +137,6 @@ describe("Rankings", () => {
       expect(new Set(inputs.map(({ timeFrame }) => timeFrame))).toEqual(
         new Set(["7d"])
       );
-    });
-
-    it("should give the window and the metric to each View all link", async () => {
-      const { viewAllLinks } = await renderPage({ url: { timeFrame: "7d" } });
-
-      expect(viewAllLinks).toEqual([
-        "/rankings/rollups?timeFrame=7d&metric=blobs",
-        "/rankings/rollups?timeFrame=7d&metric=transactions",
-        "/rankings/rollups?timeFrame=7d&metric=fees",
-        "/rankings/rollups?timeFrame=7d&metric=usageSize",
-        "/rankings/addresses?timeFrame=7d&metric=blobs",
-        "/rankings/addresses?timeFrame=7d&metric=transactions",
-        "/rankings/addresses?timeFrame=7d&metric=fees",
-        "/rankings/addresses?timeFrame=7d&metric=usageSize",
-      ]);
     });
   });
 

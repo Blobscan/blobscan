@@ -137,15 +137,11 @@ Rules:
 - Each card calls `rankings.get` one time and shows the top 10.
 - Each row shows: rank, entity, a bar in proportion to the first row, value, share, rank movement, and a sparkline of `series`.
 - The usage size cards show efficiency as a secondary value.
-- Each card has a "View all" link to the full page, sorted by the metric of the card.
+- A card has no link to a full list. The page shows only the top 10 for now.
 
-### `/rankings/rollups` and `/rankings/addresses`
+### Full ranking pages (not built)
 
-- One paginated table for each ranked entity.
-- Columns: rank, entity, rank movement, blobs, blob transactions, fees, usage size, efficiency, share.
-- The visitor sorts by a metric column. The rank, the rank movement and the share follow the sort column.
-- No sparkline.
-- The window, the sort column, `p` and `ps` are in the URL.
+The web app has no page with the full ranking for now. The API has the pagination and the sort that such a page needs.
 
 ### New components
 
@@ -192,5 +188,5 @@ The six `address_*_metrics` tables get the same four columns with the prefix `se
 ## Delivery
 
 - Start from `origin/main`. Changesets are `minor`.
-- One pull request has the address execution fee columns, the Dagster changes, `rankings.get`, the navigation menu and the three pages.
+- One pull request has the address execution fee columns, the Dagster changes, `rankings.get`, the navigation menu and the Rankings page.
 - After the deployment, backfill the address metrics partitions in Dagster.

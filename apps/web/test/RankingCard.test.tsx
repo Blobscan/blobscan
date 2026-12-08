@@ -20,13 +20,7 @@ const { container, render } = setupReducedMotionRoot();
 
 async function renderCard(props: Partial<RankingCardProps> = {}) {
   await render(
-    <RankingCard
-      title="Blobs"
-      metric="blobs"
-      items={ITEMS}
-      viewAllHref="/rankings/rollups?timeFrame=7d&metric=blobs"
-      {...props}
-    />
+    <RankingCard title="Blobs" metric="blobs" items={ITEMS} {...props} />
   );
 
   return {
@@ -35,9 +29,6 @@ async function renderCard(props: Partial<RankingCardProps> = {}) {
     barWidths: [
       ...container.querySelectorAll<HTMLElement>("[data-bar-fill]"),
     ].map((bar) => bar.style.width),
-    viewAllLink: [...container.querySelectorAll("a")].find((link) =>
-      link.textContent?.includes("View all")
-    ),
   };
 }
 
@@ -137,25 +128,6 @@ describe("RankingCard", () => {
 
       expect(container.textContent).toContain("The ranking is not available.");
       expect(container.querySelector('[role="status"]')).toBeNull();
-    });
-  });
-
-  describe("when the card renders", () => {
-    it("should link to the page with the full ranking", async () => {
-      const { viewAllLink } = await renderCard();
-
-      expect(viewAllLink?.getAttribute("href")).toBe(
-        "/rankings/rollups?timeFrame=7d&metric=blobs"
-      );
-    });
-
-    it("should keep the link while the rows load", async () => {
-      const { viewAllLink } = await renderCard({
-        items: undefined,
-        isLoading: true,
-      });
-
-      expect(viewAllLink).toBeDefined();
     });
   });
 });

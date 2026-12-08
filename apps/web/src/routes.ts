@@ -33,8 +33,6 @@ export type StatPageName = (typeof STAT_PAGE_NAMES)[number];
 /** The query of a ranking page. A value that is not set uses its default. */
 export type RankingsQuery = {
   timeFrame?: string;
-  metric?: string;
-  sort?: string;
 };
 
 function withQuery(path: string, query: RankingsQuery = {}) {
@@ -72,10 +70,5 @@ export const routes = {
   statsSection: (section: StatsSection) => `${routes.stats}?tab=${section}`,
   // The rankings overview has one window selector, so it reads only the
   // time frame.
-  rankingsOverview: (query?: Pick<RankingsQuery, "timeFrame">) =>
-    withQuery("/rankings", query),
-  rollupRankings: (query?: RankingsQuery) =>
-    withQuery("/rankings/rollups", query),
-  addressRankings: (query?: RankingsQuery) =>
-    withQuery("/rankings/addresses", query),
+  rankingsOverview: (query?: RankingsQuery) => withQuery("/rankings", query),
 };

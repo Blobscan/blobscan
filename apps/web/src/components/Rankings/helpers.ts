@@ -36,14 +36,6 @@ export const RANKING_METRIC_DESCRIPTIONS: Record<RankingMetric, string> = {
     "The ranking by the size of the blob data. Efficiency is the blob usage size divided by the blob size.",
 };
 
-export const RANKED_ENTITY_LABELS: Record<
-  RankedEntityType,
-  { singular: string; plural: string }
-> = {
-  rollup: { singular: "Rollup", plural: "Rollups" },
-  address: { singular: "Sender address", plural: "Sender addresses" },
-};
-
 // The options of a ranking query. The API keeps a result for 10 minutes, so
 // a new request on each focus of the window gives the same data.
 export const RANKING_QUERY_OPTIONS = {

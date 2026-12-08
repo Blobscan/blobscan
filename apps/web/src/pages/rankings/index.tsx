@@ -9,7 +9,6 @@ import { BlobSpaceShareTreemap } from "~/components/Rankings/BlobSpaceShareTreem
 import { RankingCard } from "~/components/Rankings/RankingCard";
 import {
   getEfficiency,
-  RANKED_ENTITY_LABELS,
   RANKING_METRIC_DESCRIPTIONS,
   RANKING_METRIC_LABELS,
   RANKING_QUERY_OPTIONS,
@@ -28,7 +27,6 @@ import { api } from "~/api-client";
 import { useIsMainnet } from "~/hooks/useIsMainnet";
 import { useUrlState } from "~/hooks/useUrlState";
 import ErrorPage from "~/pages/_error";
-import { routes } from "~/routes";
 import {
   DEFAULT_RANKING_TIME_FRAME,
   rankingMetricSchema,
@@ -44,11 +42,6 @@ const TREEMAP_ROW_COUNT = 50;
 
 const TREEMAP_DESCRIPTION =
   'The part of the blob gas of the window that each rollup used. The tile "Other" shows the senders with no rollup label.';
-
-const VIEW_ALL_ROUTES = {
-  rollup: routes.rollupRankings,
-  address: routes.addressRankings,
-} satisfies Record<RankedEntityType, unknown>;
 
 /**
  * The cards with the network totals of the window. A value that is not set
@@ -139,10 +132,6 @@ function RankingCardQuery({
       isLoading={!enabled || isLoading}
       isError={isError}
       hasEthPrice={hasEthPrice}
-      viewAllHref={VIEW_ALL_ROUTES[entity]({ timeFrame, metric })}
-      viewAllLabel={`View all ${RANKED_ENTITY_LABELS[
-        entity
-      ].plural.toLowerCase()} by ${title.toLowerCase()}`}
     />
   );
 }
