@@ -60,6 +60,9 @@ model AddressHourlyMetrics {
   receivedTotalUsdPricedTransactions Int       @default(0) @map("received_total_usd_priced_transactions")
   receivedFirstBlockTimestamp        DateTime? @map("received_first_block_timestamp")
   receivedLastBlockTimestamp         DateTime? @map("received_last_block_timestamp")
+  // The first received transaction that is not a self-send. NULL when the
+  // address received only self-sends.
+  receivedFirstNonSelfBlockTimestamp DateTime? @map("received_first_non_self_block_timestamp")
 
   /// @zod.number.int().nonnegative()
   selfTotalTransactions Int @default(0) @map("self_total_transactions")
@@ -119,6 +122,9 @@ model AddressDailyMetrics {
   receivedTotalUsdPricedTransactions Int       @default(0) @map("received_total_usd_priced_transactions")
   receivedFirstBlockTimestamp        DateTime? @map("received_first_block_timestamp")
   receivedLastBlockTimestamp         DateTime? @map("received_last_block_timestamp")
+  // The first received transaction that is not a self-send. NULL when the
+  // address received only self-sends.
+  receivedFirstNonSelfBlockTimestamp DateTime? @map("received_first_non_self_block_timestamp")
 
   /// @zod.number.int().nonnegative()
   selfTotalTransactions Int @default(0) @map("self_total_transactions")
@@ -180,6 +186,9 @@ model AddressWeeklyMetrics {
   receivedTotalUsdPricedTransactions Int       @default(0) @map("received_total_usd_priced_transactions")
   receivedFirstBlockTimestamp        DateTime? @map("received_first_block_timestamp")
   receivedLastBlockTimestamp         DateTime? @map("received_last_block_timestamp")
+  // The first received transaction that is not a self-send. NULL when the
+  // address received only self-sends.
+  receivedFirstNonSelfBlockTimestamp DateTime? @map("received_first_non_self_block_timestamp")
 
   /// @zod.number.int().nonnegative()
   selfTotalTransactions Int @default(0) @map("self_total_transactions")
@@ -240,6 +249,9 @@ model AddressMonthlyMetrics {
   receivedTotalUsdPricedTransactions Int       @default(0) @map("received_total_usd_priced_transactions")
   receivedFirstBlockTimestamp        DateTime? @map("received_first_block_timestamp")
   receivedLastBlockTimestamp         DateTime? @map("received_last_block_timestamp")
+  // The first received transaction that is not a self-send. NULL when the
+  // address received only self-sends.
+  receivedFirstNonSelfBlockTimestamp DateTime? @map("received_first_non_self_block_timestamp")
 
   /// @zod.number.int().nonnegative()
   selfTotalTransactions Int @default(0) @map("self_total_transactions")
@@ -300,6 +312,9 @@ model AddressYearlyMetrics {
   receivedTotalUsdPricedTransactions Int       @default(0) @map("received_total_usd_priced_transactions")
   receivedFirstBlockTimestamp        DateTime? @map("received_first_block_timestamp")
   receivedLastBlockTimestamp         DateTime? @map("received_last_block_timestamp")
+  // The first received transaction that is not a self-send. NULL when the
+  // address received only self-sends.
+  receivedFirstNonSelfBlockTimestamp DateTime? @map("received_first_non_self_block_timestamp")
 
   /// @zod.number.int().nonnegative()
   selfTotalTransactions Int @default(0) @map("self_total_transactions")
@@ -366,6 +381,9 @@ model AddressAllTimeMetrics {
   receivedTotalUsdPricedTransactions Int       @default(0) @map("received_total_usd_priced_transactions")
   receivedFirstBlockTimestamp        DateTime? @map("received_first_block_timestamp")
   receivedLastBlockTimestamp         DateTime? @map("received_last_block_timestamp")
+  // The first received transaction that is not a self-send. NULL when the
+  // address received only self-sends.
+  receivedFirstNonSelfBlockTimestamp DateTime? @map("received_first_non_self_block_timestamp")
 
   /// @zod.number.int().nonnegative()
   selfTotalTransactions Int @default(0) @map("self_total_transactions")

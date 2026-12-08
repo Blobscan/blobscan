@@ -30,6 +30,7 @@ INSERT INTO {{target_table}} (
   received_total_usd_priced_transactions,
   received_first_block_timestamp,
   received_last_block_timestamp,
+  received_first_non_self_block_timestamp,
 
   self_total_transactions,
   self_total_blobs,
@@ -62,6 +63,7 @@ SELECT
   SUM(received_total_usd_priced_transactions)::INT AS received_total_usd_priced_transactions,
   MIN(received_first_block_timestamp) AS received_first_block_timestamp,
   MAX(received_last_block_timestamp) AS received_last_block_timestamp,
+  MIN(received_first_non_self_block_timestamp) AS received_first_non_self_block_timestamp,
 
   SUM(self_total_transactions)::INT AS self_total_transactions,
   SUM(self_total_blobs)::INT AS self_total_blobs,
@@ -92,6 +94,7 @@ ON CONFLICT (address, period_start) DO UPDATE SET
   received_total_usd_priced_transactions = EXCLUDED.received_total_usd_priced_transactions,
   received_first_block_timestamp = EXCLUDED.received_first_block_timestamp,
   received_last_block_timestamp = EXCLUDED.received_last_block_timestamp,
+  received_first_non_self_block_timestamp = EXCLUDED.received_first_non_self_block_timestamp,
 
   self_total_transactions = EXCLUDED.self_total_transactions,
   self_total_blobs = EXCLUDED.self_total_blobs,

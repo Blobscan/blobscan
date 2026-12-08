@@ -134,6 +134,12 @@ def _assert_row(actual: dict, expected: dict) -> None:
 
     assert actual["self_total_transactions"] == expected["self"]
     assert actual["self_total_blobs"] == expected["self_blobs"]
+    non_self = [
+        t["blockDatetime"] for t in expected["received"] if t["fromId"] != t["toId"]
+    ]
+    assert actual["received_first_non_self_block_timestamp"] == (
+        min(non_self) if non_self else None
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -234,6 +240,12 @@ class _AddressMetricsMixin(_PeriodRowsMixin):
         assert row["self_total_blobs"] >= 1
         assert row["sent_total_blobs"] >= row["self_total_blobs"]
         assert row["received_total_blobs"] >= row["self_total_blobs"]
+
+    def test_self_send_is_not_a_first_non_self_receive(self, postgres):
+        # 0x06 receives only its own transactions.
+        row = self._rows(postgres)[SELF_SENDER]
+        assert row["received_first_block_timestamp"] is not None
+        assert row["received_first_non_self_block_timestamp"] is None
 
     def test_address_with_both_roles(self, postgres):
         row = self._rows(postgres)[BOTH_ROLES]

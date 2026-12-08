@@ -120,3 +120,15 @@ ALTER TABLE "address_yearly_metrics"
 ALTER TABLE "address_all_time_metrics"
     ADD COLUMN "is_sender" BOOLEAN NOT NULL GENERATED ALWAYS AS ("sent_total_transactions" > 0) STORED,
     ADD COLUMN "is_receiver" BOOLEAN NOT NULL GENERATED ALWAYS AS ("received_total_transactions" > "self_total_transactions") STORED;
+
+-- The time of the first received transaction that is not a self-send.
+-- received_first_block_timestamp counts a self-send, so it cannot tell when
+-- an address became a receiver. The network address activity reads the
+-- all-time value to find the earlier receivers. NULL until Dagster
+-- aggregates the address metrics again.
+ALTER TABLE "address_hourly_metrics" ADD COLUMN "received_first_non_self_block_timestamp" TIMESTAMP(3);
+ALTER TABLE "address_daily_metrics" ADD COLUMN "received_first_non_self_block_timestamp" TIMESTAMP(3);
+ALTER TABLE "address_weekly_metrics" ADD COLUMN "received_first_non_self_block_timestamp" TIMESTAMP(3);
+ALTER TABLE "address_monthly_metrics" ADD COLUMN "received_first_non_self_block_timestamp" TIMESTAMP(3);
+ALTER TABLE "address_yearly_metrics" ADD COLUMN "received_first_non_self_block_timestamp" TIMESTAMP(3);
+ALTER TABLE "address_all_time_metrics" ADD COLUMN "received_first_non_self_block_timestamp" TIMESTAMP(3);

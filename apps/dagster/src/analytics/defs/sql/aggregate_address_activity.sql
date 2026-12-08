@@ -11,12 +11,17 @@
 --   receiver.
 -- - new in a role when it has no active row of that role in an earlier period.
 --
--- The earlier periods are the days of address_daily_metrics before the day of
--- the window, plus the rows of {{source_table}} of the day before and of the
--- same day, before the window. At the hour level, the hours of the day before
--- make the result correct also when Dagster has not updated the daily row of
--- that day yet. At the other levels, these rows are already in the first
--- part, or there are none.
+-- The earlier activity of an address comes from two parts:
+-- - address_all_time_metrics: one row for each address, with the time of its
+--   first sent transaction and of its first received transaction that is not
+--   a self-send. These times are global, so they are correct also for a
+--   window before aggregated_until.
+-- - the address rows that are not in the all-time rows yet: the days of
+--   address_daily_metrics after aggregated_until, plus the rows of
+--   {{source_table}} of the day before and of the same day, before the window.
+--   At the hour level, the hours of the day before make the result correct
+--   also when Dagster has not updated the daily row of that day yet.
+-- Thus the SQL does not read the full daily history.
 --
 -- The category and the rollup of an address come from address.rollup, the
 -- same as the sender rollup of aggregate_tx_hourly.sql.
@@ -39,8 +44,13 @@ current_rows AS (
   SELECT * FROM window_rows WHERE period_start >= (:from)::TIMESTAMP
 ),
 
--- The roles of each address before the window.
-earlier AS (
+aggregated AS (
+  SELECT MAX(aggregated_until) AS until FROM address_all_time_metrics
+),
+
+-- The roles of the address rows before the window that are not in the
+-- all-time rows. Without all-time rows, this is the full daily history.
+recent AS (
   SELECT
     e.address,
     BOOL_OR(e.is_sender)    AS was_sender,
@@ -48,7 +58,9 @@ earlier AS (
   FROM (
     SELECT d.address, d.is_sender, d.is_receiver
     FROM address_daily_metrics d
-    WHERE d.period_start < DATE_TRUNC('day', (:from)::TIMESTAMP)
+      CROSS JOIN aggregated g
+    WHERE (g.until IS NULL OR d.period_start > g.until)
+      AND d.period_start < DATE_TRUNC('day', (:from)::TIMESTAMP)
 
     UNION ALL
 
@@ -60,12 +72,64 @@ earlier AS (
   GROUP BY e.address
 ),
 
+-- The addresses before the window, for each role: the all-time rows with a
+-- first time before the window, plus the recent addresses that are not in
+-- them.
 earlier_totals AS (
   SELECT
-    COUNT(*) FILTER (WHERE was_sender)    AS senders,
-    COUNT(*) FILTER (WHERE was_receiver)  AS receivers,
-    COUNT(*)                              AS addresses
-  FROM earlier
+    t.senders + (
+      SELECT COUNT(*) FROM recent r
+      WHERE r.was_sender AND NOT EXISTS (
+        SELECT 1 FROM address_all_time_metrics a
+        WHERE a.address = r.address
+          AND a.sent_first_block_timestamp < (:from)::TIMESTAMP
+      )
+    ) AS senders,
+    t.receivers + (
+      SELECT COUNT(*) FROM recent r
+      WHERE r.was_receiver AND NOT EXISTS (
+        SELECT 1 FROM address_all_time_metrics a
+        WHERE a.address = r.address
+          AND a.received_first_non_self_block_timestamp < (:from)::TIMESTAMP
+      )
+    ) AS receivers,
+    t.addresses + (
+      SELECT COUNT(*) FROM recent r
+      WHERE NOT EXISTS (
+        SELECT 1 FROM address_all_time_metrics a
+        WHERE a.address = r.address
+          AND (a.sent_first_block_timestamp < (:from)::TIMESTAMP
+            OR a.received_first_non_self_block_timestamp < (:from)::TIMESTAMP)
+      )
+    ) AS addresses
+  FROM (
+    SELECT
+      COUNT(*) FILTER (
+        WHERE sent_first_block_timestamp < (:from)::TIMESTAMP
+      ) AS senders,
+      COUNT(*) FILTER (
+        WHERE received_first_non_self_block_timestamp < (:from)::TIMESTAMP
+      ) AS receivers,
+      COUNT(*) FILTER (
+        WHERE sent_first_block_timestamp < (:from)::TIMESTAMP
+          OR received_first_non_self_block_timestamp < (:from)::TIMESTAMP
+      ) AS addresses
+    FROM address_all_time_metrics
+  ) t
+),
+
+-- The roles of each address of the window before the window. The all-time
+-- row is an index lookup by address.
+earlier AS (
+  SELECT
+    w.address,
+    COALESCE(a.sent_first_block_timestamp < (:from)::TIMESTAMP, FALSE)
+      OR COALESCE(r.was_sender, FALSE)                              AS was_sender,
+    COALESCE(a.received_first_non_self_block_timestamp < (:from)::TIMESTAMP, FALSE)
+      OR COALESCE(r.was_receiver, FALSE)                            AS was_receiver
+  FROM (SELECT DISTINCT address FROM current_rows) w
+    LEFT JOIN address_all_time_metrics a ON a.address = w.address
+    LEFT JOIN recent r ON r.address = w.address
 ),
 
 -- The first period of each role in the window.
@@ -88,13 +152,14 @@ flagged AS (
     c.is_sender,
     c.is_receiver,
     c.is_sender AND c.period_start = f.first_sent
-      AND NOT COALESCE(e.was_sender, FALSE)                  AS is_new_sender,
+      AND NOT e.was_sender                                   AS is_new_sender,
     c.is_receiver AND c.period_start = f.first_received
-      AND NOT COALESCE(e.was_receiver, FALSE)                AS is_new_receiver,
-    c.period_start = f.first_any AND e.address IS NULL       AS is_new_address
+      AND NOT e.was_receiver                                 AS is_new_receiver,
+    c.period_start = f.first_any
+      AND NOT (e.was_sender OR e.was_receiver)               AS is_new_address
   FROM current_rows c
     JOIN firsts f ON f.address = c.address
-    LEFT JOIN earlier e ON e.address = c.address
+    JOIN earlier e ON e.address = c.address
 ),
 
 global_counts AS (

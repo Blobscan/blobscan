@@ -163,6 +163,13 @@ addresses (see `docs/adr/0003-network-metrics-read-address-metrics.md`).
   period: an address that only received can have no row of its category.
 - The churned columns are `NULL` at the hour level, in the all-time row and
   for the current period.
+- To find the earlier activity of an address, the SQL reads its row in
+  `address_all_time_metrics`: `sent_first_block_timestamp` and
+  `received_first_non_self_block_timestamp` (the first received transaction
+  that is not a self-send). It adds the address rows that are not in the
+  all-time rows yet: the daily rows after `aggregated_until`, and the rows of
+  the day before and of the same day. Thus a run does not read the full daily
+  history.
 - The address activity of an hour also reads the address hourly rows of the
   day before. Thus it does not wait for `address_daily_metrics` of that day.
 - `address_hourly_metrics` keeps 30 days, but `hourly_metrics` keeps all

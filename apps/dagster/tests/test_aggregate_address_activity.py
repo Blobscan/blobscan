@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import text
 
-from analytics.defs.assets import all_time_metrics, hourly_metrics
+from analytics.defs.assets import all_time_metrics, daily_metrics, hourly_metrics
 from analytics.defs.helpers import (
     ADDRESS_ACTIVITY_COLUMNS,
     build_address_activity_sql,
@@ -181,11 +181,13 @@ class TestPeriods:
 @pytest.mark.usefixtures("reseeded")
 class TestChangedData:
     def test_hour_reads_the_hours_of_the_day_before(self, postgres):
-        # Without daily rows, the hour still knows the addresses of the hours
-        # of 2025-01-31. 0x01 sends on that day, so it is not new.
+        # Without daily and all-time rows, the hour still knows the addresses
+        # of the hours of 2025-01-31. 0x01 sends on that day, so it is not
+        # new. 0x04 sent only on an earlier day, so it is new here.
         hour = datetime(2025, 2, 1, 12)  # noqa: DTZ001
         with postgres.get_connection() as conn:
             conn.execute(text("DELETE FROM address_daily_metrics"))
+            conn.execute(text("DELETE FROM address_all_time_metrics"))
             conn.commit()
 
         run(postgres, hourly_metrics, "2025-02-01T12:00")
@@ -198,6 +200,50 @@ class TestChangedData:
         assert EARLY_SENDER in earlier
         row = _global_row(postgres, "hourly_metrics", hour)
         assert row["total_unique_senders"] == len(activity.senders[hour] - earlier)
+
+    def test_reads_the_daily_rows_without_all_time_rows(self, postgres):
+        day = datetime(2025, 2, 5)  # noqa: DTZ001
+        with postgres.get_connection() as conn:
+            conn.execute(text("DELETE FROM address_all_time_metrics"))
+            conn.commit()
+
+        run(postgres, daily_metrics, "2025-02-05")
+
+        row = _global_row(postgres, "daily_metrics", day)
+        actual = {c: row[c] for c in ADDRESS_ACTIVITY_COLUMNS}
+        assert actual == Activity("day").global_row(day)
+
+    def test_self_sender_that_receives_later_is_a_new_receiver(self, postgres):
+        # 0x06 receives only its own transactions in the fixtures. Today it
+        # receives a transaction of another address, so it becomes a receiver.
+        today = datetime.now(UTC).date()
+        with postgres.get_connection() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO address_daily_metrics"
+                    " (address, period_start, received_total_transactions)"
+                    " VALUES (:address, :day, 1)",
+                ),
+                {"address": SELF_SENDER, "day": today},
+            )
+            conn.execute(
+                text("INSERT INTO daily_metrics (period_start) VALUES (:day)"),
+                {"day": today},
+            )
+            conn.execute(
+                build_address_activity_sql(
+                    "address_daily_metrics", "daily_metrics", "day",
+                ),
+                {"from": today, "to": today + timedelta(days=1)},
+            )
+            conn.commit()
+
+        row = _global_row(
+            postgres, "daily_metrics", datetime(today.year, today.month, today.day),  # noqa: DTZ001
+        )
+        assert row["total_active_receivers"] == 1
+        assert row["total_unique_receivers"] == 1
+        assert row["total_new_addresses"] == 0
 
     def test_churned_is_null_for_the_current_period(self, postgres):
         today = datetime.now(UTC).date()

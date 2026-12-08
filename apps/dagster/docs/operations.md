@@ -59,7 +59,9 @@ the [README](../README.md#address-activity-of-the-network-metrics)). On a
 deployment that already has the network metrics, fill the address activity
 columns after the address metrics backfill:
 
-1. Backfill the address metrics (see above).
+1. Backfill the address metrics (see above), also `address_all_time_metrics`.
+   This fills `received_first_non_self_block_timestamp`, which the address
+   activity reads.
 2. `daily_metrics` for **all partitions**. The automation conditions then run
    `weekly_metrics`, `monthly_metrics` and `yearly_metrics` again.
 3. `hourly_metrics` for the **last 30 days**. The older hours keep `NULL` in
