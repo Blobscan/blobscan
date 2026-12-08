@@ -7,6 +7,7 @@ export const networkSchema = z.enum([
   "hoodi",
   "sepolia",
   "gnosis",
+  "chiado",
   "devnet",
 ]);
 
@@ -16,6 +17,7 @@ export const chainIdSchema = z.enum([
   "11155111",
   "560048",
   "100",
+  "10200",
 ]);
 
 const clientEnvVars = {

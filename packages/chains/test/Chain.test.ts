@@ -2,12 +2,13 @@ import { describe, expect, it, test } from "vitest";
 
 import { testValidError } from "@blobscan/test";
 
+import { getChain } from "../src";
 import { Chain } from "../src/Chain";
 import * as chains from "../src/chains";
 import * as forks from "../src/forks";
 import type { Fork } from "../src/types";
 
-const { gnosis, mainnet } = chains;
+const { chiado, gnosis, mainnet } = chains;
 
 describe("Chain", () => {
   const chain = mainnet;
@@ -189,6 +190,27 @@ describe("Chain", () => {
         fieldElementsPerBlob,
         bytesPerFieldElement,
       });
+    });
+  });
+
+  describe("when the chain is Chiado", () => {
+    it.each(chiado.forks.map((fork) => fork.forkName))(
+      "should use the blob parameters of Gnosis in %s",
+      (forkName) => {
+        expect(chiado.getFork(forkName)?.blobParams).toEqual(
+          gnosis.getFork(forkName)?.blobParams
+        );
+      }
+    );
+
+    it("should be found by name and by chain id", () => {
+      expect(getChain("chiado")).toBe(chiado);
+      expect(getChain(10200)).toBe(chiado);
+    });
+
+    it("should have the slot timing of Gnosis", () => {
+      expect(chiado.secondsPerSlot).toBe(5);
+      expect(chiado.slotsPerEpoch).toBe(16);
     });
   });
 
