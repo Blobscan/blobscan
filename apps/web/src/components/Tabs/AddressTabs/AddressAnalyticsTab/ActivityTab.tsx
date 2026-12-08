@@ -195,7 +195,7 @@ export const ActivityTab: FC<AnalyticsSectionProps> = function ({
 }) {
   const allTime = allTimeOverall?.allTime;
   const timeseries = api.address.getTimeseries.useQuery(
-    { address, timeFrame: "All" },
+    { address, timeFrame: "All", includeCurrentPeriod: "true" },
     { enabled, refetchOnWindowFocus: false }
   );
   // The longest streak comes from all the days, also the days that the

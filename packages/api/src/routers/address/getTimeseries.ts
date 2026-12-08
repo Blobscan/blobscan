@@ -5,7 +5,8 @@ import { z } from "@blobscan/zod";
 import type { TRPCContext } from "../../context";
 import { publicProcedure } from "../../procedures";
 import { cacheTRPCQuery, normalize } from "../../utils";
-import type { AddressGranularity, AddressInput, Role } from "./helpers";
+import { includeCurrentPeriodSchema } from "../../zod-schemas";
+import type { AddressGranularity, Role } from "./helpers";
 import {
   ROLES,
   addressInputSchema,
@@ -23,6 +24,17 @@ import {
 // metrics every 10 minutes, thus a cached result is at most 60 seconds older
 // than the database.
 const CACHE_TTL_SECONDS = 60;
+
+const inputSchema = addressInputSchema.extend({
+  timeFrame: addressInputSchema.shape.timeFrame.describe(
+    "The time frame of the metrics. The periods are hours for `1d` and `7d`, and days for the other time frames."
+  ),
+  includeCurrentPeriod: includeCurrentPeriodSchema.describe(
+    "Include the current period, which is not complete yet. Its values are partial, it is the last timestamp, and the response gives its timestamp in `currentPeriod`."
+  ),
+});
+
+type Input = z.output<typeof inputSchema>;
 
 const roleSeriesSchema = z.object({
   totalTransactions: z.number().int().array(),
@@ -45,7 +57,7 @@ const outputSchema = z
         .date()
         .array()
         .describe(
-          "The start of each period, with no gaps. The last one is the current period, and its values are partial."
+          "The start of each period, with no gaps. With `includeCurrentPeriod`, the last one is the current period, and its values are partial."
         ),
       sent: roleSeriesSchema,
       received: roleSeriesSchema,
@@ -71,6 +83,15 @@ const outputSchema = z
         })
         .describe("The totals of all addresses in each period."),
       updatedAt: z.date().nullable(),
+      currentPeriod: z
+        .object({
+          timestamp: z.date(),
+          updatedAt: z.date().optional(),
+        })
+        .optional()
+        .describe(
+          "The current period, when `includeCurrentPeriod` is set. It is the last timestamp, and its values are partial. `updatedAt` is the time of the last update of its values, when the address has data in it."
+        ),
     }),
   })
   .transform(normalize);
@@ -105,14 +126,17 @@ export function buildTimestamps(
   return timestamps;
 }
 
+/** The Prisma filter of the period starts, both limits included. */
+type PeriodStartRange = { gte?: Date; lte: Date };
+
 async function findAddressRows(
   prisma: TRPCContext["prisma"],
   address: string,
   granularity: AddressGranularity,
-  start: Date | undefined
+  periodStart: PeriodStartRange
 ) {
   return getAddressMetricsModel(prisma, granularity).findMany({
-    where: { address, periodStart: { gte: start } },
+    where: { address, periodStart },
     orderBy: { periodStart: "asc" },
   });
 }
@@ -120,7 +144,7 @@ async function findAddressRows(
 async function findNetworkRows(
   prisma: TRPCContext["prisma"],
   granularity: AddressGranularity,
-  start: Date
+  periodStart: Required<PeriodStartRange>
 ) {
   return getNetworkMetricsModel(prisma, granularity).findMany({
     select: {
@@ -129,7 +153,10 @@ async function findNetworkRows(
       totalBlobBaseFee: true,
       totalBlobGasUsed: true,
     },
-    where: { ...NETWORK_WIDE_FILTER, periodStart: { gte: start } },
+    where: {
+      ...NETWORK_WIDE_FILTER,
+      periodStart,
+    },
   });
 }
 
@@ -139,26 +166,33 @@ const getAddressTimeseries = cacheTRPCQuery(
     input,
   }: {
     ctx: TRPCContext;
-    input: AddressInput;
+    input: Input;
   }): Promise<Output> => {
-    const { address, timeFrame } = input;
+    const { address, timeFrame, includeCurrentPeriod } = input;
     const granularity = getAddressGranularity(timeFrame);
     const currentPeriodStart = getCurrentPeriodStart(granularity);
-    const rows = await findAddressRows(
-      prisma,
-      address,
-      granularity,
-      getTimeFrameStart(timeFrame, granularity)
-    );
+    // Without the current period, the timeseries stops at the last closed
+    // period.
+    const end = includeCurrentPeriod
+      ? currentPeriodStart
+      : dayjs(currentPeriodStart).utc().subtract(1, granularity).toDate();
+    const rows = await findAddressRows(prisma, address, granularity, {
+      gte: getTimeFrameStart(timeFrame, granularity),
+      lte: end,
+    });
 
     // For `All`, the timeseries starts at the first period of the address,
-    // not at the first period of the chain.
+    // not at the first period of the chain. With no rows, the start is after
+    // the end, thus the timeseries is empty.
     const start =
       getTimeFrameStart(timeFrame, granularity) ??
       rows[0]?.periodStart ??
       currentPeriodStart;
-    const timestamps = buildTimestamps(start, currentPeriodStart, granularity);
-    const networkRows = await findNetworkRows(prisma, granularity, start);
+    const timestamps = buildTimestamps(start, end, granularity);
+    const networkRows = await findNetworkRows(prisma, granularity, {
+      gte: start,
+      lte: end,
+    });
 
     const rowsByTime = new Map(rows.map((r) => [r.periodStart.getTime(), r]));
     const networkByTime = new Map(
@@ -231,6 +265,13 @@ const getAddressTimeseries = cacheTRPCQuery(
         selfTotalBlobs,
         network,
         updatedAt,
+        currentPeriod: includeCurrentPeriod
+          ? {
+              timestamp: currentPeriodStart,
+              updatedAt: rowsByTime.get(currentPeriodStart.getTime())
+                ?.updatedAt,
+            }
+          : undefined,
       },
     };
   },
@@ -247,6 +288,6 @@ export const getTimeseries = publicProcedure
         "retrieves the metrics of an address as sender and as receiver in each period of a time frame.",
     },
   })
-  .input(addressInputSchema)
+  .input(inputSchema)
   .output(outputSchema)
   .query(({ ctx, input }) => getAddressTimeseries({ ctx, input }));
