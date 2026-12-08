@@ -12,7 +12,8 @@ import type { StatsQuery, StatsVariant } from "../types";
  */
 const CHART_PROPS = {
   overview: { compact: true, skeletonOpts: { chart: { itemCount: 15 } } },
-  detail: { size: "xl" },
+  // The "2xl" chart fills the free height of the viewport.
+  detail: { size: "2xl" },
 } satisfies Record<StatsVariant, Partial<TimeseriesChartProps>>;
 
 /** The charts on each line: two on the overview, one on a detail page. */

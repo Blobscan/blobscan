@@ -13,6 +13,7 @@ import { useStatsFilters } from "~/hooks/useStatsFilters";
 import { getAvailableStatsSections } from "~/hooks/useStatsSection";
 import { useTimeseriesQuery } from "~/hooks/useTimeseriesQuery";
 import { useUrlState } from "~/hooks/useUrlState";
+import { useViewportChartHeight } from "~/hooks/useViewportChartHeight";
 import ErrorPage from "~/pages/_error";
 import { routes } from "~/routes";
 import type { StatPageName } from "~/routes";
@@ -64,6 +65,7 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
   const { gasPerBlob } = useBlobParams();
   const { filters, isFiltered } = useStatsFilters();
   const { state, isReady } = useUrlState(timeParamsSchema);
+  const contentRef = useViewportChartHeight<HTMLDivElement>();
   const markers = useMemo(
     () => (chain ? getForkMarkers(chain.forks) : undefined),
     [chain]
@@ -134,7 +136,7 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
   return (
     <>
       <SeoMetaTags title={title} description={description} />
-      <div className="flex flex-col gap-8">
+      <div ref={contentRef} className="flex flex-col gap-8">
         <StatsChartPageHeader
           chartLabel={label}
           sectionLink={{
