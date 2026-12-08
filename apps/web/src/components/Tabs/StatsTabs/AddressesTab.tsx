@@ -47,7 +47,11 @@ const OVERVIEW_RECENT_LABEL = "30D";
 const OVERVIEW_RECENT_TEXT = "the last 30 days";
 
 const ROLE_OPTIONS: readonly ChartMetricOption<NetworkAddressRole>[] = [
-  { value: "addresses", label: "All", description: "Senders and receivers" },
+  {
+    value: "addresses",
+    label: "Addresses",
+    description: "Senders and receivers",
+  },
   { value: "senders", label: "Senders", description: "Sent a transaction" },
   {
     value: "receivers",
@@ -178,28 +182,39 @@ function withRoleSelect(
   );
 }
 
-/** The order of the cards of the overview: the totals are first. */
-const OVERVIEW_CARD_ORDER = [
-  ...NETWORK_ADDRESS_ROLES.map(
-    (role) => `Total ${NETWORK_ADDRESS_ROLE_CONFIG[role].label}`
-  ),
-  `Active Addresses (${OVERVIEW_RECENT_LABEL})`,
-  `New Addresses (${OVERVIEW_RECENT_LABEL})`,
-  "Avg. Active Days",
-  "Active Rollups",
-];
+/** The name of a card of the recent time frame of the overview. */
+function getRecentCardName(name: string) {
+  return `${name} (${OVERVIEW_RECENT_LABEL})`;
+}
+
+/** The order of the cards of the overview for a role: the total is first. */
+function getOverviewCardOrder(role: NetworkAddressRole) {
+  const { label } = NETWORK_ADDRESS_ROLE_CONFIG[role];
+
+  return [
+    `Total ${label}`,
+    getRecentCardName(`Active ${label}`),
+    getRecentCardName(`New ${label}`),
+    "Avg. Active Days",
+    "Active Rollups",
+  ];
+}
 
 /**
- * Puts the cards of the overview in `OVERVIEW_CARD_ORDER`. The layout shows
- * the cards in the order of the views, so the first view gets all the cards.
+ * Puts the cards of the overview in the order of `getOverviewCardOrder`. The
+ * layout shows the cards in the order of the views, so the first view gets
+ * all the cards.
  */
-function orderOverviewCards(views: StatsChartView[]): StatsChartView[] {
+function orderOverviewCards(
+  views: StatsChartView[],
+  role: NetworkAddressRole
+): StatsChartView[] {
+  const order = getOverviewCardOrder(role);
   const cards = views
     .flatMap((view) => view.cards)
     .sort(
       (a, b) =>
-        OVERVIEW_CARD_ORDER.indexOf(a.name as string) -
-        OVERVIEW_CARD_ORDER.indexOf(b.name as string)
+        order.indexOf(a.name as string) - order.indexOf(b.name as string)
     );
 
   return views.map((view, i) => ({ ...view, cards: i === 0 ? cards : [] }));
@@ -228,24 +243,37 @@ function getAddressesViews({
   recentActivity,
   isRecentActivityError,
 }: AddressesViewsOptions): StatsChartView[] {
-  const { label, noun } = NETWORK_ADDRESS_ROLE_CONFIG[role];
+  const {
+    label,
+    noun,
+    metrics: roleMetrics,
+  } = NETWORK_ADDRESS_ROLE_CONFIG[role];
   const roleActivity = activity?.[role];
   const isDetail = variant === "detail";
   const globalDataset = toSingle(global.datasets);
   const activityValue = (value?: number) => cardValue(value, isActivityError);
-  // The Address Flow chart has the role selector before its other header
-  // controls.
-  const { headerControls: flowControls, ...flowChartProps } = buildChartProps(
-    variant,
-    global,
-    "address-flow",
-    { query: getRoleQuery(role) }
-  );
+  // The charts that the role changes have the role selector before their
+  // other header controls. The link to their detail page keeps the role.
+  const buildRoleChartProps = (page: "address-flow" | "total-addresses") => {
+    const { headerControls, ...chartProps } = buildChartProps(
+      variant,
+      global,
+      page,
+      { query: getRoleQuery(role) }
+    );
+
+    return {
+      ...chartProps,
+      role,
+      headerControls: withRoleSelect(headerControls, role, onRoleChange),
+    };
+  };
   // The filters do not change the address cards.
   const detailCards = (cards: StatsChartView["cards"]) =>
     isDetail ? cards.map((card) => markNetworkWide(card, isFiltered)) : [];
   // For all time, the active and the new addresses are the total addresses,
-  // so the overview shows them for a recent time frame.
+  // so the overview shows them for a recent time frame. They are of the
+  // selected role.
   const overviewRecentCard = (
     name: string,
     description: string,
@@ -256,7 +284,7 @@ function getAddressesViews({
       : [
           markNetworkWide(
             {
-              name: `${name} (${OVERVIEW_RECENT_LABEL})`,
+              name: getRecentCardName(name),
               description,
               metric: {
                 primary: { value: cardValue(value, isRecentActivityError) },
@@ -270,7 +298,8 @@ function getAddressesViews({
     {
       page: "active-addresses",
       cards: [
-        // One card for each line of the chart.
+        // The chart of the detail page has no role selector: one card for
+        // each line of the chart.
         ...detailCards(
           NETWORK_ADDRESS_ROLES.map((activeRole) => {
             const config = NETWORK_ADDRESS_ROLE_CONFIG[activeRole];
@@ -298,9 +327,9 @@ function getAddressesViews({
           })
         ),
         ...overviewRecentCard(
-          "Active Addresses",
-          `The addresses with at least one blob transaction in ${OVERVIEW_RECENT_TEXT}. Each one counts one time.`,
-          recentActivity?.addresses.uniqueActive
+          `Active ${label}`,
+          `The ${noun} with at least one blob transaction in ${OVERVIEW_RECENT_TEXT}. Each one counts one time.`,
+          recentActivity?.[role].uniqueActive
         ),
         // With one day, the value is from 1 to 2 only.
         ...(timeFrame !== "1d"
@@ -308,12 +337,12 @@ function getAddressesViews({
               markNetworkWide(
                 {
                   name: "Avg. Active Days",
-                  description: `The average number of days on which an active address has a blob transaction, ${
+                  description: `The average number of days on which one of the active ${noun} has a blob transaction, ${
                     isDetail ? "in the time frame" : "for all time"
                   }.`,
                   metric: {
                     primary: {
-                      value: activityValue(activity?.addresses.avgActiveDays),
+                      value: activityValue(roleActivity?.avgActiveDays),
                       unit: "days",
                       numberFormatOpts: { maximumFractionDigits: 1 },
                     },
@@ -340,53 +369,41 @@ function getAddressesViews({
             metric: { primary: { value: activityValue(roleActivity?.new) } },
           },
         ]),
-        // The role selector does not change this card.
         ...overviewRecentCard(
-          "New Addresses",
-          `The addresses with their first blob transaction in ${OVERVIEW_RECENT_TEXT}.`,
-          recentActivity?.addresses.new
+          `New ${label}`,
+          `The ${noun} with their first blob transaction in ${OVERVIEW_RECENT_TEXT}.`,
+          recentActivity?.[role].new
         ),
       ],
-      chart: (
-        <AddressFlowChart
-          {...flowChartProps}
-          role={role}
-          headerControls={withRoleSelect(flowControls, role, onRoleChange)}
-        />
-      ),
+      chart: <AddressFlowChart {...buildRoleChartProps("address-flow")} />,
     },
     {
       page: "total-addresses",
-      // One card for each line of the chart.
-      cards: NETWORK_ADDRESS_ROLES.map((totalRole) => {
-        const config = NETWORK_ADDRESS_ROLE_CONFIG[totalRole];
-
-        return markNetworkWide(
+      cards: [
+        markNetworkWide(
           {
-            name: `Total ${config.label}`,
-            description: `All the ${config.noun} with at least one blob transaction. The time frame does not change this value.`,
+            name: `Total ${label}`,
+            description: `All the ${noun} with at least one blob transaction. The time frame does not change this value.`,
             metric: {
               primary: {
                 // The detail page has no all-time metrics. The total of the
                 // last period of the chart is the same value.
                 value: isDetail
                   ? cardValue(
-                      getLatestValue(globalDataset, config.metrics.total),
+                      getLatestValue(globalDataset, roleMetrics.total),
                       !global.isLoading
                     )
-                  : (metrics?.[config.metrics.total as "totalAddresses"] as
+                  : (metrics?.[roleMetrics.total as "totalAddresses"] as
                       | number
                       | undefined),
               },
             },
           },
           isFiltered
-        );
-      }),
+        ),
+      ],
       chart: (
-        <TotalAddressesChart
-          {...buildChartProps(variant, global, "total-addresses")}
-        />
+        <TotalAddressesChart {...buildRoleChartProps("total-addresses")} />
       ),
     },
     {
@@ -461,9 +478,10 @@ function getAddressesViews({
 /**
  * The addresses of the network: the active, the new, the churned and the
  * total senders, receivers and addresses, and the active rollups. The Address
- * Flow chart has a role selector in its header. It sets the role of the chart
- * and of its card. Only the Active Senders chart has values by rollup and
- * category.
+ * Flow and the Total Addresses charts have a role selector in their header.
+ * The two selectors show the same role. It sets the role of these charts and
+ * of the cards, but not of the Active Rollups card. Only the Active Senders
+ * chart has values by rollup and category.
  */
 export const AddressesTab: FC<StatsSectionProps> = function (props) {
   const { variant } = props;
@@ -508,7 +526,7 @@ export const AddressesTab: FC<StatsSectionProps> = function (props) {
   return (
     <StatsViewsLayout
       section={props}
-      views={variant === "overview" ? orderOverviewCards(views) : views}
+      views={variant === "overview" ? orderOverviewCards(views, role) : views}
       isLoading={
         !props.metrics ||
         props.global.isLoading ||

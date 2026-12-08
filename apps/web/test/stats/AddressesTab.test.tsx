@@ -24,6 +24,7 @@ const { shown, router, activityQuery } = vi.hoisted(() => ({
     cards: [] as MetricCardProps[],
     roleSelect: undefined as RoleSelectProps | undefined,
     flowRole: undefined as string | undefined,
+    totalRole: undefined as string | undefined,
   },
   router: {
     isReady: true,
@@ -96,7 +97,11 @@ vi.mock("~/components/TimeseriesCharts/AddressFlowChart", () => ({
   },
 }));
 vi.mock("~/components/TimeseriesCharts/TotalAddressesChart", () => ({
-  TotalAddressesChart: () => null,
+  TotalAddressesChart: ({ role, headerControls }: RoleChartProps) => {
+    shown.totalRole = role;
+
+    return <>{headerControls}</>;
+  },
 }));
 vi.mock("~/api-client", () => ({
   api: {
@@ -141,6 +146,7 @@ const ACTIVITY = {
 const RECENT_ACTIVITY = {
   ...ACTIVITY,
   addresses: { uniqueActive: 300, new: 45, avgActiveDays: 2 },
+  senders: { uniqueActive: 180, new: 25, avgActiveDays: 3 },
 };
 
 // Three daily periods. The last period is the current one.
@@ -200,6 +206,7 @@ beforeEach(() => {
   shown.cards = [];
   shown.roleSelect = undefined;
   shown.flowRole = undefined;
+  shown.totalRole = undefined;
   router.query = {};
   router.push.mockClear();
   router.replace.mockClear();
@@ -213,11 +220,9 @@ beforeEach(() => {
 
 describe("AddressesTab", () => {
   describe("when the tab is on the overview", () => {
-    it("should show the totals of the three roles first, then the other cards", () => {
+    it("should show the total addresses first, then the other cards", () => {
       expect(names(renderTab())).toEqual([
         "Total Addresses",
-        "Total Senders",
-        "Total Receivers",
         "Active Addresses (30D)",
         "New Addresses (30D)",
         "Avg. Active Days",
@@ -243,43 +248,61 @@ describe("AddressesTab", () => {
       expect(activityQuery.input).toEqual({ timeFrame: "All" });
     });
 
-    it("should show the totals of the all-time metrics", () => {
+    it("should show the total addresses of the all-time metrics", () => {
       const cards = renderTab();
 
       expect(card(cards, "Total Addresses")?.metric?.primary.value).toBe(5110);
-      expect(card(cards, "Total Senders")?.metric?.primary.value).toBe(2052);
-      expect(card(cards, "Total Receivers")?.metric?.primary.value).toBe(3300);
     });
 
-    it("should show the role selector in the Address Flow header, with all the addresses selected", () => {
+    it("should show the role selector with the addresses selected", () => {
       renderTab();
 
       expect(shown.roleSelect?.options.map((o) => o.label)).toEqual([
-        "All",
+        "Addresses",
         "Senders",
         "Receivers",
       ]);
       expect(shown.roleSelect?.value).toBe("addresses");
     });
+
+    it("should show the address flow and the total of the addresses", () => {
+      renderTab();
+
+      expect(shown.flowRole).toBe("addresses");
+      expect(shown.totalRole).toBe("addresses");
+    });
   });
 
   describe("when the user selects the senders on the overview", () => {
-    it("should show the address flow of the senders", () => {
+    it("should show the address flow and the total of the senders", () => {
       renderTab();
       act(() => shown.roleSelect?.onChange("senders"));
 
       expect(shown.flowRole).toBe("senders");
+      expect(shown.totalRole).toBe("senders");
+      expect(shown.roleSelect?.value).toBe("senders");
     });
 
-    it("should not change the cards", () => {
-      const before = names(renderTab());
-
+    it("should show the cards of the senders, and the Active Rollups card", () => {
+      renderTab();
       act(() => shown.roleSelect?.onChange("senders"));
 
-      expect(names(shown.cards)).toEqual(before);
-      expect(card(shown.cards, "Avg. Active Days")?.metric?.primary.value).toBe(
-        4.25
+      const cards = shown.cards;
+
+      expect(names(cards)).toEqual([
+        "Total Senders",
+        "Active Senders (30D)",
+        "New Senders (30D)",
+        "Avg. Active Days",
+        "Active Rollups",
+      ]);
+      expect(card(cards, "Total Senders")?.metric?.primary.value).toBe(2052);
+      expect(card(cards, "Active Senders (30D)")?.metric?.primary.value).toBe(
+        180
       );
+      expect(card(cards, "New Senders (30D)")?.metric?.primary.value).toBe(25);
+      expect(card(cards, "Avg. Active Days")?.metric?.primary.value).toBe(6.5);
+      expect(card(cards, "Active Rollups")?.metric?.primary.value).toBe(31);
     });
 
     it("should not change the URL", () => {
@@ -368,22 +391,43 @@ describe("AddressesTab", () => {
   });
 
   describe("when the tab is on the detail page of the total addresses", () => {
-    it("should show the totals of the last period of the chart, one card for each role", () => {
+    it("should show the total addresses of the last period of the chart", () => {
       const cards = renderDetail("total-addresses", {}, { metrics: {} });
 
-      expect(names(cards)).toEqual([
-        "Total Addresses",
-        "Total Senders",
-        "Total Receivers",
-      ]);
+      expect(names(cards)).toEqual(["Total Addresses"]);
       expect(card(cards, "Total Addresses")?.metric?.primary.value).toBe(5110);
-      expect(card(cards, "Total Senders")?.metric?.primary.value).toBe(2052);
     });
 
-    it("should not show the role selector", () => {
+    it("should show the role selector with the addresses selected", () => {
       renderDetail("total-addresses");
 
-      expect(shown.roleSelect).toBeUndefined();
+      expect(shown.roleSelect?.value).toBe("addresses");
+      expect(shown.totalRole).toBe("addresses");
+    });
+  });
+
+  describe("when the URL of the total addresses page has a role", () => {
+    it("should show the total of that role", () => {
+      const cards = renderDetail(
+        "total-addresses",
+        { role: "senders" },
+        { metrics: {} }
+      );
+
+      expect(shown.totalRole).toBe("senders");
+      expect(names(cards)).toEqual(["Total Senders"]);
+      expect(card(cards, "Total Senders")?.metric?.primary.value).toBe(2052);
+    });
+  });
+
+  describe("when the user selects a role on the detail page of the total addresses", () => {
+    it("should keep the role in the URL", () => {
+      renderDetail("total-addresses");
+      act(() => shown.roleSelect?.onChange("receivers"));
+
+      const [call] = [...router.push.mock.calls, ...router.replace.mock.calls];
+
+      expect(JSON.stringify(call)).toContain('"role":"receivers"');
     });
   });
 
