@@ -71,6 +71,7 @@ export function ranking({
     totals: rankingMetrics(totals),
     other: rankingMetrics(other),
     totalItems,
+    isSharePartial: false,
     items,
   };
 }

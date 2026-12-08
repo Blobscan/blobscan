@@ -6,9 +6,12 @@ import { EmptyState } from "~/components/EmptyState";
 import { HelpIcon } from "~/components/HelpIcon";
 import { Skeleton } from "~/components/Skeleton";
 import type { RankedEntityType, RankingMetric } from "~/schemas/rankings";
-import { RANKED_ROW_VALUE_COLUMN_CLASS_NAME, RankedRow } from "./RankedRow";
 import {
-  getMetricValue,
+  RANKED_ROW_SHARE_COLUMN_CLASS_NAME,
+  getValueColumnClassName,
+  RankedRow,
+} from "./RankedRow";
+import {
   RANKED_ENTITY_COLUMN_LABELS,
   RANKING_VALUE_COLUMN_LABELS,
 } from "./helpers";
@@ -39,6 +42,11 @@ export type RankingCardProps = {
   isError?: boolean;
   /** True when the network has an ETH price. Then a fee shows its USD value. */
   hasEthPrice?: boolean;
+  /**
+   * True when the network total of the metric is not available. Each share
+   * is then a part of the total of the entities that have a value.
+   */
+  isSharePartial?: boolean;
 };
 
 /**
@@ -67,12 +75,19 @@ function ColumnHeaders({
       <span
         className={cn(
           "shrink-0 truncate text-right",
-          RANKED_ROW_VALUE_COLUMN_CLASS_NAME
+          getValueColumnClassName(metric)
         )}
       >
         {RANKING_VALUE_COLUMN_LABELS[metric]}
       </span>
-      <span className="hidden w-12 shrink-0 text-right sm:block">Share</span>
+      <span
+        className={cn(
+          "shrink-0 text-right",
+          RANKED_ROW_SHARE_COLUMN_CLASS_NAME
+        )}
+      >
+        Share
+      </span>
       <span className="w-12 shrink-0 whitespace-nowrap text-right">Change</span>
     </div>
   );
@@ -87,10 +102,8 @@ function RowSkeleton() {
           <Skeleton width="45%" height={16} />
         </div>
         <Skeleton width={56} height={16} />
+        <Skeleton width={48} height={16} />
         <Skeleton width={36} height={16} />
-      </div>
-      <div className="pl-9">
-        <Skeleton height={4} borderRadius={6} />
       </div>
     </li>
   );
@@ -106,13 +119,10 @@ export const RankingCard: FC<RankingCardProps> = function ({
   isLoading = false,
   isError = false,
   hasEthPrice,
+  isSharePartial,
 }) {
   const isRowsLoading = isLoading || items === undefined;
   const isEmpty = !isRowsLoading && items.length === 0;
-  // The rows are in the order of the ranking, so the first row has the
-  // largest value.
-  const firstItem = items?.[0];
-  const maxValue = firstItem ? getMetricValue(firstItem.metrics, metric) : null;
 
   return (
     <Card
@@ -149,8 +159,8 @@ export const RankingCard: FC<RankingCardProps> = function ({
                 key={item.address ?? item.rollup}
                 item={item}
                 metric={metric}
-                maxValue={maxValue}
                 hasEthPrice={hasEthPrice}
+                isSharePartial={isSharePartial}
                 revealIndex={i}
               />
             ))}

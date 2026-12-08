@@ -353,6 +353,43 @@ describe("rankings router", () => {
         });
       });
 
+      describe("when the network total fee is not available", () => {
+        beforeEach(async () => {
+          await ctx.prisma.dailyMetrics.updateMany({
+            where: { rollup: null, category: null },
+            data: { totalExecutionBaseFee: null, totalPriorityFee: null },
+          });
+        });
+
+        it("should return the share of the total of the entities that have a total fee", async () => {
+          const { items, isSharePartial } = await caller.get({
+            entity: "rollup",
+            metric: "fees",
+            timeFrame: "7d",
+          });
+
+          // Base has 1665, Optimism has 111 and the senders with no rollup
+          // label have 400. Arbitrum has no total fee.
+          expect(isSharePartial).toBe(true);
+          expect(items.map((i) => [i.rollup, i.share])).toEqual([
+            ["base", 1665 / 2176],
+            ["optimism", 111 / 2176],
+            ["arbitrum", null],
+          ]);
+        });
+
+        it("should keep the shares of the other metrics as parts of the network total", async () => {
+          const { items, isSharePartial } = await caller.get({
+            entity: "rollup",
+            metric: "blobs",
+            timeFrame: "7d",
+          });
+
+          expect(isSharePartial).toBe(false);
+          expect(items[0]?.share).toBe(0.5);
+        });
+      });
+
       describe("when the sort is ascending", () => {
         it("should return the smallest value first and keep the ranks", async () => {
           const { items } = await caller.get({

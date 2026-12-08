@@ -30,6 +30,7 @@
 - The fee rankings sort by the total fee, in wei. USD is a secondary value.
 - An entity with no total fee has no rank in a fee ranking, and is at the end of it. See "Total fee".
 - The denominator of each share is the network total of the window, with **Other** included.
+- A fee share has an exception. When the network total fee is not available, the denominator is the sum of the total fees of the rollups and of **Other** that have a total fee. The response then has `isSharePartial: true`. An entity with no total fee has no share.
 - A sender address ranking includes all senders by default. The `category` input gives only the senders with a rollup label (`rollup`) or only the senders with no rollup label (`other`). The ranks are positions among the returned senders. A sender with a rollup label shows a rollup badge.
 - The Rankings page shows the rollups, and the senders with no rollup label (the category "Other"). It does not show the senders with a rollup label one by one: their activity is in the rollup rankings.
 - **Other** is not a row in a rollup ranking.
@@ -112,6 +113,8 @@ Each item has:
 - The entity: `rollup`, or `address` with its rollup label in `rollup`.
 - `metrics`: blobs, transactions, the blob fee, the execution base fee, the priority fee, the total fee, the blob fee and the total fee in USD, the usage size and the blob size.
 - `share`: the share for the selected metric, from 0 to 1.
+
+The response also has `isSharePartial`: true when the network total of the metric is not available.
 - `series`: the values of the selected metric for each period of the window. A period with no row is zero. A period with no execution fee data is null in a fee series.
 
 Rules:
@@ -145,9 +148,11 @@ Rules:
 - The Rollup category shows the rollups. In the treemap, each tile has the rollup colour, and **Other** is a grey tile with the tooltip "Senders with no rollup label". A "More rollups" tile shows the rollups after the first 50.
 - The Other category shows the sender addresses with no rollup label (`entity: address`, `category: other`). In the treemap, each tile is a sender, and a "More senders" tile shows the senders after the first 50. The rollups have no tile, so that the senders are easy to compare. The share of a tile is a part of the network total.
 - Each card calls `rankings.get` one time and shows the top 10.
-- Each row shows: rank, entity, a sparkline of `series`, value, share, rank movement, and a bar in proportion to the first row.
+- Each row shows: rank, entity, a sparkline of `series`, value, share and rank movement.
+- Each bar is below the value that it refers to. Below the share, a bar shows the share. A full bar is the network total. The bars of all the rows have the same length and are in one column. All the bars of a ranking are the same component (`MetricDistribution` with no legend), so they look the same. The tooltip of the share bar gives the share and tells what the total is. The share column and the fee column are wider than the other value columns.
+- The link to the page in the navigation has the default category (`/rankings?category=rollup`).
 - Each card has a header for each column: "#", "Rollup" or "Address", "Trend", the name of the value, "Share" and "Change".
-- A sender address shows as many characters as its column permits, with a minimum of 4 characters on each side of the ellipsis. If the copy button does not fit with this minimum, the row does not show it. On a narrow screen, the share shows at the end of the bar, and the card has no "Trend" and "Share" headers.
+- A sender address shows as many characters as its column permits, with a minimum of 4 characters on each side of the ellipsis. If the copy button does not fit with this minimum, the row does not show it. On a narrow screen, the card has no sparkline and no "Trend" header.
 - The usage size cards show efficiency as a secondary value.
 - A card has no link to a full list. The page shows only the top 10 for now.
 
@@ -177,7 +182,7 @@ The six `address_*_metrics` tables get the same four columns with the prefix `se
 - The sum of a window is NULL when one or more of its rows are NULL. The total fee of that entity is then not known.
 - An entity with no total fee has no rank in a fee ranking. It is after all the entities that have a total fee, in the order of the entity identifier. Its row shows the blob fee and the text "Total fee not available".
 - The query does not use the blob fee as the value of such an entity. That would mix two different values in one order.
-- Each fee row shows a split bar of the blob fee, the execution base fee and the priority fee.
+- Each fee row shows, below the total fee, a split bar of the execution base fee, the priority fee and the blob fee, with the colors of the fee card of the Stats page. A full bar is the total fee of the entity. The tooltip of a segment gives the amount of the fee part and its percentage of the total fee. A row with no total fee has an empty bar.
 - Before the release, run the transaction backfill, and then backfill all the address metrics partitions. Until then, the sender fee rankings have no ranks for the periods that Dagster did not aggregate again.
 
 ## Tests

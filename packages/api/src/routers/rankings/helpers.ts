@@ -402,6 +402,39 @@ export function findTotalsRows(
   );
 }
 
+/**
+ * Returns the sum of the total fees of the rollups and of the senders with
+ * no rollup label, only for the ones that have a total fee. Returns null
+ * when none of them has a total fee.
+ *
+ * It is the total of a fee share when the network total fee is not
+ * available: one entity with no execution fee data makes the network total
+ * fee NULL (ADR 0002), but the other entities still have a total fee.
+ */
+export async function findKnownTotalFee(
+  prisma: BlobscanPrismaClient,
+  windows: RankingWindows
+) {
+  const source: EntitySource = {
+    table: NETWORK_TABLES[windows.granularity],
+    entityColumn: "COALESCE(rollup::TEXT, 'other')",
+    prefix: "total",
+    blobSize: "total_blob_size",
+    where: "(rollup IS NOT NULL OR category = 'other')",
+    having: "TRUE",
+  };
+
+  const [row] = await prisma.$queryRawUnsafe<
+    { value: Prisma.Decimal | null }[]
+  >(
+    `SELECT SUM(${METRIC_DEFINITIONS.fees.sumsValueSql})::NUMERIC AS value
+    FROM (${buildEntitySumsSql(source, "$1", null)}) sums`,
+    windows.start
+  );
+
+  return row?.value ?? null;
+}
+
 /** Returns the total fee in USD, or null when one of its parts is null. */
 export function getTotalFeeUsd(sums: EntitySums) {
   const parts = [

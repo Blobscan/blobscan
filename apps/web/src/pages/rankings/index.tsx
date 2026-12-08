@@ -91,7 +91,10 @@ function RankingCardQuery({
   timeFrame,
   hasEthPrice,
   enabled,
-}: RankingsContentProps & { category: RankingCategory; metric: RankingMetric }) {
+}: RankingsContentProps & {
+  category: RankingCategory;
+  metric: RankingMetric;
+}) {
   const { data, isLoading, isError } = api.rankings.get.useQuery(
     { ...CATEGORY_RANKINGS[category], metric, timeFrame, ps: CARD_ROW_COUNT },
     { enabled, ...RANKING_QUERY_OPTIONS }
@@ -104,6 +107,7 @@ function RankingCardQuery({
       metric={metric}
       entity={CATEGORY_RANKINGS[category].entity}
       items={data?.items}
+      isSharePartial={data?.isSharePartial}
       isLoading={!enabled || isLoading}
       isError={isError}
       hasEthPrice={hasEthPrice}

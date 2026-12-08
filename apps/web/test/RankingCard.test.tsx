@@ -12,8 +12,18 @@ vi.mock("@blobscan/rollups/icons", () => ({
 }));
 
 const ITEMS = [
-  rankingItem({ rank: 1, rollup: "base", metrics: { totalBlobs: 200 } }),
-  rankingItem({ rank: 2, rollup: "arbitrum", metrics: { totalBlobs: 50 } }),
+  rankingItem({
+    rank: 1,
+    rollup: "base",
+    share: 0.4,
+    metrics: { totalBlobs: 200 },
+  }),
+  rankingItem({
+    rank: 2,
+    rollup: "arbitrum",
+    share: 0.1,
+    metrics: { totalBlobs: 50 },
+  }),
 ];
 
 const { container, render } = setupReducedMotionRoot();
@@ -63,10 +73,10 @@ describe("RankingCard", () => {
       expect(rows[1]?.textContent).toContain("Arbitrum");
     });
 
-    it("should make each bar in proportion to the first row", async () => {
+    it("should make the bar of each row as long as its share", async () => {
       const { barWidths } = await renderCard();
 
-      expect(barWidths).toEqual(["100%", "25%"]);
+      expect(barWidths).toEqual(["40%", "10%"]);
     });
 
     it("should show a header for each column", async () => {

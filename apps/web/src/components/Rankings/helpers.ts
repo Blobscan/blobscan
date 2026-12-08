@@ -87,18 +87,6 @@ export function getMetricValue(
   }
 }
 
-/**
- * Returns the part of `max` that `value` is, from 0 to 1. `max` is the value
- * of the first row of a ranking card.
- */
-export function getBarFraction(value: number | null, max: number | null) {
-  if (value === null || max === null || max <= 0) {
-    return 0;
-  }
-
-  return Math.min(1, Math.max(0, value / max));
-}
-
 /** Formats a share from 0 to 1 as a percentage, for example "12.3%". */
 export function formatSharePercentage(share: number | null | undefined) {
   if (share === null || share === undefined) {

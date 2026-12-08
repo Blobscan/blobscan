@@ -1,4 +1,5 @@
 import type { StatsSection } from "./hooks/useStatsSection";
+import type { RankingCategory } from "./schemas/rankings";
 import type { BlobPosition } from "./types";
 
 /**
@@ -49,4 +50,6 @@ export const routes = {
   tx: (hash: string) => `/tx/${hash}`,
   statPage: (name: StatPageName) => `/stats/${name}`,
   statsSection: (section: StatsSection) => `${routes.stats}?tab=${section}`,
+  rankingsCategory: (category: RankingCategory) =>
+    `${routes.rankings}?category=${category}`,
 };

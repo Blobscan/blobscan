@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { act } from "react-dom/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
 import { RankedRow } from "~/components/Rankings/RankedRow";
@@ -22,27 +23,38 @@ vi.mock("@blobscan/rollups/icons", () => ({
 
 const ADDRESS = "0x5050f69a9786f081509234f1a7f4684b5e5b76c9";
 
-const REST_LABEL = "Difference from the first row";
-
 const { container, render } = setupReducedMotionRoot();
+
+/** Moves the pointer on a segment of a bar. Returns the text of its tooltip. */
+async function hoverSegment(barLabel: string, segmentLabel: string) {
+  const segment = container.querySelector(
+    `[aria-label="${barLabel}"] > [aria-label="${segmentLabel}"]`
+  );
+
+  if (!segment) {
+    throw new Error(`No segment ${segmentLabel} in the bar ${barLabel}`);
+  }
+
+  await act(async () => {
+    segment.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    segment.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  return document.querySelector('[role="tooltip"]')?.textContent;
+}
 
 async function renderRow(props: Partial<RankedRowProps> = {}) {
   await render(
     <ol>
-      <RankedRow
-        item={rankingItem()}
-        metric="blobs"
-        maxValue={100}
-        {...props}
-      />
+      <RankedRow item={rankingItem()} metric="blobs" {...props} />
     </ol>
   );
 
-  // The segments of the bar that have a color. The last segment of a bar
-  // has no color and fills the rest of the bar.
-  const segments = [
-    ...container.querySelectorAll<HTMLElement>('[role="group"] > *'),
-  ].filter((segment) => segment.getAttribute("aria-label") !== REST_LABEL);
+  const getWidths = (selector: string) =>
+    [...container.querySelectorAll<HTMLElement>(selector)].map(
+      (segment) => segment.style.width
+    );
   const text = (testId: string) =>
     container.querySelector(`[data-testid="${testId}"]`)?.textContent;
 
@@ -51,12 +63,16 @@ async function renderRow(props: Partial<RankedRowProps> = {}) {
     value: text("ranked-row-value"),
     secondary: text("ranked-row-secondary"),
     share: text("ranked-row-share"),
-    narrowShare: text("ranked-row-share-narrow"),
-    barWidth: segments[0]?.style.width,
-    barWidths: segments.map((segment) => segment.style.width),
-    feeParts: [...container.querySelectorAll('[aria-label="Fee parts"] > *')]
-      .map((part) => part.getAttribute("aria-label"))
-      .filter((label) => label !== REST_LABEL),
+    // The share bar has one segment. The track shows after it.
+    shareBarWidth: getWidths(
+      '[aria-label="Blob space share"] > *, [aria-label="Share"] > *'
+    )[0],
+    hasFeePartsBar:
+      container.querySelector('[aria-label="Fee parts"]') !== null,
+    feeParts: [
+      ...container.querySelectorAll('[aria-label="Fee parts"] > *'),
+    ].map((part) => part.getAttribute("aria-label")),
+    feePartWidths: getWidths('[aria-label="Fee parts"] > *'),
   };
 }
 
@@ -139,23 +155,10 @@ describe("RankedRow", () => {
       expect(value).toBe("12,345");
     });
 
-    it("should make the bar in proportion to the first row", async () => {
-      const { barWidth } = await renderRow({
-        item: rankingItem({ metrics: { totalTransactions: 25 } }),
-        metric: "transactions",
-        maxValue: 100,
-      });
+    it("should show no bar of fee parts", async () => {
+      const { hasFeePartsBar } = await renderRow();
 
-      expect(barWidth).toBe("25%");
-    });
-
-    it("should fill the bar of the first row", async () => {
-      const { barWidth } = await renderRow({
-        item: rankingItem({ metrics: { totalBlobs: 80 } }),
-        maxValue: 80,
-      });
-
-      expect(barWidth).toBe("100%");
+      expect(hasFeePartsBar).toBe(false);
     });
   });
 
@@ -168,12 +171,34 @@ describe("RankedRow", () => {
       expect(share).toBe("12.3%");
     });
 
-    it("should show the same share in the place for narrow screens", async () => {
-      const { narrowShare } = await renderRow({
-        item: rankingItem({ share: 0.1234 }),
+    it("should make the bar below the share as long as the share", async () => {
+      const { shareBarWidth } = await renderRow({
+        item: rankingItem({ share: 0.25 }),
       });
 
-      expect(narrowShare).toBe("12.3%");
+      expect(shareBarWidth).toBe("25%");
+    });
+
+    it("should tell in a tooltip that the share is a part of the network total", async () => {
+      await renderRow({ item: rankingItem({ share: 0.25 }) });
+
+      expect(
+        await hoverSegment("Blob space share", "Blob space share")
+      ).toContain("25% of the network total");
+    });
+  });
+
+  describe("when the share is a part of the entities that have a value", () => {
+    it("should tell it in the tooltip of the share bar", async () => {
+      await renderRow({
+        item: rankingItem({ share: 0.25 }),
+        metric: "fees",
+        isSharePartial: true,
+      });
+
+      expect(await hoverSegment("Share", "Share")).toContain(
+        "25% of the total of the entities that have a value"
+      );
     });
   });
 
@@ -182,6 +207,14 @@ describe("RankedRow", () => {
       const { share } = await renderRow({ item: rankingItem({ share: null }) });
 
       expect(share).toBe("–");
+    });
+
+    it("should show an empty bar below the share", async () => {
+      const { shareBarWidth } = await renderRow({
+        item: rankingItem({ share: null }),
+      });
+
+      expect(shareBarWidth).toBeUndefined();
     });
   });
 
@@ -225,19 +258,27 @@ describe("RankedRow", () => {
     });
 
     it("should split the bar into the three parts of the fee", async () => {
-      const { feeParts, barWidths } = await renderRow({
+      const { feeParts, feePartWidths } = await renderRow({
         item: rankingItem({ metrics: fees }),
         metric: "fees",
-        maxValue: Number(8n * ETHER),
       });
 
-      expect(feeParts).toEqual([
-        "Blob fee: 1 Ether",
-        "Execution base fee: 2 Ether",
-        "Priority fee: 1 Ether",
-      ]);
-      // The total fee is half of the first row.
-      expect(barWidths).toEqual(["12.5%", "25%", "12.5%"]);
+      expect(feeParts).toEqual(["Execution base", "Priority", "Blob"]);
+      // A full bar is the total fee of the entity.
+      expect(feePartWidths).toEqual(["50%", "25%", "25%"]);
+    });
+
+    it("should show the amount and the percentage of a fee part in a tooltip", async () => {
+      await renderRow({
+        item: rankingItem({ metrics: fees }),
+        metric: "fees",
+      });
+
+      const tooltip = await hoverSegment("Fee parts", "Execution base");
+
+      expect(tooltip).toContain("Execution base");
+      expect(tooltip).toContain("2 Ether");
+      expect(tooltip).toContain("50% of the total");
     });
   });
 
@@ -269,15 +310,14 @@ describe("RankedRow", () => {
       expect(secondary).toBe("Total fee not available");
     });
 
-    it("should show an empty bar", async () => {
-      const { feeParts, barWidth } = await renderRow({
+    it("should show an empty bar of fee parts", async () => {
+      const { hasFeePartsBar, feeParts } = await renderRow({
         item: rankingItem({ rank: null, share: null, metrics: fees }),
         metric: "fees",
-        maxValue: Number(8n * ETHER),
       });
 
+      expect(hasFeePartsBar).toBe(true);
       expect(feeParts).toEqual([]);
-      expect(barWidth).toBeUndefined();
     });
   });
 

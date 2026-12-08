@@ -17,6 +17,7 @@ import type { EntitySums, RankingWindows, SeriesRow } from "./helpers";
 import {
   EMPTY_SUMS,
   findRankedRows,
+  findKnownTotalFee,
   findSeriesRows,
   findTotalsRows,
   getMetricValue,
@@ -87,7 +88,7 @@ const itemSchema = z.object({
     .nonnegative()
     .nullable()
     .describe(
-      "The part of the network total of the metric that the entity has, from 0 to 1."
+      "The part of the network total of the metric that the entity has, from 0 to 1. See `isSharePartial`."
     ),
   series: z
     .array(z.number().nullable())
@@ -111,6 +112,11 @@ const outputSchema = z
       "The totals of the senders that have no rollup label."
     ),
     totalItems: z.number().int().nonnegative(),
+    isSharePartial: z
+      .boolean()
+      .describe(
+        "True when the network total of the metric is not available. Each share is then a part of the total of the entities that have a value, and not of the network total."
+      ),
     items: z.array(itemSchema),
   })
   .transform(normalize);
@@ -183,7 +189,16 @@ const getRanking = cacheTRPCQuery(
       totalsRows.find((row) => row.entity === null) ?? EMPTY_SUMS;
     const other: EntitySums =
       totalsRows.find((row) => row.entity === "other") ?? EMPTY_SUMS;
-    const total = getMetricValue(totals, metric);
+    let total = getMetricValue(totals, metric);
+    let isSharePartial = false;
+
+    // The network total fee is not available when one entity has no
+    // execution fee data. The shares then use the total of the entities
+    // that have a total fee.
+    if (metric === "fees" && total === null) {
+      total = await findKnownTotalFee(prisma, windows);
+      isSharePartial = total !== null;
+    }
 
     // The first row has the count. A page after the last one has no rows, so
     // the count comes from one more query.
@@ -216,6 +231,7 @@ const getRanking = cacheTRPCQuery(
       totals: serializeSums(totals),
       other: serializeSums(other),
       totalItems,
+      isSharePartial,
       items: rows.map((row) => ({
         rank: row.rank,
         previousRank: row.previous_rank,

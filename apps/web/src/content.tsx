@@ -11,6 +11,7 @@ import {
 import { BlobIcon } from "~/components/BlobIcon";
 import EthereumIcon from "~/icons/ethereum.svg";
 import { routes } from "~/routes";
+import { DEFAULT_RANKING_CATEGORY } from "~/schemas/rankings";
 import { BLOBSCAN_EXPLORERS } from "./explorers";
 import type { Network } from "./types";
 import type { RenderableIcon } from "./types/icons";
@@ -84,7 +85,9 @@ export const getNavigationItems = (
         {
           icon: TrophyIcon,
           label: "Rankings",
-          href: routes.rankings,
+          // The link has the default category, so the URL always shows
+          // the category of the page.
+          href: routes.rankingsCategory(DEFAULT_RANKING_CATEGORY),
         },
       ],
     },

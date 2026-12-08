@@ -94,7 +94,7 @@ describe("NavigationMenus", () => {
         ])
       ).toEqual([
         ["Stats", "/stats"],
-        ["Rankings", "/rankings"],
+        ["Rankings", "/rankings?category=rollup"],
       ]);
     });
   });

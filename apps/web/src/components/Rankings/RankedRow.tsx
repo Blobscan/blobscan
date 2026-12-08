@@ -1,9 +1,15 @@
 import type { FC, ReactNode } from "react";
 import cn from "classnames";
+import { formatEther } from "viem";
 
+import { MetricDistribution } from "~/components/Cards/MetricDistribution";
+import type { MetricDistributionPart } from "~/components/Cards/MetricDistribution";
 import { getContentRevealProps } from "~/components/ContentReveal";
-import { DistributionBar } from "~/components/DistributionBar";
-import type { DistributionSegment } from "~/components/DistributionBar";
+import {
+  BLOB_FEE_COLOR,
+  EXECUTION_BASE_FEE_COLOR,
+  PRIORITY_FEE_COLOR,
+} from "~/components/TimeseriesCharts/colors";
 import type { RankingMetric } from "~/schemas/rankings";
 import { formatEthFiatPrice } from "~/utils";
 import { RankMovement } from "./RankMovement";
@@ -14,9 +20,7 @@ import {
   formatFee,
   formatMetricValue,
   formatSharePercentage,
-  getBarFraction,
   getDisplayedFee,
-  getMetricValue,
   NO_VALUE,
   RANKING_METRIC_LABELS,
 } from "./helpers";
@@ -26,13 +30,13 @@ export type RankedRowProps = {
   item: RankingItem;
   /** The metric that orders the ranking of the row. */
   metric: RankingMetric;
-  /**
-   * The value of the first row of the card. The bar of that row is full, and
-   * the bars of the other rows are in proportion to it.
-   */
-  maxValue: number | null;
   /** True when the network has an ETH price. Then a fee shows its USD value. */
   hasEthPrice?: boolean;
+  /**
+   * True when the network total of the metric is not available. The share
+   * is then a part of the total of the entities that have a value.
+   */
+  isSharePartial?: boolean;
   /**
    * The position of the row in its list. The rows show one after the other,
    * as the rows of a table. A row with no index shows with no animation.
@@ -40,89 +44,69 @@ export type RankedRowProps = {
   revealIndex?: number;
 };
 
-// From the `sm` width, the value column has a fixed width. Then the
-// sparklines of all the rows are in one column, below their header.
-export const RANKED_ROW_VALUE_COLUMN_CLASS_NAME = "sm:w-28";
+/**
+ * Returns the class of the width of the value column. From the `sm` width,
+ * the column has a fixed width. Then the sparklines of all the rows are in
+ * one column, below their header. The fee column is wider, because a fee is
+ * a long text and has the bar of the fee parts below it.
+ */
+export function getValueColumnClassName(metric: RankingMetric) {
+  return metric === "fees" ? "sm:w-36" : "sm:w-28";
+}
+
+// The share column has a fixed width, so the share bars of all the rows have
+// the same length and are in one column, below their header.
+export const RANKED_ROW_SHARE_COLUMN_CLASS_NAME = "w-14 sm:w-20";
+
+const SHARE_BAR_COLOR = EXECUTION_BASE_FEE_COLOR;
 
 const SECONDARY_CLASS_NAME =
   "text-xs text-contentTertiary-light dark:text-contentTertiary-dark";
 
-// The part of the bar after the value. It has no color, so the track of the
-// bar shows.
-const REST_SEGMENT_COLOR = "bg-transparent";
+type FeePartKey =
+  | "totalExecutionBaseFee"
+  | "totalPriorityFee"
+  | "totalBlobBaseFee";
 
-// The colors of the fee parts are the colors of the fee distribution of a
-// transaction (see TransactionFeeDistribution).
-function getFeeParts(metrics: RankingMetrics) {
-  return [
-    {
-      id: "blob-fee",
-      name: "Blob fee",
-      value: metrics.totalBlobBaseFee,
-      color: "bg-orange-500 dark:bg-orange-400",
-    },
-    {
-      id: "execution-base-fee",
-      name: "Execution base fee",
-      value: metrics.totalExecutionBaseFee ?? 0n,
-      color: "bg-primary-700 dark:bg-primary-500",
-    },
-    {
-      id: "priority-fee",
-      name: "Priority fee",
-      value: metrics.totalPriorityFee ?? 0n,
-      color: "bg-primary-350 dark:bg-primary-300",
-    },
-  ].filter(({ value }) => value > 0n);
-}
+// The names, the order and the colors of the fee parts are the same as in
+// the fee card of the Stats page.
+const FEE_PARTS = [
+  {
+    key: "totalExecutionBaseFee",
+    label: "Execution base",
+    color: EXECUTION_BASE_FEE_COLOR,
+  },
+  { key: "totalPriorityFee", label: "Priority", color: PRIORITY_FEE_COLOR },
+  { key: "totalBlobBaseFee", label: "Blob", color: BLOB_FEE_COLOR },
+] as const satisfies readonly {
+  key: FeePartKey;
+  label: string;
+  color: { light: string; dark: string };
+}[];
 
 /**
- * Returns the segments of the bar of a row, as parts of 1. The segments
- * fill `fraction` of the bar, and a segment with no color fills the rest.
+ * Returns the parts of the total fee, for the bar of the fee parts. Returns
+ * no parts when the total fee is not available: the blob fee alone is not a
+ * value of the fee ranking. The bar is then empty.
  */
-function getBarSegments(
-  metrics: RankingMetrics,
-  metric: RankingMetric,
-  fraction: number,
-  valueLabel: string
-): DistributionSegment[] {
-  let segments: DistributionSegment[];
-
-  if (metric !== "fees") {
-    segments = [
-      {
-        id: "value",
-        label: valueLabel,
-        value: fraction,
-        color: "bg-primary-700 dark:bg-primary-500",
-      },
-    ];
-  } else if (metrics.totalFee === null || metrics.totalFee <= 0n) {
-    // A row with no total fee has an empty bar: its blob fee is not a value
-    // of this ranking.
-    segments = [];
-  } else {
-    const totalFee = Number(metrics.totalFee);
-
-    segments = getFeeParts(metrics).map(({ id, name, value, color }) => ({
-      id,
-      label: `${name}: ${formatFee(value)}`,
-      value: (Number(value) / totalFee) * fraction,
-      color,
-    }));
+function getFeeParts(metrics: RankingMetrics): MetricDistributionPart[] {
+  if (metrics.totalFee === null || metrics.totalFee <= 0n) {
+    return [];
   }
 
-  const used = segments.reduce((sum, { value }) => sum + Number(value), 0);
+  return FEE_PARTS.map(({ key, label, color }) => {
+    const wei = metrics[key] ?? 0n;
 
-  return [
-    ...segments,
-    {
-      id: "rest",
-      label: "Difference from the first row",
-      value: Math.max(0, 1 - used),
-      color: REST_SEGMENT_COLOR,
-    },
-  ];
+    return {
+      label,
+      value: Number(formatEther(wei)),
+      color,
+      // The bar has no legend. With a legend value, the tooltip shows the
+      // amount and its share of the total fee.
+      legendValue: formatFee(wei),
+      tooltipValue: formatFee(wei),
+    };
+  });
 }
 
 function formatValue(
@@ -156,21 +140,27 @@ function formatValue(
 }
 
 /**
- * One row of a ranking: the rank, the ranked entity, the value with a bar,
- * the share of the network total, the rank movement and a sparkline of the
- * value in each period of the rolling window.
+ * One row of a ranking: the rank, the ranked entity, a sparkline of the
+ * value in each period of the rolling window, the value, the share of the
+ * network total and the rank movement. Each bar is below the value that it
+ * refers to: the bar of the share is below the share, and the bar of the fee
+ * parts is below the total fee.
  */
 export const RankedRow: FC<RankedRowProps> = function ({
   item,
   metric,
-  maxValue,
   hasEthPrice = false,
+  isSharePartial = false,
   revealIndex,
 }) {
   const { metrics } = item;
   const { primary, secondary } = formatValue(metrics, metric, hasEthPrice);
-  const fraction = getBarFraction(getMetricValue(metrics, metric), maxValue);
   const metricLabel = RANKING_METRIC_LABELS[metric];
+  const shareLabel = metric === "blobs" ? "Blob space share" : "Share";
+  const shareTotalText = isSharePartial
+    ? "of the total of the entities that have a value"
+    : "of the network total";
+  const sharePercentage = formatSharePercentage(item.share);
   const reveal =
     revealIndex === undefined ? undefined : getContentRevealProps(revealIndex);
 
@@ -198,7 +188,7 @@ export const RankedRow: FC<RankedRowProps> = function ({
         <div
           className={cn(
             "flex shrink-0 flex-col items-end text-right tabular-nums",
-            RANKED_ROW_VALUE_COLUMN_CLASS_NAME
+            getValueColumnClassName(metric)
           )}
         >
           <span
@@ -215,41 +205,61 @@ export const RankedRow: FC<RankedRowProps> = function ({
               {secondary}
             </span>
           )}
+          {metric === "fees" && (
+            // A full bar is the total fee of the entity. The tooltip of a
+            // segment gives the amount of the fee part and its percentage.
+            <div className="mt-1 w-full">
+              <MetricDistribution
+                ariaLabel="Fee parts"
+                unit="Ether"
+                parts={getFeeParts(metrics)}
+                hideLegend
+              />
+            </div>
+          )}
         </div>
-        <span
-          data-testid="ranked-row-share"
-          title={metric === "blobs" ? "Blob space share" : "Share of the total"}
-          className="hidden w-12 shrink-0 text-right tabular-nums text-contentSecondary-light dark:text-contentSecondary-dark sm:block"
+        <div
+          className={cn(
+            "flex shrink-0 flex-col items-end",
+            RANKED_ROW_SHARE_COLUMN_CLASS_NAME
+          )}
         >
-          {formatSharePercentage(item.share)}
-        </span>
+          <span
+            data-testid="ranked-row-share"
+            className="tabular-nums text-contentSecondary-light dark:text-contentSecondary-dark"
+          >
+            {sharePercentage}
+          </span>
+          {/* A full bar is the total of the share. The bar is the same
+              component as the bar of the fee parts, so that all the bars of
+              a ranking look the same. */}
+          <div className="mt-1 w-full">
+            <MetricDistribution
+              ariaLabel={shareLabel}
+              unit=""
+              total={1}
+              parts={
+                item.share === null
+                  ? []
+                  : [
+                      {
+                        label: shareLabel,
+                        value: item.share,
+                        color: SHARE_BAR_COLOR,
+                        tooltipValue: `${sharePercentage} ${shareTotalText}`,
+                      },
+                    ]
+              }
+              hideLegend
+            />
+          </div>
+        </div>
         <span className="flex w-12 shrink-0 justify-end text-xs">
           <RankMovement
             rank={item.rank}
             previousRank={item.previousRank}
             isNew={item.isNew}
           />
-        </span>
-      </div>
-      <div className="flex items-center gap-2 pl-8 sm:pl-9">
-        <div className="min-w-0 flex-1">
-          <DistributionBar
-            label={metric === "fees" ? "Fee parts" : metricLabel}
-            segments={getBarSegments(
-              metrics,
-              metric,
-              fraction,
-              `${metricLabel}: ${primary}`
-            )}
-          />
-        </div>
-        {/* On a narrow screen, the share shows here, so that the name of
-            the entity has more space. */}
-        <span
-          data-testid="ranked-row-share-narrow"
-          className="w-10 shrink-0 text-right text-xs tabular-nums text-contentSecondary-light dark:text-contentSecondary-dark sm:hidden"
-        >
-          {formatSharePercentage(item.share)}
         </span>
       </div>
     </li>
