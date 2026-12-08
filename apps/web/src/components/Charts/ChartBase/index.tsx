@@ -593,7 +593,6 @@ export const ChartBase: FC<ChartBaseProps> = function ({
       />
       <ContentReveal
         isLoading={isLoading}
-        data-viewport-chart-plot={size === "2xl" ? "" : undefined}
         className={cn(
           "relative flex w-full flex-col gap-1 overflow-visible",
           { "md:flex-row md:gap-2": legendPosition === "right" },
@@ -603,11 +602,8 @@ export const ChartBase: FC<ChartBaseProps> = function ({
             "h-[220px] sm:h-[354px]": size === "md",
             "h-[260px] sm:h-96": size === "lg",
             "h-[300px] sm:h-[26rem]": size === "xl",
-            // The chart fills the viewport height that stays free after the
-            // other page content (see useViewportChartHeight). It does not
-            // go below the "xl" height.
-            "h-[max(var(--chart-min-height),calc(100dvh_-_var(--chart-offset,100dvh)))] [--chart-min-height:300px] sm:[--chart-min-height:26rem]":
-              size === "2xl",
+            // 30% higher than "xl".
+            "h-[390px] sm:h-[33.8rem]": size === "2xl",
           },
           {
             "animate-pulse": isLoading,
