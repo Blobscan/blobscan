@@ -1,6 +1,6 @@
 {
   "name": "@blobscan/api",
-  "version": "0.48.2",
+  "version": "0.48.3",
   "private": true,
   "main": "./src/index.ts",
   "types": "./src/index.ts",
@@ -15,11 +15,11 @@
     "test:ui": "pnpm with-env:test vitest --ui"
   },
   "dependencies": {
-    "@blobscan/blob-storage-manager": "workspace:^0.15.7",
+    "@blobscan/blob-storage-manager": "workspace:^0.15.8",
     "@blobscan/chains": "workspace:^0.6.0",
     "@blobscan/dayjs": "workspace:^0.1.1",
-    "@blobscan/db": "workspace:^0.37.0",
-    "@blobscan/env": "workspace:^0.6.1",
+    "@blobscan/db": "workspace:^0.38.0",
+    "@blobscan/env": "workspace:^0.7.0",
     "@blobscan/logger": "workspace:^0.1.6",
     "@blobscan/open-telemetry": "workspace:^0.0.12",
     "@blobscan/rollups": "workspace:^0.11.0",
@@ -34,7 +34,7 @@
     "zod-openapi": "^5.4.6"
   },
   "devDependencies": {
-    "@blobscan/blob-propagator": "workspace:^0.11.8",
+    "@blobscan/blob-propagator": "workspace:^0.11.9",
     "@types/jsonwebtoken": "^9.0.2"
   },
   "eslintConfig": {

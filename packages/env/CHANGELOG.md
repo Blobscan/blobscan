@@ -1,5 +1,11 @@
 # @blobscan/env
 
+## 0.7.0
+
+### Minor Changes
+
+- [#1209](https://github.com/Blobscan/blobscan/pull/1209) [`731f269`](https://github.com/Blobscan/blobscan/commit/731f2691b6c70b4aea221a37b287f164257d1a86) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - Build the blob data URLs of Swarm references from the new `SWARM_STORAGE_GATEWAY_URL` setting instead of a hardcoded public gateway. Unset, no URL is returned for them, so set it to `https://api.gateway.ethswarm.org` to keep the previous URLs
+
 ## 0.6.1
 
 ### Patch Changes
