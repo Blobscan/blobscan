@@ -1,5 +1,17 @@
 # @blobscan/web
 
+## 0.68.0
+
+### Minor Changes
+
+- [#1216](https://github.com/Blobscan/blobscan/pull/1216) [`5e10d5d`](https://github.com/Blobscan/blobscan/commit/5e10d5dd013666f82b5b2cd5d5c5c4a71f763dd2) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - Add Chiado, Gnosis's testnet (chain id 10200), with Gnosis's blob parameters. `NETWORK_NAME=chiado` was accepted by the environment validation, but the chain was not defined, so the API and the web app could not start with it. The web app links Chiado's Blockscout and beacon explorers
+
+### Patch Changes
+
+- Updated dependencies [[`5e10d5d`](https://github.com/Blobscan/blobscan/commit/5e10d5dd013666f82b5b2cd5d5c5c4a71f763dd2)]:
+  - @blobscan/chains@0.7.0
+  - @blobscan/api@0.48.4
+
 ## 0.67.0
 
 ### Minor Changes
