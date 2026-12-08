@@ -2,7 +2,8 @@ import { useState } from "react";
 
 import type { Axis, ChartBaseProps } from "../Charts/ChartBase";
 import type { TimeseriesChartProps } from "../Charts/TimeseriesChartBase";
-import { SlideToggle } from "../Toggles";
+import { ChartMetricSelect } from "../Selects";
+import type { ChartMetricOption } from "../Selects";
 import {
   BLOB_USAGE_RANGES,
   BLOB_USAGE_TOTAL_METRICS,
@@ -11,17 +12,13 @@ import type { BlobUsageRange } from "./blob-usage-ranges";
 import { createTimeseriesChart } from "./factories";
 import type { TimeseriesChartComponent } from "./factories";
 
-type DistributionMode = "percentage" | "count";
+type DistributionMode = "share" | "count";
 
-const MODES: readonly [DistributionMode, DistributionMode] = [
-  "percentage",
-  "count",
+// The names are the same as in the selector of the Blobs chart.
+const MODE_OPTIONS: readonly ChartMetricOption<DistributionMode>[] = [
+  { value: "share", label: "Share", description: "Percent of blobs per range" },
+  { value: "count", label: "Blobs", description: "Number of blobs per range" },
 ];
-
-const MODE_LABELS: Record<DistributionMode, string> = {
-  percentage: "Percentage",
-  count: "Count",
-};
 
 const TITLE = "Blob Usage Size Distribution";
 
@@ -47,11 +44,11 @@ const SKELETON_OPTS = {
   legend: { itemCount: BLOB_USAGE_RANGES.length },
 } as const;
 
-// The value that each mode draws. The percentage mode draws the share of
-// each range and shows the counts in the tooltip. The count mode draws the
+// The value that each mode draws. The share mode draws the share of each
+// range and shows the counts in the tooltip. The count mode draws the
 // counts.
 const MODE_CONFIGS = {
-  percentage: {
+  share: {
     description:
       "The share of the blobs of each period in each usage size range.",
     metricKey: "shareMetric",
@@ -117,20 +114,20 @@ function createDistributionChart(mode: DistributionMode) {
 }
 
 const CHARTS: Record<DistributionMode, TimeseriesChartComponent> = {
-  percentage: createDistributionChart("percentage"),
+  share: createDistributionChart("share"),
   count: createDistributionChart("count"),
 };
 
 /**
  * Shows the blob usage size distribution as shares (bars stacked to 100%) or
- * as counts. The chart header has a Percentage/Count toggle before the other
+ * as counts. The chart header has a selector of the mode before the other
  * header controls.
  */
 function BlobUsageSizeDistribution({
   headerControls,
   ...chartProps
 }: TimeseriesChartProps) {
-  const [mode, setMode] = useState<DistributionMode>("percentage");
+  const [mode, setMode] = useState<DistributionMode>("share");
   const Chart = CHARTS[mode];
 
   return (
@@ -138,11 +135,11 @@ function BlobUsageSizeDistribution({
       {...chartProps}
       headerControls={
         <div className="flex items-center gap-3">
-          <SlideToggle
-            options={MODES}
+          <ChartMetricSelect
+            options={MODE_OPTIONS}
             value={mode}
             onChange={setMode}
-            labels={MODE_LABELS}
+            aria-label="Select the distribution mode"
           />
           {headerControls}
         </div>

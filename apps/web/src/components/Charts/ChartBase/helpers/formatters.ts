@@ -1,5 +1,5 @@
 import dayjs from "@blobscan/dayjs";
-import { convertWei } from "@blobscan/eth-format";
+import { convertWei, getEtherUnitLabel } from "@blobscan/eth-format";
 import { ROLLUP_DEFINITIONS } from "@blobscan/rollups";
 
 import type { Rollup, TimeseriesGranularity } from "~/types";
@@ -79,6 +79,17 @@ export function formatEtherValue(
   return formatNumber(convertedValue, compact ? "compact" : "standard", {
     maximumFractionDigits: 18,
   });
+}
+
+/**
+ * The name of the unit of the axis values, for example "Ether" or "GiB".
+ */
+export function getAxisUnitLabel(axis: Axis): string | undefined {
+  if (axis.unitType === "ether") {
+    return getEtherUnitLabel(axis.displayUnit ?? axis.unit);
+  }
+
+  return axis.displayUnit ?? axis.unit;
 }
 
 /**

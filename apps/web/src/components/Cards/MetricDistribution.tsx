@@ -6,8 +6,6 @@ import Skeleton from "react-loading-skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
 import { useAnimatedPercentage } from "~/hooks/useAnimatedPercentage";
 import { formatNumber, formatShare } from "~/utils";
-import { BarMarkerLabel, BarMarkerLine } from "./BarMarker";
-import type { BarMarkerProps } from "./BarMarker";
 import {
   ACTIVE_ITEM_CLASS_NAME,
   ACTIVE_SEGMENT_CLASS_NAME,
@@ -23,14 +21,25 @@ export type MetricDistributionPart = {
   value: number;
   /** The color of the segment and its legend dot, in light and dark mode. */
   color: { light: string; dark: string };
+  /**
+   * A short text of the value for the legend, for example "1.2 ETH". When it
+   * is set, the legend shows it in place of the share, and the tooltip shows
+   * the share.
+   */
+  legendValue?: string;
+  /**
+   * The full text of the value for the tooltip. The default is the value
+   * with the unit of the bar.
+   */
+  tooltipValue?: string;
+  /** An other form of the value, for example in USD, for the tooltip. */
+  secondaryValue?: string;
 };
 
 export type MetricDistributionProps = {
   parts: MetricDistributionPart[];
   /** The unit of the values, for example "blobs". */
   unit: string;
-  /** A marker above the bar, for example an average. */
-  marker?: BarMarkerProps;
   /** The text that a screen reader reads for the bar. */
   ariaLabel: string;
 };
@@ -50,12 +59,26 @@ function partColorStyle({ color }: MetricDistributionPart) {
 
 const PartTooltipContent: FC<{
   part: MetricDistributionPart;
+  sum: number;
   unit: string;
-}> = function ({ part, unit }) {
+}> = function ({ part, sum, unit }) {
   return (
     <TooltipContent heading={part.label}>
-      <span className="text-content-light dark:text-content-dark">
-        {formatNumber(part.value)} {unit}
+      <span className="flex flex-col">
+        <span className="text-content-light dark:text-content-dark">
+          {part.tooltipValue ?? `${formatNumber(part.value)} ${unit}`}
+        </span>
+        {part.secondaryValue !== undefined && (
+          <span className="text-contentSecondary-light dark:text-contentSecondary-dark">
+            {part.secondaryValue}
+          </span>
+        )}
+        {/* The legend shows the value, so the tooltip shows the share. */}
+        {part.legendValue !== undefined && (
+          <span className="text-contentSecondary-light dark:text-contentSecondary-dark">
+            {formatShare(part.value, sum)} of the total
+          </span>
+        )}
       </span>
     </TooltipContent>
   );
@@ -109,16 +132,16 @@ const Segment: FC<SegmentProps> = function ({
           />
         </animated.button>
       </TooltipTrigger>
-      <PartTooltipContent part={part} unit={unit} />
+      <PartTooltipContent part={part} sum={sum} unit={unit} />
     </Tooltip>
   );
 };
 
 /**
  * A bar that divides a total into parts, with a legend under it. Each legend
- * item shows the name and the share of a part. When the pointer is on a
- * segment or on its legend item, the segment grows a little. A tooltip then
- * shows the value of the part.
+ * item shows the name and the share of a part, or its legend value when the
+ * part has one. When the pointer is on a segment or on its legend item, the
+ * segment grows a little. A tooltip then shows the value of the part.
  *
  * MetricBreakdown also divides a total into parts. It shows the value of each
  * part in its legend, and it has no hover effect. Use it when the values must
@@ -127,7 +150,6 @@ const Segment: FC<SegmentProps> = function ({
 export const MetricDistribution: FC<MetricDistributionProps> = function ({
   parts,
   unit,
-  marker,
   ariaLabel,
 }) {
   const { activePart, activeProps } = useActivePart<number>();
@@ -135,7 +157,6 @@ export const MetricDistribution: FC<MetricDistributionProps> = function ({
 
   return (
     <div className="flex flex-col">
-      {marker && <BarMarkerLabel {...marker} />}
       {/* The segments are not clipped, so that a segment can grow. */}
       <div
         className="relative flex h-2 w-full rounded-md bg-neutral-200 dark:bg-neutral-700"
@@ -155,14 +176,13 @@ export const MetricDistribution: FC<MetricDistributionProps> = function ({
               activeProps={activeProps(i)}
             />
           ))}
-        {marker && <BarMarkerLine position={marker.position} />}
       </div>
-      <div className="mt-2 flex justify-between gap-1">
+      <div className="mt-1.5 flex justify-between gap-1">
         {parts.map((part, i) => (
           <Tooltip key={part.label} placement="bottom">
             <TooltipTrigger
               className={cn(
-                "flex cursor-default flex-col whitespace-nowrap rounded px-1 py-0.5 text-left text-xs transition-colors",
+                "flex cursor-default flex-col whitespace-nowrap rounded px-1 py-px text-left text-xs transition-colors",
                 { [ACTIVE_ITEM_CLASS_NAME]: activePart === i }
               )}
               {...activeProps(i)}
@@ -179,10 +199,10 @@ export const MetricDistribution: FC<MetricDistributionProps> = function ({
                 {part.label}
               </span>
               <span className="dark:text-warmGray-50">
-                {formatShare(part.value, sum)}
+                {part.legendValue ?? formatShare(part.value, sum)}
               </span>
             </TooltipTrigger>
-            <PartTooltipContent part={part} unit={unit} />
+            <PartTooltipContent part={part} sum={sum} unit={unit} />
           </Tooltip>
         ))}
       </div>
@@ -193,18 +213,16 @@ export const MetricDistribution: FC<MetricDistributionProps> = function ({
 /** The skeleton of a distribution while the data loads. */
 export const MetricDistributionSkeleton: FC<{
   partCount: number;
-  hasMarker?: boolean;
-}> = function ({ partCount, hasMarker = false }) {
+}> = function ({ partCount }) {
   return (
     <div className="flex flex-col">
-      {hasMarker && <div className="h-5" />}
       {/* Each skeleton container has the height of the content that it
           replaces. The skeleton adds a line break, which is otherwise as
           high as a line of text. */}
       <Skeleton height={8} containerClassName="flex h-2" />
-      <div className="mt-2 flex justify-between gap-1">
+      <div className="mt-1.5 flex justify-between gap-1">
         {Array.from({ length: partCount }, (_, i) => (
-          <div key={i} className="flex flex-col px-1 py-0.5">
+          <div key={i} className="flex flex-col px-1 py-px">
             <Skeleton
               width={48}
               height={12}

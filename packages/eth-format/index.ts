@@ -9,6 +9,11 @@ const ETH_UNIT_LABELS: Record<EtherUnit, string> = {
   Gwei: "Gwei",
   ether: "Ether",
 };
+/** The name of an Ether unit, as the formatted values show it. */
+export function getEtherUnitLabel(unit: EtherUnit): string {
+  return ETH_UNIT_LABELS[unit];
+}
+
 export type FormatOptions = Partial<{
   hideUnit: boolean;
   toUnit: EtherUnit;

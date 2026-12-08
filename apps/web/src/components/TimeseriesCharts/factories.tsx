@@ -7,6 +7,7 @@ import React from "react";
 
 import type { TimeseriesMetric } from "~/types";
 import type { Axis } from "../Charts/ChartBase";
+import { getAxisUnitLabel } from "../Charts/ChartBase/helpers";
 import { TimeseriesChartBase } from "../Charts/TimeseriesChartBase";
 import type {
   TimeseriesChartBaseProps,
@@ -16,6 +17,8 @@ import {
   GLOBAL_MAIN_SERIES_COLOR,
   GLOBAL_SECONDARY_SERIES_COLOR,
 } from "./colors";
+import { getMetricColumns } from "./helpers";
+import type { ChartMetric, DerivedMetric, FormulaMetric } from "./helpers";
 
 export type TimeseriesChartComponent = FC<TimeseriesChartProps> & {
   displayName?: string;
@@ -61,11 +64,9 @@ export function createTimeseriesChart({
 
   Chart.displayName = componentName;
 
-  const { displayUnit, unit } = restBaseProps.yAxis;
-
   return Object.assign(React.memo(Chart), {
     requiredMetrics,
-    yUnit: displayUnit ?? unit,
+    yUnit: getAxisUnitLabel(restBaseProps.yAxis),
   });
 }
 
@@ -139,6 +140,59 @@ export function createMaxAvgMinChart({
       },
     },
     requiredMetrics: [max, avg, min],
+    componentName,
+  });
+}
+
+/**
+ * Makes a chart that shows a total in stacked bars, one for each dataset, and
+ * the average of all the datasets in a line on the right y-axis. The average
+ * is a computed metric of the combined dataset, so it follows the category
+ * and rollup filters.
+ */
+export function createTotalWithAvgChart({
+  title,
+  description,
+  avgLabel,
+  totalLabel,
+  metrics: { total, avg },
+  yAxis,
+  componentName,
+}: {
+  title: string;
+  description?: ReactNode;
+  avgLabel: string;
+  totalLabel: string;
+  metrics: { total: ChartMetric; avg: DerivedMetric | FormulaMetric };
+  /** The axis of the total. The axis of the average has the same unit. */
+  yAxis: Axis;
+  componentName: string;
+}): TimeseriesChartComponent {
+  return createTimeseriesChart({
+    baseProps: {
+      title,
+      description,
+      yAxis,
+      y2Axis: { ...yAxis, type: "average" },
+      timeseries: [
+        { type: "bar", metric: total, stack: "total" },
+        {
+          name: avgLabel,
+          type: "line",
+          metric: avg,
+          color: GLOBAL_MAIN_SERIES_COLOR,
+          showArea: false,
+          yAxisIndex: 1,
+          combined: true,
+          z: 3,
+        },
+      ],
+      skeletonOpts: { chart: { variant: "bar" } },
+      tooltipOpts: { displayTotal: true, totalLabel },
+    },
+    requiredMetrics: [
+      ...new Set([...getMetricColumns(total), ...getMetricColumns(avg)]),
+    ] as [TimeseriesMetric, ...TimeseriesMetric[]],
     componentName,
   });
 }

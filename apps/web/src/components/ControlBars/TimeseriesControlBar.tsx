@@ -6,14 +6,13 @@ import { useUrlState } from "~/hooks/useUrlState";
 import { feeUnitParamsSchema } from "~/schemas/feeUnit";
 import { getTimeFrameGranularities } from "~/utils";
 import {
+  CategoryRollupSelector,
   DEFAULT_CHART_TIME_FRAME,
   getGranularityOption,
   getTimeFrameOption,
   GranularitySelector,
-  RollupSelector,
   TimeFrameSelector,
 } from "../Selectors";
-import { CategorySelector } from "../Selectors/CategorySelector";
 import { FeeUnitToggle } from "../Toggles";
 import type { FeeUnit } from "../Toggles";
 import { ControlBarLayout } from "./ControlBarLayout";
@@ -78,7 +77,7 @@ export const TimeseriesControlBar: FC<TimeseriesControlBarProps> = ({
   }, [state.granularity, granularities, defaultGranularity, actions]);
 
   const disableClear =
-    !state.categories &&
+    !state.categories?.length &&
     !state.rollups?.length &&
     state.timeFrame === DEFAULT_CHART_TIME_FRAME &&
     !state.granularity &&
@@ -127,20 +126,12 @@ export const TimeseriesControlBar: FC<TimeseriesControlBarProps> = ({
           </div>
 
           {isCategorizedTimeseries && (
-            <div className="flex min-w-0 flex-1 flex-row gap-2">
-              <div className="w-28 shrink-0">
-                <CategorySelector
-                  selected={state.categories}
-                  onChange={actions.setCategory}
-                />
-              </div>
-
-              <div className="min-w-0 flex-1 basis-0">
-                <RollupSelector
-                  selected={state.rollups}
-                  onChange={actions.setRollups}
-                />
-              </div>
+            <div className="min-w-0 flex-1 basis-0">
+              <CategoryRollupSelector
+                categories={state.categories}
+                rollups={state.rollups}
+                onChange={actions.setCategoriesAndRollups}
+              />
             </div>
           )}
         </div>

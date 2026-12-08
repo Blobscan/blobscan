@@ -59,7 +59,7 @@ export function Listbox<
         showClear={Boolean(optionSelected && nullable)}
         onClear={clearAll}
         optionsPanel={
-          <ListboxOptions className="h-full">
+          <ListboxOptions className="h-full focus:outline-none">
             {options.map((opt) => (
               <ListboxOption key={String(opt.value)} value={opt}>
                 {({ focus }) => {

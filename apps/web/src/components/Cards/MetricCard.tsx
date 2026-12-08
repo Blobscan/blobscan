@@ -16,6 +16,7 @@ import {
   parseDecimalNumber,
   parseSuffixedNumber,
 } from "~/utils";
+import type { ByteUnit } from "~/utils";
 import { Card } from "./Card";
 import { MetricBreakdown, MetricBreakdownSkeleton } from "./MetricBreakdown";
 import type { MetricBreakdownProps } from "./MetricBreakdown";
@@ -33,6 +34,16 @@ type Metric = {
   value?: bigint | number | null;
   numberFormatOpts?: Intl.NumberFormatOptions;
   type?: MetricType;
+  /**
+   * The unit after a value that has no unit of its type, for example
+   * "blobs" after a count.
+   */
+  unit?: string;
+  /**
+   * The byte unit of a "bytes" value. Give it to use the unit of a bar under
+   * the value. The best unit for the value is used if not given.
+   */
+  byteUnit?: ByteUnit;
   /** A text after the value, for example "of target". */
   label?: string;
 };
@@ -41,6 +52,29 @@ export type MetricProp = {
   primary: Metric;
   secondary?: Metric;
 };
+/**
+ * The text of the second value. A percentage has at most two decimals, the
+ * same as the first value, so a caller can give a value that is not rounded.
+ */
+export function formatSecondaryValue({
+  value,
+  type,
+  numberFormatOpts,
+}: Metric): string {
+  if (value === undefined || value === null) {
+    return "";
+  }
+
+  if (type === "percentage") {
+    return `${formatNumber(value, "standard", {
+      maximumFractionDigits: 2,
+      ...numberFormatOpts,
+    })}%`;
+  }
+
+  return String(value);
+}
+
 export type MetricCardProps = Partial<{
   name: string;
   compact: boolean;
@@ -69,8 +103,16 @@ export type MetricCardProps = Partial<{
    * when it has no value.
    */
   footer: ReactNode;
+  /**
+   * True to show the full value of a large number, with no compact notation
+   * such as "1.2B". The layout of the card must give it the width of the
+   * value.
+   */
+  isValueFull: boolean;
   /** Classes of the card, for example its place in a grid. */
   className: string;
+  /** A small mark after the name, for example the scope of the value. */
+  badge: ReactNode;
 }>;
 
 /**
@@ -91,24 +133,31 @@ function parseMetricValue(
   {
     type,
     compact,
+    isValueFull,
     numberFormatOpts,
+    unit: defaultUnit,
+    byteUnit,
   }: {
     type: MetricType;
     compact?: boolean;
+    isValueFull?: boolean;
     numberFormatOpts?: Intl.NumberFormatOptions;
+    unit?: string;
+    byteUnit?: ByteUnit;
   } = {
     type: "standard",
     compact: false,
   }
 ) {
-  const isHugeNumber = value > 1e9;
+  // A large number has a compact notation, unless the full value is asked.
+  const isHugeNumber = !isValueFull && value > 1e9;
   const inputMode = compact ? "compact" : "standard";
   const mode = isHugeNumber ? "compact" : inputMode;
   let formattedValue: string;
 
   switch (type) {
     case "bytes":
-      formattedValue = formatBytes(value);
+      formattedValue = formatBytes(value, { unit: byteUnit });
       break;
     case "ethereum":
       formattedValue = prettyFormatWei(value, {
@@ -141,7 +190,7 @@ function parseMetricValue(
       break;
   }
 
-  const [value_ = "0", unit = ""] = formattedValue.split(" ");
+  const [value_ = "0", unit = defaultUnit ?? ""] = formattedValue.split(" ");
   const [numericPart, suffix] = parseSuffixedNumber(value_);
   const [integerPart, decimalPart] = parseDecimalNumber(
     numericPart ? numericPart.toString() : ""
@@ -188,14 +237,28 @@ function Metric({
   primary,
   secondary,
   compact,
+  isValueFull,
   skeletonWidth = "60%",
-}: MetricProp & { compact?: boolean; skeletonWidth?: number | string }) {
+}: MetricProp & {
+  compact?: boolean;
+  isValueFull?: boolean;
+  skeletonWidth?: number | string;
+}) {
   const hasSecondary = secondary !== undefined;
-  const { value, numberFormatOpts, type = "standard" } = primary;
+  const {
+    value,
+    numberFormatOpts,
+    type = "standard",
+    unit,
+    byteUnit,
+  } = primary;
   const parsedMetric = parseMetricValue(value ?? 0, {
     type,
     compact,
+    isValueFull,
     numberFormatOpts,
+    unit,
+    byteUnit,
   });
 
   const isValueSet = value !== undefined;
@@ -216,47 +279,45 @@ function Metric({
   return (
     <ContentReveal isLoading={!isValueSet}>
       {isValueSet ? (
-        <div className="flex gap-2 dark:text-warmGray-50">
+        // The value and its unit are in the flow of the card, so that a card
+        // can be as wide as its value.
+        <div className="flex items-baseline gap-1 whitespace-nowrap dark:text-warmGray-50">
           <MetricLayout compact={compact}>
             {value === null ? (
               "N/A"
             ) : (
-              <animated.div>
-                {valueProps.value.to(formatDisplayedValue)}
-              </animated.div>
-            )}
-          </MetricLayout>
-          {value !== null && (
-            <div className="absolute flex items-end  gap-1">
-              {/* Render an invisible component that fills the maximum space the metric value is going
-            to take up to prevent the metric unit from jumping around when the metric value animation
-            is running
-            */}
-              <div className="invisible">
-                <MetricLayout compact={compact}>
+              // The invisible placeholder has the largest width of the value
+              // while it animates, so that the unit does not move. The
+              // animated value is on the placeholder.
+              <div className="grid">
+                <span
+                  aria-hidden="true"
+                  className="invisible col-start-1 row-start-1"
+                >
                   {createPlaceholder(
                     formatDisplayedValue(parsedMetric.numericPart)
                   )}
-                </MetricLayout>
+                </span>
+                <animated.span className="col-start-1 row-start-1">
+                  {valueProps.value.to(formatDisplayedValue)}
+                </animated.span>
               </div>
-              <div
-                className={cn(
-                  "relative left-0.5 text-xs text-contentSecondary-light dark:text-contentSecondary-dark md:left-0",
-                  { " sm:text-xs": compact },
-                  { " sm:text-sm": !compact },
-                  { "bottom-1": !hasSecondary },
-                  { "bottom-0.5 text-xs": hasSecondary }
-                )}
-              >
-                {parsedMetric?.unit}
-              </div>
-              {secondary && (
-                <div className="relative bottom-1 text-xs text-contentTertiary-light dark:text-contentTertiary-dark">
-                  ({secondary.value}
-                  {secondary.type === "percentage" ? "%" : ""}
-                  {secondary.label ? ` ${secondary.label}` : ""})
-                </div>
+            )}
+          </MetricLayout>
+          {value !== null && parsedMetric.unit && (
+            <div
+              className={cn(
+                "text-xs text-contentSecondary-light dark:text-contentSecondary-dark",
+                { "sm:text-sm": !compact && !hasSecondary }
               )}
+            >
+              {parsedMetric.unit}
+            </div>
+          )}
+          {value !== null && secondary && (
+            <div className="text-xs text-contentTertiary-light dark:text-contentTertiary-dark">
+              ({formatSecondaryValue(secondary)}
+              {secondary.label ? ` ${secondary.label}` : ""})
             </div>
           )}
         </div>
@@ -281,20 +342,33 @@ export const MetricCard: FC<MetricCardProps> = function ({
   description,
   breakdown,
   footer,
+  isValueFull = false,
   className,
+  badge,
 }) {
   const isValueSet = metric?.primary.value !== undefined;
+  // A card with a bar (a footer) uses less space, so that it is not much
+  // higher than the cards without a bar.
+  const hasBar = !!footer;
 
   return (
-    <Card compact={compact} className={className}>
+    <Card compact={compact} dense={hasBar} className={className}>
       <div
         className={cn(
           {
-            "sm:gap-2": !compact,
-            "sm:gap-1": compact,
+            "sm:gap-2": !compact && !hasBar,
+            "sm:gap-1": compact || hasBar,
           },
-          "flex flex-col justify-between gap-1",
-          "relative overflow-hidden"
+          // The card is as high as the highest card of its row. The footer
+          // goes to the bottom, so that the bars of a row are at the same
+          // height.
+          "flex h-full flex-col gap-1",
+          // The content does not go out of the card. The clip box goes 10px
+          // into the padding of the card, so that a dot at an end of a bar
+          // is not cut: the dot button of MetricRangeBar (h-5 w-5) goes 10px
+          // past the end of the bar. The smallest padding of Card is 12px
+          // (p-3), so the clip box stays 2px inside the card.
+          "relative -mx-2.5 overflow-hidden px-2.5"
         )}
       >
         <div
@@ -311,11 +385,13 @@ export const MetricCard: FC<MetricCardProps> = function ({
           {name !== undefined && description && (
             <HelpIcon description={description} />
           )}
+          {name !== undefined && badge}
         </div>
         {metric && (
           <Metric
             {...metric}
             compact={compact}
+            isValueFull={isValueFull}
             skeletonWidth={skeletonOpts?.primaryWidth}
           />
         )}
@@ -347,7 +423,7 @@ export const MetricCard: FC<MetricCardProps> = function ({
               <MetricBreakdownSkeleton />
             </div>
           ))}
-        {footer && <div>{footer}</div>}
+        {footer && <div className="mt-auto">{footer}</div>}
       </div>
     </Card>
   );

@@ -94,7 +94,7 @@ export function NetworkIndicators() {
       value:
         latestUsdPrice !== undefined ? (
           <div className="flex items-center gap-1">
-            <Link href={routes.stat("eth-price")}>
+            <Link href={routes.statPage("eth-price")}>
               <FiatDisplay amount={latestUsdPrice} />
             </Link>
 
@@ -138,7 +138,7 @@ export function NetworkIndicators() {
       icon: <Icon src={GasIcon} />,
       value: latestBlobGasPrice && (
         <div>
-          <Link href={routes.stat("avg-blob-gas-price")}>
+          <Link href={routes.statPage("blob-gas-price")}>
             {prettyFormatWei(latestBlobGasPrice, {
               numberFormatOpts: {
                 notation: "standard",

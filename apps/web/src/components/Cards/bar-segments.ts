@@ -1,7 +1,25 @@
 import { useState } from "react";
 
-// The shared parts of the bars of the metric cards (MetricProgressBar and
-// MetricDistribution).
+// The shared parts of the bars of the metric cards (MetricProgressBar,
+// MetricRangeBar and MetricDistribution).
+
+/**
+ * Keeps a fraction of a bar between 0 and 1, so that a segment, a dot or a
+ * marker stays in the bar. A value that is not a number gives 0.
+ */
+export function clampFraction(fraction: number) {
+  return Number.isNaN(fraction) ? 0 : Math.min(Math.max(fraction, 0), 1);
+}
+
+/** The classes of the empty part of a bar: the track. */
+export const BAR_TRACK_CLASS_NAME = "bg-primary-200 dark:bg-primary-800";
+
+/** The classes of the filled part of a bar: the used part, or a range. */
+export const BAR_FILL_CLASS_NAME = "bg-primary-700 dark:bg-primary-500";
+
+/** The classes of the line of text under a bar. */
+export const BAR_FOOTER_CLASS_NAME =
+  "mt-1 flex items-center whitespace-nowrap text-xs text-contentSecondary-light dark:text-contentSecondary-dark";
 
 /**
  * The classes of the button around a segment. The button is taller than the
