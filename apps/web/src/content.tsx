@@ -2,8 +2,10 @@ import { ArrowsRightLeftIcon, CubeIcon } from "@heroicons/react/24/outline";
 import {
   BookOpenIcon,
   ChartBarIcon,
+  ChartPieIcon,
   CommandLineIcon,
   Squares2X2Icon,
+  TrophyIcon,
 } from "@heroicons/react/24/solid";
 
 import { BlobIcon } from "~/components/BlobIcon";
@@ -71,9 +73,20 @@ export const getNavigationItems = (
       })),
     },
     {
-      label: "Stats",
+      label: "Analytics",
       icon: ChartBarIcon,
-      href: routes.stats,
+      items: [
+        {
+          icon: ChartPieIcon,
+          label: "Stats",
+          href: routes.stats,
+        },
+        {
+          icon: TrophyIcon,
+          label: "Rankings",
+          href: routes.rankings,
+        },
+      ],
     },
     {
       label: "API",

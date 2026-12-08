@@ -1,0 +1,196 @@
+# Spec: rankings
+
+## Terms
+
+**Ranking**, **Ranked entity**, **Rank movement**, **Blob space share**, **Rolling window**, **Blob fee**, **Execution base fee**, **Priority fee**, **Total fee** and **Execution fee data** have the meanings in `GLOSSARY.md`.
+
+- **Efficiency**: blob usage size divided by blob size, as a percentage.
+- **Other**: the activity of senders that have no rollup label (the `OTHER` category).
+
+## Goals
+
+- Show who uses blob space now, in a short rolling window.
+- Rank rollups and sender addresses by blob count, blob transaction count, fees and usage size.
+- Use the current metrics tables. Add no ranking table.
+
+## Rankings
+
+| Ranked entity  | Metric                 | Secondary value               |
+| -------------- | ---------------------- | ----------------------------- |
+| Rollup         | Blob count             | Blob space share              |
+| Rollup         | Blob transaction count | Share of the total            |
+| Rollup         | Fees                   | USD value, share of the total |
+| Rollup         | Blob usage size        | Efficiency                    |
+| Sender address | Blob count             | Blob space share              |
+| Sender address | Blob transaction count | Share of the total            |
+| Sender address | Fees                   | USD value, share of the total |
+| Sender address | Blob usage size        | Efficiency                    |
+
+- Blob space share is not a separate ranking. Each blob uses the same blob gas, so the order by blob gas is the order by blob count.
+- The fee rankings sort by the total fee, in wei. USD is a secondary value.
+- An entity with no total fee has no rank in a fee ranking, and is at the end of it. See "Total fee".
+- The denominator of each share is the network total of the window, with **Other** included.
+- The sender address rankings include all senders. A sender with a rollup label shows a rollup badge.
+- **Other** is not a row in a rollup ranking.
+- A self-send counts for its sender one time, through the `sent_*` columns.
+
+## Rolling windows
+
+| Window             | Source rows | Periods                                                            | Sparkline points |
+| ------------------ | ----------- | ------------------------------------------------------------------ | ---------------- |
+| 24 hours (default) | Hourly      | The 24 closed hours before the current hour, and the current hour  | 25               |
+| 7 days             | Daily       | The 7 closed UTC days before the current day, and the current day  | 8                |
+| 30 days            | Daily       | The 30 closed UTC days before the current day, and the current day | 31               |
+
+- This is the rule of the address metrics: the closed periods of the time frame, and the current period, which is partial.
+- The previous window is the same number of closed periods immediately before the current window.
+- The 24-hour window with its previous window reads 49 hourly rows. This is inside the 30-day retention of `address_hourly_metrics`.
+
+## Aggregation
+
+### Rollups
+
+- Read the `hourly_metrics` or `daily_metrics` rows that have a rollup, in the window.
+- Sum each metric for each rollup.
+- Read the totals from the global row (category and rollup are null).
+- Read **Other** from the row of the `OTHER` category.
+
+### Sender addresses
+
+- Read the `address_hourly_metrics` or `address_daily_metrics` rows in the window, through the `period_start` index.
+- Sum the `sent_*` columns for each address. Ignore an address whose sum of `sent_total_transactions` is zero.
+- Join `address` to get the rollup label.
+- Run the query at request time. Production has about 238 active addresses each day, so the 30-day window with its previous window reads about 14,000 rows.
+
+### Derived values
+
+| Value         | Calculation                                                                                                |
+| ------------- | ---------------------------------------------------------------------------------------------------------- |
+| Blob size     | `total_blobs × 131072`                                                                                     |
+| Blob gas used | `total_blobs × 131072`                                                                                     |
+| Efficiency    | `total_blob_usage_size ÷ blob size`                                                                        |
+| Share         | value of the entity ÷ network total of the window                                                          |
+| Total fee     | `total_blob_base_fee + total_execution_base_fee + total_priority_fee`. NULL when an execution fee is NULL. |
+
+### Rank movement
+
+- Give each entity a position in the current window and in the previous window, by the same metric, with `ROW_NUMBER()`.
+- Order equal values by the entity identifier, so that the ranks and the pages are stable.
+- An entity with no value for the metric has no rank.
+- Join the two results on the entity.
+- Rank movement = previous rank − current rank.
+- An entity with no row in the previous window is new.
+- Calculate the previous rank on all entities, not only on the returned page.
+
+## API
+
+### `rankings.get({ entity, metric, timeFrame, sort, p, ps })`
+
+| Input       | Values                                       | Default  |
+| ----------- | -------------------------------------------- | -------- |
+| `entity`    | `rollup`, `address`                          | Required |
+| `metric`    | `blobs`, `transactions`, `fees`, `usageSize` | Required |
+| `timeFrame` | `1d`, `7d`, `30d`                            | `1d`     |
+| `sort`      | `desc`, `asc`                                | `desc`   |
+| `p`         | Page number, from 1                          | 1        |
+| `ps`        | Page size, 1 to 50                           | 10       |
+
+The response has:
+
+- `window`: the granularity, the start of the current window and of the previous window, and the start of each period.
+- `totals`: the network totals of the window for all metrics.
+- `other`: the totals of **Other**.
+- `totalItems`: the number of ranked entities in the window.
+- `items`: one object for each row.
+
+Each item has:
+
+- `rank` and `previousRank`. Each one is null when the entity has no value for the metric.
+- `isNew`: true when the entity has no row in the previous window.
+- The entity: `rollup`, or `address` with its rollup label in `rollup`.
+- `metrics`: blobs, transactions, the blob fee, the execution base fee, the priority fee, the total fee, the blob fee and the total fee in USD, the usage size and the blob size.
+- `share`: the share for the selected metric, from 0 to 1.
+- `series`: the values of the selected metric for each period of the window. A period with no row is zero. A period with no execution fee data is null in a fee series.
+
+Rules:
+
+- Use offset pagination (ADR 0004).
+- Expose the procedure in the REST API as `GET /rankings/{entity}`.
+- Cache each response for 10 minutes, keyed by the input. The live aggregates refresh at the same interval.
+
+## Web
+
+### Navigation
+
+- Add an "Analytics" menu to the top bar, with the entries Stats and Rankings.
+- Remove the Stats link from the top level.
+- `/stats` does not change.
+
+### `/rankings`
+
+- One window selector for the page. Its value is in the URL (`?timeFrame=7d`).
+- A header row of totals for the window: blobs, blob transactions, fees, usage size.
+- A Rollups section:
+  - A treemap of blob space share. Each tile has the rollup colour and icon. **Other** is a grey tile with the tooltip "Senders with no rollup label".
+  - Four ranking cards.
+- A Sender addresses section with four ranking cards.
+- Each card calls `rankings.get` one time and shows the top 10.
+- Each row shows: rank, entity, a bar in proportion to the first row, value, share, rank movement, and a sparkline of `series`.
+- The usage size cards show efficiency as a secondary value.
+- Each card has a "View all" link to the full page, sorted by the metric of the card.
+
+### `/rankings/rollups` and `/rankings/addresses`
+
+- One paginated table for each ranked entity.
+- Columns: rank, entity, rank movement, blobs, blob transactions, fees, usage size, efficiency, share.
+- The visitor sorts by a metric column. The rank, the rank movement and the share follow the sort column.
+- No sparkline.
+- The window, the sort column, `p` and `ps` are in the URL.
+
+### New components
+
+- A treemap chart (echarts `treemap`). The codebase has line, bar and heatmap charts only.
+- A sparkline.
+- A ranked row and a ranking card. `PercentageBar`, `DistributionBar` and `MetricCard` exist.
+
+## Total fee
+
+The fee rankings use the total fee: the blob fee, the execution base fee and the priority fee together.
+
+### Columns
+
+The network metrics tables already have `total_execution_base_fee`, `total_priority_fee` and their USD columns.
+
+The six `address_*_metrics` tables get the same four columns with the prefix `sent_` and with the prefix `received_`. `docs/specs/address-metrics.md` has the rules.
+
+### Rules
+
+- The execution fee columns follow ADR 0002. A row has NULL in them when one or more of its transactions have no execution fee data. No table has a count of the transactions with complete data.
+- The sum of a window is NULL when one or more of its rows are NULL. The total fee of that entity is then not known.
+- An entity with no total fee has no rank in a fee ranking. It is after all the entities that have a total fee, in the order of the entity identifier. Its row shows the blob fee and the text "Total fee not available".
+- The query does not use the blob fee as the value of such an entity. That would mix two different values in one order.
+- Each fee row shows a split bar of the blob fee, the execution base fee and the priority fee.
+- Before the release, run the transaction backfill, and then backfill all the address metrics partitions. Until then, the sender fee rankings have no ranks for the periods that Dagster did not aggregate again.
+
+## Tests
+
+- API: the ranking order, ties, shares that include **Other**, rank movement (up, down, no change, new), the window boundaries for each time frame, pagination, and an empty window.
+- Web: the ranking card, the ranked row, the treemap with **Other**, and the window selector in the URL.
+- Follow the test conventions of the repository: behavioural names, one test file for each component, no test files for helpers.
+
+## Out of scope
+
+- Receiver rankings.
+- Rankings of block builders, proposers or fee recipients. Blobscan does not store them.
+- Rankings of single blobs or transactions, and reused blobs.
+- All-time and calendar windows.
+- A bump chart of rank through time, and a scatter chart of blobs against fees.
+- A precomputed ranking table. Add one only if the request-time query becomes slow.
+- A separate efficiency ranking.
+- The execution fees in the `address.*` procedures and on the address page.
+
+## Delivery
+
+- Start from `origin/main`. Changesets are `minor`.
+- One pull request has the address execution fee columns, the Dagster changes, `rankings.get`, the navigation menu and the three pages.
+- After the deployment, backfill the address metrics partitions in Dagster.

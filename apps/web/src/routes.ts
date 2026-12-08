@@ -30,11 +30,33 @@ export const STAT_PAGE_NAMES = [
 
 export type StatPageName = (typeof STAT_PAGE_NAMES)[number];
 
+/** The query of a ranking page. A value that is not set uses its default. */
+export type RankingsQuery = {
+  timeFrame?: string;
+  metric?: string;
+  sort?: string;
+};
+
+function withQuery(path: string, query: RankingsQuery = {}) {
+  const params = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined) {
+      params.set(key, value);
+    }
+  }
+
+  const search = params.toString();
+
+  return search ? `${path}?${search}` : path;
+}
+
 export const routes = {
   blobs: "/blobs",
   blocks: "/blocks",
   txs: "/txs",
   stats: "/stats",
+  rankings: "/rankings",
 
   address: (address: string) => `/address/${address}`,
   // The position (`?tx=&index=`) tells the previous and next arrows where
@@ -48,4 +70,12 @@ export const routes = {
   tx: (hash: string) => `/tx/${hash}`,
   statPage: (name: StatPageName) => `/stats/${name}`,
   statsSection: (section: StatsSection) => `${routes.stats}?tab=${section}`,
+  // The rankings overview has one window selector, so it reads only the
+  // time frame.
+  rankingsOverview: (query?: Pick<RankingsQuery, "timeFrame">) =>
+    withQuery("/rankings", query),
+  rollupRankings: (query?: RankingsQuery) =>
+    withQuery("/rankings/rollups", query),
+  addressRankings: (query?: RankingsQuery) =>
+    withQuery("/rankings/addresses", query),
 };

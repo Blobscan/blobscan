@@ -39,12 +39,15 @@ function classes(element: Element | null | undefined) {
   return (element?.getAttribute("class") ?? "").split(/\s+/);
 }
 
-async function hoverFirstMenu() {
+/** Moves the pointer on the menu with the label, or on the first menu. */
+async function hoverMenu(label?: string) {
   act(() => {
     root.render(<NavigationMenus />);
   });
 
-  const menuButton = container.querySelector("button");
+  const menuButton = [...container.querySelectorAll("button")].find(
+    (button) => !label || button.textContent?.trim() === label
+  );
 
   if (!menuButton) {
     throw new Error("No menu button");
@@ -63,7 +66,39 @@ async function hoverFirstMenu() {
   return { card, links };
 }
 
+const hoverFirstMenu = () => hoverMenu();
+
 describe("NavigationMenus", () => {
+  describe("when the menus render", () => {
+    it("should have no Stats link at the top level", () => {
+      act(() => {
+        root.render(<NavigationMenus />);
+      });
+
+      const topLevelLinks = [...container.querySelectorAll("a")].map((link) =>
+        link.textContent?.trim()
+      );
+
+      expect(topLevelLinks).not.toContain("Stats");
+    });
+  });
+
+  describe("when the user moves the pointer on the Analytics menu", () => {
+    it("should show the links to the stats and the rankings", async () => {
+      const { links } = await hoverMenu("Analytics");
+
+      expect(
+        links.map((link) => [
+          link.textContent?.trim(),
+          link.getAttribute("href"),
+        ])
+      ).toEqual([
+        ["Stats", "/stats"],
+        ["Rankings", "/rankings"],
+      ]);
+    });
+  });
+
   describe("when the user moves the pointer on a menu", () => {
     it("should show the links in a popover card", async () => {
       const { card, links } = await hoverFirstMenu();

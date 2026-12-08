@@ -1,0 +1,161 @@
+// @vitest-environment happy-dom
+import { describe, expect, it, vi } from "vitest";
+
+import { RankingCard } from "~/components/Rankings/RankingCard";
+import type { RankingCardProps } from "~/components/Rankings/RankingCard";
+import { rankingItem } from "./helpers/ranking-fixtures";
+import { setupReducedMotionRoot } from "./helpers/reduced-motion-root";
+
+// The rollup icons are SVG files that the tests cannot load.
+vi.mock("@blobscan/rollups/icons", () => ({
+  rollupIcons: new Proxy({}, { get: () => () => null }),
+}));
+
+const ITEMS = [
+  rankingItem({ rank: 1, rollup: "base", metrics: { totalBlobs: 200 } }),
+  rankingItem({ rank: 2, rollup: "arbitrum", metrics: { totalBlobs: 50 } }),
+];
+
+const { container, render } = setupReducedMotionRoot();
+
+async function renderCard(props: Partial<RankingCardProps> = {}) {
+  await render(
+    <RankingCard
+      title="Blobs"
+      metric="blobs"
+      items={ITEMS}
+      viewAllHref="/rankings/rollups?timeFrame=7d&metric=blobs"
+      {...props}
+    />
+  );
+
+  return {
+    rows: [...container.querySelectorAll("li:not([aria-hidden])")],
+    skeletonRows: container.querySelectorAll('li[aria-hidden="true"]'),
+    barWidths: [
+      ...container.querySelectorAll<HTMLElement>("[data-bar-fill]"),
+    ].map((bar) => bar.style.width),
+    viewAllLink: [...container.querySelectorAll("a")].find((link) =>
+      link.textContent?.includes("View all")
+    ),
+  };
+}
+
+describe("RankingCard", () => {
+  describe("when the card has rows", () => {
+    it("should show the title", async () => {
+      await renderCard();
+
+      expect(container.querySelector("h3")?.textContent).toBe("Blobs");
+    });
+
+    it("should show one row for each item, in the order of the items", async () => {
+      const { rows } = await renderCard();
+
+      expect(rows).toHaveLength(2);
+      expect(rows[0]?.textContent).toContain("Base");
+      expect(rows[1]?.textContent).toContain("Arbitrum");
+    });
+
+    it("should make each bar in proportion to the first row", async () => {
+      const { barWidths } = await renderCard();
+
+      expect(barWidths).toEqual(["100%", "25%"]);
+    });
+
+    it("should show the rows that have no rank", async () => {
+      const { rows } = await renderCard({
+        metric: "fees",
+        items: [
+          rankingItem({ rank: 1, rollup: "base" }),
+          rankingItem({
+            rank: null,
+            previousRank: null,
+            rollup: "arbitrum",
+            share: null,
+            metrics: { totalFee: null, totalBlobBaseFee: 5n },
+          }),
+        ],
+      });
+
+      expect(rows).toHaveLength(2);
+      expect(rows[1]?.textContent).toContain("Total fee not available");
+    });
+  });
+
+  describe("when the card has a description", () => {
+    it("should show a help icon after the title", async () => {
+      await renderCard({ description: "The ranking by the number of blobs." });
+
+      expect(
+        container.querySelector('button[aria-label="More information"]')
+      ).not.toBeNull();
+    });
+  });
+
+  describe("when the card has no description", () => {
+    it("should show no help icon", async () => {
+      await renderCard();
+
+      expect(
+        container.querySelector('button[aria-label="More information"]')
+      ).toBeNull();
+    });
+  });
+
+  describe("when the rows load", () => {
+    it("should show a skeleton in place of the rows", async () => {
+      const { rows, skeletonRows } = await renderCard({
+        items: undefined,
+        isLoading: true,
+      });
+
+      expect(container.querySelector('[role="status"]')).not.toBeNull();
+      expect(skeletonRows).toHaveLength(10);
+      expect(rows).toHaveLength(0);
+    });
+
+    it("should not show the empty state", async () => {
+      await renderCard({ items: undefined, isLoading: true });
+
+      expect(container.textContent).not.toContain("No activity in this window");
+    });
+  });
+
+  describe("when the ranking has no rows", () => {
+    it("should show the empty state", async () => {
+      const { rows } = await renderCard({ items: [] });
+
+      expect(rows).toHaveLength(0);
+      expect(container.textContent).toContain("No activity in this window");
+    });
+  });
+
+  describe("when the request of the rows failed", () => {
+    it("should tell that the ranking is not available", async () => {
+      await renderCard({ items: undefined, isError: true });
+
+      expect(container.textContent).toContain("The ranking is not available.");
+      expect(container.querySelector('[role="status"]')).toBeNull();
+    });
+  });
+
+  describe("when the card renders", () => {
+    it("should link to the page with the full ranking", async () => {
+      const { viewAllLink } = await renderCard();
+
+      expect(viewAllLink?.getAttribute("href")).toBe(
+        "/rankings/rollups?timeFrame=7d&metric=blobs"
+      );
+    });
+
+    it("should keep the link while the rows load", async () => {
+      const { viewAllLink } = await renderCard({
+        items: undefined,
+        isLoading: true,
+      });
+
+      expect(viewAllLink).toBeDefined();
+    });
+  });
+});
