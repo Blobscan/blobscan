@@ -25,6 +25,45 @@ export const timeFrameSchema = z.enum([
 export type TimeFrame = z.infer<typeof timeFrameSchema>;
 
 /**
+ * The rolling windows of the rankings. `1d` uses hourly periods. `7d` and
+ * `30d` use daily periods.
+ */
+export const rankingTimeFrameSchema = timeFrameSchema.extract([
+  "1d",
+  "7d",
+  "30d",
+]);
+
+export type RankingTimeFrame = z.infer<typeof rankingTimeFrameSchema>;
+
+/**
+ * The types of ranked entity.
+ */
+export const rankedEntityTypeSchema = z.enum(["rollup", "address"]);
+
+export type RankedEntityType = z.infer<typeof rankedEntityTypeSchema>;
+
+/**
+ * The categories of the ranked senders. `rollup` is the senders with a
+ * rollup label. `other` is the senders with no rollup label.
+ */
+export const rankingCategorySchema = z.enum(["rollup", "other"]);
+
+export type RankingCategory = z.infer<typeof rankingCategorySchema>;
+
+/**
+ * The metrics that can order a ranking.
+ */
+export const rankingMetricSchema = z.enum([
+  "blobs",
+  "transactions",
+  "fees",
+  "usageSize",
+]);
+
+export type RankingMetric = z.infer<typeof rankingMetricSchema>;
+
+/**
  * The length of one period of a timeseries. Each granularity has its own
  * metrics table.
  */

@@ -3,7 +3,7 @@ import { prettyFormatWei } from "@blobscan/eth-format";
 import { ROLLUP_DEFINITIONS } from "@blobscan/rollups";
 import type { RollupDefinition } from "@blobscan/rollups";
 
-import type { RankingMetric } from "~/schemas/rankings";
+import type { RankedEntityType, RankingMetric } from "~/schemas/rankings";
 import type { Rollup } from "~/types";
 import { formatBytes, formatNumber } from "~/utils";
 
@@ -12,9 +12,6 @@ export type Ranking = AppRouterOutputs["rankings"]["get"];
 export type RankingItem = Ranking["items"][number];
 
 export type RankingMetrics = Ranking["totals"];
-
-/** The type of thing that a ranking orders. */
-export type RankedEntityType = "rollup" | "address";
 
 /** The text that shows when a value is not known. */
 export const NO_VALUE = "–";

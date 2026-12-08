@@ -22,10 +22,7 @@ const IN_PROGRESS_TEXT: Record<Ranking["window"]["granularity"], string> = {
  * rolling window, in UTC, for example "Dec 1 – Dec 8, 2026". A window of
  * hours also shows only the dates.
  */
-function formatRankingWindow({
-  start,
-  periodStarts,
-}: Ranking["window"]) {
+function formatRankingWindow({ start, periodStarts }: Ranking["window"]) {
   const first = dayjs.utc(start);
   // The last period is the current period.
   const last = dayjs.utc(periodStarts[periodStarts.length - 1] ?? start);

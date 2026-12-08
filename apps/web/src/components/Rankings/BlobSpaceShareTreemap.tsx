@@ -15,6 +15,7 @@ import { EmptyState } from "~/components/EmptyState";
 import { Skeleton } from "~/components/Skeleton";
 import { CATEGORY_COLORS } from "~/defintions/categories";
 import echarts from "~/echarts";
+import type { RankedEntityType } from "~/schemas/rankings";
 import type { ThemeMode } from "~/types";
 import {
   capitalize,
@@ -24,7 +25,7 @@ import {
   toChecksumAddress,
 } from "~/utils";
 import { formatSharePercentage, getRollupDefinition } from "./helpers";
-import type { RankedEntityType, Ranking } from "./helpers";
+import type { Ranking } from "./helpers";
 
 export const OTHER_TILE_NAME = "Other";
 export const OTHER_TILE_DESCRIPTION = "Senders with no rollup label";
@@ -66,7 +67,7 @@ export type BlobSpaceShareTreemapProps = {
    * `address`, each sender with no rollup label has a tile, and the rollups
    * have no tile.
    */
-  entity?: RankedEntityType;
+  entity: RankedEntityType;
   isLoading?: boolean;
 };
 
@@ -292,7 +293,7 @@ function buildOption(
  */
 export const BlobSpaceShareTreemap: FC<BlobSpaceShareTreemapProps> = function ({
   ranking,
-  entity = "rollup",
+  entity,
   isLoading = false,
 }) {
   const { resolvedTheme } = useTheme();

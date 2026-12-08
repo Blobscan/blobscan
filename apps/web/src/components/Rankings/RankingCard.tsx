@@ -5,14 +5,14 @@ import { Card } from "~/components/Cards/Card";
 import { EmptyState } from "~/components/EmptyState";
 import { HelpIcon } from "~/components/HelpIcon";
 import { Skeleton } from "~/components/Skeleton";
-import type { RankingMetric } from "~/schemas/rankings";
+import type { RankedEntityType, RankingMetric } from "~/schemas/rankings";
 import { RANKED_ROW_VALUE_COLUMN_CLASS_NAME, RankedRow } from "./RankedRow";
 import {
   getMetricValue,
   RANKED_ENTITY_COLUMN_LABELS,
   RANKING_VALUE_COLUMN_LABELS,
 } from "./helpers";
-import type { RankedEntityType, RankingItem } from "./helpers";
+import type { RankingItem } from "./helpers";
 
 export const RANKING_CARD_EMPTY_TEXT = "No activity in this window";
 
@@ -31,7 +31,7 @@ export type RankingCardProps = {
   /** The metric that orders the ranking. */
   metric: RankingMetric;
   /** The type of the rows. It gives the header of the entity column. */
-  entity?: RankedEntityType;
+  entity: RankedEntityType;
   /** The rows of the ranking. Undefined shows that the rows load. */
   items?: RankingItem[];
   isLoading?: boolean;
@@ -101,7 +101,7 @@ export const RankingCard: FC<RankingCardProps> = function ({
   title,
   description,
   metric,
-  entity = "rollup",
+  entity,
   items,
   isLoading = false,
   isError = false,

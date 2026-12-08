@@ -59,8 +59,10 @@ const RANKING = ranking({
 
 let rendered: ReturnType<typeof renderInDocument> | undefined;
 
-function renderTreemap(props: BlobSpaceShareTreemapProps) {
-  rendered = renderInDocument(<BlobSpaceShareTreemap {...props} />);
+function renderTreemap(props: Partial<BlobSpaceShareTreemapProps>) {
+  rendered = renderInDocument(
+    <BlobSpaceShareTreemap entity="rollup" {...props} />
+  );
 
   const option = chart.option as Option | undefined;
   const tiles = option?.series[0].data ?? [];

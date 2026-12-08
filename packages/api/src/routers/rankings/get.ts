@@ -1,12 +1,18 @@
 import { TRPCError } from "@trpc/server";
 
 import { Prisma } from "@blobscan/db";
-import { z } from "@blobscan/zod";
+import {
+  rankedEntityTypeSchema,
+  rankingCategorySchema,
+  rankingMetricSchema,
+  rankingTimeFrameSchema,
+  z,
+} from "@blobscan/zod";
 
 import type { TRPCContext } from "../../context";
 import { sortSchema } from "../../middlewares/withFilters";
 import { publicProcedure } from "../../procedures";
-import { cacheTRPCQuery } from "../../utils";
+import { cacheTRPCQuery, normalize } from "../../utils";
 import type { EntitySums, RankingWindows, SeriesRow } from "./helpers";
 import {
   EMPTY_SUMS,
@@ -16,11 +22,7 @@ import {
   getMetricValue,
   getRankingWindows,
   getShare,
-  rankedAddressCategorySchema,
-  rankedEntitySchema,
-  rankingMetricSchema,
   rankingMetricsSchema,
-  rankingTimeFrameSchema,
   serializeSums,
 } from "./helpers";
 
@@ -32,10 +34,10 @@ const DEFAULT_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 50;
 
 const inputSchema = z.object({
-  entity: rankedEntitySchema.describe(
+  entity: rankedEntityTypeSchema.describe(
     "The type of the ranked entities: rollups or sender addresses."
   ),
-  category: rankedAddressCategorySchema
+  category: rankingCategorySchema
     .optional()
     .describe(
       "Only for the sender addresses. `rollup` gives only the senders with a rollup label. `other` gives only the senders with no rollup label. When not set, the ranking has all the senders."
@@ -94,22 +96,24 @@ const itemSchema = z.object({
     ),
 });
 
-const outputSchema = z.object({
-  window: z.object({
-    granularity: z.enum(["hour", "day"]),
-    start: z.date(),
-    previousStart: z.date(),
-    periodStarts: z.array(z.date()),
-  }),
-  totals: rankingMetricsSchema.describe(
-    "The totals of all the blob transactions in the window."
-  ),
-  other: rankingMetricsSchema.describe(
-    "The totals of the senders that have no rollup label."
-  ),
-  totalItems: z.number().int().nonnegative(),
-  items: z.array(itemSchema),
-});
+const outputSchema = z
+  .object({
+    window: z.object({
+      granularity: z.enum(["hour", "day"]),
+      start: z.date(),
+      previousStart: z.date(),
+      periodStarts: z.array(z.date()),
+    }),
+    totals: rankingMetricsSchema.describe(
+      "The totals of all the blob transactions in the window."
+    ),
+    other: rankingMetricsSchema.describe(
+      "The totals of the senders that have no rollup label."
+    ),
+    totalItems: z.number().int().nonnegative(),
+    items: z.array(itemSchema),
+  })
+  .transform(normalize);
 
 type Output = z.input<typeof outputSchema>;
 

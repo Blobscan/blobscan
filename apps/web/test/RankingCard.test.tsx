@@ -20,7 +20,13 @@ const { container, render } = setupReducedMotionRoot();
 
 async function renderCard(props: Partial<RankingCardProps> = {}) {
   await render(
-    <RankingCard title="Blobs" metric="blobs" items={ITEMS} {...props} />
+    <RankingCard
+      title="Blobs"
+      metric="blobs"
+      entity="rollup"
+      items={ITEMS}
+      {...props}
+    />
   );
 
   return {

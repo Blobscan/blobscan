@@ -1,37 +1,16 @@
 import dayjs from "@blobscan/dayjs";
 import type { BlobscanPrismaClient } from "@blobscan/db";
 import { Prisma } from "@blobscan/db";
-import { timeFrameSchema, z } from "@blobscan/zod";
+import { z } from "@blobscan/zod";
+import type {
+  RankedEntityType,
+  RankingCategory,
+  RankingMetric,
+  RankingTimeFrame,
+} from "@blobscan/zod";
 
 import { getPeriodStart } from "../../time-frames";
 import { getTimeFrameDays } from "../../time-frames";
-
-export const rankedEntitySchema = z.enum(["rollup", "address"]);
-
-export type RankedEntity = z.infer<typeof rankedEntitySchema>;
-
-// The categories of the sender addresses: `rollup` has a rollup label and
-// `other` has no rollup label.
-export const rankedAddressCategorySchema = z.enum(["rollup", "other"]);
-
-export type RankedAddressCategory = z.infer<typeof rankedAddressCategorySchema>;
-
-export const rankingMetricSchema = z.enum([
-  "blobs",
-  "transactions",
-  "fees",
-  "usageSize",
-]);
-
-export type RankingMetric = z.infer<typeof rankingMetricSchema>;
-
-export const rankingTimeFrameSchema = timeFrameSchema.extract([
-  "1d",
-  "7d",
-  "30d",
-]);
-
-export type RankingTimeFrame = z.infer<typeof rankingTimeFrameSchema>;
 
 export type RankingGranularity = "hour" | "day";
 
@@ -129,12 +108,12 @@ const LABELLED_ADDRESSES_SQL =
 const ADDRESS_CATEGORY_WHERE = {
   rollup: `address IN (${LABELLED_ADDRESSES_SQL})`,
   other: `address NOT IN (${LABELLED_ADDRESSES_SQL})`,
-} satisfies Record<RankedAddressCategory, string>;
+} satisfies Record<RankingCategory, string>;
 
 function getEntitySource(
-  entity: RankedEntity,
+  entity: RankedEntityType,
   granularity: RankingGranularity,
-  category?: RankedAddressCategory
+  category?: RankingCategory
 ): EntitySource {
   if (entity === "rollup") {
     return {
@@ -200,17 +179,6 @@ function buildEntitySumsSql(
   `;
 }
 
-/**
- * The SQL of the value that a ranking orders by, from the columns of
- * buildEntitySumsSql. The total fee is NULL when the execution fees are NULL.
- */
-const METRIC_VALUE_SQL = {
-  blobs: "blobs",
-  transactions: "transactions",
-  fees: "blob_fee + execution_base_fee + priority_fee",
-  usageSize: "usage_size",
-} satisfies Record<RankingMetric, string>;
-
 // An entity with no value is not in the order, so it has no rank. The entity
 // identifier makes the order of equal values stable between pages.
 const RANK_SQL = `
@@ -231,6 +199,57 @@ export type EntitySums = {
   usage_size: Prisma.Decimal;
   blob_size: Prisma.Decimal;
 };
+
+/** Returns the total fee in wei, or null when the execution fees are null. */
+export function getTotalFee(sums: EntitySums) {
+  if (sums.execution_base_fee === null || sums.priority_fee === null) {
+    return null;
+  }
+
+  return sums.blob_fee.add(sums.execution_base_fee).add(sums.priority_fee);
+}
+
+type MetricDefinition = {
+  /**
+   * The SQL of the value that a ranking orders by, from the columns of
+   * buildEntitySumsSql.
+   */
+  sumsValueSql: string;
+  /** Returns the SQL of the value of one metrics row, for the series. */
+  getRowValueSql: (prefix: string) => string;
+  /** Returns the value from the sums of an entity. */
+  getValue: (sums: EntitySums) => Prisma.Decimal | null;
+};
+
+// All that depends on the metric is here. The total fee is NULL when the
+// execution fees are NULL.
+const METRIC_DEFINITIONS = {
+  blobs: {
+    sumsValueSql: "blobs",
+    getRowValueSql: (prefix) => `${prefix}_blobs`,
+    getValue: (sums) => sums.blobs,
+  },
+  transactions: {
+    sumsValueSql: "transactions",
+    getRowValueSql: (prefix) => `${prefix}_transactions`,
+    getValue: (sums) => sums.transactions,
+  },
+  fees: {
+    sumsValueSql: "blob_fee + execution_base_fee + priority_fee",
+    getRowValueSql: (prefix) =>
+      `${prefix}_blob_base_fee + ${prefix}_execution_base_fee + ${prefix}_priority_fee`,
+    getValue: getTotalFee,
+  },
+  usageSize: {
+    sumsValueSql: "usage_size",
+    getRowValueSql: (prefix) => `${prefix}_blob_usage_size`,
+    getValue: (sums) => sums.usage_size,
+  },
+} satisfies Record<RankingMetric, MetricDefinition>;
+
+export function getMetricValue(sums: EntitySums, metric: RankingMetric) {
+  return METRIC_DEFINITIONS[metric].getValue(sums);
+}
 
 export type RankedRow = EntitySums & {
   entity: string;
@@ -257,9 +276,9 @@ export function findRankedRows(
     take,
     skip,
   }: {
-    entity: RankedEntity;
+    entity: RankedEntityType;
     /** Only for the sender addresses. Not set gives all the senders. */
-    category?: RankedAddressCategory;
+    category?: RankingCategory;
     metric: RankingMetric;
     sort: "asc" | "desc";
     windows: RankingWindows;
@@ -268,7 +287,7 @@ export function findRankedRows(
   }
 ) {
   const source = getEntitySource(entity, windows.granularity, category);
-  const value = METRIC_VALUE_SQL[metric];
+  const value = METRIC_DEFINITIONS[metric].sumsValueSql;
   // The sort applies only to the entities that have a rank. An entity with
   // no rank is always at the end, in the order of the entity identifier.
   const order = sort === "asc" ? "DESC" : "ASC";
@@ -329,20 +348,14 @@ export function findSeriesRows(
     windows,
     entities,
   }: {
-    entity: RankedEntity;
+    entity: RankedEntityType;
     metric: RankingMetric;
     windows: RankingWindows;
     entities: string[];
   }
 ) {
   const source = getEntitySource(entity, windows.granularity);
-  const { prefix } = source;
-  const value = {
-    blobs: `${prefix}_blobs`,
-    transactions: `${prefix}_transactions`,
-    fees: `${prefix}_blob_base_fee + ${prefix}_execution_base_fee + ${prefix}_priority_fee`,
-    usageSize: `${prefix}_blob_usage_size`,
-  }[metric];
+  const value = METRIC_DEFINITIONS[metric].getRowValueSql(source.prefix);
 
   return prisma.$queryRawUnsafe<SeriesRow[]>(
     `SELECT
@@ -389,15 +402,6 @@ export function findTotalsRows(
   );
 }
 
-/** Returns the total fee in wei, or null when the execution fees are null. */
-export function getTotalFee(sums: EntitySums) {
-  if (sums.execution_base_fee === null || sums.priority_fee === null) {
-    return null;
-  }
-
-  return sums.blob_fee.add(sums.execution_base_fee).add(sums.priority_fee);
-}
-
 /** Returns the total fee in USD, or null when one of its parts is null. */
 export function getTotalFeeUsd(sums: EntitySums) {
   const parts = [
@@ -409,19 +413,6 @@ export function getTotalFeeUsd(sums: EntitySums) {
   return parts.some((part) => part === null)
     ? null
     : parts.reduce<number>((acc, part) => acc + (part ?? 0), 0);
-}
-
-export function getMetricValue(sums: EntitySums, metric: RankingMetric) {
-  switch (metric) {
-    case "blobs":
-      return sums.blobs;
-    case "transactions":
-      return sums.transactions;
-    case "fees":
-      return getTotalFee(sums);
-    case "usageSize":
-      return sums.usage_size;
-  }
 }
 
 function decimalToBigInt(value: Prisma.Decimal) {
