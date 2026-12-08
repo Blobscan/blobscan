@@ -496,25 +496,32 @@ function getAddressesCards({
     metrics: roleMetrics,
   } = NETWORK_ADDRESS_ROLE_CONFIG[role];
 
-  const totalCard: MetricsSectionCard = {
-    name: `Total ${label}`,
-    description: `All the ${noun} with at least one blob transaction. The time frame does not change this value.`,
-    metric: {
-      primary: {
-        // The detail page has no all-time metrics. The total of the last
-        // period of the chart is the same value.
-        value: isDetail
-          ? cardValue(
-              getLatestPeriodValue(
-                toSingleDataset(global.datasets),
-                roleMetrics.total
-              ),
-              !global.isLoading
-            )
-          : metrics?.[roleMetrics.total],
+  const buildTotalCard = (
+    totalRole: NetworkAddressRole
+  ): MetricsSectionCard => {
+    const config = NETWORK_ADDRESS_ROLE_CONFIG[totalRole];
+
+    return {
+      name: `Total ${config.label}`,
+      description: `All the ${config.noun} with at least one blob transaction. The time frame does not change this value.`,
+      metric: {
+        primary: {
+          // The detail page has no all-time metrics. The total of the last
+          // period of the chart is the same value.
+          value: isDetail
+            ? cardValue(
+                getLatestPeriodValue(
+                  toSingleDataset(global.datasets),
+                  config.metrics.total
+                ),
+                !global.isLoading
+              )
+            : metrics?.[config.metrics.total],
+        },
       },
-    },
+    };
   };
+  const totalCard = buildTotalCard(role);
   // A card of the unique active addresses of a role, with a bar of its parts.
   const buildUniqueActiveCard = ({
     activeRole,
@@ -767,7 +774,8 @@ function getAddressesCards({
         ),
         ...netGrowthCards(),
       ],
-      "total-addresses": [totalCard],
+      // The total of each role. The role selector sets only the chart.
+      "total-addresses": NETWORK_ADDRESS_ROLES.map(buildTotalCard),
       "total-unique-addresses": [newCard("senders"), newCard("receivers")],
       "active-senders": [
         uniqueActiveCard("senders", false),

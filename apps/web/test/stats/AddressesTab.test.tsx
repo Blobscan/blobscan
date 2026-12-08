@@ -291,6 +291,7 @@ const GLOBAL_DATASET = {
     totalChurnedSenders: [8, 12, null],
     totalAddresses: [5000, 5100, 5110],
     totalSenders: [2000, 2050, 2052],
+    totalReceivers: [3200, 3290, 3300],
   },
 } as unknown as TimeseriesDataset;
 
@@ -768,11 +769,17 @@ describe("AddressesTab", () => {
   });
 
   describe("when the tab is on the detail page of the total addresses", () => {
-    it("should show the total addresses of the last period of the chart", () => {
+    it("should show the total of each role in the last period of the chart", () => {
       const cards = renderDetail("total-addresses", {}, { metrics: {} });
 
-      expect(names(cards)).toEqual(["Total Addresses"]);
+      expect(names(cards)).toEqual([
+        "Total Addresses",
+        "Total Senders",
+        "Total Receivers",
+      ]);
       expect(card(cards, "Total Addresses")?.metric?.primary.value).toBe(5110);
+      expect(card(cards, "Total Senders")?.metric?.primary.value).toBe(2052);
+      expect(card(cards, "Total Receivers")?.metric?.primary.value).toBe(3300);
     });
 
     it("should show the role selector with the addresses selected", () => {
@@ -784,7 +791,7 @@ describe("AddressesTab", () => {
   });
 
   describe("when the URL of the total addresses page has a role", () => {
-    it("should show the total of that role", () => {
+    it("should show the chart of that role and the total of each role", () => {
       const cards = renderDetail(
         "total-addresses",
         { role: "senders" },
@@ -792,7 +799,11 @@ describe("AddressesTab", () => {
       );
 
       expect(shown.totalRole).toBe("senders");
-      expect(names(cards)).toEqual(["Total Senders"]);
+      expect(names(cards)).toEqual([
+        "Total Addresses",
+        "Total Senders",
+        "Total Receivers",
+      ]);
       expect(card(cards, "Total Senders")?.metric?.primary.value).toBe(2052);
     });
   });

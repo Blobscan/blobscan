@@ -222,7 +222,7 @@ The cards show the role of the role selector (see "Charts"), except Active Rollu
     - Avg. New, Avg. Returning and Avg. Churned, each with a range bar.
     - Avg. Net Growth, with a range bar. The value can be negative.
     - New vs. Churned, with a distribution bar of the average new and the average churned addresses of one period. Its value is the average net growth.
-  - Total Addresses: the total of the selected role.
+  - Total Addresses: Total Addresses, Total Senders and Total Receivers. The role selector sets only the chart of this page.
   - New Senders and Receivers: New Senders and New Receivers.
   - Active Senders: Unique Active Senders and Avg. Active Senders.
   - Active Rollups: Active Rollups.
