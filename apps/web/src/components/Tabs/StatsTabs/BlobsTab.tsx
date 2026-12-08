@@ -3,6 +3,7 @@ import type { FC } from "react";
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import { BlobsChart, getBlobMetricQuery, useBlobMetric } from "./BlobsChart";
+import { markUnavailable } from "./helpers/cards";
 import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
 import type { StatsSectionProps } from "./types";
 
@@ -34,7 +35,7 @@ export const BlobsTab: FC<StatsSectionProps> = function (props) {
 
   return (
     <MetricsSectionLayout
-      cards={getBlobsCards(props)}
+      cards={markUnavailable(getBlobsCards(props), !props.metrics)}
       chartColumns={CHART_COLUMNS[variant]}
     >
       <BlobsChart

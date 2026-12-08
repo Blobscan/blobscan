@@ -241,6 +241,21 @@ describe("formatAmount", () => {
       );
     });
 
+    it("should show a short amount of one million wei or more in Gwei", () => {
+      expect(formatAmount(34_007_000, "ethereum", "short")).toBe("0.034 Gwei");
+      expect(formatAmount(1_000_000, "ethereum", "short")).toBe("0.001 Gwei");
+    });
+
+    it("should show a short amount below one million wei in wei", () => {
+      expect(formatAmount(999_999, "ethereum", "short")).toBe("999.999K wei");
+    });
+
+    it("should show a short amount of one million Gwei or more in ether", () => {
+      expect(formatAmount(2_500_000_000_000_000, "ethereum", "short")).toBe(
+        "0.0025 Ether"
+      );
+    });
+
     it("should show the full amount with all its digits", () => {
       expect(formatAmount(12_345_678_901, "ethereum", "full")).toBe(
         "12.345678901 Gwei"

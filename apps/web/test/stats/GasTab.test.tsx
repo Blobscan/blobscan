@@ -27,6 +27,9 @@ vi.mock("~/components/Cards/MetricCard", () => ({
 vi.mock("~/components/TimeseriesCharts/TotalBlobGasUsedChart", () => ({
   TotalBlobGasUsedChart: () => null,
 }));
+vi.mock("~/components/TimeseriesCharts/TotalBlobGasComparisonChart", () => ({
+  TotalBlobGasComparisonChart: () => null,
+}));
 vi.mock("~/components/TimeseriesCharts/BlobGasPriceChart", () => ({
   BlobGasPriceChart: () => null,
 }));
@@ -60,10 +63,11 @@ beforeEach(() => {
 
 describe("GasTab", () => {
   describe("when the stats have the blob gas used and its price", () => {
-    it("should show the gas used and the gas price cards", () => {
+    it("should show the gas price card with its bar, then the other cards", () => {
       expect(renderCards().map((c) => c.name)).toEqual([
-        "Total Blob Gas Used",
         "Avg. Blob Gas Price",
+        "Total Blob Gas Used",
+        "Total Gas Saved",
       ]);
     });
 
@@ -71,6 +75,38 @@ describe("GasTab", () => {
       expect(
         card(renderCards(), "Total Blob Gas Used")?.metric?.primary.value
       ).toBe(BigInt(600));
+    });
+  });
+
+  describe("when the stats have the gas needed to send the blob data as calldata", () => {
+    it("should show the gas that the blobs saved", () => {
+      const cards = renderCards({
+        metrics: {
+          totalBlobGasUsed: BigInt(600),
+          totalBlobAsCalldataGasUsed: BigInt(1000),
+        },
+      });
+
+      expect(card(cards, "Total Gas Saved")?.metric?.primary.value).toBe(
+        BigInt(400)
+      );
+    });
+  });
+
+  describe("when the stats do not have the gas needed to send the blob data as calldata", () => {
+    it("should show the gas saved as not available", () => {
+      expect(
+        card(renderCards(), "Total Gas Saved")?.metric?.primary.value
+      ).toBeNull();
+    });
+  });
+
+  describe("when the stats are not loaded", () => {
+    it("should load the gas saved", () => {
+      expect(
+        card(renderCards({ metrics: undefined }), "Total Gas Saved")?.metric
+          ?.primary.value
+      ).toBeUndefined();
     });
   });
 
@@ -132,6 +168,15 @@ describe("GasTab", () => {
 
       expect(footer.props.averages?.min.value).toBe(2);
       expect(footer.props.averages?.max.value).toBe(5);
+    });
+
+    it("should show only the card of the gas saved chart", () => {
+      const names = renderCards({
+        variant: "detail",
+        page: "total-blob-gas-used-comparison",
+      }).map((c) => c.name);
+
+      expect(names).toEqual(["Total Gas Saved"]);
     });
 
     it("should show only the card of the blob gas used chart", () => {

@@ -34,8 +34,8 @@ vi.mock("~/components/Tabs/StatsTabs/BlobsTab", () => ({
     return null;
   },
 }));
-vi.mock("~/components/Tabs/StatsTabs/BlobSpaceTab", () => ({
-  BlobSpaceTab: () => null,
+vi.mock("~/components/Tabs/StatsTabs/BlobUsageTab", () => ({
+  BlobUsageTab: () => null,
 }));
 vi.mock("~/components/Tabs/StatsTabs/EthPriceTab", () => ({
   EthPriceTab: (props: StatsSectionProps) => {
@@ -275,23 +275,24 @@ describe("StatsChartPage breadcrumb", () => {
   describe("when the page shows a chart of a section", () => {
     it("should show the name of the chart", () => {
       expect(
-        renderBreadcrumb("total-blocks")?.querySelector('[aria-current="page"]')
-          ?.textContent
-      ).toBe("Blocks");
+        renderBreadcrumb("blob-space-utilization")?.querySelector(
+          '[aria-current="page"]'
+        )?.textContent
+      ).toBe("Blob Space Utilization");
     });
 
     it("should link Stats to the tab of the section", () => {
       expect(
-        renderBreadcrumb("total-blocks")
+        renderBreadcrumb("blob-space-utilization")
           ?.querySelector("a")
           ?.getAttribute("href")
-      ).toBe("/stats?tab=space");
+      ).toBe("/stats?tab=usage");
     });
 
     it("should list the charts of the section in the order of the tab", async () => {
       await openMenu(
-        renderBreadcrumb("total-blocks")?.querySelector<HTMLElement>(
-          'button[aria-label="Blob Space Charts"]'
+        renderBreadcrumb("blob-space-utilization")?.querySelector<HTMLElement>(
+          'button[aria-label="Blob Usage Charts"]'
         )
       );
 
@@ -302,9 +303,13 @@ describe("StatsChartPage breadcrumb", () => {
           item.getAttribute("aria-current"),
         ])
       ).toEqual([
-        ["Blob Space Utilization", "/stats/blob-space-utilization", null],
-        ["Blocks", "/stats/total-blocks", "page"],
-        ["Gas Saved", "/stats/total-blob-gas-used-comparison", null],
+        ["Blob Usage", "/stats/total-blob-usage-size", null],
+        [
+          "Blob Usage Distribution",
+          "/stats/blob-usage-size-distribution",
+          null,
+        ],
+        ["Blob Space Utilization", "/stats/blob-space-utilization", "page"],
       ]);
     });
   });

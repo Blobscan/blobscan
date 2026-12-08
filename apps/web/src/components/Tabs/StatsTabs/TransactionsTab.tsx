@@ -60,6 +60,7 @@ export const TransactionsTab: FC<StatsSectionProps> = function (props) {
       variant={props.variant}
       views={getTransactionsViews(props)}
       page={props.page}
+      isLoading={!props.metrics}
     />
   );
 };

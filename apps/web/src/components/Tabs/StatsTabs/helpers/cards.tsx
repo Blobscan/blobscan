@@ -66,6 +66,33 @@ export function buildFeeValues(
 }
 
 /**
+ * Shows N/A on the cards that have no value after the stats load. A card
+ * with no value while the stats load shows a placeholder.
+ */
+export function markUnavailable<T extends MetricCardProps>(
+  cards: T[],
+  isLoading: boolean
+): T[] {
+  if (isLoading) {
+    return cards;
+  }
+
+  return cards.map((card) =>
+    card.metric && card.metric.primary.value === undefined
+      ? {
+          ...card,
+          metric: {
+            ...card.metric,
+            primary: { ...card.metric.primary, value: null },
+          },
+          // A value that is not known has no second value.
+          isSecondaryValueLoading: false,
+        }
+      : card
+  );
+}
+
+/**
  * Marks a card as network-wide when a filter is set: the filters do not
  * change its value.
  */

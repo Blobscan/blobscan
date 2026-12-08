@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { act } from "react-dom/test-utils";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -8,6 +9,15 @@ import {
 import { setupReducedMotionRoot } from "./helpers/reduced-motion-root";
 
 const { container, render } = setupReducedMotionRoot();
+
+// Gives the text of the tooltip of the value.
+async function focusTooltip() {
+  const trigger = container.querySelector("button");
+
+  await act(async () => trigger?.focus());
+
+  return document.querySelector('[role="tooltip"]')?.textContent;
+}
 
 describe("MetricCard", () => {
   describe("when the second value has a label", () => {
@@ -60,16 +70,83 @@ describe("MetricCard", () => {
       expect(container.textContent).toContain("8.8B");
     });
 
-    it("should show the full value when the card asks for it", async () => {
+    it("should show the full value in a tooltip", async () => {
       await render(
         <MetricCard
           name="Total Blob Gas Used"
-          metric={{ primary: { value: 2_500_000_000 } }}
-          isValueFull
+          metric={{ primary: { value: BigInt("23596232491") } }}
         />
       );
 
-      expect(container.textContent).toContain("8,888,888,888");
+      expect(container.textContent).toContain("88.8B");
+      expect(await focusTooltip()).toBe("23,596,232,491");
+    });
+  });
+
+  describe("when the value is less than a billion", () => {
+    it("should show the full value with no tooltip", async () => {
+      await render(
+        <MetricCard
+          name="Total Blobs"
+          metric={{ primary: { value: 999_999_999 } }}
+        />
+      );
+
+      expect(container.textContent).toContain("888,888,888");
+      expect(container.querySelector("button")).toBeNull();
+    });
+  });
+
+  describe("when an amount in wei has more than 6 integer digits", () => {
+    it("should show it in Gwei, with 3 significant digits", async () => {
+      await render(
+        <MetricCard
+          name="Avg. Blob Gas Price"
+          metric={{ primary: { value: 89_674_921.222, type: "ethereum" } }}
+        />
+      );
+
+      expect(container.textContent).toContain("0.0897Gwei");
+    });
+
+    it("should show the full amount in a tooltip", async () => {
+      await render(
+        <MetricCard
+          name="Avg. Blob Gas Price"
+          metric={{ primary: { value: 89_674_921.222, type: "ethereum" } }}
+        />
+      );
+
+      expect(await focusTooltip()).toBe("89,674,921.222 wei");
+    });
+  });
+
+  describe("when an amount in wei has 6 integer digits or less", () => {
+    it("should show it in wei with no tooltip", async () => {
+      await render(
+        <MetricCard
+          name="Avg. Blob Gas Price"
+          metric={{ primary: { value: 999_999, type: "ethereum" } }}
+        />
+      );
+
+      expect(container.textContent).toContain("999,999wei");
+      expect(container.querySelector("button")).toBeNull();
+    });
+  });
+
+  describe("when an amount in Gwei has more than 6 integer digits", () => {
+    it("should show it in ether", async () => {
+      await render(
+        <MetricCard
+          name="Total Fees"
+          metric={{
+            primary: { value: BigInt("12345678000000000"), type: "ethereum" },
+          }}
+        />
+      );
+
+      expect(container.textContent).toContain("0.0123Ether");
     });
   });
 
@@ -84,6 +161,25 @@ describe("MetricCard", () => {
 
       // The placeholder "8", the animated value, then the unit.
       expect(container.textContent).toMatch(/GiB$/);
+    });
+  });
+
+  describe("when the value is not known", () => {
+    it("should show N/A in the tertiary color, with no unit", async () => {
+      await render(
+        <MetricCard
+          name="Total Blob Size"
+          metric={{ primary: { value: null, type: "bytes" } }}
+        />
+      );
+
+      const label = Array.from(container.querySelectorAll("span")).find(
+        (el) => el.textContent === "N/A"
+      );
+
+      expect(label?.className).toContain("text-contentTertiary-light");
+      expect(label?.className).toContain("dark:text-contentTertiary-dark");
+      expect(container.textContent).toBe("Total Blob SizeN/A");
     });
   });
 

@@ -5,13 +5,18 @@ import { act } from "react-dom/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
+import type { TimeseriesChartProps } from "~/components/Charts/TimeseriesChartBase";
 import { BlobUsageTab } from "~/components/Tabs/StatsTabs/BlobUsageTab";
 import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import { setupReducedMotionRoot } from "../helpers/reduced-motion-root";
 
 const { shown } = vi.hoisted(() => ({
-  shown: { cards: [] as MetricCardProps[] },
+  shown: {
+    cards: [] as MetricCardProps[],
+    charts: [] as string[],
+    utilization: undefined as TimeseriesChartProps["dataset"],
+  },
 }));
 
 // The test reads the props that the tab gives to each card. ECharts does not
@@ -24,10 +29,26 @@ vi.mock("~/components/Cards/MetricCard", () => ({
   },
 }));
 vi.mock("~/components/TimeseriesCharts/TotalBlobUsageSizeChart", () => ({
-  TotalBlobUsageSizeChart: () => null,
+  TotalBlobUsageSizeChart: () => {
+    shown.charts.push("TotalBlobUsageSizeChart");
+
+    return null;
+  },
 }));
 vi.mock("~/components/TimeseriesCharts/BlobUsageSizeDistributionChart", () => ({
-  BlobUsageSizeDistributionChart: () => null,
+  BlobUsageSizeDistributionChart: () => {
+    shown.charts.push("BlobUsageSizeDistributionChart");
+
+    return null;
+  },
+}));
+vi.mock("~/components/TimeseriesCharts/BlobSpaceUtilizationChart", () => ({
+  BlobSpaceUtilizationChart: (props: TimeseriesChartProps) => {
+    shown.charts.push("BlobSpaceUtilizationChart");
+    shown.utilization = props.dataset;
+
+    return null;
+  },
 }));
 
 const { container, render } = setupReducedMotionRoot();
@@ -89,8 +110,52 @@ async function renderDetailBar(datasets: TimeseriesDataset[]) {
   return container.textContent;
 }
 
+// The blob space of the network: the limit and the target of each period.
+const GLOBAL = {
+  id: "global",
+  granularity: "day",
+  source: {
+    timestamp: [DAY_1, DAY_2],
+    totalBlobGasLimit: ["1000", "2000"],
+    totalBlobGasTarget: ["500", "1000"],
+  },
+} as unknown as TimeseriesDataset;
+
+function selection(
+  id: TimeseriesDataset["id"],
+  timestamps: string[],
+  totalBlobGasUsed: (string | null)[]
+): TimeseriesDataset {
+  return {
+    id,
+    granularity: "day",
+    source: { timestamp: timestamps, totalBlobGasUsed },
+  } as unknown as TimeseriesDataset;
+}
+
+/** A column of the dataset that the tab gives to the utilization chart. */
+function utilizationColumn(
+  categorized: TimeseriesDataset[],
+  name: string
+): unknown[] | undefined {
+  renderCards({
+    variant: "detail",
+    page: "blob-space-utilization",
+    isFiltered: true,
+    categorized: { datasets: categorized, isLoading: false },
+    global: { datasets: GLOBAL, isLoading: false },
+  });
+
+  const source = (shown.utilization as TimeseriesDataset | undefined)
+    ?.source as unknown as Record<string, unknown[]> | undefined;
+
+  return source?.[name];
+}
+
 beforeEach(() => {
   shown.cards = [];
+  shown.charts = [];
+  shown.utilization = undefined;
 });
 
 describe("BlobUsageTab", () => {
@@ -302,6 +367,152 @@ describe("BlobUsageTab", () => {
 
       expect(text).toContain("Min 50 B");
       expect(text).toContain("Max 300 B");
+    });
+  });
+
+  describe("when the tab is on the overview", () => {
+    it("should show the four cards with a bar", () => {
+      const cards = renderCards();
+
+      expect(cards.map((c) => c.name)).toEqual([
+        "Total Blob Usage",
+        "Avg. Blob Usage",
+        "Blob Usage Distribution",
+        "Blob Space Utilization",
+      ]);
+      expect(cards.every((c) => c.footer !== undefined)).toBe(true);
+    });
+
+    it("should show two cards with a bar on each line", () => {
+      const root = document.createElement("div");
+
+      act(() => createRoot(root).render(<BlobUsageTab {...PROPS} />));
+
+      const sizes = Array.from(root.querySelectorAll("[data-bar-card]")).map(
+        (el) => el.getAttribute("data-line-size")
+      );
+
+      expect(sizes).toEqual(["2", "2", "2", "2"]);
+    });
+
+    it("should show the charts in the order of the chart menu of the detail pages", () => {
+      renderCards();
+
+      expect(shown.charts).toEqual([
+        "TotalBlobUsageSizeChart",
+        "BlobUsageSizeDistributionChart",
+        "BlobSpaceUtilizationChart",
+      ]);
+    });
+  });
+
+  describe("when the stats have the blob gas used", () => {
+    const metrics = { totalBlobGasUsed: BigInt(600) };
+
+    it("should show the blobs used as the main value of the blob space, with no unit", () => {
+      const metric = card("Blob Space Utilization", {
+        metrics,
+        gasPerBlob: BigInt(100),
+      })?.metric;
+
+      expect(metric?.primary).toEqual({ value: 6 });
+      expect(metric?.secondary).toBeUndefined();
+    });
+
+    it("should load the blobs used while the blob gas of a blob loads", () => {
+      const metric = card("Blob Space Utilization", { metrics })?.metric;
+
+      expect(metric?.primary.value).toBeUndefined();
+    });
+  });
+
+  describe("when the stats have no blob gas used", () => {
+    it("should show the blob space as not available", () => {
+      const metric = card("Blob Space Utilization", {
+        metrics: {},
+        gasPerBlob: BigInt(100),
+      })?.metric;
+
+      expect(metric?.primary.value).toBeNull();
+    });
+  });
+
+  describe("when the stats have no usage size ranges", () => {
+    it("should show the usage distribution as not available, with no bar", () => {
+      const distribution = card("Blob Usage Distribution");
+
+      expect(distribution?.metric?.primary.value).toBeNull();
+      expect(distribution?.footer).toBeNull();
+    });
+  });
+
+  describe("when the stats are not loaded", () => {
+    it("should load the usage distribution", () => {
+      const distribution = card("Blob Usage Distribution", {
+        metrics: undefined,
+      });
+
+      expect(distribution?.metric).toBeUndefined();
+      expect(distribution?.footer).toBeTruthy();
+    });
+  });
+
+  describe("when no filter is set on the blob space utilization", () => {
+    it("should give the global dataset to the utilization chart", () => {
+      renderCards({ global: { datasets: GLOBAL, isLoading: false } });
+
+      expect(shown.utilization).toBe(GLOBAL);
+    });
+  });
+
+  describe("when a filter selects many rollups on the blob space utilization", () => {
+    const SELECTION = [
+      selection("rollup-base", [DAY_1, DAY_2], ["200", "300"]),
+      selection("rollup-optimism", [DAY_1, DAY_2], ["100", "200"]),
+    ];
+
+    it("should add the blob gas used of the rollups", () => {
+      expect(utilizationColumn(SELECTION, "totalBlobGasUsed")).toEqual([
+        300, 500,
+      ]);
+    });
+
+    it("should divide the blob gas used by the limit of the network", () => {
+      expect(utilizationColumn(SELECTION, "blobSpaceUtilization")).toEqual([
+        0.3, 0.25,
+      ]);
+    });
+
+    it("should show the limit and the target of the network", () => {
+      expect(utilizationColumn(SELECTION, "totalBlobGasLimit")).toEqual([
+        1000, 2000,
+      ]);
+      expect(utilizationColumn(SELECTION, "totalBlobGasTarget")).toEqual([
+        500, 1000,
+      ]);
+    });
+  });
+
+  describe("when the selection has other periods than the network", () => {
+    it("should match the periods by their timestamp", () => {
+      const datasets = [selection("rollup-base", [DAY_2], ["500"])];
+
+      expect(utilizationColumn(datasets, "blobSpaceUtilization")).toEqual([
+        0.25,
+      ]);
+    });
+  });
+
+  describe("when a period has no limit or no blob gas used", () => {
+    it("should keep the utilization null", () => {
+      const datasets = [
+        selection("rollup-base", [DAY_1, DAY_3], [null, "100"]),
+      ];
+
+      expect(utilizationColumn(datasets, "blobSpaceUtilization")).toEqual([
+        null,
+        null,
+      ]);
     });
   });
 });

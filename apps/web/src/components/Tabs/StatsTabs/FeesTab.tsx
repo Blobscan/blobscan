@@ -292,9 +292,6 @@ function getFeesViews(
               blobFees={totals.parts.blob}
             />
           ),
-          // On the overview, the two cards with a bar are alone in the first
-          // row (see overviewFirstCards).
-          endsRow: variant === "overview",
         },
       ],
       chart: (
@@ -445,8 +442,7 @@ export const FeesTab: FC<StatsSectionProps> = function (props) {
       variant={variant}
       views={getFeesViews(props, selection, averages)}
       page={props.page}
-      // The two cards with a bar are in the first row of the overview.
-      overviewFirstCards={["Total Fees", "Wasted Blob Fees"]}
+      isLoading={!props.metrics}
     />
   );
 };

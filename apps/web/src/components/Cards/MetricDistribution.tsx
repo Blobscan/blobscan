@@ -147,6 +147,14 @@ const Segment: FC<SegmentProps> = function ({
  * part in its legend, and it has no hover effect. Use it when the values must
  * be visible at all times.
  */
+// The legend shows its items on one line when it is 18rem wide or more. When
+// it is narrower, for example with four bar cards on a line, it shows two
+// items on each line: the basis of an item becomes very large, and its
+// maximum width is half the legend less half the gap.
+const LEGEND_CLASS_NAME = "mt-1.5 flex flex-wrap gap-1";
+const LEGEND_ITEM_CLASS_NAME =
+  "max-w-[calc(50%-0.125rem)] grow basis-[calc((18rem-100%)*999)]";
+
 export const MetricDistribution: FC<MetricDistributionProps> = function ({
   parts,
   unit,
@@ -177,12 +185,13 @@ export const MetricDistribution: FC<MetricDistributionProps> = function ({
             />
           ))}
       </div>
-      <div className="mt-1.5 flex justify-between gap-1">
+      <div className={LEGEND_CLASS_NAME}>
         {parts.map((part, i) => (
           <Tooltip key={part.label} placement="bottom">
             <TooltipTrigger
               className={cn(
                 "flex cursor-default flex-col whitespace-nowrap rounded px-1 py-px text-left text-xs transition-colors",
+                LEGEND_ITEM_CLASS_NAME,
                 { [ACTIVE_ITEM_CLASS_NAME]: activePart === i }
               )}
               {...activeProps(i)}
@@ -220,9 +229,12 @@ export const MetricDistributionSkeleton: FC<{
           replaces. The skeleton adds a line break, which is otherwise as
           high as a line of text. */}
       <Skeleton height={8} containerClassName="flex h-2" />
-      <div className="mt-1.5 flex justify-between gap-1">
+      <div className={LEGEND_CLASS_NAME}>
         {Array.from({ length: partCount }, (_, i) => (
-          <div key={i} className="flex flex-col px-1 py-px">
+          <div
+            key={i}
+            className={cn("flex flex-col px-1 py-px", LEGEND_ITEM_CLASS_NAME)}
+          >
             <Skeleton
               width={48}
               height={12}

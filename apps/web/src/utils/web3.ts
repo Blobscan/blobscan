@@ -1,5 +1,34 @@
 import { getAddress } from "viem";
 
+import { countIntegerDigits } from "@blobscan/eth-format";
+import type { EtherUnit } from "@blobscan/eth-format";
+
+// The number of decimals of Gwei and of ether, in wei.
+const GWEI_DECIMALS = 9;
+const ETHER_DECIMALS = 18;
+// An amount shows in the next larger unit from 0.001 of that unit, so that
+// an amount in wei or in Gwei has a maximum of 6 integer digits.
+const UNIT_CHANGE_DECIMALS = 3;
+
+/**
+ * The unit that keeps an amount in wei short on a card or in a label: an
+ * amount of one million wei or more shows in Gwei, and an amount of one
+ * million Gwei or more shows in ether.
+ */
+export function findDisplayEthUnit(wei: number | bigint): EtherUnit {
+  const digits = countIntegerDigits(wei);
+
+  if (digits > ETHER_DECIMALS - UNIT_CHANGE_DECIMALS) {
+    return "ether";
+  }
+
+  if (digits > GWEI_DECIMALS - UNIT_CHANGE_DECIMALS) {
+    return "Gwei";
+  }
+
+  return "wei";
+}
+
 const addressRegex = /^0x[a-fA-F0-9]{40}$/;
 
 // This function gives the EIP-55 checksum form of an address. Use it only to show addresses.

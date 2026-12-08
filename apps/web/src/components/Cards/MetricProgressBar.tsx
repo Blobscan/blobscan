@@ -3,12 +3,13 @@ import { animated } from "@react-spring/web";
 import cn from "classnames";
 import Skeleton from "react-loading-skeleton";
 
-import { formatWei, prettyFormatWei } from "@blobscan/eth-format";
+import { findBestUnit, formatWei, prettyFormatWei } from "@blobscan/eth-format";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
 import { useAnimatedPercentage } from "~/hooks/useAnimatedPercentage";
 import {
   findBestBytesUnit,
+  findDisplayEthUnit,
   formatBytes,
   formatBytesInWords,
   formatFiat,
@@ -75,6 +76,8 @@ export type MetricProgressBarMarker = {
 
 type Segment = "used" | "unused";
 
+const SMALL_AMOUNT_SIGNIFICANT_DIGITS = 3;
+
 /**
  * The text of an amount. A short amount is under the bar or in a label, with
  * the short name of its unit. A full amount is in a tooltip, with the name of
@@ -96,9 +99,25 @@ export function formatAmount(
   }
 
   if (type === "ethereum") {
-    return length === "short"
-      ? prettyFormatWei(amount)
-      : formatWei(Math.round(amount));
+    if (length === "full") {
+      return formatWei(Math.round(amount));
+    }
+
+    // The short amount uses the same unit as a metric card. Thus a large
+    // amount in wei shows in Gwei, for example "0.034 Gwei" and not
+    // "34.007M wei".
+    const toUnit = findDisplayEthUnit(amount);
+    const isSmallAmount = toUnit !== findBestUnit(amount);
+
+    return prettyFormatWei(amount, {
+      toUnit,
+      numberFormatOpts: isSmallAmount
+        ? {
+            notation: "standard",
+            maximumSignificantDigits: SMALL_AMOUNT_SIGNIFICANT_DIGITS,
+          }
+        : undefined,
+    });
   }
 
   if (type === "fiat") {

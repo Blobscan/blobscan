@@ -3,7 +3,7 @@ import { useSectionParam } from "./useSectionParam";
 export const STATS_SECTION_NAMES = [
   "blobs",
   "usage",
-  "space",
+  "blocks",
   "transactions",
   "gas",
   "fees",
