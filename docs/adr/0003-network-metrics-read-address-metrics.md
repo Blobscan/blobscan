@@ -14,4 +14,5 @@ We chose the columns because the stats API and its clients read them as all the 
 ## Consequences
 
 - `address_hourly_metrics` keeps 30 days of rows, but `hourly_metrics` keeps its rows forever. For an hour older than the retention, the network SQL does not change the address columns: they keep the values of the earlier runs.
+- The automation updates `address_daily_metrics` of a day some time after the day ends. Thus an hour also reads the address hourly rows of the day before, and does not wait for that daily row.
 - New and total values of a period depend on all the earlier periods. A re-run of an old day does not run the later periods again. A backfill of the network assets corrects them.

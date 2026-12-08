@@ -68,6 +68,8 @@ forked block is not counted.
   not a self-send is in the period. A self-sender is never a new receiver.
   _Avoid_: unique receiver
 - **Active days**: the number of UTC days on which an address is active.
+- **Active rollup**: a rollup with at least one active sender in a period.
+  The rollup of a sender is `address.rollup`.
 - **Returning address**: an active address that is not a new address.
 - **Churned address**: an address that was active in the previous period and
   is not active in this period. It is used only for periods of one day or
