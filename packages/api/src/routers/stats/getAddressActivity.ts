@@ -44,6 +44,22 @@ const roleActivitySchema = z.object({
     .describe(
       "The mean number of active days of the active addresses in the time frame. It is 0 when no address is active."
     ),
+  minActiveDays: z
+    .number()
+    .int()
+    .positive()
+    .nullable()
+    .describe(
+      "The lowest number of active days of one active address in the time frame. It is null for the `All` time frame, and when no address is active."
+    ),
+  maxActiveDays: z
+    .number()
+    .int()
+    .positive()
+    .nullable()
+    .describe(
+      "The highest number of active days of one active address in the time frame. It is null for the `All` time frame, and when no address is active."
+    ),
 });
 
 type RoleActivity = z.infer<typeof roleActivitySchema>;
@@ -79,6 +95,8 @@ type RoleCounts = {
   uniqueActive: number;
   new: number;
   activeDays: number;
+  minActiveDays: number | null;
+  maxActiveDays: number | null;
 };
 
 type ActivityCounts = Record<Role, RoleCounts> & { activeRollups: number };
@@ -86,8 +104,13 @@ type ActivityCounts = Record<Role, RoleCounts> & { activeRollups: number };
 /** A row with one column for each role, for example `active_senders`. */
 type RoleRow<P extends string> = Record<`${P}_${Role}`, number | null>;
 
-/** The active and the new addresses of each role, and the active rollups. */
-type CountsRow = RoleRow<"active" | "new"> & { active_rollups: number | null };
+/**
+ * The active and the new addresses of each role, the lowest and the highest
+ * active days of one address of each role, and the active rollups.
+ */
+type CountsRow = RoleRow<"active" | "new" | "min_days" | "max_days"> & {
+  active_rollups: number | null;
+};
 
 // The active roles of an address row (generated columns of the address
 // metrics tables). An address is active when it has at least one of them.
@@ -101,6 +124,10 @@ const IS_ACTIVE = Prisma.sql`(is_sender OR is_receiver)`;
  * the time frame. An address is new in one period only, so the new addresses
  * of the time frame are the sum of the new addresses of its periods in the
  * network metrics.
+ *
+ * The lowest and the highest active days of one address come from the same
+ * address rows: the days of the rows of each address and role. They need no
+ * other read of the address tables.
  *
  * The active rollups come from the rollup rows of the network metrics. Dagster
  * writes the active senders of each rollup with the rollup of the address
@@ -127,7 +154,14 @@ async function getTimeFrameCounts(
       SELECT
         address,
         BOOL_OR(is_sender)    AS is_sender,
-        BOOL_OR(is_receiver)  AS is_receiver
+        BOOL_OR(is_receiver)  AS is_receiver,
+        -- The hours of an address can be in the same day.
+        COUNT(DISTINCT period_start::DATE)
+          FILTER (WHERE is_sender)::INT     AS sender_days,
+        COUNT(DISTINCT period_start::DATE)
+          FILTER (WHERE is_receiver)::INT   AS receiver_days,
+        COUNT(DISTINCT period_start::DATE)
+          FILTER (WHERE ${IS_ACTIVE})::INT  AS address_days
       FROM ${addressTable}
       WHERE period_start >= ${start}::TIMESTAMP
       GROUP BY address
@@ -146,7 +180,13 @@ async function getTimeFrameCounts(
       SELECT
         COUNT(*) FILTER (WHERE is_sender)::INT     AS active_senders,
         COUNT(*) FILTER (WHERE is_receiver)::INT   AS active_receivers,
-        COUNT(*) FILTER (WHERE ${IS_ACTIVE})::INT  AS active_addresses
+        COUNT(*) FILTER (WHERE ${IS_ACTIVE})::INT  AS active_addresses,
+        MIN(sender_days) FILTER (WHERE is_sender)       AS min_days_senders,
+        MAX(sender_days) FILTER (WHERE is_sender)       AS max_days_senders,
+        MIN(receiver_days) FILTER (WHERE is_receiver)   AS min_days_receivers,
+        MAX(receiver_days) FILTER (WHERE is_receiver)   AS max_days_receivers,
+        MIN(address_days) FILTER (WHERE ${IS_ACTIVE})   AS min_days_addresses,
+        MAX(address_days) FILTER (WHERE ${IS_ACTIVE})   AS max_days_addresses
       FROM frame
     ),
     rollups AS (
@@ -167,6 +207,9 @@ async function getTimeFrameCounts(
  * start. Since the start, each active address is also new. Dagster
  * calculates these values for the all-time row of the network metrics, from
  * the address all-time metrics and the daily rows after them.
+ *
+ * The lowest and the highest active days of one address are not known: they
+ * need all the address daily rows, and the all-time rows do not have them.
  */
 async function getAllTimeCounts(
   prisma: TRPCContext["prisma"]
@@ -196,6 +239,12 @@ async function getAllTimeCounts(
     new_receivers: allTime.totalUniqueReceivers,
     new_addresses: allTime.totalNewAddresses,
     active_rollups: allTime.totalActiveRollups,
+    min_days_senders: null,
+    max_days_senders: null,
+    min_days_receivers: null,
+    max_days_receivers: null,
+    min_days_addresses: null,
+    max_days_addresses: null,
   };
 }
 
@@ -280,6 +329,8 @@ async function getActivityCounts(
     uniqueActive: counts?.[`active_${role}`] ?? 0,
     new: counts?.[`new_${role}`] ?? 0,
     activeDays: days?.[`days_${role}`] ?? 0,
+    minActiveDays: counts?.[`min_days_${role}`] ?? null,
+    maxActiveDays: counts?.[`max_days_${role}`] ?? null,
   });
 
   return {
@@ -295,11 +346,15 @@ function toRoleActivity({
   uniqueActive,
   new: newAddresses,
   activeDays,
+  minActiveDays,
+  maxActiveDays,
 }: RoleCounts): RoleActivity {
   return {
     uniqueActive,
     new: newAddresses,
     avgActiveDays: uniqueActive ? activeDays / uniqueActive : 0,
+    minActiveDays,
+    maxActiveDays,
   };
 }
 

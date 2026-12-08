@@ -6,9 +6,9 @@ import {
 import type { NetworkAddressRole } from "./address-roles";
 import {
   CHURNED_SERIES_COLOR,
-  GLOBAL_MAIN_SERIES_COLOR,
-  GLOBAL_SECONDARY_SERIES_COLOR,
   LINE_ACCENT_COLOR,
+  NEW_SERIES_COLOR,
+  RETURNING_SERIES_COLOR,
 } from "./colors";
 import { createTimeseriesChart } from "./factories";
 import type { TimeseriesChartComponent } from "./factories";
@@ -53,14 +53,14 @@ function createAddressFlowChart(
           name: `New ${label}`,
           type: "bar",
           metric: metrics.new,
-          color: GLOBAL_MAIN_SERIES_COLOR,
+          color: NEW_SERIES_COLOR,
           stack: FLOW_STACK,
         },
         {
           name: `Returning ${label}`,
           type: "bar",
           metric: metrics.returning,
-          color: GLOBAL_SECONDARY_SERIES_COLOR,
+          color: RETURNING_SERIES_COLOR,
           stack: FLOW_STACK,
         },
         ...(hasChurned

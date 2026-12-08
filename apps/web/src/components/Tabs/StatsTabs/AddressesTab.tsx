@@ -5,6 +5,13 @@ import type { AppRouterOutputs } from "@blobscan/api";
 import type { TimeFrame } from "@blobscan/zod";
 import { z } from "@blobscan/zod";
 
+import {
+  MetricDistribution,
+  MetricDistributionSkeleton,
+} from "~/components/Cards/MetricDistribution";
+import type { MetricDistributionPart } from "~/components/Cards/MetricDistribution";
+import { MetricProgressBarSkeleton } from "~/components/Cards/MetricProgressBar";
+import { MetricRangeBar } from "~/components/Cards/MetricRangeBar";
 import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
 import { DEFAULT_CHART_TIME_FRAME } from "~/components/Selectors";
 import { ChartMetricSelect } from "~/components/Selects";
@@ -21,7 +28,18 @@ import {
   NETWORK_ADDRESS_ROLES,
 } from "~/components/TimeseriesCharts/address-roles";
 import type { NetworkAddressRole } from "~/components/TimeseriesCharts/address-roles";
-import { toSingleDataset } from "~/components/TimeseriesCharts/helpers";
+import {
+  CHURNED_SERIES_COLOR,
+  GLOBAL_MAIN_SERIES_COLOR,
+  GLOBAL_SECONDARY_SERIES_COLOR,
+  LINE_ACCENT_COLOR,
+  NEW_SERIES_COLOR,
+  RETURNING_SERIES_COLOR,
+} from "~/components/TimeseriesCharts/colors";
+import {
+  addComputedColumns,
+  toSingleDataset,
+} from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import { api } from "~/api-client";
 import { useTimeseriesQuery } from "~/hooks/useTimeseriesQuery";
@@ -31,7 +49,14 @@ import { timeFrameParamSchema } from "~/schemas/filters";
 import { formatNumber } from "~/utils";
 import { markNetworkWide } from "./helpers/cards";
 import { buildChartProps } from "./helpers/charts";
-import { getLatestPeriodValue, getPeriodAverage } from "./helpers/periods";
+import {
+  formatPeriod,
+  getLatestPeriodValue,
+  getPeriodName,
+  getPeriodAverage,
+  getPeriodValueExtremes,
+} from "./helpers/periods";
+import type { PeriodValueExtremes } from "./helpers/periods";
 import { StatsViewsLayout } from "./helpers/views";
 import type { StatsChartView } from "./helpers/views";
 import type { StatsSectionProps, StatsVariant } from "./types";
@@ -67,15 +92,38 @@ const ROLE_OPTIONS: readonly ChartMetricOption<NetworkAddressRole>[] =
     description: ROLE_DESCRIPTIONS[role],
   }));
 
+/** The values of a period that have a card with their average. */
+type PeriodKind = "active" | "new" | "returning" | "churned";
+
 /**
- * The metrics of the daily averages: the active addresses of each role in
- * each day.
+ * The metrics of the daily average of the overview: the active addresses of
+ * each role in each day.
  */
 const DAILY_ACTIVE_METRICS = [
   NETWORK_ADDRESS_ROLE_CONFIG.addresses.metrics.active,
   NETWORK_ADDRESS_ROLE_CONFIG.senders.metrics.active,
   NETWORK_ADDRESS_ROLE_CONFIG.receivers.metrics.active,
 ] as const;
+
+/**
+ * The metrics of the cards that come from other metrics: the returning
+ * addresses and the net growth.
+ */
+const PERIOD_COMPUTED_METRICS = NETWORK_ADDRESS_ROLES.flatMap((role) => {
+  const { metrics } = NETWORK_ADDRESS_ROLE_CONFIG[role];
+
+  return [metrics.returning, metrics.netGrowth];
+});
+
+/** The text after "The bar shows..." that tells what a value is. */
+const PERIOD_KIND_NOTES: Record<PeriodKind, (noun: string) => string> = {
+  active: () => "",
+  new: () => "",
+  returning: (noun) =>
+    ` A returning address is one of the active ${noun} of a period that is not new.`,
+  churned: (noun) =>
+    ` The churned ${noun} of a period are those that were active in the period before and are not active in that period.`,
+};
 
 // An unknown role selects the default role.
 const paramsSchema = timeFrameParamSchema.merge(
@@ -157,6 +205,298 @@ function withRoleSelect(
   );
 }
 
+/**
+ * The parts of the unique active addresses of a role. An address that sends
+ * and receives is an active sender and an active receiver, so the senders
+ * and the receivers do not add up to the addresses. These parts do not
+ * overlap. The colors of the senders and the receivers are the same as in
+ * the Active Addresses chart.
+ */
+function getUniqueActiveParts(
+  activity: AddressActivity,
+  role: NetworkAddressRole
+): MetricDistributionPart[] {
+  const addresses = activity.addresses.uniqueActive;
+  const senders = activity.senders.uniqueActive;
+  const receivers = activity.receivers.uniqueActive;
+  const sendersOnly: MetricDistributionPart = {
+    label: "Senders only",
+    value: Math.max(addresses - receivers, 0),
+    color: LINE_ACCENT_COLOR,
+  };
+  const both: MetricDistributionPart = {
+    label: "Senders and receivers",
+    value: Math.max(senders + receivers - addresses, 0),
+    color: GLOBAL_MAIN_SERIES_COLOR,
+  };
+  const receiversOnly: MetricDistributionPart = {
+    label: "Receivers only",
+    value: Math.max(addresses - senders, 0),
+    color: GLOBAL_SECONDARY_SERIES_COLOR,
+  };
+
+  return {
+    addresses: [sendersOnly, both, receiversOnly],
+    senders: [sendersOnly, both],
+    receivers: [both, receiversOnly],
+  }[role];
+}
+
+type UniqueActiveDistributionProps = {
+  role: NetworkAddressRole;
+  activity?: AddressActivity;
+  /** True when the address activity is not available. */
+  isError: boolean;
+};
+
+/** A bar with the parts of the unique active addresses of a role. */
+const UniqueActiveDistribution: FC<UniqueActiveDistributionProps> = function ({
+  role,
+  activity,
+  isError,
+}) {
+  if (!activity) {
+    return isError ? null : (
+      <MetricDistributionSkeleton
+        partCount={role === DEFAULT_NETWORK_ADDRESS_ROLE ? 3 : 2}
+      />
+    );
+  }
+
+  // A bar with no addresses has no parts.
+  if (!activity[role].uniqueActive) {
+    return null;
+  }
+
+  return (
+    <MetricDistribution
+      ariaLabel={`Unique active ${NETWORK_ADDRESS_ROLE_CONFIG[role].noun} by role`}
+      unit="addresses"
+      parts={getUniqueActiveParts(activity, role)}
+    />
+  );
+};
+
+type FlowDistributionProps = {
+  noun: string;
+  /** The address activity of the role. */
+  activity?: AddressActivity[NetworkAddressRole];
+  /** True when the address activity is not available. */
+  isError: boolean;
+};
+
+/**
+ * A bar with the new and the returning addresses of the unique active
+ * addresses of a role. The colors are the same as in the Address Flow chart.
+ */
+const FlowDistribution: FC<FlowDistributionProps> = function ({
+  noun,
+  activity,
+  isError,
+}) {
+  if (!activity) {
+    return isError ? null : <MetricDistributionSkeleton partCount={2} />;
+  }
+
+  // A bar with no addresses has no parts.
+  if (!activity.uniqueActive) {
+    return null;
+  }
+
+  return (
+    <MetricDistribution
+      ariaLabel={`New and returning ${noun}`}
+      unit="addresses"
+      parts={[
+        { label: "New", value: activity.new, color: NEW_SERIES_COLOR },
+        {
+          label: "Returning",
+          value: Math.max(activity.uniqueActive - activity.new, 0),
+          color: RETURNING_SERIES_COLOR,
+        },
+      ]}
+    />
+  );
+};
+
+type NetGrowthDistributionProps = {
+  noun: string;
+  /** The average number of new addresses in one period. */
+  avgNew?: number;
+  /** The average number of churned addresses in one period. */
+  avgChurned?: number;
+  isLoading: boolean;
+};
+
+/**
+ * A bar with the average new and the average churned addresses of one
+ * period: the two parts of the net growth. The colors are the same as in the
+ * Address Flow chart.
+ */
+const NetGrowthDistribution: FC<NetGrowthDistributionProps> = function ({
+  noun,
+  avgNew,
+  avgChurned,
+  isLoading,
+}) {
+  if (isLoading) {
+    return <MetricDistributionSkeleton partCount={2} />;
+  }
+
+  // A bar with no addresses has no parts.
+  if (
+    avgNew === undefined ||
+    avgChurned === undefined ||
+    !(avgNew + avgChurned)
+  ) {
+    return null;
+  }
+
+  const toPart = (
+    label: string,
+    value: number,
+    color: MetricDistributionPart["color"]
+  ) => ({
+    label,
+    value: Math.round(value),
+    color,
+    legendValue: formatNumber(Math.round(value)),
+  });
+
+  return (
+    <MetricDistribution
+      ariaLabel={`New and churned ${noun} in one period`}
+      unit="addresses"
+      parts={[
+        toPart("New", avgNew, NEW_SERIES_COLOR),
+        toPart("Churned", avgChurned, CHURNED_SERIES_COLOR),
+      ]}
+    />
+  );
+};
+
+type PeriodRangeBarProps = {
+  /** The name of the value in a sentence, for example "new". */
+  kind: string;
+  /** The name of the role in a sentence, for example "senders". */
+  noun: string;
+  /** The average of the closed periods. */
+  average?: number;
+  /** The periods with the lowest and the highest values. */
+  extremes?: PeriodValueExtremes;
+  isLoading: boolean;
+};
+
+/**
+ * A bar from the period with the lowest value to the period with the highest
+ * value, with a dot at the average of the periods. The periods are those of
+ * the chart: the granularity filter sets their length. A period has one
+ * value, so the bar has no markers for averages of one period.
+ */
+const PeriodRangeBar: FC<PeriodRangeBarProps> = function ({
+  kind,
+  noun,
+  average,
+  extremes,
+  isLoading,
+}) {
+  if (isLoading) {
+    return <MetricProgressBarSkeleton />;
+  }
+
+  if (average === undefined || !extremes) {
+    return null;
+  }
+
+  const { granularity = "day" } = extremes;
+  const periodName = getPeriodName(granularity);
+
+  return (
+    <MetricRangeBar
+      value={average}
+      valueLabel={`${periodName[0]?.toUpperCase()}${periodName.slice(
+        1
+      )} average`}
+      range={{
+        min: {
+          label: `Lowest ${granularity}`,
+          value: extremes.min.value,
+          detail: formatPeriod(extremes.min.at, granularity),
+        },
+        max: {
+          label: `Highest ${granularity}`,
+          value: extremes.max.value,
+          detail: formatPeriod(extremes.max.at, granularity),
+        },
+      }}
+      unit={noun}
+      ariaLabel={`${kind} ${noun} in one ${granularity}`}
+    />
+  );
+};
+
+type ActiveDaysRangeBarProps = {
+  /** The name of the role in a sentence, for example "senders". */
+  noun: string;
+  /** The address activity of the role. */
+  activity?: AddressActivity[NetworkAddressRole];
+  isLoading: boolean;
+};
+
+/**
+ * A bar from the lowest to the highest number of active days of one address,
+ * with a dot at the average. The values are counts of days of the time
+ * frame, so the ends have no dates.
+ */
+const ActiveDaysRangeBar: FC<ActiveDaysRangeBarProps> = function ({
+  noun,
+  activity,
+  isLoading,
+}) {
+  if (isLoading) {
+    return <MetricProgressBarSkeleton />;
+  }
+
+  if (
+    !activity ||
+    activity.minActiveDays == null ||
+    activity.maxActiveDays == null
+  ) {
+    return null;
+  }
+
+  return (
+    <MetricRangeBar
+      value={activity.avgActiveDays}
+      valueLabel="Average"
+      range={{
+        min: {
+          label: "Min",
+          value: activity.minActiveDays,
+          detail: `The lowest number of active days of one of the ${noun}`,
+        },
+        max: {
+          label: "Max",
+          value: activity.maxActiveDays,
+          detail: `The highest number of active days of one of the ${noun}`,
+        },
+      }}
+      unit="days"
+      ariaLabel={`Active days of the ${noun}`}
+    />
+  );
+};
+
+/** The text of the parts of the bar of a unique active card. */
+const UNIQUE_ACTIVE_BAR_TEXTS: Record<NetworkAddressRole, string> = {
+  addresses:
+    "The bar shows the addresses that only send, that send and receive, and that only receive.",
+  senders:
+    "The bar shows the senders that only send, and the senders that also receive.",
+  receivers:
+    "The bar shows the receivers that also send, and the receivers that only receive.",
+};
+
 type AddressesCardsOptions = {
   section: StatsSectionProps;
   role: NetworkAddressRole;
@@ -168,10 +508,7 @@ type AddressesCardsOptions = {
   /** The address activity of the recent time frame of the overview. */
   recentActivity?: AddressActivity;
   isRecentActivityError: boolean;
-  /**
-   * The active addresses of each day: of the time frame on a detail page,
-   * and of the recent time frame on the overview.
-   */
+  /** The active addresses of each day of the recent time frame. */
   dailyDataset?: TimeseriesDataset;
   isDailyLoading: boolean;
 };
@@ -197,6 +534,11 @@ function getAddressesCards({
   const isDetail = variant === "detail";
   const timeFrameText = isDetail ? "in the time frame" : "for all time";
   const activityValue = (value?: number) => cardValue(value, isActivityError);
+  // The periods of the chart of a detail page. The time frame and the
+  // granularity filters set them.
+  const chartDataset = isDetail ? toSingleDataset(global.datasets) : undefined;
+  const periodDataset =
+    chartDataset && addComputedColumns(chartDataset, PERIOD_COMPUTED_METRICS);
   const dailyAverage = (activeRole: NetworkAddressRole) => {
     const average = getPeriodAverage(
       dailyDataset,
@@ -239,37 +581,196 @@ function getAddressesCards({
       },
     },
   };
-  const uniqueActiveCard = (
-    activeRole: NetworkAddressRole
-  ): MetricsSectionCard => {
+  // A card of the unique active addresses of a role, with a bar of its parts.
+  const buildUniqueActiveCard = ({
+    activeRole,
+    source,
+    isSourceError,
+    nameMark = "",
+    timeText,
+    hasDailyAverage,
+  }: {
+    activeRole: NetworkAddressRole;
+    source?: AddressActivity;
+    isSourceError: boolean;
+    /** A mark of the time frame after the name. */
+    nameMark?: string;
+    timeText: string;
+    /** False when a different card of the page shows the daily average. */
+    hasDailyAverage: boolean;
+  }): MetricsSectionCard => {
     const config = NETWORK_ADDRESS_ROLE_CONFIG[activeRole];
-
     return {
-      name: `Unique Active ${config.label}`,
+      name: `Unique Active ${config.label}${nameMark}`,
       description: `The ${
         config.noun
-      } with at least one blob transaction in the time frame. Each one counts one time. ${dailyAverageText(
-        config.noun
-      )}`,
+      } with at least one blob transaction ${timeText}. Each one counts one time. ${
+        UNIQUE_ACTIVE_BAR_TEXTS[activeRole]
+      }${hasDailyAverage ? ` ${dailyAverageText(config.noun)}` : ""}`,
       metric: {
         primary: {
-          value: activityValue(activity?.[activeRole].uniqueActive),
+          value: cardValue(source?.[activeRole].uniqueActive, isSourceError),
         },
       },
-      ...dailyAverage(activeRole),
+      ...(hasDailyAverage ? dailyAverage(activeRole) : {}),
+      footer: (
+        <UniqueActiveDistribution
+          role={activeRole}
+          activity={source}
+          isError={isSourceError}
+        />
+      ),
+      hasBar: true,
     };
+  };
+  const uniqueActiveCard = (
+    activeRole: NetworkAddressRole,
+    hasDailyAverage: boolean
+  ) =>
+    buildUniqueActiveCard({
+      activeRole,
+      source: activity,
+      isSourceError: isActivityError,
+      timeText: "in the time frame",
+      hasDailyAverage,
+    });
+  const recentUniqueActiveCard = buildUniqueActiveCard({
+    activeRole: role,
+    source: recentActivity,
+    isSourceError: isRecentActivityError,
+    nameMark: ` (${OVERVIEW_RECENT.label})`,
+    timeText: `in ${OVERVIEW_RECENT.text}`,
+    hasDailyAverage: true,
+  });
+  // The average of the periods of the chart, with a bar from the lowest to
+  // the highest period. The overview has no cards of the time frame.
+  const avgCards = (
+    cardRole: NetworkAddressRole,
+    kind: PeriodKind
+  ): MetricsSectionCard[] => {
+    // An hour has no churned value.
+    const hasNoValues =
+      kind === "churned" && periodDataset?.granularity === "hour";
+
+    if (!isDetail || hasNoValues) {
+      return [];
+    }
+
+    const config = NETWORK_ADDRESS_ROLE_CONFIG[cardRole];
+    const metric = config.metrics[kind];
+    const average = getPeriodAverage(periodDataset, metric);
+
+    return [
+      {
+        name: `Avg. ${kind[0]?.toUpperCase()}${kind.slice(1)} ${config.label}`,
+        description: `The average number of ${kind} ${
+          config.noun
+        } in one period of the chart. The bar shows the periods with the lowest and the highest number of ${kind} ${
+          config.noun
+        }. The current period is not used.${PERIOD_KIND_NOTES[kind](
+          config.noun
+        )}`,
+        metric: {
+          primary: {
+            value: cardValue(
+              average !== undefined ? Math.round(average) : undefined,
+              !global.isLoading
+            ),
+          },
+        },
+        footer: (
+          <PeriodRangeBar
+            kind={kind}
+            noun={config.noun}
+            average={average}
+            extremes={getPeriodValueExtremes(periodDataset, metric)}
+            isLoading={global.isLoading}
+          />
+        ),
+        hasBar: true,
+      },
+    ];
+  };
+  const avgActiveCards = (activeRole: NetworkAddressRole) =>
+    avgCards(activeRole, "active");
+  // The net growth of the role: the new addresses minus the churned ones.
+  // An hour has no churned value, so hourly periods have no net growth.
+  const netGrowthCards = (): MetricsSectionCard[] => {
+    if (!isDetail || periodDataset?.granularity === "hour") {
+      return [];
+    }
+
+    const average = getPeriodAverage(periodDataset, roleMetrics.netGrowth);
+    const avgChurned = getPeriodAverage(periodDataset, roleMetrics.churned);
+    const value = cardValue(
+      average !== undefined ? Math.round(average) : undefined,
+      !global.isLoading
+    );
+    const text = `The average net growth of the ${noun} in one period of the chart: the new ${noun} minus the churned ones. A negative value shows that more ${noun} churned than started. The current period is not used.`;
+
+    return [
+      {
+        name: "Avg. Net Growth",
+        description: `${text} The bar shows the periods with the lowest and the highest net growth.`,
+        metric: { primary: { value } },
+        footer: (
+          <PeriodRangeBar
+            kind="net growth of"
+            noun={noun}
+            average={average}
+            extremes={getPeriodValueExtremes(
+              periodDataset,
+              roleMetrics.netGrowth
+            )}
+            isLoading={global.isLoading}
+          />
+        ),
+        hasBar: true,
+      },
+      {
+        name: `New vs. Churned ${label}`,
+        description: `${text} The bar shows the average number of new ${noun} and of churned ${noun} in one period.`,
+        metric: { primary: { value } },
+        footer: (
+          <NetGrowthDistribution
+            noun={noun}
+            // The periods with a net growth are the periods with a churned
+            // value, so the two averages are of the same periods.
+            avgNew={
+              average !== undefined && avgChurned !== undefined
+                ? average + avgChurned
+                : undefined
+            }
+            avgChurned={avgChurned}
+            isLoading={global.isLoading}
+          />
+        ),
+        hasBar: true,
+      },
+    ];
+  };
+  // The unique active addresses of the role, with a bar of the new and the
+  // returning ones.
+  const flowCard: MetricsSectionCard = {
+    name: `Unique Active ${label}`,
+    description: `The ${noun} with at least one blob transaction in the time frame. Each one counts one time. The bar shows the new ${noun}, with their first blob transaction in the time frame, and the returning ${noun}, with their first blob transaction before it.${getNewAddressesNote(
+      role
+    )}`,
+    metric: {
+      primary: { value: activityValue(activity?.[role].uniqueActive) },
+    },
+    footer: (
+      <FlowDistribution
+        noun={noun}
+        activity={activity?.[role]}
+        isError={isActivityError}
+      />
+    ),
+    hasBar: true,
   };
   const recentCardValue = (value?: number) => ({
     primary: { value: cardValue(value, isRecentActivityError) },
   });
-  const recentUniqueActiveCard: MetricsSectionCard = {
-    name: `Unique Active ${label} (${OVERVIEW_RECENT.label})`,
-    description: `The ${noun} with at least one blob transaction in ${
-      OVERVIEW_RECENT.text
-    }. Each one counts one time. ${dailyAverageText(noun)}`,
-    metric: recentCardValue(recentActivity?.[role].uniqueActive),
-    ...dailyAverage(role),
-  };
   const recentNewCard: MetricsSectionCard = {
     name: `New ${label} (${OVERVIEW_RECENT.label})`,
     description: `The ${noun} with their first blob transaction in ${
@@ -290,20 +791,39 @@ function getAddressesCards({
       metric: { primary: { value: activityValue(activity?.[newRole].new) } },
     };
   };
-  // With one day, the value is from 1 to 2 only.
+  // With one day, the value is from 1 to 2 only. The all-time activity has
+  // no lowest and highest active days, so the card of the overview shows the
+  // recent time frame, the same as the unique active and the new cards.
+  const activeDaysSource = isDetail ? activity : recentActivity;
+  const isActiveDaysError = isDetail ? isActivityError : isRecentActivityError;
   const avgActiveDaysCards: MetricsSectionCard[] =
     timeFrame !== "1d"
       ? [
           {
-            name: "Avg. Active Days",
-            description: `The average number of days on which one of the active ${noun} has a blob transaction, ${timeFrameText}.`,
+            name: `Avg. Active Days${
+              isDetail ? "" : ` (${OVERVIEW_RECENT.label})`
+            }`,
+            description: `The average number of days on which one of the active ${noun} has a blob transaction, ${
+              isDetail ? "in the time frame" : `in ${OVERVIEW_RECENT.text}`
+            }. The bar shows the lowest and the highest number of active days of one of the ${noun}.`,
             metric: {
               primary: {
-                value: activityValue(activity?.[role].avgActiveDays),
+                value: cardValue(
+                  activeDaysSource?.[role].avgActiveDays,
+                  isActiveDaysError
+                ),
                 unit: "days",
                 numberFormatOpts: { maximumFractionDigits: 1 },
               },
             },
+            footer: (
+              <ActiveDaysRangeBar
+                noun={noun}
+                activity={activeDaysSource?.[role]}
+                isLoading={activeDaysSource === undefined && !isActiveDaysError}
+              />
+            ),
+            hasBar: true,
           },
         ]
       : [];
@@ -323,16 +843,29 @@ function getAddressesCards({
       activeRollupsCard,
     ],
     detail: {
-      // The chart of this page has no role selector: one card for each line
-      // of the chart.
+      // The chart of this page has no role selector, so its cards are of
+      // the addresses. The bar of the first card has the parts of each role.
       "active-addresses": [
-        ...NETWORK_ADDRESS_ROLES.map(uniqueActiveCard),
+        uniqueActiveCard(DEFAULT_NETWORK_ADDRESS_ROLE, false),
+        // One card for each line of the chart.
+        ...NETWORK_ADDRESS_ROLES.flatMap(avgActiveCards),
         ...avgActiveDaysCards,
       ],
-      "address-flow": [newCard(role)],
+      // The bar of the first card has the new and the returning addresses.
+      // Then one card for each series of bars of the chart.
+      "address-flow": [
+        flowCard,
+        ...(["new", "returning", "churned"] as const).flatMap((kind) =>
+          avgCards(role, kind)
+        ),
+        ...netGrowthCards(),
+      ],
       "total-addresses": [totalCard],
       "total-unique-addresses": [newCard("senders"), newCard("receivers")],
-      "active-senders": [uniqueActiveCard("senders")],
+      "active-senders": [
+        uniqueActiveCard("senders", false),
+        ...avgActiveCards("senders"),
+      ],
       "active-rollups": [activeRollupsCard],
     },
   };
@@ -445,13 +978,12 @@ export const AddressesTab: FC<StatsSectionProps> = function (props) {
         select: ({ data }) => data,
       }
     );
-  // The periods of the charts can be hours, weeks or months, so the daily
-  // averages have their own query. One day has no closed daily period.
-  const dailyTimeFrame = isOverview ? OVERVIEW_RECENT.timeFrame : timeFrame;
-  const isDailyEnabled = isReady && dailyTimeFrame !== "1d";
+  // The charts of the overview show only the last days, so the daily average
+  // of the recent time frame has its own query.
+  const isDailyEnabled = isOverview;
   const { data: dailyDatasets, isError: isDailyError } = useTimeseriesQuery({
     metrics: [...DAILY_ACTIVE_METRICS],
-    timeFrame: dailyTimeFrame,
+    timeFrame: OVERVIEW_RECENT.timeFrame,
     granularity: "day",
     enabled: isDailyEnabled,
   });
@@ -492,6 +1024,9 @@ export const AddressesTab: FC<StatsSectionProps> = function (props) {
     <StatsViewsLayout
       section={props}
       views={views}
+      // With more bar cards on a line, the legend of the distribution bar
+      // does not fit.
+      maxBarCardsPerLine={2}
       isLoading={
         !props.metrics ||
         props.global.isLoading ||
