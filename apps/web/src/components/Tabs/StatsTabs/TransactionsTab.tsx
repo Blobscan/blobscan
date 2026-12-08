@@ -1,7 +1,6 @@
 import type { FC } from "react";
 
 import { TotalTransactionsChart } from "~/components/TimeseriesCharts/TotalTransactionsChart";
-import { TotalUniqueAddressesChart } from "~/components/TimeseriesCharts/TotalUniqueAddressesChart";
 import { buildChartProps } from "./helpers/charts";
 import { StatsViewsLayout } from "./helpers/views";
 import type { StatsChartView } from "./helpers/views";
@@ -11,7 +10,6 @@ function getTransactionsViews({
   variant,
   metrics,
   categorized,
-  global,
 }: StatsSectionProps): StatsChartView[] {
   return [
     {
@@ -26,28 +24,6 @@ function getTransactionsViews({
       chart: (
         <TotalTransactionsChart
           {...buildChartProps(variant, categorized, "total-transactions")}
-        />
-      ),
-    },
-    {
-      page: "total-unique-addresses",
-      cards: [
-        {
-          name: "Total Unique Receivers",
-          description:
-            "The number of addresses whose first received blob transaction is in the selected period.",
-          metric: { primary: { value: metrics?.totalUniqueReceivers } },
-        },
-        {
-          name: "Total Unique Senders",
-          description:
-            "The number of addresses whose first sent blob transaction is in the selected period.",
-          metric: { primary: { value: metrics?.totalUniqueSenders } },
-        },
-      ],
-      chart: (
-        <TotalUniqueAddressesChart
-          {...buildChartProps(variant, global, "total-unique-addresses")}
         />
       ),
     },

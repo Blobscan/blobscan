@@ -6,6 +6,7 @@ import {
   CubeIcon,
   CurrencyDollarIcon,
   FireIcon,
+  UsersIcon,
 } from "@heroicons/react/24/outline";
 
 import { BlobIcon } from "~/components/BlobIcon";
@@ -15,6 +16,7 @@ import type { StatsSection } from "~/hooks/useStatsSection";
 import { useStatsSection } from "~/hooks/useStatsSection";
 import { STAT_PAGE_NAMES } from "~/routes";
 import type { StatPageName } from "~/routes";
+import { AddressesTab } from "./AddressesTab";
 import { BlobSpaceTab } from "./BlobSpaceTab";
 import { BlobUsageTab } from "./BlobUsageTab";
 import { BlobsTab } from "./BlobsTab";
@@ -90,11 +92,41 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
     label: "Transactions",
     description: "The blob transactions of each period by rollup and category.",
   },
-  "total-unique-addresses": {
-    section: "transactions",
-    label: "Unique Addresses",
+  "active-addresses": {
+    section: "addresses",
+    label: "Active Addresses",
     description:
-      "The new addresses that send and receive blob transactions, in each period.",
+      "The addresses that send or receive blob transactions in each period: the active senders, the active receivers and the active addresses.",
+  },
+  "address-flow": {
+    section: "addresses",
+    label: "Address Flow",
+    description:
+      "The new, the returning and the churned addresses of each period, and the net growth.",
+  },
+  "total-addresses": {
+    section: "addresses",
+    label: "Total Addresses",
+    description:
+      "All the addresses that sent or received a blob transaction until the end of each period.",
+  },
+  // The page keeps its old name, so that the old links work.
+  "total-unique-addresses": {
+    section: "addresses",
+    label: "New Senders and Receivers",
+    description:
+      "The addresses that send and that receive their first blob transaction in each period.",
+  },
+  "active-senders": {
+    section: "addresses",
+    label: "Active Senders",
+    description:
+      "The addresses that send blob transactions in each period by rollup and category.",
+  },
+  "active-rollups": {
+    section: "addresses",
+    label: "Active Rollups",
+    description: "The rollups with at least one active sender in each period.",
   },
   "total-blob-gas-used": {
     section: "gas",
@@ -178,6 +210,11 @@ export const STATS_SECTION_CONFIG: Record<StatsSection, StatsSectionConfig> = {
     label: "Transactions",
     icon: ArrowsRightLeftIcon,
     Component: TransactionsTab,
+  },
+  addresses: {
+    label: "Addresses",
+    icon: UsersIcon,
+    Component: AddressesTab,
   },
   gas: {
     label: "Gas",

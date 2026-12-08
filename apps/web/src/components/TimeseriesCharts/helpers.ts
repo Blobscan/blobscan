@@ -270,6 +270,20 @@ function feePerKib([fee = 0, usage = 0]: number[]) {
   return usage ? (fee * BYTES_PER_KIB) / usage : null;
 }
 
+// The active addresses that are not new. It is not less than zero.
+function returning([active = 0, newAddresses = 0]: number[]) {
+  return Math.max(active - newAddresses, 0);
+}
+
+// Zero stays zero, not "-0".
+function negative([value = 0]: number[]) {
+  return value ? -value : 0;
+}
+
+function netGrowth([newAddresses = 0, churned = 0]: number[]) {
+  return newAddresses - churned;
+}
+
 /**
  * Metrics that the API does not return, and that are not a sum or a
  * quotient of two metrics. A chart calculates each one from the columns of
@@ -324,6 +338,43 @@ export const FORMULA_METRICS = {
   blobBaseFeeUsdPerKib: {
     columns: ["totalBlobBaseFeeUsd", "totalBlobUsageSize"],
     compute: feePerKib,
+  },
+  // The address flow of each role (see address-roles.ts). A returning
+  // address is an active address that is not new. The churned addresses are
+  // negative, so that their bars are under the axis. The churned values are
+  // null for hours and for the current period, and so are their formulas.
+  returningAddresses: {
+    columns: ["totalActiveAddresses", "totalNewAddresses"],
+    compute: returning,
+  },
+  returningSenders: {
+    columns: ["totalActiveSenders", "totalUniqueSenders"],
+    compute: returning,
+  },
+  returningReceivers: {
+    columns: ["totalActiveReceivers", "totalUniqueReceivers"],
+    compute: returning,
+  },
+  churnedAddressesFlow: {
+    columns: ["totalChurnedAddresses"],
+    compute: negative,
+  },
+  churnedSendersFlow: { columns: ["totalChurnedSenders"], compute: negative },
+  churnedReceiversFlow: {
+    columns: ["totalChurnedReceivers"],
+    compute: negative,
+  },
+  netAddressGrowth: {
+    columns: ["totalNewAddresses", "totalChurnedAddresses"],
+    compute: netGrowth,
+  },
+  netSenderGrowth: {
+    columns: ["totalUniqueSenders", "totalChurnedSenders"],
+    compute: netGrowth,
+  },
+  netReceiverGrowth: {
+    columns: ["totalUniqueReceivers", "totalChurnedReceivers"],
+    compute: netGrowth,
   },
 } as const satisfies Record<string, Formula>;
 

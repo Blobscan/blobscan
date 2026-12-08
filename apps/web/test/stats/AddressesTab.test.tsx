@@ -1,0 +1,451 @@
+// @vitest-environment happy-dom
+import type { ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { act } from "react-dom/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { MetricCardProps } from "~/components/Cards/MetricCard";
+import { AddressesTab } from "~/components/Tabs/StatsTabs/AddressesTab";
+import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
+import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
+
+type RoleOption = { value: string; label: string };
+
+type RoleChartProps = { role: string; headerControls?: ReactNode };
+
+type RoleSelectProps = {
+  options: RoleOption[];
+  value: string;
+  onChange: (role: string) => void;
+};
+
+const { shown, router, activityQuery } = vi.hoisted(() => ({
+  shown: {
+    cards: [] as MetricCardProps[],
+    roleSelect: undefined as RoleSelectProps | undefined,
+    flowRole: undefined as string | undefined,
+  },
+  router: {
+    isReady: true,
+    pathname: "/stats/[name]",
+    query: {} as Record<string, string>,
+    push: vi.fn().mockResolvedValue(true),
+    replace: vi.fn().mockResolvedValue(true),
+  },
+  activityQuery: {
+    // The input of the query of the cards of the time frame.
+    input: undefined as { timeFrame: string } | undefined,
+    // The time frame of the recent query, when it is enabled.
+    recentTimeFrame: undefined as string | undefined,
+    calls: 0,
+    data: undefined as unknown,
+    recentData: undefined as unknown,
+    isError: false,
+  },
+}));
+
+vi.mock("next/compat/router", () => ({ useRouter: () => router }));
+
+// The test reads the props that the tab gives to each card, to the role
+// selector and to the charts. The charts with a role show their header
+// controls, which have the role selector. ECharts does not draw in happy-dom.
+vi.mock("~/components/Layouts/MetricsSectionLayout", () => ({
+  MetricsSectionLayout: ({
+    cards,
+    controls,
+    children,
+  }: {
+    cards: MetricCardProps[];
+    controls?: ReactNode;
+    children: ReactNode;
+  }) => {
+    shown.cards = cards;
+
+    return (
+      <>
+        {controls}
+        {children}
+      </>
+    );
+  },
+}));
+vi.mock("~/components/Selects", () => ({
+  ChartMetricSelect: (props: RoleSelectProps) => {
+    shown.roleSelect = props;
+
+    return null;
+  },
+}));
+vi.mock("~/components/TimeseriesCharts/ActiveAddressesChart", () => ({
+  ActiveAddressesChart: () => null,
+}));
+vi.mock("~/components/TimeseriesCharts/ActiveRollupsChart", () => ({
+  ActiveRollupsChart: () => null,
+}));
+vi.mock("~/components/TimeseriesCharts/ActiveSendersChart", () => ({
+  ActiveSendersChart: () => null,
+}));
+vi.mock("~/components/TimeseriesCharts/TotalUniqueAddressesChart", () => ({
+  TotalUniqueAddressesChart: () => null,
+}));
+vi.mock("~/components/TimeseriesCharts/AddressFlowChart", () => ({
+  AddressFlowChart: ({ role, headerControls }: RoleChartProps) => {
+    shown.flowRole = role;
+
+    return <>{headerControls}</>;
+  },
+}));
+vi.mock("~/components/TimeseriesCharts/TotalAddressesChart", () => ({
+  TotalAddressesChart: () => null,
+}));
+vi.mock("~/api-client", () => ({
+  api: {
+    stats: {
+      getAddressActivity: {
+        useQuery: (
+          input: { timeFrame: string },
+          {
+            select,
+            enabled,
+          }: { select: (res: { data: unknown }) => unknown; enabled: boolean }
+        ) => {
+          // In each render, the tab reads the activity of the time frame
+          // first, then the recent activity of the overview.
+          const isRecent = activityQuery.calls++ % 2 === 1;
+          const data = isRecent ? activityQuery.recentData : activityQuery.data;
+
+          if (!isRecent) {
+            activityQuery.input = input;
+          } else if (enabled) {
+            activityQuery.recentTimeFrame = input.timeFrame;
+          }
+
+          return {
+            data: data === undefined || !enabled ? undefined : select({ data }),
+            isError: activityQuery.isError,
+          };
+        },
+      },
+    },
+  },
+}));
+
+const ACTIVITY = {
+  timeFrame: "30d",
+  addresses: { uniqueActive: 900, new: 120, avgActiveDays: 4.25 },
+  senders: { uniqueActive: 500, new: 70, avgActiveDays: 6.5 },
+  receivers: { uniqueActive: 450, new: 60, avgActiveDays: 3 },
+  activeRollups: 31,
+};
+
+const RECENT_ACTIVITY = {
+  ...ACTIVITY,
+  addresses: { uniqueActive: 300, new: 45, avgActiveDays: 2 },
+};
+
+// Three daily periods. The last period is the current one.
+const GLOBAL_DATASET = {
+  id: "global",
+  granularity: "day",
+  currentPeriod: { timestamp: "2026-12-03T00:00:00.000Z" },
+  source: {
+    timestamp: [
+      "2026-12-01T00:00:00.000Z",
+      "2026-12-02T00:00:00.000Z",
+      "2026-12-03T00:00:00.000Z",
+    ],
+    totalActiveAddresses: [100, 200, 10],
+    totalActiveSenders: [40, 60, 5],
+    totalAddresses: [5000, 5100, 5110],
+    totalSenders: [2000, 2050, 2052],
+  },
+} as unknown as TimeseriesDataset;
+
+const PROPS: StatsSectionProps = {
+  variant: "overview",
+  metrics: { totalAddresses: 5110, totalSenders: 2052, totalReceivers: 3300 },
+  categorized: { isLoading: false },
+  global: { datasets: GLOBAL_DATASET, isLoading: false },
+  isFiltered: false,
+};
+
+function renderTab(props: Partial<StatsSectionProps> = {}) {
+  const root = createRoot(document.createElement("div"));
+
+  act(() => root.render(<AddressesTab {...PROPS} {...props} />));
+
+  return shown.cards;
+}
+
+function renderDetail(
+  page: StatsSectionProps["page"],
+  query: Record<string, string> = {},
+  props: Partial<StatsSectionProps> = {}
+) {
+  router.query = { name: page ?? "", ...query };
+
+  return renderTab({ variant: "detail", page, ...props });
+}
+
+function card(cards: MetricCardProps[], name: string) {
+  return cards.find((c) => c.name === name);
+}
+
+function names(cards: MetricCardProps[]) {
+  return cards.map((c) => c.name);
+}
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  shown.cards = [];
+  shown.roleSelect = undefined;
+  shown.flowRole = undefined;
+  router.query = {};
+  router.push.mockClear();
+  router.replace.mockClear();
+  activityQuery.input = undefined;
+  activityQuery.recentTimeFrame = undefined;
+  activityQuery.calls = 0;
+  activityQuery.data = ACTIVITY;
+  activityQuery.recentData = RECENT_ACTIVITY;
+  activityQuery.isError = false;
+});
+
+describe("AddressesTab", () => {
+  describe("when the tab is on the overview", () => {
+    it("should show the totals of the three roles first, then the other cards", () => {
+      expect(names(renderTab())).toEqual([
+        "Total Addresses",
+        "Total Senders",
+        "Total Receivers",
+        "Active Addresses (30D)",
+        "Avg. Active Days",
+        "New Addresses (30D)",
+        "Active Rollups",
+      ]);
+    });
+
+    it("should show the active and the new addresses of the last 30 days", () => {
+      const cards = renderTab();
+
+      expect(activityQuery.recentTimeFrame).toBe("30d");
+      expect(card(cards, "Active Addresses (30D)")?.metric?.primary.value).toBe(
+        300
+      );
+      expect(card(cards, "New Addresses (30D)")?.metric?.primary.value).toBe(
+        45
+      );
+    });
+
+    it("should read the address activity of all time", () => {
+      renderTab();
+
+      expect(activityQuery.input).toEqual({ timeFrame: "All" });
+    });
+
+    it("should show the totals of the all-time metrics", () => {
+      const cards = renderTab();
+
+      expect(card(cards, "Total Addresses")?.metric?.primary.value).toBe(5110);
+      expect(card(cards, "Total Senders")?.metric?.primary.value).toBe(2052);
+      expect(card(cards, "Total Receivers")?.metric?.primary.value).toBe(3300);
+    });
+
+    it("should show the role selector in the Address Flow header, with all the addresses selected", () => {
+      renderTab();
+
+      expect(shown.roleSelect?.options.map((o) => o.label)).toEqual([
+        "All",
+        "Senders",
+        "Receivers",
+      ]);
+      expect(shown.roleSelect?.value).toBe("addresses");
+    });
+  });
+
+  describe("when the user selects the senders on the overview", () => {
+    it("should show the address flow of the senders", () => {
+      renderTab();
+      act(() => shown.roleSelect?.onChange("senders"));
+
+      expect(shown.flowRole).toBe("senders");
+    });
+
+    it("should not change the cards", () => {
+      const before = names(renderTab());
+
+      act(() => shown.roleSelect?.onChange("senders"));
+
+      expect(names(shown.cards)).toEqual(before);
+      expect(card(shown.cards, "Avg. Active Days")?.metric?.primary.value).toBe(
+        4.25
+      );
+    });
+
+    it("should not change the URL", () => {
+      renderTab();
+      act(() => shown.roleSelect?.onChange("senders"));
+
+      expect(router.push).not.toHaveBeenCalled();
+      expect(router.replace).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("when the tab is on the detail page of the active addresses", () => {
+    it("should show the cards of the time frame of the URL", () => {
+      const cards = renderDetail("active-addresses", { timeFrame: "90d" });
+
+      expect(activityQuery.input).toEqual({ timeFrame: "90d" });
+      expect(names(cards)).toEqual([
+        "Active Addresses",
+        "Active Senders",
+        "Active Receivers",
+        "Avg. Active Days",
+      ]);
+      expect(card(cards, "Active Addresses")?.metric?.primary.value).toBe(900);
+      expect(card(cards, "Active Senders")?.metric?.primary.value).toBe(500);
+      expect(card(cards, "Active Receivers")?.metric?.primary.value).toBe(450);
+      expect(card(cards, "Avg. Active Days")?.metric?.primary.value).toBe(4.25);
+    });
+
+    it("should show the average of the closed periods under each active card", () => {
+      const cards = renderDetail("active-addresses");
+
+      expect(card(cards, "Active Addresses")?.secondaryValue).toBe(
+        "150 daily average"
+      );
+      expect(card(cards, "Active Senders")?.secondaryValue).toBe(
+        "50 daily average"
+      );
+    });
+
+    it("should not show the role selector", () => {
+      renderDetail("active-addresses");
+
+      expect(shown.roleSelect).toBeUndefined();
+    });
+  });
+
+  describe("when the time frame is one day", () => {
+    it("should not show the Avg. Active Days card", () => {
+      const cards = renderDetail("active-addresses", { timeFrame: "1d" });
+
+      expect(names(cards)).toEqual([
+        "Active Addresses",
+        "Active Senders",
+        "Active Receivers",
+      ]);
+    });
+  });
+
+  describe("when the URL has a role", () => {
+    it("should show the address flow of that role", () => {
+      const cards = renderDetail("address-flow", { role: "receivers" });
+
+      expect(shown.roleSelect?.value).toBe("receivers");
+      expect(shown.flowRole).toBe("receivers");
+      expect(card(cards, "New Receivers")?.metric?.primary.value).toBe(60);
+    });
+  });
+
+  describe("when the URL has an unknown role", () => {
+    it("should select the addresses", () => {
+      renderDetail("address-flow", { role: "contracts" });
+
+      expect(shown.flowRole).toBe("addresses");
+    });
+  });
+
+  describe("when the user selects a role on the detail page of the address flow", () => {
+    it("should keep the role in the URL", () => {
+      renderDetail("address-flow");
+      act(() => shown.roleSelect?.onChange("senders"));
+
+      const [call] = [...router.push.mock.calls, ...router.replace.mock.calls];
+
+      expect(JSON.stringify(call)).toContain('"role":"senders"');
+    });
+  });
+
+  describe("when the tab is on the detail page of the total addresses", () => {
+    it("should show the totals of the last period of the chart, one card for each role", () => {
+      const cards = renderDetail("total-addresses", {}, { metrics: {} });
+
+      expect(names(cards)).toEqual([
+        "Total Addresses",
+        "Total Senders",
+        "Total Receivers",
+      ]);
+      expect(card(cards, "Total Addresses")?.metric?.primary.value).toBe(5110);
+      expect(card(cards, "Total Senders")?.metric?.primary.value).toBe(2052);
+    });
+
+    it("should not show the role selector", () => {
+      renderDetail("total-addresses");
+
+      expect(shown.roleSelect).toBeUndefined();
+    });
+  });
+
+  describe("when the tab is on the detail page of the new senders and receivers", () => {
+    it("should show the new senders and the new receivers of the time frame", () => {
+      const cards = renderDetail("total-unique-addresses");
+
+      expect(card(cards, "New Senders")?.metric?.primary.value).toBe(70);
+      expect(card(cards, "New Receivers")?.metric?.primary.value).toBe(60);
+    });
+
+    it("should not show the role selector", () => {
+      renderDetail("total-unique-addresses");
+
+      expect(shown.roleSelect).toBeUndefined();
+    });
+  });
+
+  describe("when the tab is on the detail page of the active rollups", () => {
+    it("should show the active rollups of the time frame", () => {
+      const cards = renderDetail("active-rollups");
+
+      expect(names(cards)).toEqual(["Active Rollups"]);
+      expect(card(cards, "Active Rollups")?.metric?.primary.value).toBe(31);
+    });
+
+    it("should not read the activity of the last 30 days of the overview", () => {
+      renderDetail("active-rollups");
+
+      expect(activityQuery.recentTimeFrame).toBeUndefined();
+    });
+  });
+
+  describe("when a filter is set", () => {
+    it("should mark the cards as network-wide", () => {
+      const cards = renderDetail("active-senders", {}, { isFiltered: true });
+
+      expect(names(cards)).toEqual(["Active Senders"]);
+      expect(cards.every((c) => c.badge)).toBe(true);
+    });
+  });
+
+  describe("when the address activity loads", () => {
+    it("should show the cards as loading", () => {
+      activityQuery.data = undefined;
+
+      expect(
+        card(renderDetail("active-rollups"), "Active Rollups")?.metric?.primary
+          .value
+      ).toBeUndefined();
+    });
+  });
+
+  describe("when the address activity is not available", () => {
+    it("should show the cards with no value", () => {
+      activityQuery.data = undefined;
+      activityQuery.isError = true;
+
+      expect(
+        card(renderDetail("active-rollups"), "Active Rollups")?.metric?.primary
+          .value
+      ).toBeNull();
+    });
+  });
+});
