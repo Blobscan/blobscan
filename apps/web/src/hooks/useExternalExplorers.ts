@@ -30,6 +30,7 @@ export const useExternalExplorers = function (type: ExplorerType) {
           urls: {
             devnet: customExplorerUrl,
             gnosis: customExplorerUrl,
+            chiado: customExplorerUrl,
             hoodi: customExplorerUrl,
             mainnet: customExplorerUrl,
             sepolia: customExplorerUrl,

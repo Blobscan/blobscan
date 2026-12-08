@@ -2,6 +2,7 @@ import { describe, expect, it, test } from "vitest";
 
 import { testValidError } from "@blobscan/test";
 
+import { getChain } from "../src";
 import { Chain } from "../src/Chain";
 import * as chains from "../src/chains";
 import * as forks from "../src/forks";
@@ -186,8 +187,26 @@ describe("blob parameters", () => {
     }
   );
 
+  it.each(["dencun", "pectra"] as const)(
+    "should use the Gnosis blob parameters on Chiado in %s",
+    (forkName) => {
+      expect(chains.chiado.getFork(forkName)?.blobParams).toEqual(
+        gnosis.getFork(forkName)?.blobParams
+      );
+    }
+  );
+
   it("should keep the fork defaults on a chain without overrides", () => {
     expect(mainnet.getFork("dencun")?.blobParams).toEqual(forks.dencun);
     expect(mainnet.getFork("pectra")?.blobParams).toEqual(forks.pectra);
+  });
+});
+
+describe("getChain", () => {
+  it("should find Chiado by name and by chain id", () => {
+    expect(getChain("chiado").id).toBe(10200);
+    expect(getChain(10200).name).toBe("chiado");
+    expect(getChain("chiado").secondsPerSlot).toBe(5);
+    expect(getChain("chiado").slotsPerEpoch).toBe(16);
   });
 });
