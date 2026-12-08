@@ -192,6 +192,32 @@ const Stats: NextPage = function () {
             },
           },
           {
+            name: "Total Unique Blobs",
+            description:
+              "The number of distinct blobs that first appear in the selected period, identified by their versioned hashes.",
+            metric: {
+              primary: {
+                value: aggregatedMetrics?.totalUniqueBlobs,
+              },
+            },
+          },
+        ],
+        charts: [
+          <TotalBlobsChart
+            key="total-blobs"
+            dataset={selectedCategorizedChartDatasets}
+            headerControls={buildViewLink("total-blobs")}
+            isLoading={categorizedDatasetsLoading}
+            skeletonOpts={SKELETON_OPTS}
+            compact
+          />,
+        ],
+      },
+      {
+        id: "usage",
+        title: "Blob Usage Charts",
+        metrics: [
+          {
             name: "Total Blob Size",
             description: "The total size of blobs, including padding bytes.",
             metric: {
@@ -236,26 +262,8 @@ const Stats: NextPage = function () {
                   : undefined,
             },
           },
-          {
-            name: "Total Unique Blobs",
-            description:
-              "The number of distinct blobs that first appear in the selected period, identified by their versioned hashes.",
-            metric: {
-              primary: {
-                value: aggregatedMetrics?.totalUniqueBlobs,
-              },
-            },
-          },
         ],
         charts: [
-          <TotalBlobsChart
-            key="total-blobs"
-            dataset={selectedCategorizedChartDatasets}
-            headerControls={buildViewLink("total-blobs")}
-            isLoading={categorizedDatasetsLoading}
-            skeletonOpts={SKELETON_OPTS}
-            compact
-          />,
           <TotalBlobSizeChart
             key="total-blob-size"
             dataset={selectedCategorizedChartDatasets}

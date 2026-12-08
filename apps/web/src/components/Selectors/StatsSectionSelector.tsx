@@ -4,6 +4,7 @@ import type { ListboxProps, SelectOption } from "../Selects";
 export const SECTION_NAMES = [
   "all",
   "blob",
+  "usage",
   "block",
   "gas",
   "fee",
@@ -18,6 +19,7 @@ export type SectionOption = SelectOption<SectionName>;
 export const SECTION_OPTIONS: [SectionOption, ...SectionOption[]] = [
   { label: "All Stats", value: "all" },
   { label: "Blobs", value: "blob" },
+  { label: "Blob Usage", value: "usage" },
   { label: "Blocks", value: "block" },
   { label: "Gas", value: "gas" },
   { label: "Fees", value: "fee" },

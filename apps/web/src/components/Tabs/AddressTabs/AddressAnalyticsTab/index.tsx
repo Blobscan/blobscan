@@ -12,7 +12,6 @@ import { z } from "@blobscan/zod";
 
 import { BlobIcon } from "~/components/BlobIcon";
 import {
-  DEFAULT_CHART_TIME_FRAME,
   getTimeFrameOption,
   TimeFrameSelector,
 } from "~/components/Selectors";
@@ -23,6 +22,7 @@ import { useIsMainnet } from "~/hooks/useIsMainnet";
 import { useUrlState } from "~/hooks/useUrlState";
 import { feeUnitParamsSchema } from "~/schemas/feeUnit";
 import { timeFrameParamSchema } from "~/schemas/filters";
+import type { ChartTimeFrame } from "~/schemas/filters";
 import type { RenderableIcon } from "~/types/icons";
 import { ActivityTab } from "./ActivityTab";
 import { BlobUsageTab } from "./BlobUsageTab";
@@ -52,6 +52,9 @@ export const SECTION_LABELS: Record<AddressSection, string> = {
   fees: "Fees",
   network: "Network",
 };
+
+// The address analytics show all the time by default.
+const DEFAULT_TIME_FRAME: ChartTimeFrame = "All";
 
 const controlParamsSchema = timeFrameParamSchema
   .merge(feeUnitParamsSchema)
@@ -84,7 +87,7 @@ export const AddressAnalyticsTab: FC<AddressAnalyticsTabProps> = function ({
   const { state, updateState, isReady } = useUrlState(controlParamsSchema);
   const isMainnet = useIsMainnet();
   const showUsd = isMainnet === true;
-  const timeFrame = state?.timeFrame ?? DEFAULT_CHART_TIME_FRAME;
+  const timeFrame = state?.timeFrame ?? DEFAULT_TIME_FRAME;
   const unit: FeeUnit = showUsd ? state?.unit ?? "eth" : "eth";
   const section: AddressSection = state?.section ?? "activity";
   const enabled = isReady && !!address;

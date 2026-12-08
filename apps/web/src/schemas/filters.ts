@@ -33,6 +33,7 @@ export const chartTimeFrameSchema = timeFrameSchema.extract([
   "7d",
   "30d",
   "90d",
+  "180d",
   "365d",
   "All",
 ]);
