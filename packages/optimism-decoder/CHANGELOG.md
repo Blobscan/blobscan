@@ -1,5 +1,12 @@
 # @blobscan/optimism-decoder
 
+## 0.1.38
+
+### Patch Changes
+
+- Updated dependencies [[`dfd2e50`](https://github.com/Blobscan/blobscan/commit/dfd2e50785148f96bc90fb391c282b1210cfc868)]:
+  - @blobscan/db@0.38.1
+
 ## 0.1.37
 
 ### Patch Changes
