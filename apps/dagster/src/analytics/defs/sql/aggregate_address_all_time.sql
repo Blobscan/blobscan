@@ -36,6 +36,7 @@ closed_periods AS (
     y.received_total_usd_priced_transactions,
     y.received_first_block_timestamp,
     y.received_last_block_timestamp,
+    y.received_first_non_self_block_timestamp,
     y.self_total_transactions,
     y.self_total_blobs
   FROM address_yearly_metrics y
@@ -67,6 +68,7 @@ closed_periods AS (
     m.received_total_usd_priced_transactions,
     m.received_first_block_timestamp,
     m.received_last_block_timestamp,
+    m.received_first_non_self_block_timestamp,
     m.self_total_transactions,
     m.self_total_blobs
   FROM address_monthly_metrics m
@@ -98,6 +100,7 @@ closed_periods AS (
     d.received_total_usd_priced_transactions,
     d.received_first_block_timestamp,
     d.received_last_block_timestamp,
+    d.received_first_non_self_block_timestamp,
     d.self_total_transactions,
     d.self_total_blobs
   FROM address_daily_metrics d
@@ -129,6 +132,7 @@ INSERT INTO address_all_time_metrics (
   received_total_usd_priced_transactions,
   received_first_block_timestamp,
   received_last_block_timestamp,
+  received_first_non_self_block_timestamp,
 
   self_total_transactions,
   self_total_blobs,
@@ -161,6 +165,7 @@ SELECT
   SUM(received_total_usd_priced_transactions)::INT AS received_total_usd_priced_transactions,
   MIN(received_first_block_timestamp) AS received_first_block_timestamp,
   MAX(received_last_block_timestamp) AS received_last_block_timestamp,
+  MIN(received_first_non_self_block_timestamp) AS received_first_non_self_block_timestamp,
 
   SUM(self_total_transactions)::INT AS self_total_transactions,
   SUM(self_total_blobs)::INT AS self_total_blobs,

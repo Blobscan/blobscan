@@ -10,6 +10,7 @@
       "excessBlobGas": 0,
       "blobGasPrice": 1500,
       "blobAsCalldataGasUsed": 602372,
+      "baseFeePerGas": 14,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -23,6 +24,7 @@
       "excessBlobGas": 131072,
       "blobGasPrice": 1,
       "blobAsCalldataGasUsed": 11517072,
+      "baseFeePerGas": 7,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -49,6 +51,7 @@
       "excessBlobGas": 0,
       "blobGasPrice": 890,
       "blobAsCalldataGasUsed": 3318696,
+      "baseFeePerGas": 17,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -61,6 +64,7 @@
       "excessBlobGas": 0,
       "blobGasPrice": 560,
       "blobAsCalldataGasUsed": 12040620,
+      "baseFeePerGas": 18,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -74,6 +78,7 @@
       "excessBlobGas": 786432,
       "blobGasPrice": 150,
       "blobAsCalldataGasUsed": 4605732,
+      "baseFeePerGas": 34,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -87,6 +92,7 @@
       "excessBlobGas": 262144,
       "blobGasPrice": 50,
       "blobAsCalldataGasUsed": 10994160,
+      "baseFeePerGas": 6,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -100,6 +106,7 @@
       "excessBlobGas": 393216,
       "blobGasPrice": 1,
       "blobAsCalldataGasUsed": 12526956,
+      "baseFeePerGas": 3,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     }
@@ -117,6 +124,8 @@
       "gasPrice": 15,
       "blobAsCalldataGasUsed": 602372,
       "blobGasUsed": 131072,
+      "gasUsed": 21000,
+      "effectiveGasPrice": 15,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -132,6 +141,8 @@
       "gasPrice": 8,
       "blobAsCalldataGasUsed": 3839024,
       "blobGasUsed": 262144,
+      "gasUsed": 22500,
+      "effectiveGasPrice": 8,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -147,6 +158,8 @@
       "gasPrice": 12,
       "blobAsCalldataGasUsed": 7678048,
       "blobGasUsed": 524288,
+      "gasUsed": 24000,
+      "effectiveGasPrice": 12,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -162,6 +175,8 @@
       "gasPrice": 7,
       "blobAsCalldataGasUsed": 2639764,
       "blobGasUsed": 262144,
+      "gasUsed": 25500,
+      "effectiveGasPrice": 7,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -177,6 +192,8 @@
       "gasPrice": 25,
       "blobAsCalldataGasUsed": 1106232,
       "blobGasUsed": 131072,
+      "gasUsed": 27000,
+      "effectiveGasPrice": 25,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -192,6 +209,8 @@
       "gasPrice": 18,
       "blobAsCalldataGasUsed": 2212464,
       "blobGasUsed": 262144,
+      "gasUsed": 28500,
+      "effectiveGasPrice": 18,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -207,6 +226,8 @@
       "gasPrice": 30,
       "blobAsCalldataGasUsed": 6020310,
       "blobGasUsed": 393216,
+      "gasUsed": 30000,
+      "effectiveGasPrice": 30,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -222,6 +243,8 @@
       "gasPrice": 22,
       "blobAsCalldataGasUsed": 4013540,
       "blobGasUsed": 262144,
+      "gasUsed": 31500,
+      "effectiveGasPrice": 22,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -237,6 +260,8 @@
       "gasPrice": 19,
       "blobAsCalldataGasUsed": 2006770,
       "blobGasUsed": 131072,
+      "gasUsed": 33000,
+      "effectiveGasPrice": 19,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -252,6 +277,8 @@
       "gasPrice": 35,
       "blobAsCalldataGasUsed": 3070488,
       "blobGasUsed": 262144,
+      "gasUsed": 34500,
+      "effectiveGasPrice": 35,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -267,6 +294,8 @@
       "gasPrice": 41,
       "blobAsCalldataGasUsed": 1535244,
       "blobGasUsed": 131072,
+      "gasUsed": 36000,
+      "effectiveGasPrice": 41,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -282,6 +311,8 @@
       "gasPrice": 9,
       "blobAsCalldataGasUsed": 7329440,
       "blobGasUsed": 524288,
+      "gasUsed": 37500,
+      "effectiveGasPrice": 9,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -297,6 +328,8 @@
       "gasPrice": 11,
       "blobAsCalldataGasUsed": 3664720,
       "blobGasUsed": 262144,
+      "gasUsed": 39000,
+      "effectiveGasPrice": 11,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -312,6 +345,8 @@
       "gasPrice": 6,
       "blobAsCalldataGasUsed": 4175652,
       "blobGasUsed": 262144,
+      "gasUsed": 40500,
+      "effectiveGasPrice": 6,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -327,6 +362,8 @@
       "gasPrice": 5,
       "blobAsCalldataGasUsed": 2087826,
       "blobGasUsed": 131072,
+      "gasUsed": 42000,
+      "effectiveGasPrice": 5,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -342,6 +379,8 @@
       "gasPrice": 7,
       "blobAsCalldataGasUsed": 4175652,
       "blobGasUsed": 262144,
+      "gasUsed": 43500,
+      "effectiveGasPrice": 7,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -357,6 +396,8 @@
       "gasPrice": 4,
       "blobAsCalldataGasUsed": 2087826,
       "blobGasUsed": 131072,
+      "gasUsed": 45000,
+      "effectiveGasPrice": 4,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -372,6 +413,8 @@
       "gasPrice": 4324,
       "blobAsCalldataGasUsed": 1087826,
       "blobGasUsed": 262144,
+      "gasUsed": 46500,
+      "effectiveGasPrice": 4324,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     },
@@ -402,6 +445,8 @@
       "gasPrice": 7,
       "blobAsCalldataGasUsed": 1048576,
       "blobGasUsed": 131072,
+      "gasUsed": 49500,
+      "effectiveGasPrice": 7,
       "insertedAt": "2022-10-16T12:10:00Z",
       "updatedAt": "2022-10-16T12:10:00Z"
     }

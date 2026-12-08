@@ -17,7 +17,12 @@ deployment, every partition from that date to now has to be backfilled once.
    `daily_metrics`, `weekly_metrics`, `monthly_metrics`, `yearly_metrics` and
    `all_time_metrics` → **Materialize selected** → **All partitions** →
    **Launch backfill**. Dagster runs each level after its upstream partitions
-   are done, so a single backfill covers the whole chain.
+   are done, so a single backfill covers the whole chain. The network levels
+   read the address metrics for their address activity, and this backfill
+   does not include the address assets. Thus the address activity columns
+   are not correct until you do the steps of
+   [Address metrics](#address-metrics) and of
+   [Address activity of the network metrics](#address-activity-of-the-network-metrics).
 4. Enable the schedules once the backfill has caught up to the current
    period. Starting them earlier also works: runs replace their window, so
    overlapping live and backfill runs don't corrupt data.
@@ -51,6 +56,29 @@ before it is done:
 3. `address_yearly_metrics` for all partitions.
 4. `address_all_time_metrics` one time. It also runs from its automation
    condition.
+
+### Address activity of the network metrics
+
+The network metrics read the address metrics for their address activity (see
+the [README](../README.md#address-activity-of-the-network-metrics)). On a
+deployment that already has the network metrics (also after the initial
+backfill), fill the address activity columns after the address metrics
+backfill:
+
+1. Backfill the address metrics (see above), also `address_all_time_metrics`.
+   This fills `received_first_non_self_block_timestamp`, which the address
+   activity reads.
+2. `daily_metrics` for **all partitions**. The automation conditions then run
+   `weekly_metrics`, `monthly_metrics` and `yearly_metrics` again.
+3. `hourly_metrics` for the **last 30 days**. The older hours keep `NULL` in
+   the address activity columns, and the values of `total_unique_senders` and
+   `total_unique_receivers` from before the change.
+4. `all_time_metrics` one time, or wait for its schedule.
+
+The other columns are calculated again from the same rows, so their values do
+not change. A network level waits for the address level of the same period:
+when an address partition is missing, the automation condition does not run
+the network partition.
 
 Avoid `dg launch --partition-range` for large ranges: it executes the whole
 range in-process as a single run and a single query, without the backfill
@@ -135,6 +163,7 @@ known mismatch does not keep it failing.
 | `hourly_metrics:matches_source_tables` | hourly at :20 | The transactions, blocks or blobs of a global hourly row differ from the `transaction` and `blobs_on_transactions` tables. It compares the 48 hours before the 3 hours that the catch-up schedule re-aggregates. |
 | `hourly_metrics:data_is_fresh` | every 10 minutes (:07, :17, ...) | The newest aggregated block is older than `DAGSTER_METRICS_MAX_LAG_MINUTES` (default 60). The description tells whether the indexer has newer transactions (the pipeline is behind) or not (the indexer has stopped, or the chain has had no blob transaction). |
 | `hourly_metrics:dimensions_add_up` | hourly at :20 | For one of the last 48 hours (the in-progress hour included), the category rows do not add up to the global row, or the rollup rows do not add up to the `rollup` category row. |
+| `daily_metrics:address_activity_is_consistent` | hourly at :20 | For one of the last 14 closed days of the global row: the active addresses are not between the larger role and the sum of the roles, a new value is more than its active value, or a total is not the total of the day before plus the new value. The days without address activity are not compared. |
 | `daily_metrics:sums_match_hourly_metrics`, `weekly_metrics:sums_match_daily_metrics`, `monthly_metrics:sums_match_daily_metrics`, `yearly_metrics:sums_match_monthly_metrics` | hourly at :20 | A row of a closed period is not the sum of the rows it is aggregated from, or a row is missing or extra. It compares the last closed periods: 14 days, 8 weeks, 6 months or 2 years. A period is closed 1 hour after its end. |
 
 `data_is_fresh` has the `ERROR` severity, the others `WARN`. The checks
@@ -160,6 +189,10 @@ How to fix a failure:
   metadata again. Usually, the cascade did not run after an upstream update.
 - `dimensions_add_up`: a run writes all the rows of an hour in one statement,
   so a failure means a bug in the hourly SQL. Fix it, then backfill.
+- `address_activity_is_consistent`: materialize the days in the
+  `first_mismatches` metadata again. If a day before them has no address
+  activity, backfill `daily_metrics` from that day. A total that does not
+  follow the day before it usually comes from a re-run of an older day.
 
 The checks run from their own automation condition (a cron tick), through the
 `default_automation_condition_sensor`. The jobs of the schedules
@@ -175,6 +208,9 @@ does not report these failures until the backfill ends.
 ## Alerts
 
 - `metrics_run_failure_alert`: any failed run.
+- `backfill_failure_alert`: a backfill that ends failed (`FAILED` or
+  `COMPLETED_FAILED`). A backfill that fails cancels its queued runs, so no
+  run alert fires for it.
 - `hourly_metrics_staleness_alert`: `hourly_metrics` not updated for 30
   minutes; alerts once when it goes stale and once when it recovers.
 - `metrics_late_data_sensor`: hours re-aggregated because of
@@ -184,32 +220,71 @@ does not report these failures until the backfill ends.
   report the new failures of the checks other than `data_is_fresh`, because a
   backfill rewrites the levels one after the other. It reports them after the
   backfill if they still fail.
+- `run_queue_backlog_alert`: a run that keeps the metrics current (a live or
+  catch-up schedule run, a Declarative Automation run, or a manual run) has
+  waited in the queue for more than 20 minutes; alerts once when that starts
+  and once when the queue moves again. The alert names the backfills that hold
+  the queue: a backfill can take every run and pool slot a metrics table has
+  (see [Concurrency](#concurrency)), and the live runs of that table then wait
+  until it ends. The runs of a backfill waiting for each other don't count.
 
-`metrics_run_failure_alert` is enabled by default.
+`metrics_run_failure_alert`, `backfill_failure_alert` and
+`run_queue_backlog_alert` are enabled by default.
 `hourly_metrics_staleness_alert`, `metrics_check_alert` and
 `metrics_late_data_sensor` are stopped by default, the same as the live
 schedules: enable them after you enable the schedules and the initial backfill
 completes. For
 `hourly_metrics_staleness_alert`, only updates of the current or the previous
 hour partition count, so a backfill does not hide a stopped live schedule. The
-sensors always log the alert. To also post
-it to Slack (or any service accepting a Slack-compatible `{"text": ...}`
-payload), set `DAGSTER_ALERT_WEBHOOK_URL` on the code location
-(`dagster-blobscan`) container.
+sensors always log the alert, and post it to every destination that is
+configured on the code location (`dagster-blobscan`) container:
+
+- **Slack** (or any service that accepts a Slack-compatible `{"text": ...}`
+  payload): set `DAGSTER_ALERT_WEBHOOK_URL`.
+- **[ntfy](https://docs.ntfy.sh/)**: set `NTFY_URL` (the server, for example
+  `https://ntfy.example.com`) and `NTFY_TOKEN` (an access token with write
+  access to the topic). `NTFY_TOPIC` defaults to `blobscan-dagster` and
+  `NTFY_TITLE` to `Dagster`; set the title to tell environments apart. The
+  emoji code at the start of the alert sets the ntfy tag and priority:
+  `:rotating_light:` (failed run or backfill) is high (4), `:warning:` is
+  default (3), and `:white_check_mark:` and `:arrows_counterclockwise:` are
+  low (2). Set `DAGSTER_UI_URL` (the webserver's address, for example
+  `http://localhost:3003`) and tapping the notification opens what the alert
+  is about: the failed run, the failed backfill, the asset's checks, or
+  `hourly_metrics`.
+
+The destinations are independent: if one fails, the alert is still sent to the
+other, and the error is logged.
 
 ## Concurrency
 
-`dagster.yaml` allows at most 5 concurrent runs and at most 3 backfill runs,
-so live refreshes keep running during a backfill. Each metrics asset has its
-own concurrency pool (`metrics/<table>`). Set each pool's limit to 1, so at
-most one run writes a metrics table at a time, for scheduled, automation and
-backfill runs:
+`dagster.yaml` allows at most 5 concurrent runs, and at most 2 runs per
+backfill (`applyLimitPerUniqueValue` on `dagster/backfill`), so live refreshes
+keep running during a backfill. The limit is per backfill because Declarative
+Automation launches its runs as backfills too, each with its own id: with one
+limit for all backfills, its runs waited behind a long backfill.
+
+The runs that keep the metrics current (the live and catch-up schedules,
+`all_time_metrics_schedule`, Declarative Automation through
+`default_automation_condition_sensor`, and `metrics_late_data_sensor`) carry
+`dagster/priority: 10` (`LIVE_RUN_TAGS` in `jobs.py`). The run queue starts
+higher priorities first, and their steps get a freed pool slot first, so they
+don't wait for a backfill that queued its runs earlier. A backfill can still
+hold slots of a table, so keep each pool's limit above the per-backfill limit
+(2): a backfill then always leaves a free slot for the live runs.
+
+Each metrics asset has its own concurrency pool (`metrics/<table>`). Set each
+pool's limit to 3. Runs of one table write different partitions, so they don't
+collide, and in parallel they finish sooner (two `hourly_metrics` weeks took
+~90s each in parallel, against 113-162s one at a time). A limit of 1 or 2 is not
+enough: a backfill can take every slot of a table, and the live runs of that
+table wait for its runs to finish.
 
 ```bash
 for t in hourly daily weekly monthly yearly all_time \
   address_hourly address_daily address_weekly address_monthly address_yearly \
   address_all_time; do
-  dagster instance concurrency set "metrics/${t}_metrics" 1
+  dagster instance concurrency set "metrics/${t}_metrics" 3
 done
 ```
 

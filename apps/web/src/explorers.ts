@@ -21,6 +21,7 @@ export const EXTERNAL_EXECUTION_EXPLORERS: ExternalExplorer[] = [
     urls: {
       mainnet: "https://eth.blockscout.com",
       gnosis: "https://gnosis.blockscout.com",
+      chiado: "https://gnosis-chiado.blockscout.com",
       hoodi: "https://eth-hoodi.blockscout.com",
       sepolia: "https://eth-sepolia.blockscout.com",
       devnet: "https://eth.blockscout.com",
@@ -35,6 +36,7 @@ export const EXTERNAL_CONSENSUS_EXPLORERS: ExternalExplorer[] = [
     urls: {
       mainnet: "https://beaconcha.in",
       gnosis: "https://gnosischa.in",
+      chiado: "https://beacon.chiadochain.net",
       hoodi: "https://hoodi.beaconcha.in",
       sepolia: "https://light-sepolia.beaconcha.in",
       devnet: "https://eth.blockscout.com",

@@ -6,12 +6,12 @@ export const BlobscanVersionInfo: React.FC = () => {
   let url = "https://github.com/Blobscan/blobscan/";
   let label = "Development";
 
+  // A release build shows its tag. A build without a release (for example
+  // staging) shows its commit.
   if (env.NEXT_PUBLIC_BLOBSCAN_RELEASE) {
     url = `https://github.com/Blobscan/blobscan/releases/tag/${env.NEXT_PUBLIC_BLOBSCAN_RELEASE}`;
     label = env.NEXT_PUBLIC_BLOBSCAN_RELEASE;
-  }
-
-  if (env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA) {
+  } else if (env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA) {
     url = `https://github.com/Blobscan/blobscan/commit/${env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA}`;
     label = env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA.slice(0, 7);
   }

@@ -1,0 +1,90 @@
+import {
+  Listbox,
+  ListboxButton,
+  ListboxOption,
+  ListboxOptions,
+} from "@headlessui/react";
+import { ChevronDownIcon } from "@heroicons/react/20/solid";
+import cn from "classnames";
+
+import {
+  getPopoverMenuClassName,
+  getPopoverMenuItemClassName,
+  PopoverMenuItemContent,
+} from "../PopoverCard";
+
+export type ChartMetricOption<T extends string> = {
+  value: T;
+  /** The short text of the button and of the option. */
+  label: string;
+  /** A line under the label in the menu, for example the unit. */
+  description?: string;
+};
+
+export type ChartMetricSelectProps<T extends string> = {
+  options: readonly ChartMetricOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  /** The text that a screen reader says for the button. */
+  "aria-label": string;
+};
+
+/**
+ * A small dropdown for a chart header that selects what the chart shows. It
+ * has the style of the other header controls, not of the control bar
+ * selects, because it does not filter the data. The menu floats above the
+ * chart card, so the card does not cut it.
+ */
+export function ChartMetricSelect<T extends string>({
+  options,
+  value,
+  onChange,
+  "aria-label": ariaLabel,
+}: ChartMetricSelectProps<T>) {
+  const selected = options.find((o) => o.value === value) ?? options[0];
+
+  return (
+    <Listbox value={selected?.value} onChange={onChange}>
+      <ListboxButton
+        aria-label={ariaLabel}
+        className={cn(
+          "group inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium",
+          "text-contentSecondary-light ring-1 ring-inset ring-border-light",
+          "hover:bg-black/5 hover:text-content-light",
+          "dark:text-contentSecondary-dark dark:ring-border-dark",
+          "dark:hover:bg-white/10 dark:hover:text-content-dark",
+          "focus:outline-none data-[focus]:ring-2 data-[focus]:ring-accent-light dark:data-[focus]:ring-accent-dark",
+          "data-[open]:bg-black/5 data-[open]:text-content-light",
+          "dark:data-[open]:bg-white/10 dark:data-[open]:text-content-dark"
+        )}
+      >
+        {selected?.label}
+        <ChevronDownIcon
+          aria-hidden="true"
+          className="h-3.5 w-3.5 transition-transform duration-150 group-data-[open]:rotate-180"
+        />
+      </ListboxButton>
+      <ListboxOptions
+        anchor={{ to: "bottom end", gap: 4 }}
+        transition
+        className={getPopoverMenuClassName("top-right")}
+      >
+        {options.map((option) => (
+          <ListboxOption
+            key={option.value}
+            value={option.value}
+            className={({ focus }) => getPopoverMenuItemClassName(focus)}
+          >
+            {({ selected }) => (
+              <PopoverMenuItemContent
+                label={option.label}
+                description={option.description}
+                isSelected={selected}
+              />
+            )}
+          </ListboxOption>
+        ))}
+      </ListboxOptions>
+    </Listbox>
+  );
+}

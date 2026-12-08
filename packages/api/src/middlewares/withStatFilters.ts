@@ -8,6 +8,7 @@ import type { MetricsGranularity, TimeFrame } from "@blobscan/zod";
 import { metricsGranularitySchema, timeFrameSchema, z } from "@blobscan/zod";
 
 import {
+  getPeriodStart,
   getTimeFrameDays,
   getTimeFrameGranularities,
   getTimeFrameGranularity,
@@ -100,26 +101,6 @@ export const withStatFiltersSchema = withMetricsFilterSchema
   .merge(withStatCategoriesFilterSchema.merge(withStatRollupsFilterSchema));
 
 export type StatFiltersOutputSchema = z.output<typeof withStatFiltersSchema>;
-
-/**
- * Returns the start of the period that contains the date, in UTC. A week
- * starts on Monday, the same as Postgres DATE_TRUNC('week', ...), which
- * Dagster uses to aggregate the weekly metrics.
- */
-export function getPeriodStart(
-  date: dayjs.ConfigType,
-  granularity: MetricsGranularity
-) {
-  const utcDate = dayjs(date).utc();
-
-  if (granularity === "week") {
-    const startOfDay = utcDate.startOf("day");
-
-    return startOfDay.subtract((startOfDay.day() + 6) % 7, "day");
-  }
-
-  return utcDate.startOf(granularity);
-}
 
 function buildPeriodStartWhereClause({
   chain,

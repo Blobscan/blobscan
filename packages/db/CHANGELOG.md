@@ -1,5 +1,39 @@
 # @blobscan/db
 
+## 0.38.1
+
+### Patch Changes
+
+- [#1218](https://github.com/Blobscan/blobscan/pull/1218) [`dfd2e50`](https://github.com/Blobscan/blobscan/commit/dfd2e50785148f96bc90fb391c282b1210cfc868) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - `backfill:transactions` skips the transactions of reorged blocks, which have no receipt: before, each run reported them as failed and ended with an error. It also reads the transactions in block order, with the block number index, instead of in the random order of their hashes
+
+## 0.38.0
+
+### Minor Changes
+
+- [#1209](https://github.com/Blobscan/blobscan/pull/1209) [`731f269`](https://github.com/Blobscan/blobscan/commit/731f2691b6c70b4aea221a37b287f164257d1a86) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - Build the blob data URLs of Swarm references from the new `SWARM_STORAGE_GATEWAY_URL` setting instead of a hardcoded public gateway. Unset, no URL is returned for them, so set it to `https://api.gateway.ethswarm.org` to keep the previous URLs
+
+## 0.37.0
+
+### Minor Changes
+
+- [#1167](https://github.com/Blobscan/blobscan/pull/1167) [`c8902ae`](https://github.com/Blobscan/blobscan/commit/c8902aedc6c8c7adf0ba72e6f23b77f532cb19a9) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - Fixed the ETH/USD prices of the transactions of a blob. The prices are matched by minute: a transaction without a price no longer shifts the prices of the later transactions, and a blob found by KZG commitment gets its prices too.
+
+  Removed `prisma.blob.findEthUsdPrices` from `@blobscan/db`. Nothing calls it now.
+
+- [#1170](https://github.com/Blobscan/blobscan/pull/1170) [`89b9005`](https://github.com/Blobscan/blobscan/commit/89b90054768a1ac78b68facfc863a812503ec7a8) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the blob space capacity, utilization and usage range columns to the metrics tables, and the `block_time_boundary` table.
+
+- [#1167](https://github.com/Blobscan/blobscan/pull/1167) [`c8902ae`](https://github.com/Blobscan/blobscan/commit/c8902aedc6c8c7adf0ba72e6f23b77f532cb19a9) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - Added the index `blobs_on_transactions_blob_order_idx` on `(blob_hash, block_timestamp, tx_index, index, tx_hash)` for the pages of the transactions of a blob, and removed `blobs_on_transactions_blob_hash_idx`. Both migrations use `CONCURRENTLY`, so they do not lock the table for writes.
+
+- [#1181](https://github.com/Blobscan/blobscan/pull/1181) [`fb6d0eb`](https://github.com/Blobscan/blobscan/commit/fb6d0eba084994714aa0dc7f0a657b441d4e3de6) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the execution fees of blob transactions to the metrics tables: `totalExecutionBaseFee`, `totalPriorityFee`, `totalExecutionBaseFeeUsd`, and `totalPriorityFeeUsd`. `GET /stats/timeseries` and `GET /stats/overall` return them.
+
+  The execution fees of a metrics row are `null` when one or more of its transactions have no execution fee data (gas used, effective gas price, or base fee per gas of the block). The rollups and the all-time row follow the same rule. Before you use these metrics, run the transaction backfill (`pnpm --filter @blobscan/db backfill:transactions`), and then backfill all the `hourly_metrics` partitions in Dagster.
+
+- [#1182](https://github.com/Blobscan/blobscan/pull/1182) [`bc2d646`](https://github.com/Blobscan/blobscan/commit/bc2d64635be79097d2b3ce3ffe40f16453c4ac7f) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the time of each maximum and minimum value to the metrics tables: `max_blob_gas_price_at`, `min_blob_gas_price_at`, `max_eth_price_at` and `min_eth_price_at`. A blob gas price gets the timestamp of its block, and an ETH price gets the timestamp of its price row. When many rows have the same value, the time is the earliest one. The Dagster aggregation fills these columns at each level, and `stats.getOverall` and `stats.getTimeseries` return them. The columns stay `NULL` for the old rows until you backfill `hourly_metrics` in Dagster.
+
+- [#1185](https://github.com/Blobscan/blobscan/pull/1185) [`9afe716`](https://github.com/Blobscan/blobscan/commit/9afe716eb484da7b961d4f159787f213bb8fc839) Thanks [@PJColombo](https://github.com/PJColombo)! - Added `totalChainBlocks` to the metrics and the stats endpoints: the number of blocks of the period, with or without blobs. Use it as the divisor of a per-block value, for example `totalBlobGasLimit / totalChainBlocks`. The in-progress hour now has blob space values. Backfill all the `hourly_metrics` partitions to fill the older rows.
+
+- [#1197](https://github.com/Blobscan/blobscan/pull/1197) [`78f7345`](https://github.com/Blobscan/blobscan/commit/78f734597411056e0a7e30570df59ddb60025782) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the address activity columns to the network metrics tables. Added the generated `is_sender` and `is_receiver` columns and the `received_first_non_self_block_timestamp` column to the address metrics tables.
+
 ## 0.36.0
 
 ### Minor Changes

@@ -28,7 +28,9 @@ import {
   getCurrentPeriod,
   getDatasetColumnValue,
   getDimensionColor,
+  getAxisUnitLabel,
   getMainSeriesIndex,
+  getMetricColumn,
   getSeriesMetricValue,
   hasCurrentPeriodValue,
   hasValueUnits,
@@ -49,6 +51,11 @@ export interface ChartBaseProps {
   /** A text that tells what the chart shows. An icon after the title shows it. */
   description?: ReactNode;
   headerControls?: ReactNode;
+  /**
+   * Hide the unit after the title. Use it when a header control shows the
+   * unit, for example a unit dropdown.
+   */
+  hideTitleUnit?: boolean;
   /**
    * When a dataset includes the current period, which is not complete, the
    * chart draws its point as in progress.
@@ -106,6 +113,7 @@ export const ChartBase: FC<ChartBaseProps> = function ({
   title,
   description,
   headerControls,
+  hideTitleUnit = false,
   dataset,
   axes,
   skeletonOpts,
@@ -143,10 +151,12 @@ export const ChartBase: FC<ChartBaseProps> = function ({
     setChart(null);
   }
 
-  // The title shows the unit only when the values do not show it.
-  const yUnit = hasValueUnits(axes.y)
-    ? undefined
-    : axes.y.displayUnit ?? axes.y.unit;
+  // The title shows the unit only when the values and the header controls
+  // do not show it.
+  const yUnit =
+    hideTitleUnit || hasValueUnits(axes.y)
+      ? undefined
+      : getAxisUnitLabel(axes.y);
   const chartSkeletonOptions = useMemo(
     () =>
       createChartSkeletonOptions({
@@ -243,16 +253,28 @@ export const ChartBase: FC<ChartBaseProps> = function ({
   chartSeriesRef.current = chartSeries;
   chartDatasetRef.current = chartDataset;
 
+  const valueColumns = tooltipOpts?.valueColumns;
   const getSeriesValue = useCallback(
-    (seriesIndex: number, dataIndex: number) =>
-      currentPeriodTimestamp
-        ? getSeriesMetricValue(
-            chartSeriesRef.current?.[seriesIndex] as ChartSeries | undefined,
-            chartDatasetRef.current,
-            dataIndex
-          )
-        : undefined,
-    [currentPeriodTimestamp]
+    (seriesIndex: number, dataIndex: number) => {
+      const series = chartSeriesRef.current?.[seriesIndex] as
+        | ChartSeries
+        | undefined;
+      const column = series?.encode?.y;
+      const valueColumn = column && valueColumns?.[getMetricColumn(column)];
+
+      if (series && valueColumn) {
+        return getSeriesMetricValue(
+          { ...series, encode: { ...series.encode, y: valueColumn } },
+          chartDatasetRef.current,
+          dataIndex
+        );
+      }
+
+      return currentPeriodTimestamp
+        ? getSeriesMetricValue(series, chartDatasetRef.current, dataIndex)
+        : undefined;
+    },
+    [currentPeriodTimestamp, valueColumns]
   );
   const getSeriesYAxisIndex = useCallback(
     (seriesIndex: number) =>

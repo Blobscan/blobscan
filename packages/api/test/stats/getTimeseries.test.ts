@@ -5,12 +5,17 @@ import { Rollup } from "@blobscan/db/prisma/enums";
 import { fixtures, redis } from "@blobscan/test";
 
 import type { TRPCContext } from "../../src";
-import { getPeriodStart } from "../../src/middlewares/withStatFilters";
+import { getPeriodStart } from "../../src/time-frames";
 import { outputSchema } from "../../src/routers/stats/getTimeseries";
 import { superjson } from "../../src/superjson";
 import { getTimeFrameGranularity } from "../../src/time-frames";
 import { createTestContext } from "../helpers";
-import { aggregateMetrics } from "../metrics";
+import {
+  aggregateMetrics,
+  setExecutionFeeData,
+  TX_EXECUTION_BASE_FEE,
+  TX_PRIORITY_FEE,
+} from "../metrics";
 import { runTRPCQueryCacheTests } from "../test-suites/cache";
 import type { StatsCaller } from "./caller";
 import { createStatsCaller } from "./caller";
@@ -121,6 +126,159 @@ describe("getTimeseriesStats", () => {
     expect(seriesB?.metrics.totalBlobs).toEqual([2, 0, 2]);
     // totalBlocks is a global-only metric.
     expect(seriesB?.metrics.totalBlocks).toEqual([null, null, null]);
+  });
+
+  describe("when the transactions have execution fee data", () => {
+    it("should return the execution fees of each period", async () => {
+      const uncachedCaller = createStatsCaller(await createTestContext());
+
+      await setExecutionFeeData(ctx.prisma);
+      await aggregateMetrics(ctx.prisma);
+
+      const result = await uncachedCaller.getTimeseries(input);
+      const globalSeries = result.data.series.find(
+        (s) => s.dimension.type === "global"
+      );
+      const {
+        totalTransactions = [],
+        totalExecutionBaseFee = [],
+        totalPriorityFee = [],
+      } = globalSeries?.metrics ?? {};
+
+      expect(totalTransactions.some((count) => Number(count) > 0)).toBe(true);
+      expect(totalExecutionBaseFee).toEqual(
+        totalTransactions.map(
+          (count) => BigInt(count ?? 0) * TX_EXECUTION_BASE_FEE
+        )
+      );
+      expect(totalPriorityFee).toEqual(
+        totalTransactions.map((count) => BigInt(count ?? 0) * TX_PRIORITY_FEE)
+      );
+    });
+  });
+
+  describe("when a series with a time metric has a gap", () => {
+    // Dagster writes the time metrics only in the global rows, and the global
+    // series has no gaps. This test writes the rows directly, to check the gap
+    // value of a time metric.
+    it("should give null, not zero, for the time metric in the gap", async () => {
+      const uncachedCaller = createStatsCaller(await createTestContext());
+      const [rollupA, rollupB] = [Rollup.ARBITRUM, Rollup.BASE];
+      const lastClosedDay = dayjs
+        .utc(fixtures.systemDate)
+        .startOf("day")
+        .subtract(1, "day");
+      const days = [2, 1, 0].map((daysAgo) =>
+        lastClosedDay.subtract(daysAgo, "day").toDate()
+      );
+      const [firstDay, , lastDay] = days as [Date, Date, Date];
+      const firstMaxAt = dayjs.utc(firstDay).add(3, "hour").toDate();
+      const lastMaxAt = dayjs.utc(lastDay).add(5, "hour").toDate();
+
+      // Rollup B has no row on the second day, so its series has a gap there.
+      await ctx.prisma.dailyMetrics.deleteMany();
+      await ctx.prisma.dailyMetrics.createMany({
+        data: [
+          ...days.map((periodStart) => ({
+            periodStart,
+            rollup: rollupA,
+            totalBlobs: 1,
+          })),
+          {
+            periodStart: firstDay,
+            rollup: rollupB,
+            totalBlobs: 2,
+            maxBlobGasPriceAt: firstMaxAt,
+          },
+          {
+            periodStart: lastDay,
+            rollup: rollupB,
+            totalBlobs: 2,
+            maxBlobGasPriceAt: lastMaxAt,
+          },
+        ],
+      });
+
+      const result = await uncachedCaller.getTimeseries({
+        ...input,
+        sort: "asc",
+        rollups: "arbitrum,base",
+      });
+      // The series have the order of the requested rollups.
+      const seriesB = result.data.series[1];
+
+      expect(result.data.timestamps).toEqual(days);
+      expect(seriesB?.metrics.totalBlobs).toEqual([2, 0, 2]);
+      expect(seriesB?.metrics.maxBlobGasPriceAt).toEqual([
+        firstMaxAt,
+        null,
+        lastMaxAt,
+      ]);
+    });
+  });
+
+  describe("when a series with a running total has a gap", () => {
+    // Dagster writes the running totals only in the global rows, and the
+    // global series has no gaps. This test writes rollup rows directly, to
+    // check the gap value of a running total.
+    const [rollupA, rollupB] = [Rollup.ARBITRUM, Rollup.BASE];
+    const currentDay = dayjs.utc(fixtures.systemDate).startOf("day");
+    const days = [3, 2, 1].map((daysAgo) =>
+      currentDay.subtract(daysAgo, "day").toDate()
+    );
+
+    beforeEach(async () => {
+      const [firstDay, , lastDay] = days as [Date, Date, Date];
+
+      // Rollup B has no row on the second day and on the current day.
+      await ctx.prisma.dailyMetrics.deleteMany();
+      await ctx.prisma.dailyMetrics.createMany({
+        data: [
+          ...[...days, currentDay.toDate()].map((periodStart) => ({
+            periodStart,
+            rollup: rollupA,
+            totalBlobs: 1,
+          })),
+          {
+            periodStart: firstDay,
+            rollup: rollupB,
+            totalBlobs: 2,
+            totalSenders: 5,
+          },
+          {
+            periodStart: lastDay,
+            rollup: rollupB,
+            totalBlobs: 2,
+            totalSenders: 8,
+          },
+        ],
+      });
+    });
+
+    it.each([
+      ["asc", [5, 5, 8, 8]],
+      ["desc", [8, 8, 5, 5]],
+    ] as const)(
+      "should give the value of the period before the gap (%s)",
+      async (sort, expectedTotals) => {
+        const uncachedCaller = createStatsCaller(await createTestContext());
+
+        const result = await uncachedCaller.getTimeseries({
+          ...input,
+          sort,
+          rollups: "arbitrum,base",
+          includeCurrentPeriod: "true",
+        });
+        // The series have the order of the requested rollups.
+        const seriesB = result.data.series[1];
+
+        expect(result.data.timestamps).toHaveLength(4);
+        expect(seriesB?.metrics.totalSenders).toEqual(expectedTotals);
+        expect(seriesB?.metrics.totalBlobs).toEqual(
+          sort === "asc" ? [2, 0, 2, 0] : [0, 2, 0, 2]
+        );
+      }
+    );
   });
 
   describe("when getting the periods of a time frame", () => {

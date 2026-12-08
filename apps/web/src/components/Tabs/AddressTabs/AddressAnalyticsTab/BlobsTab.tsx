@@ -1,6 +1,7 @@
 import type { FC } from "react";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
+import { LINE_ACCENT_COLOR } from "~/components/TimeseriesCharts/colors";
 import { SectionLayout } from "./SectionLayout";
 import type { CardInfo } from "./helpers/cards";
 import {
@@ -10,11 +11,7 @@ import {
   skeletonCards,
 } from "./helpers/cards";
 import type { ChartSpec } from "./helpers/charts";
-import {
-  LINE_ACCENT_COLOR,
-  pointLine,
-  stackedRoleBars,
-} from "./helpers/charts";
+import { pointLine, stackedRoleBars } from "./helpers/charts";
 import { getDerivedMetrics } from "./helpers/metrics";
 import type { AnalyticsSectionProps } from "./types";
 

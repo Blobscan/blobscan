@@ -17,8 +17,12 @@ import dagster as dg
 import pytest
 from sqlalchemy import text
 
-from analytics.defs.assets import hourly_metrics, hourly_partitions
-from analytics.defs.jobs import hourly_metrics_job
+from analytics.defs.assets import (
+    address_hourly_metrics,
+    hourly_metrics,
+    hourly_partitions,
+)
+from analytics.defs.jobs import LIVE_RUN_TAGS, hourly_metrics_job
 from analytics.defs.late_data import (
     LATE_DATA_TAG,
     MAX_HOURS_PER_RUN,
@@ -82,6 +86,21 @@ def _fork_hour(conn, *, limit: int | None) -> None:
         ps=NAIVE_HOUR,
         limit=limit,
     )
+
+
+def _send_boundaries(conn, *times: datetime, ago: str = "1 hour") -> None:
+    """Insert block time boundaries, as the indexer would, some time ago."""
+    for t in times:
+        _execute(
+            conn,
+            "INSERT INTO block_time_boundary (boundary_time, block_number, block_hash,"
+            "   block_timestamp, inserted_at, updated_at)"
+            " VALUES (:t, 1, '0x01', :t - INTERVAL '12 seconds',"
+            "   LOCALTIMESTAMP - CAST(:ago AS INTERVAL),"
+            "   LOCALTIMESTAMP - CAST(:ago AS INTERVAL))",
+            t=t.replace(tzinfo=None),
+            ago=ago,
+        )
 
 
 @pytest.fixture(scope="module")
@@ -192,6 +211,29 @@ class TestFindLateHours:
         assert find_late_hours(conn, WINDOW[0], HOUR) == []
         assert find_late_hours(conn, HOUR + timedelta(hours=1), WINDOW[1]) == []
 
+    def test_a_boundary_sent_after_aggregation(self, conn):
+        # The boundary at the end of HOUR is also the start of the next hour.
+        # The next hour has only one boundary, so it gets no row.
+        _aggregated_two_hours_ago(conn)
+        _send_boundaries(conn, HOUR + timedelta(hours=1))
+        assert _late_hours(conn) == [HOUR]
+
+    def test_an_hour_without_transactions_with_both_boundaries(self, conn):
+        empty_hour = HOUR + timedelta(hours=2)
+        _send_boundaries(conn, empty_hour, empty_hour + timedelta(hours=1))
+        assert _late_hours(conn) == [empty_hour]
+
+    def test_ignores_an_hour_without_transactions_with_one_boundary(self, conn):
+        _send_boundaries(conn, HOUR + timedelta(hours=2))
+        assert _late_hours(conn) == []
+
+    def test_waits_until_the_indexer_stops_sending_boundaries(self, conn):
+        empty_hour = HOUR + timedelta(hours=2)
+        _send_boundaries(
+            conn, empty_hour, empty_hour + timedelta(hours=1), ago="0 minutes",
+        )
+        assert _late_hours(conn) == []
+
     def test_does_not_depend_on_the_session_time_zone(self, conn):
         _delete_hour(conn)
         _execute(conn, "SET LOCAL TIME ZONE 'Etc/GMT-1'")
@@ -261,6 +303,7 @@ def test_run_request_aggregates_the_range():
         "dagster/asset_partition_range_end": "2025-02-05T18:00",
         LATE_DATA_TAG: "true",
         "dagster/max_retries": str(MAX_RETRIES),
+        **LIVE_RUN_TAGS,
     }
 
 
@@ -269,7 +312,7 @@ def test_the_job_runs_a_range(postgres: PostgresResource, aggregated):  # noqa: 
         _delete_hour(conn)
     [late_range] = group_late_hours([_hour(-1), _hour(0)])
     job = dg.Definitions(
-        assets=[hourly_metrics],
+        assets=[address_hourly_metrics, hourly_metrics],
         jobs=[hourly_metrics_job],
         resources={"postgres": postgres},
     ).resolve_job_def(hourly_metrics_job.name)
@@ -294,6 +337,7 @@ class TestSensor:
             patch("analytics.defs.late_data.send_alert") as alert,
         ):
             result = metrics_late_data_sensor(context)
+        self.ui_paths = [c.kwargs["ui_path"] for c in alert.call_args_list]
         return result, [c.args[0] for c in alert.call_args_list], context.cursor
 
     def test_is_stopped_by_default(self):
@@ -307,6 +351,7 @@ class TestSensor:
         )
         assert len(alerts) == 1
         assert "2 hour(s)" in alerts[0]
+        assert self.ui_paths == ["/assets/hourly_metrics"]
 
         # Until the run aggregates the hours: the same request, no new alert
         result, alerts, cursor = self._evaluate([_hour(0), _hour(1)], cursor)
@@ -317,6 +362,21 @@ class TestSensor:
         assert isinstance(result, dg.SkipReason)
         assert alerts == []
         assert json.loads(cursor) == []
+
+    def test_skips_before_the_first_closed_hour(self):
+        context = dg.build_sensor_context(resources={"postgres": MagicMock()})
+        now = datetime(2025, 2, 5, 18, tzinfo=UTC)
+        with (
+            patch(
+                "analytics.defs.late_data.late_data_window", return_value=(now, now),
+            ),
+            patch("analytics.defs.late_data.find_late_hours") as find,
+            patch("analytics.defs.late_data.send_alert") as alert,
+        ):
+            result = metrics_late_data_sensor(context)
+        assert isinstance(result, dg.SkipReason)
+        find.assert_not_called()
+        alert.assert_not_called()
 
     def test_no_run_without_late_hours(self):
         result, alerts, _ = self._evaluate([], None)

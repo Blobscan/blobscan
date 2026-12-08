@@ -187,6 +187,7 @@ export const fixtures = {
   async create(prisma: PrismaClient) {
     await prisma.$transaction([
       prisma.blockchainSyncState.deleteMany(),
+      prisma.blockTimeBoundary.deleteMany(),
       prisma.blobStoragesState.deleteMany(),
       prisma.blobData.deleteMany(),
       prisma.blobsOnTransactions.deleteMany(),

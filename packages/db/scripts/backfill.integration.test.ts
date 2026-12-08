@@ -154,6 +154,9 @@ after(async () => {
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve()))
     );
+  await prisma.transactionFork.deleteMany({
+    where: { hash: { in: hashes } },
+  });
   await prisma.transaction.deleteMany({ where: { hash: { in: hashes } } });
   await prisma.block.deleteMany({ where: { hash: { in: blockHashes } } });
   await prisma.address.deleteMany({
@@ -327,5 +330,32 @@ test(
       ).executionStatus,
       "SUCCESS"
     );
+  }
+);
+
+test(
+  "CLI skips transactions of reorged blocks",
+  { skip: !enabled },
+  async () => {
+    await prisma!.transactionFork.create({
+      data: { hash: hashes[0]!, blockHash: blockHashes[0]! },
+    });
+    try {
+      const result = await run("--from-block", "100", "--to-block", "101");
+      assert.equal(result.code, 0, result.stderr);
+      assert.equal(requests, 3);
+      assert.equal(
+        (
+          await prisma!.transaction.findUniqueOrThrow({
+            where: { hash: hashes[0] },
+          })
+        ).gasUsed,
+        null
+      );
+    } finally {
+      await prisma!.transactionFork.deleteMany({
+        where: { hash: hashes[0] },
+      });
+    }
   }
 );

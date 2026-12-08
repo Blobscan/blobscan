@@ -5,10 +5,17 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.sql.elements import TextClause
 
+from analytics.defs import assets as assets_module
+from analytics.defs.assets import hourly_metrics
 from analytics.defs.helpers import (
-    DENCUN_ACTIVATION,
+    ADDRESS_ACTIVITY_COLUMNS,
+    CHAIN_FORKS,
+    GAS_PER_BLOB,
+    METRICS_PARTITION_START,
     build_address_rollup_sql,
     build_aggregate_sql,
+    build_chain_forks_sql,
+    build_tx_hourly_sql,
     execute_full_refresh,
     execute_sql_window,
     execute_sqls_window,
@@ -16,6 +23,7 @@ from analytics.defs.helpers import (
     partition_meta,
     start_of_week,
 )
+from tests.address_activity_setup import rows, run, seeded_address_activity
 
 
 class TestBuildAggregateSql:
@@ -117,9 +125,10 @@ class TestGetPartitionStartDate:
             (11155111, datetime(2024, 1, 30, 22, 51, tzinfo=UTC)),
             (560048, datetime(2025, 3, 17, 12, 0, tzinfo=UTC)),
             (100, datetime(2024, 3, 11, 18, 30, tzinfo=UTC)),
+            (10200, datetime(2024, 1, 31, 18, 15, tzinfo=UTC)),
         ],
     )
-    def test_known_chain_id_returns_dencun_activation_date(
+    def test_known_chain_id_returns_metrics_partition_start(
         self,
         monkeypatch,
         chain_id,
@@ -155,8 +164,15 @@ class TestGetPartitionStartDate:
         with pytest.raises(ValueError, match="Invalid CHAIN_ID"):
             get_partition_start_date()
 
-    def test_dencun_activation_covers_all_known_chains(self):
-        assert set(DENCUN_ACTIVATION.keys()) == {1, 11155111, 560048, 100}
+    def test_metrics_partition_start_covers_the_chains_of_chain_forks(self):
+        assert set(METRICS_PARTITION_START) == set(CHAIN_FORKS)
+
+    @pytest.mark.parametrize("chain_id", list(METRICS_PARTITION_START))
+    def test_metrics_partition_start_is_not_after_the_first_fork(self, chain_id):
+        partition_start = datetime.strptime(
+            METRICS_PARTITION_START[chain_id], "%Y-%m-%dT%H:%M",
+        ).replace(tzinfo=UTC)
+        assert partition_start <= CHAIN_FORKS[chain_id].forks[0].activation_date
 
 
 def make_postgres_mock(rowcount: int):
@@ -324,3 +340,90 @@ class TestStartOfWeek:
                     {"dt": dt},
                 ).scalar_one()
                 assert start_of_week(dt) == db_week, dt
+
+
+class TestChainForks:
+    @pytest.mark.parametrize("chain_id", list(CHAIN_FORKS))
+    def test_forks_are_in_activation_order(self, chain_id):
+        forks = CHAIN_FORKS[chain_id].forks
+        assert [f.activation_slot for f in forks] == sorted(
+            f.activation_slot for f in forks
+        )
+
+    def test_gives_one_row_for_each_fork(self, postgres):
+        with postgres.get_connection() as conn:
+            rows = conn.execute(text(build_chain_forks_sql(1))).mappings().all()
+
+        forks = CHAIN_FORKS[1].forks
+        assert len(rows) == len(forks)
+        for row, fork in zip(rows, forks, strict=True):
+            assert row["starts_at"] == fork.activation_date.replace(tzinfo=None)
+            assert row["blob_gas_limit"] == fork.max_blobs_per_block * GAS_PER_BLOB
+            assert row["blob_gas_target"] == (
+                fork.target_blobs_per_block * GAS_PER_BLOB
+            )
+        assert [row["ends_at"] for row in rows[:-1]] == [
+            row["starts_at"] for row in rows[1:]
+        ]
+        assert rows[-1]["ends_at"] is None
+
+    @pytest.mark.parametrize("chain_id", [None, 9999])
+    def test_gives_no_rows_for_an_unknown_chain(self, postgres, chain_id):
+        with postgres.get_connection() as conn:
+            rows = conn.execute(text(build_chain_forks_sql(chain_id))).all()
+
+        assert rows == []
+
+    @pytest.mark.parametrize("chain_id", [None, 1])
+    def test_tx_hourly_sql_has_no_placeholder(self, chain_id):
+        sql = build_tx_hourly_sql(chain_id).text
+        assert "{{" not in sql
+        assert "}}" not in sql
+
+
+@pytest.mark.integration
+class TestExecuteMetricsWindowKeepsOldAddressActivity:
+    """An hour older than the retention keeps its address activity."""
+
+    HOUR = "2025-02-05T16:00"
+
+    @pytest.fixture(autouse=True)
+    def _seed(self, postgres):
+        with seeded_address_activity(postgres):
+            yield
+
+    def _hour_rows(self, postgres) -> dict[tuple, dict]:
+        start = datetime(2025, 2, 5, 16)  # noqa: DTZ001
+        return {
+            (r["category"], r["rollup"]): {c: r[c] for c in ADDRESS_ACTIVITY_COLUMNS}
+            for r in rows(postgres, "hourly_metrics")
+            if r["period_start"] == start
+        }
+
+    def _use_current_cutoff(self, monkeypatch) -> None:
+        """Use the real cutoff: the fixture hour is older than the retention."""
+        monkeypatch.setattr(
+            assets_module,
+            "address_activity_cutoff",
+            lambda: datetime.now(UTC).replace(minute=0, second=0, microsecond=0),
+        )
+
+    def test_rerun_keeps_the_activity(self, postgres, monkeypatch):
+        before = self._hour_rows(postgres)
+        assert before[(None, None)]["total_active_senders"]
+        self._use_current_cutoff(monkeypatch)
+        run(postgres, hourly_metrics, self.HOUR)
+        assert self._hour_rows(postgres) == before
+
+    def test_first_run_after_the_retention_has_no_activity(
+        self, postgres, monkeypatch,
+    ):
+        with postgres.get_connection() as conn:
+            conn.execute(text("DELETE FROM hourly_metrics"))
+            conn.commit()
+        self._use_current_cutoff(monkeypatch)
+        run(postgres, hourly_metrics, self.HOUR)
+        hour_rows = self._hour_rows(postgres)
+        assert hour_rows
+        for values in hour_rows.values():
+            assert all(value is None for value in values.values())

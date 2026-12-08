@@ -5,17 +5,21 @@ import { useRouter } from "next/compat/router";
 import { DetailsValueSkeleton } from "~/components/DetailsValueSkeleton";
 import ErrorPage from "~/pages/_error";
 import "react-loading-skeleton/dist/skeleton.css";
-import { useQuery } from "@tanstack/react-query";
-import classNames from "classnames";
+import { skipToken, useQuery } from "@tanstack/react-query";
 
 import type { Decoder } from "@blobscan/blob-decoder";
-import dayjs from "@blobscan/dayjs";
 
+import {
+  BLOB_EXPAND,
+  BLOB_QUERY_OPTIONS,
+  BLOB_TRANSACTIONS_PAGE_SIZE,
+  toBlobPageQueryInput,
+  toBlobTransactionsPageCursor,
+} from "~/utils/blob-page";
 import { BlockStatusBadge } from "~/components/Badges/BlockStatusBadge";
 import { CategoryBadge } from "~/components/Badges/CategoryBadge";
-import { CountBadge } from "~/components/Badges/CountBadge";
-import { RollupBadge } from "~/components/Badges/RollupBadge";
 import { StorageBadge } from "~/components/Badges/StorageBadge";
+import { BlobTransactionsTable } from "~/components/BlobTransactionsTable";
 import { BlobViewer, DEFAULT_BLOB_VIEW_MODES } from "~/components/BlobViewer";
 import type { BlobViewMode } from "~/components/BlobViewer";
 import { ErrorMessage } from "~/components/BlobViewer/ErrorMessage";
@@ -31,27 +35,20 @@ import type { SelectOption } from "~/components/Selects";
 import { Listbox } from "~/components/Selects";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { api } from "~/api-client";
-import {
-  BLOB_EXPAND,
-  BLOB_STALE_TIME,
-  useAdjacentBlobNavigation,
-} from "~/hooks/useAdjacentBlobNavigation";
-import { useBreakpoint } from "~/hooks/useBreakpoint";
+import { getBlobCanonicalUrl } from "~/canonical";
+import { useAdjacentBlobNavigation } from "~/hooks/useAdjacentBlobNavigation";
+import { useCursorPagination } from "~/hooks/useCursorPagination";
 import { routes } from "~/routes";
 import { versionedHashSchema } from "~/schemas/utils";
-import {
-  formatBytes,
-  formatTimestamp,
-  isValidDecoder,
-  TIMESTAMP_FORMAT,
-} from "~/utils";
+import { formatBytes, formatTimestamp, isValidDecoder } from "~/utils";
 
 const FIELD_HELP = {
   "Versioned Hash":
     "The hash that identifies this blob commitment. The first byte identifies the commitment version.",
   Status: "The finality status of the block that contains this item.",
   Block: "The block that contains this item.",
-  Transaction: "The transaction that includes this blob.",
+  Transaction:
+    "The newest transaction that includes this blob. If the blob is in more than one transaction, the Transactions table lists all of them.",
   Timestamp: "The time of the block that contains this item.",
   Category:
     "Rollup when the transaction posts blobs for a known rollup. Other when it does not.",
@@ -68,7 +65,13 @@ const FIELD_HELP = {
 
 const Blob: NextPage = function () {
   const router = useRouter();
-  const breakpoint = useBreakpoint();
+  const [origin, setOrigin] = useState<string>();
+
+  // The canonical URL uses the origin of the site that serves the page. The
+  // page is made at build time, so the origin is known only in the browser.
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
   const id = (router?.query.hash as string | undefined) ?? "0";
   const positionTxHash = router?.query.tx as string | undefined;
   const positionIndex =
@@ -80,34 +83,89 @@ const Blob: NextPage = function () {
     dataUpdatedAt: blobUpdatedAt,
     isFetching: blobFetching,
     error,
-  } = api.blob.getByBlobId.useQuery(
-    {
-      id: id,
-      expand: BLOB_EXPAND,
-    },
-    {
-      enabled: router?.isReady,
-      staleTime: BLOB_STALE_TIME,
-      retry: false,
-      refetchOnReconnect: false,
-      refetchOnWindowFocus: false,
-    }
+  } = api.blob.getByBlobIdV2.useQuery(toBlobPageQueryInput(id), {
+    ...BLOB_QUERY_OPTIONS,
+    enabled: router?.isReady,
+  });
+  // The blob has the first page of its transactions in canonical blocks,
+  // newest first. The other pages come from `getTransactionsByBlobId`, which
+  // does not repeat the blob. Its cursors continue from the cursors of the
+  // blob.
+  const firstPage = blob?.transactions;
+  const firstPageNextCursor = blob?.pagination.nextCursor ?? null;
+  // The page of the transactions table is in the URL (`cursor` and `page`),
+  // as in the other tables, so that a link can open it. robots.txt blocks blob
+  // URLs with a query, and the canonical URL has no query. Without a cursor,
+  // the table shows the first page of the blob. The page size is always
+  // `BLOB_TRANSACTIONS_PAGE_SIZE`, so that the pages continue from the first
+  // page of the blob. The table is under the details, so a page change keeps
+  // the viewport at the table.
+  const {
+    cursor: transactionsCursor,
+    currentPage: transactionsPageNumber,
+    onChange: onTransactionsPageChange,
+  } = useCursorPagination(BLOB_TRANSACTIONS_PAGE_SIZE, { scroll: false });
+  const {
+    data: otherPage,
+    error: transactionsError,
+    isFetching: otherPageFetching,
+  } = api.blob.getTransactionsByBlobId.useQuery(
+    transactionsCursor
+      ? {
+          id,
+          expand: BLOB_EXPAND,
+          ps: BLOB_TRANSACTIONS_PAGE_SIZE,
+          cursor: transactionsCursor,
+        }
+      : skipToken,
+    BLOB_QUERY_OPTIONS
   );
+  const shownPage = transactionsCursor ? otherPage : blob;
+  // Only a blob with more than one page needs a count. The blob gives the
+  // others: all their transactions are in the first page.
+  const { data: transactionCountPage } =
+    api.blob.getTransactionsByBlobId.useQuery(
+      firstPageNextCursor ? { id, ps: 1, count: true } : skipToken,
+      BLOB_QUERY_OPTIONS
+    );
+  const transactionCount = firstPageNextCursor
+    ? transactionCountPage?.totalTransactions
+    : firstPage?.length;
+  const changeTransactionsPage = (cursor: string | null, page = 1) =>
+    onTransactionsPageChange(toBlobTransactionsPageCursor(cursor, page), page);
+
   // A blob can be in more than one transaction, and more than one time in the
   // same transaction. Thus the navigation uses the position in the URL. If the
   // URL has no position, the navigation uses the first position in the list of
   // the blob. The list starts with the newest block.
   const position = useMemo(() => {
-    const blobOnTx =
-      blob?.transactions.find(
-        ({ txHash, index }) =>
-          txHash === positionTxHash && index === positionIndex
-      ) ?? blob?.transactions[0];
+    if (!firstPage) {
+      return undefined;
+    }
 
-    return typeof blobOnTx?.index === "number"
-      ? { txHash: blobOnTx.txHash, index: blobOnTx.index }
+    // The URL position can be in a transaction after the first page, so it is
+    // used unless the blob has only one page and the page does not have it.
+    // `getAdjacentBlob` gets the versioned hash of the blob too, and fails if
+    // the position does not have this blob.
+    if (
+      positionTxHash &&
+      positionIndex !== undefined &&
+      Number.isInteger(positionIndex) &&
+      (firstPageNextCursor ||
+        firstPage.some(
+          ({ txHash, index }) =>
+            txHash === positionTxHash && index === positionIndex
+        ))
+    ) {
+      return { txHash: positionTxHash, index: positionIndex };
+    }
+
+    const newest = firstPage[0];
+
+    return typeof newest?.index === "number"
+      ? { txHash: newest.txHash, index: newest.index }
       : undefined;
-  }, [blob, positionTxHash, positionIndex]);
+  }, [firstPage, firstPageNextCursor, positionTxHash, positionIndex]);
   const {
     prevBlob,
     nextBlob,
@@ -162,9 +220,10 @@ const Blob: NextPage = function () {
   });
   const [selectedBlobViewMode, setSelectedBlobViewMode] =
     useState<BlobViewMode>("Raw");
-  const decoder = blob?.transactions.find(
-    ({ rollup }) => rollup && isValidDecoder(rollup)
-  )?.rollup as Decoder | undefined;
+  const decoder = firstPage?.find(
+    ({ transaction }) =>
+      transaction?.rollup && isValidDecoder(transaction.rollup)
+  )?.transaction?.rollup as Decoder | undefined;
   const blobViewModes: BlobViewMode[] = [
     ...(blob && decoder ? ["Decoded" as BlobViewMode] : []),
     ...DEFAULT_BLOB_VIEW_MODES,
@@ -207,8 +266,6 @@ const Blob: NextPage = function () {
   const detailsFields: DetailsLayoutProps["fields"] = [];
 
   if (blob) {
-    const isUnique = blob.transactions.length === 1;
-
     detailsFields.push({
       name: "Versioned Hash",
       value: (
@@ -219,20 +276,21 @@ const Blob: NextPage = function () {
       ),
     });
 
-    if (blob.transactions[0]) {
-      detailsFields.push({
-        name: "Status",
-        value: blob.transactions[0] && (
-          <BlockStatusBadge blockNumber={blob.transactions[0].blockNumber} />
-        ),
-      });
-    }
+    // The details show the newest transaction of the blob, also when the blob
+    // is in more than one transaction. The Transactions table lists all of
+    // them.
+    const newest = blob.transactions[0];
 
-    if (isUnique && blob.transactions[0]) {
-      const { blockNumber, blockTimestamp, txHash, index, rollup, category } =
-        blob.transactions[0];
+    if (newest) {
+      const { blockNumber, blockTimestamp, txHash, index, transaction } =
+        newest;
+      const { rollup, category } = transaction ?? {};
 
       detailsFields.push(
+        {
+          name: "Status",
+          value: <BlockStatusBadge blockNumber={blockNumber} />,
+        },
         {
           name: "Block",
           value: (
@@ -319,69 +377,16 @@ const Blob: NextPage = function () {
         ),
       });
     }
-
-    if (!isUnique) {
-      const rollupTxsExist = blob.transactions.find((tx) => !!tx.rollup);
-
-      detailsFields.push({
-        name: (
-          <div className="flex flex-wrap items-center gap-2">
-            Blocks And Transactions
-            <CountBadge count={blob.transactions.length} size="sm" />
-          </div>
-        ),
-        value: (
-          <div className="flex flex-col gap-6 md:gap-3">
-            {blob.transactions.map(
-              ({ txHash, blockNumber, blockTimestamp, rollup }) => (
-                <div
-                  key={`${txHash}-${blockNumber}`}
-                  className="flex-start flex max-w-full flex-col gap-1 2xl:flex-row 2xl:items-center"
-                >
-                  <div className="flex w-[100px]">
-                    <div className="flex items-center gap-1">
-                      <Link href={routes.block(blockNumber)}>
-                        {blockNumber}
-                      </Link>
-                      <CopyToClipboard
-                        value={blockNumber}
-                        tooltipText="Copy block number"
-                      />
-                    </div>
-                  </div>
-                  <div
-                    className={classNames("flex w-full items-center gap-2 ", {
-                      "lg:w-[580px]": !rollupTxsExist,
-                      "lg:w-[600px]": rollupTxsExist,
-                    })}
-                  >
-                    {rollup ? (
-                      <RollupBadge rollup={rollup} compact />
-                    ) : rollupTxsExist ? (
-                      <div className="hidden size-4 md:block" />
-                    ) : null}
-                    <div
-                      className="flex items-center gap-1 truncate"
-                      title={txHash}
-                    >
-                      <Link href={routes.tx(txHash)}>{txHash}</Link>
-                      <CopyToClipboard
-                        value={txHash}
-                        tooltipText="Copy tx hash"
-                      />
-                    </div>
-                  </div>
-                  {dayjs(blockTimestamp).format(
-                    breakpoint === "sm" ? "YY/MM/DD hh:mm:ss" : TIMESTAMP_FORMAT
-                  )}
-                </div>
-              )
-            )}
-          </div>
-        ),
-      });
-    }
   }
+
+  // The canonical URL does not wait for the blob if the route id is a
+  // versioned hash. For a blob in many transactions, the load can take more
+  // time than a crawler waits.
+  const canonicalUrl = getBlobCanonicalUrl({
+    blobId: id,
+    loadedVersionedHash: blob?.versionedHash,
+    origin,
+  });
 
   return (
     <>
@@ -390,6 +395,7 @@ const Blob: NextPage = function () {
         description={`Explore blob details${
           blob ? ` for ${blob.versionedHash}` : ""
         } on Blobscan.`}
+        canonicalUrl={canonicalUrl}
       />
       <DetailsLayout
         header={
@@ -441,6 +447,20 @@ const Blob: NextPage = function () {
             : undefined
         }
       />
+      {/* A blob in one transaction has the transaction in the details. */}
+      {blob && transactionCount !== 1 && (
+        <BlobTransactionsTable
+          transactions={shownPage?.transactions}
+          pagination={shownPage?.pagination}
+          page={transactionsCursor ? transactionsPageNumber : 1}
+          hasCursor={!!transactionsCursor}
+          pageSize={BLOB_TRANSACTIONS_PAGE_SIZE}
+          totalTransactions={transactionCount}
+          loading={otherPageFetching}
+          error={transactionsError?.message}
+          onPageChange={changeTransactionsPage}
+        />
+      )}
       <Card
         header={
           <div className="flex items-center justify-between">

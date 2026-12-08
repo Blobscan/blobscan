@@ -30,6 +30,14 @@ pythonpath = ["src"]
 markers = [
     "integration: mark test as requiring a live PostgreSQL container (Docker must be running)",
 ]
+filterwarnings = [
+    # The assets use beta parameters of dagster on purpose (backfill_policy,
+    # allow_nonexistent_upstream_partitions), and so does the
+    # AutomationConditionTester of dagster.
+    "ignore::dagster.BetaWarning",
+    # dagster calls asyncio.iscoroutinefunction, deprecated in Python 3.14.
+    "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning:dagster",
+]
 
 [build-system]
 requires = ["hatchling"]

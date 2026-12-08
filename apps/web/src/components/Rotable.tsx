@@ -5,14 +5,17 @@ export type RotableProps = {
   children: ReactNode;
   rotated: boolean;
   angle: number;
-  onClick?: () => void;
 };
 
+/**
+ * Rotates its children. This component is not interactive: put it in or
+ * around a button, and give the click handler to that button. It must not
+ * render a button, because a button in a button is not valid HTML.
+ */
 export const Rotable: FC<RotableProps> = function ({
   children,
   angle,
   rotated,
-  onClick,
 }) {
   const props = useSpring({
     from: { rotate: 0 },
@@ -20,8 +23,8 @@ export const Rotable: FC<RotableProps> = function ({
   });
 
   return (
-    <button className="cursor-pointer" onClick={onClick}>
+    <div className="inline-block">
       <animated.div style={props}>{children}</animated.div>
-    </button>
+    </div>
   );
 };

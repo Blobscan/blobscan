@@ -7,6 +7,7 @@ import dagster as dg
 
 from .assets import hourly_partitions
 from .jobs import (
+    LIVE_RUN_TAGS,
     address_hourly_metrics_cleanup_job,
     all_time_metrics_job,
     hourly_metrics_job,
@@ -37,6 +38,7 @@ def _build_live_schedule(
             partition_key=partitions_def.get_partition_key_for_timestamp(
                 context.scheduled_execution_time.timestamp(),
             ),
+            tags=LIVE_RUN_TAGS,
         )
 
     return _schedule
@@ -66,6 +68,7 @@ all_time_metrics_schedule = dg.ScheduleDefinition(
     cron_schedule="5-59/10 * * * *",  # every 10 minutes, at :05, :15, ...
     job=all_time_metrics_job,
     default_status=dg.DefaultScheduleStatus.RUNNING,
+    tags=LIVE_RUN_TAGS,
 )
 
 
@@ -109,4 +112,5 @@ def hourly_catch_up_schedule(context: dg.ScheduleEvaluationContext):
             partition_key=partition_key,
             # Schedules returning multiple RunRequests must set a unique run_key
             run_key=f"{partition_key}@{current_hour.isoformat()}",
+            tags=LIVE_RUN_TAGS,
         )

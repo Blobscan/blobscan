@@ -1,5 +1,5 @@
 import dayjs from "@blobscan/dayjs";
-import { convertWei } from "@blobscan/eth-format";
+import { convertWei, getEtherUnitLabel } from "@blobscan/eth-format";
 import { ROLLUP_DEFINITIONS } from "@blobscan/rollups";
 
 import type { Rollup, TimeseriesGranularity } from "~/types";
@@ -34,6 +34,8 @@ export function formatAxisValue(
       return formatBytesValue(value_, axis, compact);
     case "fiat":
       return formatFiatValue(value_, axis, compact);
+    case "percentage":
+      return formatPercentageValue(value_, compact);
     default:
       return formatUnknownValue(value_, compact);
   }
@@ -80,11 +82,25 @@ export function formatEtherValue(
 }
 
 /**
+ * The name of the unit of the axis values, for example "Ether" or "GiB".
+ */
+export function getAxisUnitLabel(axis: Axis): string | undefined {
+  if (axis.unitType === "ether") {
+    return getEtherUnitLabel(axis.displayUnit ?? axis.unit);
+  }
+
+  return axis.displayUnit ?? axis.unit;
+}
+
+/**
  * Returns true when each value of the axis shows its own unit, for example
  * "896 KiB". Then the chart title does not show the unit.
  */
 export function hasValueUnits(axis: Axis) {
-  return axis.unitType === "byte" && axis.unit === "B" && !axis.displayUnit;
+  return (
+    axis.unitType === "percentage" ||
+    (axis.unitType === "byte" && axis.unit === "B" && !axis.displayUnit)
+  );
 }
 
 export function formatBytesValue(
@@ -133,6 +149,15 @@ export function formatFiatValue(
     minimumFractionDigits: compact ? 0 : 2,
     maximumFractionDigits: 2,
   });
+}
+
+/**
+ * Formats a ratio as a percentage: 0.523 is "52.3%".
+ */
+export function formatPercentageValue(value: Numerish, compact?: boolean) {
+  return `${formatNumber(Number(value) * 100, "standard", {
+    maximumFractionDigits: compact ? 1 : 2,
+  })}%`;
 }
 
 export function formatUnknownValue(value: Numerish, compact?: boolean) {

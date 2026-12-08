@@ -1,6 +1,6 @@
 {
   "name": "@blobscan/docs",
-  "version": "0.3.8",
+  "version": "0.3.9",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3002",
@@ -23,7 +23,7 @@
     "clsx": "^2.1.0",
     "flexsearch": "^0.7.31",
     "js-yaml": "^4.3.2",
-    "next": "~16.4.3",
+    "next": "~16.5.0",
     "next-themes": "^0.2.1",
     "prism-react-renderer": "^2.0.6",
     "react": "18.2.0",

@@ -27,21 +27,26 @@ import {
   useMergeRefs,
   useTransitionStyles,
 } from "@floating-ui/react";
+import type { Placement } from "@floating-ui/react";
 import { useReducedMotion } from "@react-spring/web";
 import classNames from "classnames";
+
+import { PopoverCard } from "./PopoverCard";
 
 type TooltipOptions = {
   children: ReactNode;
   onChange?: (isOpen: boolean) => void;
+  /** The side of the trigger where the tooltip opens. The default is "top". */
+  placement?: Placement;
 };
 
-function useTooltip({ onChange }: TooltipOptions) {
+function useTooltip({ onChange, placement = "top" }: TooltipOptions) {
   const [isOpen, setIsOpen] = useState(false);
 
   const arrowRef = useRef(null);
 
   const data = useFloating({
-    placement: "top",
+    placement,
     open: isOpen,
     onOpenChange: setIsOpen,
     whileElementsMounted: autoUpdate,
@@ -205,9 +210,9 @@ export const TooltipContent = forwardRef<
         aria-hidden={!context.isOpen || undefined}
         data-state={context.isOpen ? "open" : "closed"}
       >
-        <div
+        <PopoverCard
           style={transitionStyles}
-          className="relative rounded-[10px] border border-t-[3px] border-border-light border-t-accent-light bg-surface-light px-4 py-3 text-xs font-normal leading-relaxed text-contentSecondary-light shadow-lg motion-reduce:!transform-none motion-reduce:!transition-none dark:border-border-dark dark:border-t-accent-dark dark:bg-surface-dark dark:text-contentSecondary-dark dark:shadow-lg dark:shadow-black/40"
+          className="relative text-xs font-normal leading-relaxed motion-reduce:!transform-none motion-reduce:!transition-none"
         >
           {heading && (
             <div className="mb-1 font-medium text-content-light dark:text-content-dark">
@@ -224,7 +229,7 @@ export const TooltipContent = forwardRef<
             strokeWidth={1}
             className="fill-surface-light text-border-light dark:fill-surface-dark dark:text-border-dark"
           />
-        </div>
+        </PopoverCard>
       </div>
     </FloatingPortal>
   );

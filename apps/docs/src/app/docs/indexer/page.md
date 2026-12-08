@@ -18,6 +18,18 @@ Afterward, it retrieves the blob data from the Consensus Layer, the remaining bl
 and forwards it to the Blobscan API. The metadata is stored in the PostgreSQL database, while the workers will receive the task of persisting
 the blobs to the configured storages.
 
+### Block time boundaries
+
+The blob space metrics need the number of blocks in each hour, also the blocks without blobs. Blobscan stores only the blocks with blobs, so the indexer also sends block time boundaries to `PUT /indexer/block-time-boundaries`.
+
+A boundary time is a full UTC hour or a fork activation time. Its boundary is the last block before that time. For each boundary, the indexer sends `boundaryTime`, and the `blockNumber`, `blockHash` and `blockTimestamp` of that block. The timestamps are Unix times in seconds.
+
+The indexer keeps the previous block that it processed. When the current block is at or after a boundary time and the previous block is before it, the indexer sends the previous block as the boundary. When the indexer syncs backward, the rule is the same in the other direction: the current block is the boundary. If a gap between two blocks contains more than one boundary time, the indexer sends one boundary for each of them, all with the same block.
+
+Thus the indexer sends the boundary at the end of an hour only after it processed all the slots of the hour. Then the two boundaries of an hour show that Blobscan has all the transactions of that hour.
+
+A boundary that is sent again replaces the old one. After a reorg, the indexer must send the boundaries again when it processes the new blocks. `PUT /indexer/reorged-blocks` does not delete boundaries.
+
 ## How to run locally?
 
 1. Install dependencies
@@ -159,6 +171,29 @@ Run the same command again after an interruption. Completed records are skipped.
 Failed records remain eligible for another attempt. A dry run validates the RPC
 data but does not write to the database. The script does not change sync state,
 blob storage, or the existing calldata cost estimates.
+
+### Gnosis blocks with an incorrect blob gas price
+
+Gnosis has its own blob parameters: a 1 gwei minimum blob base fee, a blob base
+fee update fraction of 1,112,826, and 1 target and 2 maximum blobs per block.
+Before the release that added these parameters, Blobscan calculated the blob gas
+price of Gnosis blocks with the parameters of Ethereum mainnet. The release does
+not change the stored data. Thus, the Gnosis blocks from before the release keep
+an incorrect `blob_gas_price`, and the values calculated from it are also
+incorrect.
+
+The backfill script compares the blob gas price of each receipt with the stored
+value. It skips the transactions of these blocks and reports a validation
+failure for each one.
+
+To correct an instance that indexed Gnosis before the release:
+
+1. Calculate the `blob_gas_price` of each affected block again from its
+   `excess_blob_gas` and the Gnosis blob parameters. The monorepo has no script
+   for this step.
+2. Run the backfill script again for the failed records.
+3. Aggregate the Gnosis metrics again. Refer to
+   [Initial backfill](https://github.com/Blobscan/blobscan/blob/main/apps/dagster/docs/operations.md#initial-backfill).
 
 The ingestion API accepts these optional fields for new data:
 

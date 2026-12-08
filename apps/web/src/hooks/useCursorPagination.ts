@@ -8,7 +8,17 @@ import {
   paginationParamsSchema,
 } from "~/schemas/pagination";
 
-export function useCursorPagination(pageSize = DEFAULT_PAGE_SIZE) {
+/**
+ * Keeps the cursor pagination of a table in the URL (`cursor`, `page`, `ps`).
+ *
+ * By default, a page change scrolls to the top, as for a new page. Set
+ * `scroll` to `false` for a table that is not at the top of its page, so that
+ * the viewport stays at the table.
+ */
+export function useCursorPagination(
+  pageSize = DEFAULT_PAGE_SIZE,
+  { scroll = true }: { scroll?: boolean } = {}
+) {
   const router = useRouter();
   const parsed = paginationParamsSchema.safeParse(router?.query ?? {});
   const params = normalizePaginationParams(
@@ -29,9 +39,11 @@ export function useCursorPagination(pageSize = DEFAULT_PAGE_SIZE) {
         query.cursor = cursor;
         query.page = String(page);
       }
-      void router.push({ pathname: router.pathname, query });
+      void router.push({ pathname: router.pathname, query }, undefined, {
+        scroll,
+      });
     },
-    [router]
+    [router, scroll]
   );
 
   const onChange = useCallback(
@@ -48,5 +60,11 @@ export function useCursorPagination(pageSize = DEFAULT_PAGE_SIZE) {
     [navigate]
   );
 
-  return { onChange, onPageSizeChange, hasCursor, currentPage };
+  return {
+    onChange,
+    onPageSizeChange,
+    cursor: params.cursor,
+    hasCursor,
+    currentPage,
+  };
 }

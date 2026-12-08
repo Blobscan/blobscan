@@ -21,8 +21,8 @@ function setup() {
   };
   const db = {
     transaction: {
-      findMany: async (args: { where: { hash?: { gt: string } } }) =>
-        completed || args.where.hash ? [] : [stored],
+      findMany: async (args: { where: { AND: [unknown, { OR?: unknown }] } }) =>
+        completed || args.where.AND[1].OR ? [] : [stored],
       updateMany: async (args: {
         where: { hash: string; blockHash: string };
         data: unknown;

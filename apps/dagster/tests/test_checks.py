@@ -22,6 +22,7 @@ from sqlalchemy import text
 
 from analytics.defs.alerts import metrics_check_alert
 from analytics.defs.assets import (
+    address_hourly_metrics,
     all_time_metrics,
     daily_metrics,
     hourly_metrics,
@@ -31,18 +32,21 @@ from analytics.defs.assets import (
     yearly_metrics,
 )
 from analytics.defs.checks import (
+    BLOB_USAGE_COLUMNS,
     CONSISTENCY_CHECK_KEYS,
     DEFAULT_MAX_LAG_MINUTES,
     FRESHNESS_CHECK_KEY,
     MAX_LAG_ENV_VAR,
     METRICS_CHECK_KEYS,
     METRICS_CHECKS,
+    address_activity_check_result,
     build_rollup_check_sql,
     closed_until,
     dimension_check_result,
     dimension_check_start,
     evaluate_freshness_check,
     evaluate_source_check,
+    find_address_activity_mismatches,
     find_dimension_mismatches,
     find_rollup_mismatches,
     find_source_mismatches,
@@ -60,6 +64,7 @@ from analytics.defs.jobs import (
     yearly_metrics_job,
 )
 from analytics.defs.resources.postgres import PostgresResource
+from tests.address_activity_setup import seeded_address_activity
 
 _FIXTURES = json.loads((Path(__file__).parent / "db-fixtures.json").read_text())
 _BLOCK_TIMES = [datetime.fromisoformat(b["timestamp"]) for b in _FIXTURES["blocks"]]
@@ -254,6 +259,69 @@ class TestRollupChecks:
             },
         ]
 
+    def test_expects_no_range_counts_for_a_day_with_an_hour_without_them(
+        self, conn,
+    ):
+        # An hourly row with blobs and no range counts, as from before the
+        # range columns existed
+        _execute(
+            conn,
+            "UPDATE hourly_metrics SET total_blobs_usage_0_25 = NULL,"
+            " total_blobs_usage_25_50 = NULL, total_blobs_usage_50_75 = NULL,"
+            " total_blobs_usage_75_100 = NULL"
+            " WHERE category IS NULL AND rollup IS NULL AND period_start = ("
+            "   SELECT MIN(period_start) FROM hourly_metrics"
+            "   WHERE period_start >= :day AND period_start < :next_day"
+            " )",
+            day=datetime(2025, 2, 5, tzinfo=UTC),
+            next_day=datetime(2025, 2, 6, tzinfo=UTC),
+        )
+        assert self._daily_mismatches(conn) == [
+            {
+                "period_start": _naive(2025, 2, 5),
+                "category": None,
+                "rollup": None,
+                "problem": "differs",
+                "columns": list(BLOB_USAGE_COLUMNS),
+            },
+        ]
+
+    def test_expects_no_chain_blocks_for_a_day_with_an_hour_without_them(
+        self, conn,
+    ):
+        # The fixture hours have no boundaries, thus no blob gas limit. Give
+        # the two global hours of 2025-02-01 a limit and a block count, and
+        # the day their sums. Then one hour loses its block count, as an hour
+        # from before the total_chain_blocks column existed. A plain SUM gives
+        # a partial block count for the day, and the check must report it.
+        _execute(
+            conn,
+            "UPDATE hourly_metrics SET total_blob_gas_limit = 1,"
+            " total_chain_blocks = CASE WHEN period_start = :first_hour"
+            " THEN NULL ELSE 1 END"
+            " WHERE category IS NULL AND rollup IS NULL"
+            " AND period_start >= :day AND period_start < :next_day",
+            first_hour=datetime(2025, 2, 1, 12, tzinfo=UTC),
+            day=datetime(2025, 2, 1, tzinfo=UTC),
+            next_day=datetime(2025, 2, 2, tzinfo=UTC),
+        )
+        _execute(
+            conn,
+            "UPDATE daily_metrics SET total_blob_gas_limit = 2,"
+            " total_chain_blocks = 1"
+            " WHERE category IS NULL AND rollup IS NULL AND period_start = :day",
+            day=datetime(2025, 2, 1, tzinfo=UTC),
+        )
+        assert self._daily_mismatches(conn) == [
+            {
+                "period_start": _naive(2025, 2, 1),
+                "category": None,
+                "rollup": None,
+                "problem": "differs",
+                "columns": ["total_chain_blocks"],
+            },
+        ]
+
     def test_reports_a_missing_row(self, conn):
         _execute(
             conn,
@@ -382,7 +450,7 @@ class TestDimensionCheck:
     def test_reports_a_changed_rollup_row(self, conn):
         _execute(
             conn,
-            "UPDATE hourly_metrics SET total_blobs = total_blobs + 1"
+            "UPDATE hourly_metrics SET total_blob_size = total_blob_size + 1"
             " WHERE period_start = :ps AND rollup IS NOT NULL",
             ps=HOUR,
         )
@@ -390,7 +458,24 @@ class TestDimensionCheck:
             {
                 "period_start": NAIVE_HOUR,
                 "comparison": "rollups add up to the rollup category row",
-                "columns": ["total_blobs"],
+                "columns": ["total_blob_size"],
+            },
+        ]
+
+    def test_reports_usage_ranges_that_do_not_add_up(self, conn):
+        _execute(
+            conn,
+            "UPDATE hourly_metrics SET total_blobs_usage_0_25 = NULL,"
+            " total_blobs_usage_25_50 = NULL, total_blobs_usage_50_75 = NULL,"
+            " total_blobs_usage_75_100 = NULL"
+            " WHERE period_start = :ps",
+            ps=HOUR,
+        )
+        assert find_dimension_mismatches(conn, EARLIEST_HOUR) == [
+            {
+                "period_start": NAIVE_HOUR,
+                "comparison": "blob usage ranges add up to total_blobs",
+                "columns": list(BLOB_USAGE_COLUMNS),
             },
         ]
 
@@ -408,7 +493,7 @@ class TestDimensionCheck:
     def test_ignores_hours_before_the_window(self, conn):
         _execute(
             conn,
-            "UPDATE hourly_metrics SET total_blobs = total_blobs + 1"
+            "UPDATE hourly_metrics SET total_blob_size = total_blob_size + 1"
             " WHERE period_start = :ps AND rollup IS NOT NULL",
             ps=NAIVE_HOUR,
         )
@@ -517,6 +602,7 @@ class TestMaxDataLag:
 
 _DEFS = dg.Definitions(
     assets=[
+        address_hourly_metrics,
         hourly_metrics,
         daily_metrics,
         weekly_metrics,
@@ -551,7 +637,10 @@ def test_scheduled_jobs_do_not_run_the_checks(job):
     # Without without_checks(), the live schedule would run every check of
     # hourly_metrics every 10 minutes.
     nodes = {node.name for node in _DEFS.resolve_job_def(job.name).graph.nodes}
-    assert nodes == {job.name.removesuffix("_job")}
+    asset = job.name.removesuffix("_job")
+    # hourly_metrics reads address_hourly_metrics, so its job runs both.
+    upstream = {"address_hourly_metrics"} if asset == "hourly_metrics" else set()
+    assert nodes == {asset, *upstream}
 
 
 class TestCheckAutomation:
@@ -627,6 +716,7 @@ class TestMetricsCheckAlert:
         backfill: bool = False,
     ) -> tuple[list[str], str | None]:
         context = dg.build_sensor_context(instance=instance, cursor=cursor)
+        self.ui_paths: list[str] = []
         with (
             patch("analytics.defs.alerts.send_alert") as alert,
             patch(
@@ -634,6 +724,7 @@ class TestMetricsCheckAlert:
             ),
         ):
             metrics_check_alert(context)
+        self.ui_paths = [c.kwargs["ui_path"] for c in alert.call_args_list]
         return [c.args[0] for c in alert.call_args_list], context.cursor
 
     def test_is_stopped_by_default(self):
@@ -656,6 +747,7 @@ class TestMetricsCheckAlert:
         assert len(messages) == 1
         assert "hourly_metrics:matches_source_tables" in messages[0]
         assert "2 hour(s) differ" in messages[0]
+        assert self.ui_paths == ["/assets/hourly_metrics?view=checks"]
 
         messages, cursor = self._evaluate(instance, cursor)
         assert messages == []
@@ -705,3 +797,59 @@ class TestMetricsCheckAlert:
         messages, _ = self._evaluate(instance, cursor, backfill=False)
         assert len(messages) == 1
         assert self.SOURCE_KEY.to_user_string() in messages[0]
+
+
+# ---------------------------------------------------------------------------
+# Address activity of daily_metrics
+# ---------------------------------------------------------------------------
+
+# The days of the fixture data.
+_ACTIVITY_WINDOW = (date(2024, 1, 1), date(2025, 3, 1))
+
+
+# This class must stay last: its fixture seeds the address metrics too, and
+# empties all the metrics tables at the end.
+@pytest.mark.integration
+class TestAddressActivityCheck:
+    @pytest.fixture(scope="class")
+    def seeded(self, postgres: PostgresResource):
+        with seeded_address_activity(postgres):
+            yield
+
+    @pytest.fixture
+    def activity_conn(self, postgres: PostgresResource, seeded):  # noqa: ARG002
+        """Yield a connection whose changes are rolled back."""
+        with postgres.get_connection() as connection:
+            yield connection
+
+    def test_passes_on_the_fixture_data(self, activity_conn):
+        rows = find_address_activity_mismatches(activity_conn, *_ACTIVITY_WINDOW)
+        assert rows == []
+        assert address_activity_check_result(rows, *_ACTIVITY_WINDOW).passed
+
+    def test_finds_a_total_that_does_not_follow_the_new_values(self, activity_conn):
+        _execute(
+            activity_conn,
+            "UPDATE daily_metrics SET total_addresses = total_addresses + 1"
+            " WHERE category IS NULL AND rollup IS NULL"
+            " AND period_start = '2025-01-31'",
+        )
+        rows = find_address_activity_mismatches(activity_conn, *_ACTIVITY_WINDOW)
+        # The changed day, and the next day, whose total no longer follows it.
+        assert [(r["period_start"].date(), r["columns"]) for r in rows] == [
+            (date(2025, 1, 31), ["total_addresses"]),
+            (date(2025, 2, 1), ["total_addresses"]),
+        ]
+        assert not address_activity_check_result(rows, *_ACTIVITY_WINDOW).passed
+
+    def test_finds_active_addresses_out_of_range(self, activity_conn):
+        _execute(
+            activity_conn,
+            "UPDATE daily_metrics SET total_active_addresses = 0"
+            " WHERE category IS NULL AND rollup IS NULL"
+            " AND period_start = '2025-02-05'",
+        )
+        rows = find_address_activity_mismatches(activity_conn, *_ACTIVITY_WINDOW)
+        assert len(rows) == 1
+        assert "total_active_addresses" in rows[0]["columns"]
+        assert "total_new_addresses" in rows[0]["columns"]

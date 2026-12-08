@@ -89,6 +89,11 @@ jobs:
         run: pnpm build
 
   test:
+    name: test (${{ matrix.shard }}/4)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:17
@@ -150,14 +155,32 @@ jobs:
           version: stable
 
       - name: Test
-        run: pnpm coverage
+        run: pnpm coverage --shard=${{ matrix.shard }}/4
         env:
           VITEST_MAINNET_FORK_URL: ${{ secrets.VITEST_MAINNET_FORK_URL }}
 
-      - name: Test table amounts
-        run: pnpm --dir apps/web exec vitest run --config vitest.config.ts test/table-amount.test.tsx
+      # Codecov merges the reports of the shards. codecov.yml waits for all of
+      # them before it reports the coverage.
+      - name: Upload coverage reports to Codecov
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          slug: Blobscan/blobscan
 
-      - name: Test (dagster)
+  test-dagster:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup
+        uses: ./tooling/github/setup
+
+      # The tests seed the database with db-seed.ts, which uses the Prisma client.
+      - name: Generate Prisma Client
+        run: pnpm db:generate
+
+      # The tests start their own Postgres with testcontainers.
+      - name: Test
         run: pnpm test:dagster
 
       # The blobscan-dagster chart pins dagster/dagster-k8s for the webserver
@@ -166,9 +189,3 @@ jobs:
       - name: Check Dagster version (Helm chart)
         working-directory: apps/dagster
         run: uv run python scripts/check_chart_version.py
-
-      - name: Upload coverage reports to Codecov
-        uses: codecov/codecov-action@v7
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          slug: Blobscan/blobscan

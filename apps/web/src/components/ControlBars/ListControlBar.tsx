@@ -3,8 +3,7 @@ import type { FC } from "react";
 import { DatePicker } from "../DatePicker";
 import { NumberRangeInput } from "../Inputs/NumberRangeInput";
 import { RangeRadioGroup } from "../RangeRadioGroup";
-import { RollupSelector } from "../Selectors";
-import { CategorySelector } from "../Selectors/CategorySelector";
+import { CategoryRollupSelector } from "../Selectors";
 import { SortToggle } from "../Toggles";
 import { ControlBarLayout } from "./ControlBarLayout";
 import { useControlState } from "./useControlState";
@@ -20,7 +19,7 @@ export const ListControlBar: FC = () => {
   const rangeType = state.range.type;
 
   const disableClear =
-    !state.categories && !state.rollups?.length && !state.range;
+    !state.categories?.length && !state.rollups?.length && !state.range;
 
   return (
     <ControlBarLayout
@@ -34,17 +33,13 @@ export const ListControlBar: FC = () => {
             <SortToggle type={state.sort} onChange={actions.setSort} />
           </div>
 
-          <div className="w-28 shrink-0">
-            <CategorySelector
-              selected={state.categories}
-              onChange={actions.setCategory}
-            />
-          </div>
-
+          {/* The width shows the "Category" placeholder and the selected
+              badge with the clear button in full. */}
           <div className="min-w-0 flex-1 basis-0">
-            <RollupSelector
-              selected={state.rollups}
-              onChange={actions.setRollups}
+            <CategoryRollupSelector
+              categories={state.categories}
+              rollups={state.rollups}
+              onChange={actions.setCategoriesAndRollups}
             />
           </div>
         </div>

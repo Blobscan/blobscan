@@ -18,10 +18,10 @@ const { router } = vi.hoisted(() => ({
 
 vi.mock("next/compat/router", () => ({ useRouter: () => router }));
 
-function controls() {
+function controls(options?: Parameters<typeof useCursorPagination>[1]) {
   let result: ReturnType<typeof useCursorPagination>;
   function Harness() {
-    result = useCursorPagination(25);
+    result = useCursorPagination(25, options);
     return null;
   }
   renderToStaticMarkup(<Harness />);
@@ -43,26 +43,51 @@ beforeEach(() => {
 describe("cursor navigation", () => {
   it("passes tokens unchanged and preserves the address and filters", () => {
     controls().onChange("previous_token", 2);
-    expect(router.push).toHaveBeenCalledWith({
-      pathname: "/address/[address]",
-      query: { ...router.query, cursor: "previous_token", page: "2" },
-    });
+    expect(router.push).toHaveBeenCalledWith(
+      {
+        pathname: "/address/[address]",
+        query: { ...router.query, cursor: "previous_token", page: "2" },
+      },
+      undefined,
+      { scroll: true }
+    );
   });
 
   it("removes the cursor and page number when First is selected", () => {
     router.query.p = "10";
     controls().onChange(null);
-    expect(router.push).toHaveBeenCalledWith({
-      pathname: "/address/[address]",
-      query: { address: "0x123", ps: "25", sort: "asc", from: "0x456" },
-    });
+    expect(router.push).toHaveBeenCalledWith(
+      {
+        pathname: "/address/[address]",
+        query: { address: "0x123", ps: "25", sort: "asc", from: "0x456" },
+      },
+      undefined,
+      { scroll: true }
+    );
   });
 
   it("clears the cursor when the page size changes", () => {
     controls().onPageSizeChange({ value: 100 });
-    expect(router.push).toHaveBeenCalledWith({
-      pathname: "/address/[address]",
-      query: { address: "0x123", ps: "100", sort: "asc", from: "0x456" },
+    expect(router.push).toHaveBeenCalledWith(
+      {
+        pathname: "/address/[address]",
+        query: { address: "0x123", ps: "100", sort: "asc", from: "0x456" },
+      },
+      undefined,
+      { scroll: true }
+    );
+  });
+
+  describe("when scroll is false", () => {
+    it("should not scroll to the top on a page change", () => {
+      controls({ scroll: false }).onChange("next_token", 4);
+      expect(router.push).toHaveBeenCalledWith(
+        expect.objectContaining({
+          query: expect.objectContaining({ cursor: "next_token", page: "4" }),
+        }),
+        undefined,
+        { scroll: false }
+      );
     });
   });
 
@@ -78,7 +103,9 @@ describe("cursor navigation", () => {
     expect(router.push).toHaveBeenLastCalledWith(
       expect.objectContaining({
         query: expect.objectContaining({ cursor: "next_token", page: "4" }),
-      })
+      }),
+      undefined,
+      { scroll: true }
     );
   });
 

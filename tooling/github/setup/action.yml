@@ -4,10 +4,12 @@ description: "Common setup steps for Actions"
 runs:
   using: composite
   steps:
+    # Install the dependencies after setup-node, so the install uses the pnpm
+    # store that setup-node restores from the cache.
     - name: Install pnpm
       uses: pnpm/action-setup@v6
       with:
-        run_install: true
+        run_install: false
 
     - name: Install Node.js
       uses: actions/setup-node@v7
@@ -15,8 +17,12 @@ runs:
         node-version: 24
         cache: "pnpm"
 
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
     - name: Install uv
       uses: astral-sh/setup-uv@v7
-
-    - shell: bash
-      run: pnpm add -g turbo
+      with:
+        enable-cache: true
+        cache-dependency-glob: "**/uv.lock"

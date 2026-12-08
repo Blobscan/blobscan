@@ -1,0 +1,6 @@
+# A blob page can have a position in its URL (`?tx=&index=`). The page content
+# is the same for each position. A blob in many transactions has many position
+# URLs. Each URL loads all the transactions of the blob. Crawlers must use only
+# `/blob/<versioned hash>`.
+User-agent: *
+Disallow: /blob/*?

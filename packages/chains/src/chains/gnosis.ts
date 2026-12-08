@@ -1,4 +1,5 @@
 import { Chain } from "../Chain";
+import { gnosisBlobParams } from "./gnosis-blob-params";
 
 export const gnosis = new Chain(
   100,
@@ -15,5 +16,6 @@ export const gnosis = new Chain(
     },
   },
   16,
-  5
+  5,
+  gnosisBlobParams
 );
