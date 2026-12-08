@@ -51,6 +51,25 @@
       }
     ]
   },
+  "10200": {
+    "name": "chiado",
+    "forks": [
+      {
+        "fork": "dencun",
+        "activationSlot": 8265728,
+        "activationDate": "2024-01-31T18:15:40Z",
+        "maxBlobsPerBlock": 2,
+        "targetBlobsPerBlock": 1
+      },
+      {
+        "fork": "pectra",
+        "activationSlot": 15171584,
+        "activationDate": "2025-03-06T09:43:40Z",
+        "maxBlobsPerBlock": 2,
+        "targetBlobsPerBlock": 1
+      }
+    ]
+  },
   "560048": {
     "name": "hoodi",
     "forks": [

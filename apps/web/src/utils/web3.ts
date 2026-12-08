@@ -91,6 +91,8 @@ export function getChainIdByName(chainName: string): number | undefined {
       return 11155111;
     case "gnosis":
       return 100;
+    case "chiado":
+      return 10200;
   }
 }
 
