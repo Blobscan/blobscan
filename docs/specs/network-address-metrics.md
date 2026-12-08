@@ -61,6 +61,7 @@ For a period P at a level, with the address table of the same level (`address_{l
 | Total (each role) | The distinct addresses with an active row of the same role before the end of P |
 | Active rollups | `COUNT(DISTINCT address.rollup)` over the active senders of P, without NULL |
 
+- A period can have a global network row and no address row, for example an hour without blob transactions. Its active and new values are 0, its total values are the totals of the period before it, and all the active addresses of P−1 are churned. The values are not NULL.
 - The address tables get two generated columns, `is_sender` and `is_receiver`, with the rules of active sender and active receiver. Dagster and the API read these columns, so the rules are in one place.
 - "Earlier period" and "before the end of P" read `address_all_time_metrics`, which has one row for each address. Its `sent_first_block_timestamp` and its new `received_first_non_self_block_timestamp` give the time at which an address became a sender and a receiver. These times are global, so they are correct for any P. The unique key on `address` makes the lookup of each address of P an index lookup, and the totals are a count of one row for each address, not of one row for each address and day.
 - `received_first_block_timestamp` cannot serve, because it counts a self-send. Add `received_first_non_self_block_timestamp` (`TIMESTAMP(3)`, NULL when the address received only self-sends) to the six address tables. The address SQL calculates it from the transactions, and the rollup and all-time SQL take its `MIN`.
@@ -137,8 +138,7 @@ Each network level reads the address table of the same level, so it runs after i
 - Add a check on `daily_metrics`, `address_activity_is_consistent`. It has the `WARN` severity and runs on the cron of the other consistency checks. The jobs do not run the checks, so a blocking check would not stop a run. The check finds:
   - `total_active_addresses ≥ GREATEST(total_active_senders, total_active_receivers)`, and `≤` their sum
   - each new value `≤` the active value of the same role
-  - each total value does not go down from one day to the next
-  - the sum of `total_new_addresses` up to a day equals `total_addresses` of that day
+  - each total value, for each role, is the total of the day before plus the new value of the day. Thus a total does not go down, and the sum of the new values up to a day equals the total of that day.
 
 ### Re-runs
 
@@ -177,15 +177,20 @@ Return, for each role (senders, receivers, addresses):
 |---|---|
 | `uniqueActive` | `COUNT(DISTINCT address)` of the active rows in the time frame |
 | `new` | The addresses whose first active row of the role is in the time frame: the sum of the new values of the global network rows of the time frame. An address is new in one period only, so the sum is exact. |
-| `avgActiveDays` | The active daily rows ÷ `uniqueActive`. It is in days. |
+| `avgActiveDays` | The active days ÷ `uniqueActive`. The active days are one for each active address and day of the time frame. |
 
 Plus `activeRollups`: the rollups with at least one active sender in the time frame.
 
-- Read `address_hourly_metrics` and `hourly_metrics` for `1d`, and `address_daily_metrics` and `daily_metrics` for the other time frames. `avgActiveDays` always reads the daily rows, so its value is in days also for `7d`.
+- The periods are the hours of `1d` (`address_hourly_metrics` and `hourly_metrics`), and the days of the other time frames (`address_daily_metrics` and `daily_metrics`).
+- `uniqueActive` is the only value that reads the address tables for each request. The network rows cannot give it: a sum of periods counts an address one time for each period. This read is an exception to the rejected option "Live queries in the API" of the ADR.
+- `new` reads the global network rows.
+- `activeRollups` reads the rollup rows of the network table: the rollups with `total_active_senders > 0` in a row of the time frame. Dagster writes these rows with `address.rollup`, so the address rows need no join to `address`. After a rollup change, the rows have the earlier rollup until `backfill_rollup_change` runs.
+- The active days are the sum of the active values of the global `daily_metrics` rows of the time frame. Each value is the count of the active address daily rows of that day, so the query reads one row for each day. A day with NULL values (before the backfill) adds 0.
+- For `1d`, the hours can be in two days, and the daily rows of these days also count the addresses that are active only before the first hour. Thus the active days of `1d` are one for each address and day of the address hourly rows of the time frame. `avgActiveDays` is then from 1 to 2.
 - For `All`, read the global row of `all_time_metrics`. Dagster calculates it from `address_all_time_metrics` and the daily rows after `aggregated_until` every 10 minutes, so the API does not have a second copy of that SQL.
 - The current day is included. Its values are partial.
 - Global values only. There are no dimensions.
-- Cache the result with the TTL of the other stats procedures.
+- Cache the result for 60 seconds, the TTL of the current period of `stats.getTimeseries`. The result includes the current day, so the TTL of the closed periods does not apply.
 
 ## Web
 
@@ -200,7 +205,7 @@ Add an **Addresses** tab to the stats page, with a section page for each chart, 
 | Active Addresses | `uniqueActive` | The average daily active addresses (from the timeseries) under it |
 | New Addresses | `new` | |
 | Total Addresses | `totalAddresses` of the all-time row | It does not depend on the time frame. |
-| Avg. Active Days | `avgActiveDays` | Hidden for `1d`, where it is always 1 |
+| Avg. Active Days | `avgActiveDays` | Hidden for `1d`, where it is from 1 to 2 |
 | Active Rollups | `activeRollups` | |
 
 The cards show the role of the role selector (see "Charts"), except Active Rollups.
@@ -244,10 +249,11 @@ The cards show the role of the role selector (see "Charts"), except Active Rollu
   - the category and rollup rows have only their three columns
   - an hour older than the retention keeps its address columns after a re-run
   - the all-time row includes the current day
+  - a period with a global row and no address row has 0 active and new values, and keeps the totals
   - the new checks fail on wrong data
 - API:
   - `getTimeseries` returns the new columns and fills the gaps of the total columns with the last value
-  - `getAddressActivity`: an address that is active on many days counts one time, `avgActiveDays` for `7d` uses the daily rows, `avgActiveDays` divides by `uniqueActive`, `new` adds up the network rows, and the `All` case reads the all-time row
+  - `getAddressActivity`: an address that is active on many days counts one time, `avgActiveDays` for `7d` uses the daily rows, `avgActiveDays` for `1d` counts only the addresses of the hours of the time frame, `avgActiveDays` divides by `uniqueActive`, `new` adds up the network rows, and the `All` case reads the all-time row
 - Web: the Address Flow chart (the stack, the churned bar, the net line), the role selector, and the hidden Avg. Active Days card for `1d`.
 
 ## Known limitations

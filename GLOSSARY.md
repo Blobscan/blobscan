@@ -57,6 +57,11 @@ forked block is not counted.
 - **Active address**: an address that is an active sender, an active
   receiver, or both, in a period. Each address counts one time.
   _Avoid_: unique address
+- **Unique active addresses**: the addresses that are active in at least one
+  period of a time frame. Each address counts one time for the full time
+  frame, so the value is not the sum of the active addresses of the periods.
+  Use "unique" only in this term (`uniqueActive` in the API), and in the
+  legacy `total_unique_*` names. It also applies to one role.
 - **First seen**: the time of the first blob transaction of an address, as
   sender or receiver.
 - **New address**: an active address whose first seen is in the period.
