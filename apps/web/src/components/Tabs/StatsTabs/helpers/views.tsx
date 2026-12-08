@@ -2,10 +2,13 @@ import type { FC, ReactNode } from "react";
 import { Fragment } from "react";
 
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
-import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
+import type {
+  MetricsSectionCard,
+  MetricsSectionLayoutProps,
+} from "~/components/Layouts/MetricsSectionLayout";
 import { STAT_PAGE_NAMES } from "~/routes";
 import type { StatPageName } from "~/routes";
-import type { StatsVariant } from "../types";
+import type { StatsSectionProps, StatsVariant } from "../types";
 import { markUnavailable } from "./cards";
 import { CHART_COLUMNS } from "./charts";
 
@@ -40,17 +43,17 @@ export function selectViews(
 }
 
 export type StatsViewsLayoutProps = {
-  variant: StatsVariant;
+  /** The section that shows the views. */
+  section: Pick<StatsSectionProps, "variant" | "metrics" | "page">;
   views: StatsChartView[];
-  /** The detail page that shows the views. Not used on the overview. */
-  page?: StatPageName;
   /**
    * True while the values of the cards load. After that, a card with no
-   * value shows N/A.
+   * value shows N/A. By default, the cards load while the section has no
+   * metrics.
    */
-  isLoading: boolean;
+  isLoading?: boolean;
   /** The maximum number of cards with a bar on one line. */
-  maxBarCardsPerLine?: number;
+  maxBarCardsPerLine?: MetricsSectionLayoutProps["maxBarCardsPerLine"];
 };
 
 /**
@@ -58,10 +61,9 @@ export type StatsViewsLayoutProps = {
  * detail page shows only the charts and the cards of its view.
  */
 export const StatsViewsLayout: FC<StatsViewsLayoutProps> = function ({
-  variant,
+  section: { variant, metrics, page },
   views,
-  page,
-  isLoading,
+  isLoading = !metrics,
   maxBarCardsPerLine,
 }) {
   const shown = selectViews(variant, views, page);

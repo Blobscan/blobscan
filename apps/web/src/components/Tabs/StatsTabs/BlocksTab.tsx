@@ -1,9 +1,9 @@
 import type { FC } from "react";
 
-import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import { TotalBlocksChart } from "~/components/TimeseriesCharts/TotalBlocksChart";
-import { markNetworkWide, markUnavailable } from "./helpers/cards";
-import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
+import { markNetworkWide } from "./helpers/cards";
+import { buildChartProps } from "./helpers/charts";
+import { StatsViewsLayout } from "./helpers/views";
 import type { StatsSectionProps } from "./types";
 
 /**
@@ -14,24 +14,29 @@ export const BlocksTab: FC<StatsSectionProps> = function (props) {
   const { variant, metrics, global, isFiltered } = props;
 
   return (
-    <MetricsSectionLayout
-      cards={markUnavailable(
-        [
-          markNetworkWide(
-            {
-              name: "Total Blocks",
-              description:
-                "The number of blocks that contain blob transactions.",
-              metric: { primary: { value: metrics?.totalBlocks } },
-            },
-            isFiltered
+    <StatsViewsLayout
+      section={props}
+      views={[
+        {
+          page: "total-blocks",
+          cards: [
+            markNetworkWide(
+              {
+                name: "Total Blocks",
+                description:
+                  "The number of blocks that contain blob transactions.",
+                metric: { primary: { value: metrics?.totalBlocks } },
+              },
+              isFiltered
+            ),
+          ],
+          chart: (
+            <TotalBlocksChart
+              {...buildChartProps(variant, global, "total-blocks")}
+            />
           ),
-        ],
-        !metrics
-      )}
-      chartColumns={CHART_COLUMNS[variant]}
-    >
-      <TotalBlocksChart {...buildChartProps(variant, global, "total-blocks")} />
-    </MetricsSectionLayout>
+        },
+      ]}
+    />
   );
 };

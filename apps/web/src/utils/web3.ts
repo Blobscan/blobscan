@@ -1,6 +1,10 @@
 import { getAddress } from "viem";
 
-import { countIntegerDigits } from "@blobscan/eth-format";
+import {
+  countIntegerDigits,
+  findBestUnit,
+  prettyFormatWei,
+} from "@blobscan/eth-format";
 import type { EtherUnit } from "@blobscan/eth-format";
 
 // The number of decimals of Gwei and of ether, in wei.
@@ -27,6 +31,37 @@ export function findDisplayEthUnit(wei: number | bigint): EtherUnit {
   }
 
   return "wei";
+}
+
+// The number of significant digits of an amount that is small in its unit.
+const SMALL_AMOUNT_SIGNIFICANT_DIGITS = 3;
+
+/**
+ * The short text of an amount in wei, for a card or for a label, in the unit
+ * of `findDisplayEthUnit`. An amount that is small in its unit shows its
+ * first significant digits, for example "0.0897 Gwei". `numberFormatOpts`
+ * applies to the other amounts.
+ */
+export function formatDisplayWei(
+  wei: number | bigint,
+  numberFormatOpts?: Intl.NumberFormatOptions
+): { text: string; isSmallAmount: boolean } {
+  const toUnit = findDisplayEthUnit(wei);
+  // The best unit of the amount is a smaller unit.
+  const isSmallAmount = toUnit !== findBestUnit(wei);
+
+  return {
+    text: prettyFormatWei(wei, {
+      toUnit,
+      numberFormatOpts: isSmallAmount
+        ? {
+            notation: "standard",
+            maximumSignificantDigits: SMALL_AMOUNT_SIGNIFICANT_DIGITS,
+          }
+        : numberFormatOpts,
+    }),
+    isSmallAmount,
+  };
 }
 
 const addressRegex = /^0x[a-fA-F0-9]{40}$/;

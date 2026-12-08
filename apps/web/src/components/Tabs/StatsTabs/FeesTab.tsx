@@ -439,10 +439,8 @@ export const FeesTab: FC<StatsSectionProps> = function (props) {
 
   return (
     <StatsViewsLayout
-      variant={variant}
+      section={props}
       views={getFeesViews(props, selection, averages)}
-      page={props.page}
-      isLoading={!props.metrics}
     />
   );
 };

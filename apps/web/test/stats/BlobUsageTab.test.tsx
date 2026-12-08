@@ -371,7 +371,7 @@ describe("BlobUsageTab", () => {
   });
 
   describe("when the tab is on the overview", () => {
-    it("should show the four cards with a bar", () => {
+    it("should show the four cards", () => {
       const cards = renderCards();
 
       expect(cards.map((c) => c.name)).toEqual([
@@ -380,7 +380,6 @@ describe("BlobUsageTab", () => {
         "Blob Usage Distribution",
         "Blob Space Utilization",
       ]);
-      expect(cards.every((c) => c.footer !== undefined)).toBe(true);
     });
 
     it("should show two cards with a bar on each line", () => {
@@ -442,7 +441,7 @@ describe("BlobUsageTab", () => {
       const distribution = card("Blob Usage Distribution");
 
       expect(distribution?.metric?.primary.value).toBeNull();
-      expect(distribution?.footer).toBeNull();
+      expect(distribution?.footer).toBeUndefined();
     });
   });
 

@@ -56,11 +56,6 @@ function getTransactionsViews({
 
 export const TransactionsTab: FC<StatsSectionProps> = function (props) {
   return (
-    <StatsViewsLayout
-      variant={props.variant}
-      views={getTransactionsViews(props)}
-      page={props.page}
-      isLoading={!props.metrics}
-    />
+    <StatsViewsLayout section={props} views={getTransactionsViews(props)} />
   );
 };

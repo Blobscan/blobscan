@@ -137,6 +137,14 @@ const Segment: FC<SegmentProps> = function ({
   );
 };
 
+// The legend shows its items on one line when it is 18rem wide or more. When
+// it is narrower, for example with four bar cards on a line, it shows two
+// items on each line: the basis of an item becomes very large, and its
+// maximum width is half the legend less half the gap.
+const LEGEND_CLASS_NAME = "mt-1.5 flex flex-wrap gap-1";
+const LEGEND_ITEM_CLASS_NAME =
+  "max-w-[calc(50%-0.125rem)] grow basis-[calc((18rem-100%)*999)]";
+
 /**
  * A bar that divides a total into parts, with a legend under it. Each legend
  * item shows the name and the share of a part, or its legend value when the
@@ -147,14 +155,6 @@ const Segment: FC<SegmentProps> = function ({
  * part in its legend, and it has no hover effect. Use it when the values must
  * be visible at all times.
  */
-// The legend shows its items on one line when it is 18rem wide or more. When
-// it is narrower, for example with four bar cards on a line, it shows two
-// items on each line: the basis of an item becomes very large, and its
-// maximum width is half the legend less half the gap.
-const LEGEND_CLASS_NAME = "mt-1.5 flex flex-wrap gap-1";
-const LEGEND_ITEM_CLASS_NAME =
-  "max-w-[calc(50%-0.125rem)] grow basis-[calc((18rem-100%)*999)]";
-
 export const MetricDistribution: FC<MetricDistributionProps> = function ({
   parts,
   unit,

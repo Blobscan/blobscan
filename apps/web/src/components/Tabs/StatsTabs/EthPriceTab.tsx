@@ -1,10 +1,10 @@
 import type { FC } from "react";
 
-import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import { EthPriceChart } from "~/components/TimeseriesCharts/EthPriceChart";
-import { buildAvgPriceCard, markUnavailable } from "./helpers/cards";
-import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
+import { buildAvgPriceCard } from "./helpers/cards";
+import { buildChartProps } from "./helpers/charts";
 import { useGlobalPeriodExtremes } from "./helpers/periods";
+import { StatsViewsLayout } from "./helpers/views";
 import type { StatsSectionProps } from "./types";
 
 // The detail page has no filters on this section: the ETH price is the same
@@ -14,30 +14,33 @@ export const EthPriceTab: FC<StatsSectionProps> = function (props) {
   const averages = useGlobalPeriodExtremes(props, "avgEthPrice");
 
   return (
-    <MetricsSectionLayout
-      cards={markUnavailable(
-        [
-          buildAvgPriceCard({
-            section: { variant, metrics, global },
-            name: "Avg. ETH Price",
-            subject: "ETH price in USD",
-            prices: {
-              avg: metrics?.avgEthPrice,
-              min: metrics?.minEthPrice,
-              minAt: metrics?.minEthPriceAt,
-              max: metrics?.maxEthPrice,
-              maxAt: metrics?.maxEthPriceAt,
-            },
-            averages,
-            type: "fiat",
-            ariaLabel: "ETH price range",
-          }),
-        ],
-        !metrics
-      )}
-      chartColumns={CHART_COLUMNS[variant]}
-    >
-      <EthPriceChart {...buildChartProps(variant, global, "eth-price")} />
-    </MetricsSectionLayout>
+    <StatsViewsLayout
+      section={props}
+      views={[
+        {
+          page: "eth-price",
+          cards: [
+            buildAvgPriceCard({
+              section: { variant, metrics, global },
+              name: "Avg. ETH Price",
+              subject: "ETH price in USD",
+              prices: {
+                avg: metrics?.avgEthPrice,
+                min: metrics?.minEthPrice,
+                minAt: metrics?.minEthPriceAt,
+                max: metrics?.maxEthPrice,
+                maxAt: metrics?.maxEthPriceAt,
+              },
+              averages,
+              type: "fiat",
+              ariaLabel: "ETH price range",
+            }),
+          ],
+          chart: (
+            <EthPriceChart {...buildChartProps(variant, global, "eth-price")} />
+          ),
+        },
+      ]}
+    />
   );
 };

@@ -8,6 +8,7 @@ import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout"
 import type {
   MetricsSectionCard,
   MetricsSectionCardLayout,
+  MetricsSectionLayoutProps,
 } from "~/components/Layouts/MetricsSectionLayout";
 
 const { shown } = vi.hoisted(() => ({
@@ -28,7 +29,7 @@ let container: HTMLDivElement;
 function render(
   cards: MetricsSectionCard[],
   cardLayout?: MetricsSectionCardLayout,
-  maxBarCardsPerLine?: number
+  maxBarCardsPerLine?: MetricsSectionLayoutProps["maxBarCardsPerLine"]
 ) {
   container = document.createElement("div");
   const root = createRoot(container);
@@ -95,6 +96,7 @@ describe("MetricsSectionLayout", () => {
     it("should start a new line after four cards", () => {
       render([bar("A"), bar("B"), bar("C"), bar("D"), bar("E")]);
 
+      expect(groups()).toEqual([["A", "B", "C", "D"], ["E"]]);
       expect(lineSize("D")).toBe("4");
       expect(lineSize("E")).toBe("1");
     });
@@ -104,13 +106,26 @@ describe("MetricsSectionLayout", () => {
     it("should put four cards on two lines", () => {
       render([bar("A"), bar("B"), bar("C"), bar("D")], "fit", 2);
 
+      expect(groups()).toEqual([
+        ["A", "B"],
+        ["C", "D"],
+      ]);
       expect(["A", "B", "C", "D"].map(lineSize)).toEqual(["2", "2", "2", "2"]);
     });
 
     it("should start a new line for a card without a bar", () => {
       render([bar("A"), bar("B"), bar("C"), { name: "Value" }], "fit", 2);
 
-      expect(groups()).toEqual([["A", "B", "C"], ["Value"]]);
+      expect(groups()).toEqual([["A", "B"], ["C"], ["Value"]]);
+    });
+  });
+
+  describe("when a line has a maximum of one card with a bar", () => {
+    it("should put each card with a bar on its own line", () => {
+      render([bar("A"), bar("B"), bar("C")], "fit", 1);
+
+      expect(groups()).toEqual([["A"], ["B"], ["C"]]);
+      expect(["A", "B", "C"].map(lineSize)).toEqual(["1", "1", "1"]);
     });
   });
 
@@ -151,6 +166,23 @@ describe("MetricsSectionLayout", () => {
 
       expect(groups()).toEqual([["Bar", "Value 1", "Value 2"]]);
     });
+
+    it("should start a new line below the xl screen size when the cards are too wide for it", () => {
+      render([bar("Bar"), { name: "Value 1" }, { name: "Value 2" }]);
+
+      const lineBreak = container.querySelector("[data-row-break-below-xl]");
+
+      expect(lineBreak?.className).toContain("xl:hidden");
+      expect(
+        lineBreak?.previousElementSibling?.hasAttribute("data-bar-card")
+      ).toBe(true);
+    });
+
+    it("should not start a new line below the xl screen size when the cards are not too wide for it", () => {
+      render([bar("Bar"), { name: "Value" }]);
+
+      expect(container.querySelector("[data-row-break-below-xl]")).toBeNull();
+    });
   });
 
   describe("when no card has a bar", () => {
@@ -167,10 +199,16 @@ describe("MetricsSectionLayout", () => {
         { name: "A" },
         { name: "B" },
         { name: "C" },
-        { name: "No data", footer: null },
+        { name: "No data", hasBar: true },
       ]);
 
       expect(groups()).toEqual([["No data"], ["A", "B", "C"]]);
+    });
+
+    it("should not give the bar flag to the card", () => {
+      render([{ name: "No data", hasBar: true }]);
+
+      expect(shown.cards[0]).not.toHaveProperty("hasBar");
     });
   });
 

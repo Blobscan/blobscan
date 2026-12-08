@@ -106,11 +106,6 @@ export const GasTab: FC<StatsSectionProps> = function (props) {
   const averages = useGlobalPeriodExtremes(props, "avgBlobGasPrice");
 
   return (
-    <StatsViewsLayout
-      variant={props.variant}
-      views={getGasViews(props, averages)}
-      page={props.page}
-      isLoading={!props.metrics}
-    />
+    <StatsViewsLayout section={props} views={getGasViews(props, averages)} />
   );
 };

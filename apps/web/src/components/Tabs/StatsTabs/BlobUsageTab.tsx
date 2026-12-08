@@ -292,7 +292,7 @@ function getBlobUsageViews(
           // The card has only a bar. When the ranges are not known, it shows
           // N/A and keeps its place with the bar cards.
           ...(metrics && !rangeCounts
-            ? { metric: { primary: { value: null } }, footer: null }
+            ? { metric: { primary: { value: null } }, hasBar: true }
             : { footer: <BlobUsageDistribution counts={rangeCounts} /> }),
         },
       ],
@@ -337,7 +337,7 @@ function getBlobUsageViews(
 }
 
 export const BlobUsageTab: FC<StatsSectionProps> = function (props) {
-  const { variant, categorized, page } = props;
+  const { variant, categorized } = props;
   const distribution = useDistributionQuery(props);
   const utilization = useUtilizationQuery(props);
   // Only a detail page has the periods of its time frame. The overview cards
@@ -350,9 +350,8 @@ export const BlobUsageTab: FC<StatsSectionProps> = function (props) {
 
   return (
     <StatsViewsLayout
-      variant={variant}
+      section={props}
       views={getBlobUsageViews(props, distribution, utilization, extremes)}
-      page={page}
       // The blob space card also needs the blob gas of a blob.
       isLoading={!props.metrics || !props.gasPerBlob}
       // The four bar cards are on two lines, so that each bar has the width

@@ -5,14 +5,15 @@ import cn from "classnames";
 import "react-loading-skeleton/dist/skeleton.css";
 import Skeleton from "react-loading-skeleton";
 
-import { findBestUnit, formatWei, prettyFormatWei } from "@blobscan/eth-format";
+import { formatWei } from "@blobscan/eth-format";
 
 import { ContentReveal } from "~/components/ContentReveal";
 import { HelpIcon } from "~/components/HelpIcon";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
 import {
-  findDisplayEthUnit,
+  findBestBytesUnit,
   formatBytes,
+  formatDisplayWei,
   formatDayCount,
   formatNumber,
   parseDecimalNumber,
@@ -124,8 +125,6 @@ function createPlaceholder(input: string): string {
   return replacedString;
 }
 
-const SMALL_AMOUNT_SIGNIFICANT_DIGITS = 3;
-
 /** The full text of a number, with no compact notation. */
 function formatFullNumber(
   value: number | bigint,
@@ -157,52 +156,50 @@ function parseMetricValue(
     compact: false,
   }
 ) {
-  // A large number has a compact notation, for example "3.04B". The card
-  // shows the full value in a tooltip.
-  const isHugeNumber = value > 1e9;
-  const inputMode = compact ? "compact" : "standard";
-  const mode = isHugeNumber ? "compact" : inputMode;
+  // A large number, positive or negative, has a compact notation, for
+  // example "3.04B".
+  const isHugeNumber = value > 1e9 || value < -1e9;
+  const isCompact = compact || isHugeNumber;
+  const mode = isCompact ? "compact" : "standard";
   let formattedValue: string;
-  // The full value, when the card shows a shorter form of it.
+  // The full value, for the tooltip of a card that shows a shorter form of
+  // it: a compact number, a rounded amount or a size in a large byte unit.
   let fullValue: string | undefined;
   let isSmallAmount = false;
 
   switch (type) {
     case "bytes":
       formattedValue = formatBytes(value, { unit: byteUnit });
+      // A size in bytes is already the full value.
+      fullValue =
+        (byteUnit ?? findBestBytesUnit(value)) === "B"
+          ? undefined
+          : `${formatFullNumber(value)} bytes`;
       break;
     case "ethereum": {
-      const toUnit = findDisplayEthUnit(value);
-      // The amount is less than 0.1 of its unit: it shows its first
-      // significant digits, for example "0.0897 Gwei".
-      isSmallAmount = toUnit !== findBestUnit(value);
-
-      formattedValue = prettyFormatWei(value, {
-        toUnit,
-        numberFormatOpts: isSmallAmount
-          ? {
-              notation: "standard",
-              maximumSignificantDigits: SMALL_AMOUNT_SIGNIFICANT_DIGITS,
-            }
-          : { notation: "standard", ...numberFormatOpts },
+      const amount = formatDisplayWei(value, {
+        notation: "standard",
+        ...numberFormatOpts,
       });
-      fullValue = isSmallAmount ? formatWei(value) : undefined;
+
+      formattedValue = amount.text;
+      isSmallAmount = amount.isSmallAmount;
+      fullValue = formatWei(value);
       break;
     }
-    case "fiat":
-      formattedValue = `${formatNumber(value, mode, {
+    case "fiat": {
+      const fiatFormatOpts = {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
         ...numberFormatOpts,
-      })} USD`;
-      fullValue = isHugeNumber
-        ? `${formatFullNumber(value, {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-            ...numberFormatOpts,
-          })} USD`
+      };
+
+      formattedValue = `${formatNumber(value, mode, fiatFormatOpts)} USD`;
+      fullValue = isCompact
+        ? `${formatFullNumber(value, fiatFormatOpts)} USD`
         : undefined;
       break;
+    }
     case "percentage":
       formattedValue = `${formatNumber(value, mode, {
         maximumFractionDigits: 2,
@@ -219,7 +216,7 @@ function parseMetricValue(
         maximumSignificantDigits: compact ? 2 : undefined,
         ...numberFormatOpts,
       });
-      fullValue = isHugeNumber
+      fullValue = isCompact
         ? [formatFullNumber(value, numberFormatOpts), defaultUnit]
             .filter(Boolean)
             .join(" ")
