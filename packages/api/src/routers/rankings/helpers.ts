@@ -25,7 +25,11 @@ export const rankingMetricSchema = z.enum([
 
 export type RankingMetric = z.infer<typeof rankingMetricSchema>;
 
-export const rankingTimeFrameSchema = timeFrameSchema.extract(["1d", "7d", "30d"]);
+export const rankingTimeFrameSchema = timeFrameSchema.extract([
+  "1d",
+  "7d",
+  "30d",
+]);
 
 export type RankingTimeFrame = z.infer<typeof rankingTimeFrameSchema>;
 
