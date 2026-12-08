@@ -1,3 +1,4 @@
+import { createForkBlobParams } from "./blob-params";
 import * as forkBlobParams from "./forks";
 import type { ForkActivationParams, ForkName, Fork } from "./types";
 
@@ -13,19 +14,30 @@ export class Chain {
     public readonly secondsPerSlot: number = 12
   ) {
     const forks_ = Object.entries(activeForks)
-      .reduce((acc, [forkName_, { activationSlot, activationDate }]) => {
-        const forkName = forkName_ as ForkName;
-        const blobParams = forkBlobParams[forkName];
+      .reduce(
+        (
+          acc,
+          [forkName_, { activationSlot, activationDate, blobParamOverrides }]
+        ) => {
+          const forkName = forkName_ as ForkName;
+          const blobParams = blobParamOverrides
+            ? createForkBlobParams({
+                ...forkBlobParams[forkName],
+                ...blobParamOverrides,
+              })
+            : forkBlobParams[forkName];
 
-        acc.push({
-          forkName,
-          activationSlot,
-          activationDate,
-          blobParams,
-        });
+          acc.push({
+            forkName,
+            activationSlot,
+            activationDate,
+            blobParams,
+          });
 
-        return acc;
-      }, [] as Fork[])
+          return acc;
+        },
+        [] as Fork[]
+      )
       .sort((a, b) => a.activationSlot - b.activationSlot);
 
     if (forks_.length === 0) {

@@ -168,3 +168,26 @@ describe("Chain", () => {
     Error
   );
 });
+
+describe("blob parameters", () => {
+  it.each(["dencun", "pectra"] as const)(
+    "should use the Gnosis blob parameters in %s",
+    (forkName) => {
+      const blobParams = gnosis.getFork(forkName)?.blobParams;
+
+      expect(blobParams).toMatchObject({
+        minBlobBaseFee: BigInt(1_000_000_000),
+        blobBaseFeeUpdateFraction: BigInt(1_112_826),
+        maxBlobsPerBlock: 2,
+        targetBlobsPerBlock: 1,
+        blobGasLimit: BigInt(262_144),
+        targetBlobGasPerBlock: BigInt(131_072),
+      });
+    }
+  );
+
+  it("should keep the fork defaults on a chain without overrides", () => {
+    expect(mainnet.getFork("dencun")?.blobParams).toEqual(forks.dencun);
+    expect(mainnet.getFork("pectra")?.blobParams).toEqual(forks.pectra);
+  });
+});
