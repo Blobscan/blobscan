@@ -51,6 +51,7 @@ async function renderRow(props: Partial<RankedRowProps> = {}) {
     value: text("ranked-row-value"),
     secondary: text("ranked-row-secondary"),
     share: text("ranked-row-share"),
+    narrowShare: text("ranked-row-share-narrow"),
     barWidth: segments[0]?.style.width,
     barWidths: segments.map((segment) => segment.style.width),
     feeParts: [...container.querySelectorAll('[aria-label="Fee parts"] > *')]
@@ -106,7 +107,7 @@ describe("RankedRow", () => {
 
       expect(link?.getAttribute("href")).toBe(`/address/${ADDRESS}`);
       // The EIP-55 checksum form of the address.
-      expect(link?.textContent).toBe("0x5050F6…5b76C9");
+      expect(link?.textContent).toBe("0x5050…76C9");
     });
 
     it("should show no rollup icon if the address has no rollup label", async () => {
@@ -165,6 +166,14 @@ describe("RankedRow", () => {
       });
 
       expect(share).toBe("12.3%");
+    });
+
+    it("should show the same share in the place for narrow screens", async () => {
+      const { narrowShare } = await renderRow({
+        item: rankingItem({ share: 0.1234 }),
+      });
+
+      expect(narrowShare).toBe("12.3%");
     });
   });
 

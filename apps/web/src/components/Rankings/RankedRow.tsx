@@ -40,6 +40,10 @@ export type RankedRowProps = {
   revealIndex?: number;
 };
 
+// From the `sm` width, the value column has a fixed width. Then the
+// sparklines of all the rows are in one column, below their header.
+export const RANKED_ROW_VALUE_COLUMN_CLASS_NAME = "sm:w-28";
+
 const SECONDARY_CLASS_NAME =
   "text-xs text-contentTertiary-light dark:text-contentTertiary-dark";
 
@@ -121,7 +125,7 @@ function getBarSegments(
   ];
 }
 
-function getValue(
+function formatValue(
   metrics: RankingMetrics,
   metric: RankingMetric,
   hasEthPrice: boolean
@@ -164,7 +168,7 @@ export const RankedRow: FC<RankedRowProps> = function ({
   revealIndex,
 }) {
   const { metrics } = item;
-  const { primary, secondary } = getValue(metrics, metric, hasEthPrice);
+  const { primary, secondary } = formatValue(metrics, metric, hasEthPrice);
   const fraction = getBarFraction(getMetricValue(metrics, metric), maxValue);
   const metricLabel = RANKING_METRIC_LABELS[metric];
   const reveal =
@@ -175,7 +179,7 @@ export const RankedRow: FC<RankedRowProps> = function ({
       className={cn("flex flex-col gap-1.5 py-2.5 text-sm", reveal?.className)}
       style={reveal?.style}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3">
         <span
           data-testid="ranked-row-rank"
           title={item.rank === null ? "No rank" : `Rank ${item.rank}`}
@@ -191,7 +195,12 @@ export const RankedRow: FC<RankedRowProps> = function ({
           label={`${metricLabel} in each period of the window`}
           className="hidden sm:block"
         />
-        <div className="flex shrink-0 flex-col items-end text-right tabular-nums">
+        <div
+          className={cn(
+            "flex shrink-0 flex-col items-end text-right tabular-nums",
+            RANKED_ROW_VALUE_COLUMN_CLASS_NAME
+          )}
+        >
           <span
             data-testid="ranked-row-value"
             className="font-medium text-content-light dark:text-content-dark"
@@ -210,11 +219,11 @@ export const RankedRow: FC<RankedRowProps> = function ({
         <span
           data-testid="ranked-row-share"
           title={metric === "blobs" ? "Blob space share" : "Share of the total"}
-          className="w-12 shrink-0 text-right tabular-nums text-contentSecondary-light dark:text-contentSecondary-dark"
+          className="hidden w-12 shrink-0 text-right tabular-nums text-contentSecondary-light dark:text-contentSecondary-dark sm:block"
         >
           {formatSharePercentage(item.share)}
         </span>
-        <span className="flex w-10 shrink-0 justify-end text-xs">
+        <span className="flex w-12 shrink-0 justify-end text-xs">
           <RankMovement
             rank={item.rank}
             previousRank={item.previousRank}
@@ -222,16 +231,26 @@ export const RankedRow: FC<RankedRowProps> = function ({
           />
         </span>
       </div>
-      <div className="pl-9">
-        <DistributionBar
-          label={metric === "fees" ? "Fee parts" : metricLabel}
-          segments={getBarSegments(
-            metrics,
-            metric,
-            fraction,
-            `${metricLabel}: ${primary}`
-          )}
-        />
+      <div className="flex items-center gap-2 pl-8 sm:pl-9">
+        <div className="min-w-0 flex-1">
+          <DistributionBar
+            label={metric === "fees" ? "Fee parts" : metricLabel}
+            segments={getBarSegments(
+              metrics,
+              metric,
+              fraction,
+              `${metricLabel}: ${primary}`
+            )}
+          />
+        </div>
+        {/* On a narrow screen, the share shows here, so that the name of
+            the entity has more space. */}
+        <span
+          data-testid="ranked-row-share-narrow"
+          className="w-10 shrink-0 text-right text-xs tabular-nums text-contentSecondary-light dark:text-contentSecondary-dark sm:hidden"
+        >
+          {formatSharePercentage(item.share)}
+        </span>
       </div>
     </li>
   );

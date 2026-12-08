@@ -236,6 +236,79 @@ describe("rankings router", () => {
         expect(items[0]?.metrics.totalBlobSize).toBe(BigInt(15 * BLOB_SIZE));
       });
 
+      describe("when a rollup has more blobs than in the previous window", () => {
+        it("should return a previous rank that is below the rank", async () => {
+          await ctx.prisma.dailyMetrics.createMany({
+            data: [
+              { rollup: Rollup.BASE, periodStart: daysAgo(8), blobs: 1 },
+            ].map(toNetworkRow),
+          });
+
+          const { items } = await caller.get({
+            entity: "rollup",
+            metric: "blobs",
+            timeFrame: "7d",
+          });
+
+          expect(items[0]).toMatchObject({
+            rollup: "base",
+            rank: 1,
+            previousRank: 3,
+            isNew: false,
+          });
+        });
+      });
+
+      describe("when a rollup has rows at the limits of the previous window", () => {
+        it("should read the first period of the previous window", async () => {
+          await ctx.prisma.dailyMetrics.createMany({
+            data: [
+              { rollup: Rollup.BASE, periodStart: daysAgo(14), blobs: 100 },
+            ].map(toNetworkRow),
+          });
+
+          const { items } = await caller.get({
+            entity: "rollup",
+            metric: "blobs",
+            timeFrame: "7d",
+          });
+
+          expect(items[0]).toMatchObject({
+            rollup: "base",
+            previousRank: 1,
+            isNew: false,
+          });
+        });
+
+        it("should not read the period before the previous window", async () => {
+          await ctx.prisma.dailyMetrics.createMany({
+            data: [
+              { rollup: Rollup.BASE, periodStart: daysAgo(15), blobs: 100 },
+            ].map(toNetworkRow),
+          });
+
+          const { items } = await caller.get({
+            entity: "rollup",
+            metric: "blobs",
+            timeFrame: "7d",
+          });
+
+          expect(items[0]).toMatchObject({
+            rollup: "base",
+            previousRank: null,
+            isNew: true,
+          });
+        });
+      });
+
+      describe("when the category is set", () => {
+        it("should reject the request", async () => {
+          await expect(
+            caller.get({ entity: "rollup", category: "other", metric: "blobs" })
+          ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+        });
+      });
+
       describe("when the metric is fees", () => {
         it("should order by the total fee", async () => {
           const { items } = await caller.get({
@@ -293,6 +366,21 @@ describe("rankings router", () => {
             [3, "optimism"],
             [2, "arbitrum"],
             [1, "base"],
+          ]);
+        });
+
+        it("should keep a rollup with no total fee at the end of the fee ranking", async () => {
+          const { items } = await caller.get({
+            entity: "rollup",
+            metric: "fees",
+            timeFrame: "7d",
+            sort: "asc",
+          });
+
+          expect(items.map((i) => [i.rank, i.rollup])).toEqual([
+            [2, "optimism"],
+            [1, "base"],
+            [null, "arbitrum"],
           ]);
         });
       });
@@ -375,6 +463,34 @@ describe("rankings router", () => {
 
         expect(window.granularity).toBe("hour");
         expect(window.periodStarts).toHaveLength(25);
+        expect(items).toHaveLength(1);
+        expect(items[0]?.metrics.totalBlobs).toBe(3);
+        expect(items[0]?.previousRank).toBe(1);
+        expect(items[0]?.series[0]).toBe(2);
+        expect(items[0]?.series.at(-1)).toBe(1);
+      });
+    });
+
+    describe("when the time frame is 30d", () => {
+      it("should read the daily rows of the last 30 days and of the current day", async () => {
+        await ctx.prisma.dailyMetrics.createMany({
+          data: [
+            { rollup: Rollup.BASE, periodStart: TODAY, blobs: 1 },
+            { rollup: Rollup.BASE, periodStart: daysAgo(30), blobs: 2 },
+            { rollup: Rollup.BASE, periodStart: daysAgo(31), blobs: 100 },
+            { rollup: Rollup.ARBITRUM, periodStart: daysAgo(60), blobs: 7 },
+            { rollup: Rollup.OPTIMISM, periodStart: daysAgo(61), blobs: 9 },
+          ].map(toNetworkRow),
+        });
+
+        const { items, window } = await caller.get({
+          entity: "rollup",
+          metric: "blobs",
+          timeFrame: "30d",
+        });
+
+        expect(window.granularity).toBe("day");
+        expect(window.periodStarts).toHaveLength(31);
         expect(items).toHaveLength(1);
         expect(items[0]?.metrics.totalBlobs).toBe(3);
         expect(items[0]?.previousRank).toBe(1);

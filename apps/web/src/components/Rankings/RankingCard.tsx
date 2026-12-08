@@ -1,13 +1,18 @@
 import type { FC, ReactNode } from "react";
+import cn from "classnames";
 
 import { Card } from "~/components/Cards/Card";
 import { EmptyState } from "~/components/EmptyState";
 import { HelpIcon } from "~/components/HelpIcon";
 import { Skeleton } from "~/components/Skeleton";
 import type { RankingMetric } from "~/schemas/rankings";
-import { RankedRow } from "./RankedRow";
-import { getMetricValue } from "./helpers";
-import type { RankingItem } from "./helpers";
+import { RANKED_ROW_VALUE_COLUMN_CLASS_NAME, RankedRow } from "./RankedRow";
+import {
+  getMetricValue,
+  RANKED_ENTITY_COLUMN_LABELS,
+  RANKING_VALUE_COLUMN_LABELS,
+} from "./helpers";
+import type { RankedEntityType, RankingItem } from "./helpers";
 
 export const RANKING_CARD_EMPTY_TEXT = "No activity in this window";
 
@@ -25,6 +30,8 @@ export type RankingCardProps = {
   description?: ReactNode;
   /** The metric that orders the ranking. */
   metric: RankingMetric;
+  /** The type of the rows. It gives the header of the entity column. */
+  entity?: RankedEntityType;
   /** The rows of the ranking. Undefined shows that the rows load. */
   items?: RankingItem[];
   isLoading?: boolean;
@@ -33,6 +40,43 @@ export type RankingCardProps = {
   /** True when the network has an ETH price. Then a fee shows its USD value. */
   hasEthPrice?: boolean;
 };
+
+/**
+ * The headers of the columns of a ranking. Each header has the width of its
+ * column in RankedRow. A screen reader does not need them: each cell of a
+ * row has its own label.
+ */
+function ColumnHeaders({
+  metric,
+  entity,
+}: {
+  metric: RankingMetric;
+  entity: RankedEntityType;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="ranking-column-headers"
+      className="flex items-center gap-2 border-b border-border-light/50 pb-2 text-xs font-medium text-contentTertiary-light dark:border-border-dark/50 dark:text-contentTertiary-dark sm:gap-3"
+    >
+      <span className="w-6 shrink-0 text-right">#</span>
+      <span className="min-w-0 flex-1 truncate">
+        {RANKED_ENTITY_COLUMN_LABELS[entity]}
+      </span>
+      <span className="hidden w-[72px] shrink-0 sm:block">Trend</span>
+      <span
+        className={cn(
+          "shrink-0 truncate text-right",
+          RANKED_ROW_VALUE_COLUMN_CLASS_NAME
+        )}
+      >
+        {RANKING_VALUE_COLUMN_LABELS[metric]}
+      </span>
+      <span className="hidden w-12 shrink-0 text-right sm:block">Share</span>
+      <span className="w-12 shrink-0 whitespace-nowrap text-right">Change</span>
+    </div>
+  );
+}
 
 function RowSkeleton() {
   return (
@@ -57,6 +101,7 @@ export const RankingCard: FC<RankingCardProps> = function ({
   title,
   description,
   metric,
+  entity = "rollup",
   items,
   isLoading = false,
   isError = false,
@@ -84,6 +129,7 @@ export const RankingCard: FC<RankingCardProps> = function ({
         <p className={MESSAGE_CLASS_NAME}>{RANKING_CARD_ERROR_TEXT}</p>
       ) : isRowsLoading ? (
         <div role="status" aria-label={`Loading ${title}`}>
+          <ColumnHeaders metric={metric} entity={entity} />
           <ol>
             {Array.from({ length: SKELETON_ROW_COUNT }, (_, i) => (
               <RowSkeleton key={i} />
@@ -95,18 +141,21 @@ export const RankingCard: FC<RankingCardProps> = function ({
           <EmptyState size="sm" description={RANKING_CARD_EMPTY_TEXT} />
         </div>
       ) : (
-        <ol className="divide-y divide-border-light/50 dark:divide-border-dark/50">
-          {items.map((item, i) => (
-            <RankedRow
-              key={item.address ?? item.rollup}
-              item={item}
-              metric={metric}
-              maxValue={maxValue}
-              hasEthPrice={hasEthPrice}
-              revealIndex={i}
-            />
-          ))}
-        </ol>
+        <>
+          <ColumnHeaders metric={metric} entity={entity} />
+          <ol className="divide-y divide-border-light/50 dark:divide-border-dark/50">
+            {items.map((item, i) => (
+              <RankedRow
+                key={item.address ?? item.rollup}
+                item={item}
+                metric={metric}
+                maxValue={maxValue}
+                hasEthPrice={hasEthPrice}
+                revealIndex={i}
+              />
+            ))}
+          </ol>
+        </>
       )}
     </Card>
   );

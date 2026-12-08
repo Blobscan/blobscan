@@ -116,6 +116,8 @@ Each item has:
 
 Rules:
 
+- Reject a request that has `category` with `entity: rollup`.
+- `sort` applies only to the entities that have a rank. An entity with no rank is always at the end.
 - Use offset pagination (ADR 0004).
 - Expose the procedure in the REST API as `GET /rankings/{entity}`.
 - Cache each response for 10 minutes, keyed by the input. The live aggregates refresh at the same interval.
@@ -133,14 +135,19 @@ Rules:
 - A card bar with two selectors. A change applies immediately.
   - The window selector. Its value is in the URL (`?timeFrame=7d`).
   - The category selector, with the categories of the app: Rollup (default) and Other. Its value is in the URL (`?category=other`).
-  - At the other end of the bar, the dates of the window in UTC, from `window` of the API response. For example "Dec 1 – Dec 8, 2026 UTC". A window of 24 hours also shows the hours.
+  - At the other end of the bar, the dates of the window in UTC, from `window` of the API response. For example "Dec 1 – Dec 8, 2026 UTC". A window of 24 hours also shows only the dates.
+  - The dates have a tooltip that tells that the current period is in progress and that its values are partial.
+- Below the title, one sentence that describes the page. Each card title has a help icon with a description of its metric.
 - No cards with the network totals. The Stats page shows the totals.
 - The page requests only the rankings of the selected category.
-- Each category shows a treemap of blob space share and four ranking cards.
-- The Rollup category shows the rollups. In the treemap, each tile has the rollup colour, and **Other** is a grey tile with the tooltip "Senders with no rollup label".
+- Each category shows four ranking cards and, below them, a treemap of blob space share.
+- A rollup shows the full rollup badge when its column has space for it. If not, it shows the compact badge and a name that can be cut.
+- The Rollup category shows the rollups. In the treemap, each tile has the rollup colour, and **Other** is a grey tile with the tooltip "Senders with no rollup label". A "More rollups" tile shows the rollups after the first 50.
 - The Other category shows the sender addresses with no rollup label (`entity: address`, `category: other`). In the treemap, each tile is a sender, and a "More senders" tile shows the senders after the first 50. The rollups have no tile, so that the senders are easy to compare. The share of a tile is a part of the network total.
 - Each card calls `rankings.get` one time and shows the top 10.
-- Each row shows: rank, entity, a bar in proportion to the first row, value, share, rank movement, and a sparkline of `series`.
+- Each row shows: rank, entity, a sparkline of `series`, value, share, rank movement, and a bar in proportion to the first row.
+- Each card has a header for each column: "#", "Rollup" or "Address", "Trend", the name of the value, "Share" and "Change".
+- A sender address shows as many characters as its column permits, with a minimum of 4 characters on each side of the ellipsis. If the copy button does not fit with this minimum, the row does not show it. On a narrow screen, the share shows at the end of the bar, and the card has no "Trend" and "Share" headers.
 - The usage size cards show efficiency as a secondary value.
 - A card has no link to a full list. The page shows only the top 10 for now.
 

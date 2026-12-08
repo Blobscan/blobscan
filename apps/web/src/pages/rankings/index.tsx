@@ -74,7 +74,7 @@ function getTreemapInput(
   } as const;
 }
 
-type SectionProps = {
+type RankingsContentProps = {
   timeFrame: RankingTimeFrame;
   hasEthPrice: boolean;
   /** False until the page has read the URL. */
@@ -91,7 +91,7 @@ function RankingCardQuery({
   timeFrame,
   hasEthPrice,
   enabled,
-}: SectionProps & { category: RankingCategory; metric: RankingMetric }) {
+}: RankingsContentProps & { category: RankingCategory; metric: RankingMetric }) {
   const { data, isLoading, isError } = api.rankings.get.useQuery(
     { ...CATEGORY_RANKINGS[category], metric, timeFrame, ps: CARD_ROW_COUNT },
     { enabled, ...RANKING_QUERY_OPTIONS }
@@ -102,6 +102,7 @@ function RankingCardQuery({
       title={RANKING_METRIC_LABELS[metric]}
       description={RANKING_METRIC_DESCRIPTIONS[metric]}
       metric={metric}
+      entity={CATEGORY_RANKINGS[category].entity}
       items={data?.items}
       isLoading={!enabled || isLoading}
       isError={isError}
@@ -114,7 +115,7 @@ function RankingCardQuery({
 function RankingCards({
   category,
   ...props
-}: SectionProps & { category: RankingCategory }) {
+}: RankingsContentProps & { category: RankingCategory }) {
   return (
     <>
       {rankingMetricSchema.options.map((metric) => (
@@ -133,7 +134,7 @@ function BlobSpaceShareCard({
   category,
   timeFrame,
   enabled,
-}: Pick<SectionProps, "timeFrame" | "enabled"> & {
+}: Pick<RankingsContentProps, "timeFrame" | "enabled"> & {
   category: RankingCategory;
 }) {
   const { data, isLoading, isError } = api.rankings.get.useQuery(
@@ -166,17 +167,17 @@ function BlobSpaceShareCard({
   );
 }
 
-/** The treemap and the four ranking cards of a category. */
+/** The four ranking cards of a category and, below them, the treemap. */
 function CategoryRankings({
   category,
   ...props
-}: SectionProps & { category: RankingCategory }) {
+}: RankingsContentProps & { category: RankingCategory }) {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <RankingCards category={category} {...props} />
       <div className="lg:col-span-2">
         <BlobSpaceShareCard category={category} {...props} />
       </div>
-      <RankingCards category={category} {...props} />
     </div>
   );
 }

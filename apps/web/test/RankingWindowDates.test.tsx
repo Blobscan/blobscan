@@ -59,12 +59,12 @@ describe("RankingWindowDates", () => {
   });
 
   describe("when the window has hours", () => {
-    it("should show the first and the last hour in UTC", () => {
+    it("should show only the dates of the first and the last hour", () => {
       const { text } = renderDates(
         window_("hour", "2026-12-07T07:00:00Z", "2026-12-08T07:00:00Z")
       );
 
-      expect(text).toBe("Dec 7, 07:00 – Dec 8, 07:00, 2026 UTC");
+      expect(text).toBe("Dec 7 – Dec 8, 2026 UTC");
     });
   });
 

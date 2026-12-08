@@ -89,10 +89,10 @@ describe("RankedEntity", () => {
       expect(container.querySelector("button")).not.toBeNull();
     });
 
-    it("should show the short checksum form of the address", () => {
+    it("should show at least 4 characters on each side of the ellipsis", () => {
       const { link } = renderEntity({ rollup: null, address: ADDRESS });
 
-      expect(link?.textContent).toBe("0x5050F6…5b76C9");
+      expect(link?.textContent).toBe("0x5050…76C9");
     });
 
     it("should show the rollup icon only if the address has a rollup label", () => {

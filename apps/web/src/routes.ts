@@ -30,26 +30,6 @@ export const STAT_PAGE_NAMES = [
 
 export type StatPageName = (typeof STAT_PAGE_NAMES)[number];
 
-/** The query of a ranking page. A value that is not set uses its default. */
-export type RankingsQuery = {
-  timeFrame?: string;
-  category?: string;
-};
-
-function withQuery(path: string, query: RankingsQuery = {}) {
-  const params = new URLSearchParams();
-
-  for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined) {
-      params.set(key, value);
-    }
-  }
-
-  const search = params.toString();
-
-  return search ? `${path}?${search}` : path;
-}
-
 export const routes = {
   blobs: "/blobs",
   blocks: "/blocks",
@@ -69,5 +49,4 @@ export const routes = {
   tx: (hash: string) => `/tx/${hash}`,
   statPage: (name: StatPageName) => `/stats/${name}`,
   statsSection: (section: StatsSection) => `${routes.stats}?tab=${section}`,
-  rankingsOverview: (query?: RankingsQuery) => withQuery("/rankings", query),
 };

@@ -26,6 +26,19 @@ export const RANKING_METRIC_LABELS: Record<RankingMetric, string> = {
   usageSize: "Blob usage size",
 };
 
+// The headers of the columns of a ranking.
+export const RANKING_VALUE_COLUMN_LABELS: Record<RankingMetric, string> = {
+  blobs: "Blobs",
+  transactions: "Transactions",
+  fees: "Total fee",
+  usageSize: "Usage size",
+};
+
+export const RANKED_ENTITY_COLUMN_LABELS: Record<RankedEntityType, string> = {
+  rollup: "Rollup",
+  address: "Address",
+};
+
 export const RANKING_METRIC_DESCRIPTIONS: Record<RankingMetric, string> = {
   blobs:
     "The ranking by the number of blobs. The percentage is the blob space share.",

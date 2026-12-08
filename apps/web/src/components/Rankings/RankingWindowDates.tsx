@@ -18,20 +18,18 @@ const IN_PROGRESS_TEXT: Record<Ranking["window"]["granularity"], string> = {
 };
 
 /**
- * Returns the text of the first and the last period of a rolling window, in
- * UTC. A window of days shows dates, for example "Dec 1 – Dec 8, 2026". A
- * window of hours also shows the hour, for example
- * "Dec 7, 07:00 – Dec 8, 07:00, 2026".
+ * Returns the text of the dates of the first and the last period of a
+ * rolling window, in UTC, for example "Dec 1 – Dec 8, 2026". A window of
+ * hours also shows only the dates.
  */
-export function formatRankingWindow({
-  granularity,
+function formatRankingWindow({
   start,
   periodStarts,
 }: Ranking["window"]) {
   const first = dayjs.utc(start);
   // The last period is the current period.
   const last = dayjs.utc(periodStarts[periodStarts.length - 1] ?? start);
-  const format = granularity === "hour" ? "MMM D, HH:mm" : "MMM D";
+  const format = "MMM D";
   // The first date shows its year only when the window has two years.
   const firstYear = first.year() === last.year() ? "" : `, ${first.year()}`;
 

@@ -46,7 +46,7 @@ export type Filters = Partial<{
   sort: Prisma.SortOrder;
 }>;
 
-const sortSchema = z.enum(["asc", "desc"]);
+export const sortSchema = z.enum(["asc", "desc"]);
 
 const typeSchema = z.enum(["reorged", "canonical"]);
 

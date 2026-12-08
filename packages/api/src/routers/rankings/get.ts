@@ -1,7 +1,10 @@
+import { TRPCError } from "@trpc/server";
+
 import { Prisma } from "@blobscan/db";
 import { z } from "@blobscan/zod";
 
 import type { TRPCContext } from "../../context";
+import { sortSchema } from "../../middlewares/withFilters";
 import { publicProcedure } from "../../procedures";
 import { cacheTRPCQuery } from "../../utils";
 import type { EntitySums, RankingWindows, SeriesRow } from "./helpers";
@@ -45,7 +48,7 @@ const inputSchema = z.object({
     .describe(
       "The rolling window. `1d` uses hourly periods. `7d` and `30d` use daily periods. The current period is included, and its values are partial."
     ),
-  sort: z.enum(["asc", "desc"]).default("desc"),
+  sort: sortSchema.default("desc"),
   // Offset pagination. See docs/adr/0004-offset-pagination-for-rankings.md.
   p: z.number().int().positive().default(1),
   ps: z.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
@@ -236,4 +239,15 @@ export const get = publicProcedure
   })
   .input(inputSchema)
   .output(outputSchema)
-  .query(({ ctx, input }) => getRanking({ ctx, input }));
+  .query(({ ctx, input }) => {
+    // The check is here and not in the input schema, because the OpenAPI
+    // generator accepts only a plain object schema.
+    if (input.entity === "rollup" && input.category) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "The `category` input applies only to the `address` entity.",
+      });
+    }
+
+    return getRanking({ ctx, input });
+  });

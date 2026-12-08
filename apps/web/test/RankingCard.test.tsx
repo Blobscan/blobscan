@@ -31,6 +31,10 @@ async function renderCard(props: Partial<RankingCardProps> = {}) {
         '[role="group"] > :first-child'
       ),
     ].map((bar) => bar.style.width),
+    columnHeaders: [
+      ...(container.querySelector('[data-testid="ranking-column-headers"]')
+        ?.children ?? []),
+    ].map((header) => header.textContent),
     revealDelays: [
       ...container.querySelectorAll<HTMLElement>("li.content-reveal"),
     ].map((row) => row.style.animationDelay),
@@ -57,6 +61,35 @@ describe("RankingCard", () => {
       const { barWidths } = await renderCard();
 
       expect(barWidths).toEqual(["100%", "25%"]);
+    });
+
+    it("should show a header for each column", async () => {
+      const { columnHeaders } = await renderCard();
+
+      expect(columnHeaders).toEqual([
+        "#",
+        "Rollup",
+        "Trend",
+        "Blobs",
+        "Share",
+        "Change",
+      ]);
+    });
+
+    it("should name the entity and the value columns by the ranking", async () => {
+      const { columnHeaders } = await renderCard({
+        entity: "address",
+        metric: "fees",
+      });
+
+      expect(columnHeaders).toEqual([
+        "#",
+        "Address",
+        "Trend",
+        "Total fee",
+        "Share",
+        "Change",
+      ]);
     });
 
     it("should show the rows one after the other", async () => {
@@ -113,6 +146,9 @@ describe("RankingCard", () => {
       });
 
       expect(container.querySelector('[role="status"]')).not.toBeNull();
+      expect(
+        container.querySelector('[data-testid="ranking-column-headers"]')
+      ).not.toBeNull();
       expect(skeletonRows).toHaveLength(10);
       expect(rows).toHaveLength(0);
     });
@@ -129,6 +165,9 @@ describe("RankingCard", () => {
       const { rows } = await renderCard({ items: [] });
 
       expect(rows).toHaveLength(0);
+      expect(
+        container.querySelector('[data-testid="ranking-column-headers"]')
+      ).toBeNull();
       expect(container.textContent).toContain("No activity in this window");
     });
   });

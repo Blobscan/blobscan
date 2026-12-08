@@ -1,7 +1,7 @@
 import dayjs from "@blobscan/dayjs";
 import type { BlobscanPrismaClient } from "@blobscan/db";
 import { Prisma } from "@blobscan/db";
-import { z } from "@blobscan/zod";
+import { timeFrameSchema, z } from "@blobscan/zod";
 
 import { getPeriodStart } from "../../time-frames";
 import { getTimeFrameDays } from "../../time-frames";
@@ -25,7 +25,7 @@ export const rankingMetricSchema = z.enum([
 
 export type RankingMetric = z.infer<typeof rankingMetricSchema>;
 
-export const rankingTimeFrameSchema = z.enum(["1d", "7d", "30d"]);
+export const rankingTimeFrameSchema = timeFrameSchema.extract(["1d", "7d", "30d"]);
 
 export type RankingTimeFrame = z.infer<typeof rankingTimeFrameSchema>;
 
@@ -164,28 +164,28 @@ function buildEntitySumsSql(
   from: string,
   to: string | null
 ) {
-  const p = source.prefix;
+  const { prefix } = source;
 
   return `
     SELECT
       ${source.entityColumn} AS entity,
-      COALESCE(SUM(${p}_blobs), 0)::NUMERIC AS blobs,
-      COALESCE(SUM(${p}_transactions), 0)::NUMERIC AS transactions,
-      COALESCE(SUM(${p}_blob_base_fee), 0)::NUMERIC AS blob_fee,
+      COALESCE(SUM(${prefix}_blobs), 0)::NUMERIC AS blobs,
+      COALESCE(SUM(${prefix}_transactions), 0)::NUMERIC AS transactions,
+      COALESCE(SUM(${prefix}_blob_base_fee), 0)::NUMERIC AS blob_fee,
       ${sumIfComplete(
-        `${p}_execution_base_fee`
+        `${prefix}_execution_base_fee`
       )}::NUMERIC AS execution_base_fee,
-      ${sumIfComplete(`${p}_priority_fee`)}::NUMERIC AS priority_fee,
-      SUM(${p}_blob_base_fee_usd) AS blob_fee_usd,
+      ${sumIfComplete(`${prefix}_priority_fee`)}::NUMERIC AS priority_fee,
+      SUM(${prefix}_blob_base_fee_usd) AS blob_fee_usd,
       ${sumIfComplete(
-        `${p}_execution_base_fee_usd`,
-        `${p}_execution_base_fee`
+        `${prefix}_execution_base_fee_usd`,
+        `${prefix}_execution_base_fee`
       )} AS execution_base_fee_usd,
       ${sumIfComplete(
-        `${p}_priority_fee_usd`,
-        `${p}_priority_fee`
+        `${prefix}_priority_fee_usd`,
+        `${prefix}_priority_fee`
       )} AS priority_fee_usd,
-      COALESCE(SUM(${p}_blob_usage_size), 0)::NUMERIC AS usage_size,
+      COALESCE(SUM(${prefix}_blob_usage_size), 0)::NUMERIC AS usage_size,
       COALESCE(SUM(${source.blobSize}), 0)::NUMERIC AS blob_size
     FROM ${source.table}
     WHERE ${source.where}
@@ -265,6 +265,8 @@ export function findRankedRows(
 ) {
   const source = getEntitySource(entity, windows.granularity, category);
   const value = METRIC_VALUE_SQL[metric];
+  // The sort applies only to the entities that have a rank. An entity with
+  // no rank is always at the end, in the order of the entity identifier.
   const order = sort === "asc" ? "DESC" : "ASC";
   const isAddress = entity === "address";
 
@@ -293,7 +295,10 @@ export function findRankedRows(
     FROM current_ranks c
       LEFT JOIN previous_ranks p ON p.entity = c.entity
       ${isAddress ? "LEFT JOIN address a ON a.address = c.entity" : ""}
-    ORDER BY c.position ${order}
+    ORDER BY
+      (c.rank IS NULL) ASC,
+      CASE WHEN c.rank IS NOT NULL THEN c.position END ${order},
+      c.entity ASC
     LIMIT $3 OFFSET $4`,
     windows.start,
     windows.previousStart,
@@ -327,12 +332,12 @@ export function findSeriesRows(
   }
 ) {
   const source = getEntitySource(entity, windows.granularity);
-  const p = source.prefix;
+  const { prefix } = source;
   const value = {
-    blobs: `${p}_blobs`,
-    transactions: `${p}_transactions`,
-    fees: `${p}_blob_base_fee + ${p}_execution_base_fee + ${p}_priority_fee`,
-    usageSize: `${p}_blob_usage_size`,
+    blobs: `${prefix}_blobs`,
+    transactions: `${prefix}_transactions`,
+    fees: `${prefix}_blob_base_fee + ${prefix}_execution_base_fee + ${prefix}_priority_fee`,
+    usageSize: `${prefix}_blob_usage_size`,
   }[metric];
 
   return prisma.$queryRawUnsafe<SeriesRow[]>(
@@ -350,7 +355,10 @@ export function findSeriesRows(
 }
 
 export type TotalsRow = EntitySums & {
-  /** The category. It is null for the network totals. */
+  /**
+   * The category. It is null for the network totals. The name is `entity`
+   * because buildEntitySumsSql gives this name to the column of the group.
+   */
   entity: string | null;
 };
 
@@ -466,9 +474,9 @@ export const EMPTY_SUMS: EntitySums = {
   blob_fee: new Prisma.Decimal(0),
   execution_base_fee: new Prisma.Decimal(0),
   priority_fee: new Prisma.Decimal(0),
-  blob_fee_usd: null,
-  execution_base_fee_usd: null,
-  priority_fee_usd: null,
+  blob_fee_usd: 0,
+  execution_base_fee_usd: 0,
+  priority_fee_usd: 0,
   usage_size: new Prisma.Decimal(0),
   blob_size: new Prisma.Decimal(0),
 };
@@ -485,9 +493,9 @@ export function getShare(
     return null;
   }
 
-  const total_ = new Prisma.Decimal(total);
+  const totalDecimal = new Prisma.Decimal(total);
 
-  return total_.isZero()
+  return totalDecimal.isZero()
     ? null
-    : new Prisma.Decimal(value).div(total_).toNumber();
+    : new Prisma.Decimal(value).div(totalDecimal).toNumber();
 }
