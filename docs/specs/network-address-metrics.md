@@ -244,7 +244,8 @@ The cards show the role of the role selector (see "Charts"), except Active Rollu
 - A role selector (Addresses, Senders, Receivers) controls the cards and the Address Flow and Total Addresses charts. The selector is in the header of these two charts. The default is Addresses. On a section page, the selector is kept in the URL, the same as the other chart filters. The overview keeps it in the state, and its links give it to the section pages.
 - The Address Flow chart hides the churned bars at the hour level, and for the current period.
 - The Address Flow chart shows the new addresses in light green, the returning addresses in green and the churned addresses in red.
-- The charts use `ChartBase`, with the legend at the bottom. The current period is partial, the same as the other charts.
+- The charts use `ChartBase`. A chart that shows the series of the dimensions (the categories and the rollups) has the legend on the right: Active Senders. The other charts have the legend at the bottom.
+- The current period is partial, the same as the other charts.
 
 ### Transactions tab
 

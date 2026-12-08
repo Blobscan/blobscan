@@ -12,6 +12,7 @@ export const TotalUniqueAddressesChart = createTimeseriesChart({
       "The number of addresses that sent and that received their first blob transaction in each period. A self-send does not make an address a receiver. An address can be in the two groups.",
     title: "New Senders and Receivers",
     yAxis: { type: "count" },
+    legendPosition: "bottom",
     timeseries: [
       {
         name: "New Receivers",
