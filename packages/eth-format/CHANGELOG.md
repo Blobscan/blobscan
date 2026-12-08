@@ -1,5 +1,11 @@
 # @blobscan/eth-format
 
+## 0.2.0
+
+### Minor Changes
+
+- [#1186](https://github.com/Blobscan/blobscan/pull/1186) [`34da171`](https://github.com/Blobscan/blobscan/commit/34da1715542888069b03f10168657fbf996a2686) Thanks [@PJColombo](https://github.com/PJColombo)! - Added `getEtherUnitLabel`, which gives the name of an Ether unit as the formatted values show it, for example "Ether" for `ether`.
+
 ## 0.1.1
 
 ### Patch Changes
