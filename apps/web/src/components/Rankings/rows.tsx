@@ -51,8 +51,11 @@ export type RankedRowOptions = {
 // value, and it has the bar of the fee parts below it.
 const RANK_COLUMN_CLASS_NAME = "w-8";
 // The trend column has more padding on its right side, so that the sparkline
-// is clearly apart from the value.
-export const TREND_COLUMN_CLASS_NAME = "hidden w-36 pr-6 sm:table-cell";
+// is clearly apart from the value. The column does not show on a narrow
+// screen. It also does not show between `lg` and `xl`: there the page has
+// two columns of cards, and a card is too narrow for the trend.
+export const TREND_COLUMN_CLASS_NAME =
+  "hidden w-36 pr-6 sm:table-cell lg:hidden xl:table-cell";
 const SPARKLINE_WIDTH = 112;
 
 /** The position of the trend column in a row. */

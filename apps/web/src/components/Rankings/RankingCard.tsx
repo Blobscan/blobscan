@@ -47,9 +47,14 @@ export type RankingCardProps = {
   isSharePartial?: boolean;
 };
 
-// A narrow screen cannot show all the columns. The table then keeps this
-// width and scrolls horizontally, as the other tables of the app.
-const TABLE_CLASS_NAME = "min-w-[30rem] sm:min-w-0";
+// The minimum width of the table. It keeps space for the entity column,
+// which gets the width that the other columns do not use. Without it, the
+// entity column can get no width, and its header then has one letter on
+// each line. When the card is narrower, the table scrolls horizontally, as
+// the other tables of the app. The width is smaller where the trend column
+// does not show.
+const TABLE_CLASS_NAME =
+  "min-w-[30rem] sm:min-w-[34rem] lg:min-w-[25rem] xl:min-w-[34rem]";
 
 /** Returns the rows that show while the ranking loads. */
 function getSkeletonRows(columnCount: number): TableRow[] {
