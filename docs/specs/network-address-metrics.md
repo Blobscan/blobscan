@@ -62,9 +62,11 @@ For a period P at a level, with the address table of the same level (`address_{l
 | Active rollups | `COUNT(DISTINCT address.rollup)` over the active senders of P, without NULL |
 
 - The address tables get two generated columns, `is_sender` and `is_receiver`, with the rules of active sender and active receiver. Dagster and the API read these columns, so the rules are in one place.
-- "Earlier period" and "before the end of P" read `address_daily_metrics` for the days before P. The unique key `(address, period_start)` makes the lookup of each address an index lookup.
+- "Earlier period" and "before the end of P" read `address_all_time_metrics`, which has one row for each address. Its `sent_first_block_timestamp` and its new `received_first_non_self_block_timestamp` give the time at which an address became a sender and a receiver. These times are global, so they are correct for any P. The unique key on `address` makes the lookup of each address of P an index lookup, and the totals are a count of one row for each address, not of one row for each address and day.
+- `received_first_block_timestamp` cannot serve, because it counts a self-send. Add `received_first_non_self_block_timestamp` (`TIMESTAMP(3)`, NULL when the address received only self-sends) to the six address tables. The address SQL calculates it from the transactions, and the rollup and all-time SQL take its `MIN`.
+- The all-time rows cover the days until `aggregated_until`. The SQL also reads the address rows that are not in them yet: the daily rows after `aggregated_until` and before the day of P. Without all-time rows, this is the full daily history.
 - At the hour level, they also read `address_hourly_metrics` for the hours of the day before and the earlier hours of the same day. Thus an hour does not wait for the `address_daily_metrics` row of the day before, which the automation updates some time after that day ends.
-- `total_*` reads the full daily table: 160k rows now, about 1 s (see the measurements in `docs/specs/address-metrics.md`).
+- `total_*` counts the all-time rows (one for each address), plus the few daily rows after `aggregated_until`. A full read of the daily table (160k rows now, about 1 s, see `docs/specs/address-metrics.md`) would occur in each run of each level, and its cost would grow each day.
 
 ### Churned
 
@@ -109,6 +111,8 @@ Each network level reads the address table of the same level, so it runs after i
 | `yearly_metrics` | `address_yearly_metrics`, same partition and the previous partition |
 | `all_time_metrics` | It also reads `address_all_time_metrics` and `address_daily_metrics`. Its schedule does not change. |
 
+- Each network level also reads `address_all_time_metrics` for the earlier activity. It does not depend on it as an asset: the all-time asset runs only after a closed period changes, and the SQL reads the daily rows after `aggregated_until`.
+
 - `daily_metrics` depends on the previous partition of `address_daily_metrics` too, for churned. Use `TimeWindowPartitionMapping(start_offset=-1)`.
 - `address_hourly_metrics` does not depend on `hourly_metrics` anymore, and it has no automation condition: `hourly_metrics_job` runs it. `address_daily_metrics` keeps its dependency on `address_hourly_metrics`.
 - The automation conditions of the other assets do not change. A re-run of an address partition also runs the network partition of the same level.
@@ -143,7 +147,7 @@ Each network level reads the address table of the same level, so it runs after i
 
 ### Backfill
 
-1. The address assets must have the full history: the daily, weekly, monthly, yearly and all-time backfills of `docs/specs/address-metrics.md`.
+1. The address assets must have the full history: the daily, weekly, monthly, yearly and all-time backfills of `docs/specs/address-metrics.md`. This also fills `received_first_non_self_block_timestamp`.
 2. Run a backfill of `daily_metrics` for the full history (`BackfillPolicy.multi_run(30)`). The eager automation then runs `weekly_metrics`, `monthly_metrics` and `yearly_metrics` again.
 3. Run a backfill of `hourly_metrics` for the last 30 days. Older hours keep NULL in the new columns, and their `total_unique_*` keep the old values.
 4. Run `all_time_metrics` one time.
@@ -232,6 +236,8 @@ The cards show the role of the role selector (see "Charts"), except Active Rollu
   - an address that is a new sender and later a new receiver is a new address one time
   - new and total at the hour level, with activity on an earlier day
   - an hour reads the address hourly rows of the day before, also without the daily row of that day
+  - a self-sender that later receives from another address is a new receiver
+  - without all-time rows, the values are the same (the daily rows are read)
   - the category and rollup rows count only the new addresses that sent
   - churned at a boundary (the first day of a month, the first week of a year), NULL at the hour level and for the current period
   - a forked transaction does not make an address active or new
