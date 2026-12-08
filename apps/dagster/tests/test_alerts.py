@@ -16,15 +16,18 @@ from dagster._core.storage.asset_check_execution_record import (
 from analytics.defs.alerts import (
     BACKFILL_FAILURE_STATUSES,
     HOURLY_METRICS_STALE_AFTER_SECONDS,
+    QUEUED_RUN_ALERT_AFTER_SECONDS,
     BulkActionStatus,
     asset_path,
     backfill_failure_alert,
     backfill_in_progress,
     check_description,
     hourly_metrics_staleness_alert,
+    is_live_run,
     last_live_update,
     metrics_run_failure_alert,
     ntfy_payload,
+    run_queue_backlog_alert,
     send_alert,
     ui_url,
 )
@@ -399,3 +402,111 @@ class TestBackfillFailureAlert:
     def test_falls_back_to_creation_time_without_end_time(self):
         alert, _, _ = self._evaluate([_backfill("no-end", None)], cursor="500.0")
         alert.assert_called_once()
+
+
+_AUTOMATION = {"dagster/backfill": "a1", "dagster/from_automation_condition": "true"}
+_SCHEDULE = {"dagster/schedule_name": "live_hourly_schedule"}
+_USER_BACKFILL = {"dagster/backfill": "big1"}
+
+
+def _queued(tags: dict[str, str], minutes_ago: float):
+    created = datetime.fromtimestamp(time.time() - minutes_ago * 60, tz=UTC)
+    return SimpleNamespace(
+        dagster_run=SimpleNamespace(tags=tags), create_timestamp=created,
+    )
+
+
+def _requested(backfill_id: str, minutes_ago: float, tags: dict[str, str]):
+    return SimpleNamespace(
+        backfill_id=backfill_id,
+        backfill_timestamp=time.time() - minutes_ago * 60,
+        tags=tags,
+    )
+
+
+@pytest.mark.parametrize("tags", [{}, _SCHEDULE, _AUTOMATION])
+def test_is_live_run(tags: dict[str, str]):
+    assert is_live_run(tags)
+
+
+def test_a_backfill_run_is_not_live():
+    assert not is_live_run(_USER_BACKFILL)
+
+
+class TestRunQueueBacklogAlert:
+    _WAIT = QUEUED_RUN_ALERT_AFTER_SECONDS / 60
+
+    def _evaluate(self, queued: list, backfills: list, cursor: str | None):
+        instance = dg.DagsterInstance.ephemeral()
+        context = dg.build_sensor_context(instance=instance, cursor=cursor)
+        with (
+            patch.object(
+                dg.DagsterInstance, "get_run_records", return_value=queued,
+            ) as get_run_records,
+            patch.object(
+                dg.DagsterInstance, "get_backfills", return_value=backfills,
+            ),
+            patch("analytics.defs.alerts.send_alert") as alert,
+        ):
+            run_queue_backlog_alert(context)
+        return alert, context.cursor, get_run_records
+
+    def test_is_running_by_default(self):
+        assert (
+            run_queue_backlog_alert.default_status == dg.DefaultSensorStatus.RUNNING
+        )
+
+    def test_looks_at_queued_runs_only(self):
+        _, _, get_run_records = self._evaluate([], [], cursor=None)
+        statuses = get_run_records.call_args.kwargs["filters"].statuses
+        assert statuses == [dg.DagsterRunStatus.QUEUED]
+
+    def test_alerts_when_live_runs_wait_behind_a_backfill(self):
+        queued = [
+            _queued(_SCHEDULE, self._WAIT + 15),
+            _queued(_AUTOMATION, self._WAIT + 5),
+            _queued(_SCHEDULE, 1),  # not waiting long yet
+            _queued(_USER_BACKFILL, self._WAIT + 60),  # the backfill's own
+        ]
+        backfills = [
+            _requested("big1", 40, {"dagster/from_ui": "true"}),
+            _requested("auto1", 5, _AUTOMATION),
+        ]
+        alert, cursor, _ = self._evaluate(queued, backfills, cursor="clear")
+
+        alert.assert_called_once()
+        text = alert.call_args.args[0]
+        assert text.startswith(":warning: 2 run(s) that keep the metrics current")
+        assert f"up to {int(self._WAIT + 15)} minutes" in text
+        assert "(automation: 1, schedule: 1)" in text
+        assert "backfill `big1` (started 40 minutes ago)" in text
+        assert "auto1" not in text
+        assert alert.call_args.kwargs["ui_path"] == "/runs/b/big1"
+        assert cursor == "backlog"
+
+    def test_without_a_backfill_links_to_the_runs(self):
+        queued = [_queued({}, self._WAIT + 1)]
+        alert, _, _ = self._evaluate(queued, [], cursor=None)
+        text = alert.call_args.args[0]
+        assert "(other: 1)" in text
+        assert "Held by" not in text
+        assert alert.call_args.kwargs["ui_path"] == "/runs"
+
+    def test_a_backfills_own_queue_is_not_a_backlog(self):
+        queued = [_queued(_USER_BACKFILL, self._WAIT + 60)]
+        alert, cursor, _ = self._evaluate(queued, [], cursor=None)
+        alert.assert_not_called()
+        assert cursor == "clear"
+
+    def test_does_not_repeat_while_in_backlog(self):
+        queued = [_queued(_SCHEDULE, self._WAIT + 1)]
+        alert, cursor, _ = self._evaluate(queued, [], cursor="backlog")
+        alert.assert_not_called()
+        assert cursor == "backlog"
+
+    def test_alerts_on_recovery(self):
+        alert, cursor, _ = self._evaluate([], [], cursor="backlog")
+        alert.assert_called_once()
+        assert "moving again" in alert.call_args.args[0]
+        assert alert.call_args.kwargs["ui_path"] == "/runs"
+        assert cursor == "clear"
