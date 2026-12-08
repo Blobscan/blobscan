@@ -115,6 +115,7 @@ Each item has:
 - `share`: the share for the selected metric, from 0 to 1.
 
 The response also has `isSharePartial`: true when the network total of the metric is not available.
+
 - `series`: the values of the selected metric for each period of the window. A period with no row is zero. A period with no execution fee data is null in a fee series.
 
 Rules:
@@ -149,7 +150,8 @@ Rules:
 - The Other category shows the sender addresses with no rollup label (`entity: address`, `category: other`). In the treemap, each tile is a sender, and a "More senders" tile shows the senders after the first 50. The rollups have no tile, so that the senders are easy to compare. The share of a tile is a part of the network total.
 - Each card calls `rankings.get` one time and shows the top 10.
 - Each row shows: rank, entity, a sparkline of `series`, value, share and rank movement.
-- Each bar is below the value that it refers to. Below the share, a bar shows the share. A full bar is the network total. The bars of all the rows have the same length and are in one column. All the bars of a ranking are the same component (`MetricDistribution` with no legend), so they look the same. The tooltip of the share bar gives the share and tells what the total is. The share column and the fee column are wider than the other value columns.
+- Each bar is below the value that it refers to. Below the share, a bar shows the share. A full bar is the network total. The bars of all the rows have the same length and are in one column. All the bars of a ranking are the same component (`MetricDistribution` with no legend), so they look the same. The tooltip of the share bar gives the share and tells what the total is. Each column has the same width in all the cards, and all the rows have the same height, so the columns and the bars of the cards are in line. In the fee ranking, the two bars of a row are on one line, at the bottom of the row. In the other rankings, the share bar is immediately below the share. The trend column is wide, and it has more space on its right side, so that the sparkline is clearly apart from the value.
+- Each card shows its rows with the `Table` component of the app, with fixed column widths. This keeps the ranking cards consistent with the other tables. On a narrow screen, the table is wider than the card and the card scrolls horizontally.
 - The link to the page in the navigation has the default category (`/rankings?category=rollup`).
 - Each card has a header for each column: "#", "Rollup" or "Address", "Trend", the name of the value, "Share" and "Change".
 - A sender address shows as many characters as its column permits, with a minimum of 4 characters on each side of the ellipsis. If the copy button does not fit with this minimum, the row does not show it. On a narrow screen, the card has no sparkline and no "Trend" header.

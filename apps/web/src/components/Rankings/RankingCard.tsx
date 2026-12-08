@@ -1,21 +1,19 @@
 import type { FC, ReactNode } from "react";
-import cn from "classnames";
 
 import { Card } from "~/components/Cards/Card";
 import { EmptyState } from "~/components/EmptyState";
 import { HelpIcon } from "~/components/HelpIcon";
 import { Skeleton } from "~/components/Skeleton";
+import { Table } from "~/components/Table";
+import type { TableRow } from "~/components/Table";
 import type { RankedEntityType, RankingMetric } from "~/schemas/rankings";
-import {
-  RANKED_ROW_SHARE_COLUMN_CLASS_NAME,
-  getValueColumnClassName,
-  RankedRow,
-} from "./RankedRow";
-import {
-  RANKED_ENTITY_COLUMN_LABELS,
-  RANKING_VALUE_COLUMN_LABELS,
-} from "./helpers";
 import type { RankingItem } from "./helpers";
+import {
+  getRankedRow,
+  getRankingHeader,
+  TREND_COLUMN_CLASS_NAME,
+  TREND_COLUMN_INDEX,
+} from "./rows";
 
 export const RANKING_CARD_EMPTY_TEXT = "No activity in this window";
 
@@ -49,64 +47,28 @@ export type RankingCardProps = {
   isSharePartial?: boolean;
 };
 
-/**
- * The headers of the columns of a ranking. Each header has the width of its
- * column in RankedRow. A screen reader does not need them: each cell of a
- * row has its own label.
- */
-function ColumnHeaders({
-  metric,
-  entity,
-}: {
-  metric: RankingMetric;
-  entity: RankedEntityType;
-}) {
-  return (
-    <div
-      aria-hidden="true"
-      data-testid="ranking-column-headers"
-      className="flex items-center gap-2 border-b border-border-light/50 pb-2 text-xs font-medium text-contentTertiary-light dark:border-border-dark/50 dark:text-contentTertiary-dark sm:gap-3"
-    >
-      <span className="w-6 shrink-0 text-right">#</span>
-      <span className="min-w-0 flex-1 truncate">
-        {RANKED_ENTITY_COLUMN_LABELS[entity]}
-      </span>
-      <span className="hidden w-[72px] shrink-0 sm:block">Trend</span>
-      <span
-        className={cn(
-          "shrink-0 truncate text-right",
-          getValueColumnClassName(metric)
-        )}
-      >
-        {RANKING_VALUE_COLUMN_LABELS[metric]}
-      </span>
-      <span
-        className={cn(
-          "shrink-0 text-right",
-          RANKED_ROW_SHARE_COLUMN_CLASS_NAME
-        )}
-      >
-        Share
-      </span>
-      <span className="w-12 shrink-0 whitespace-nowrap text-right">Change</span>
-    </div>
-  );
-}
+// A narrow screen cannot show all the columns. The table then keeps this
+// width and scrolls horizontally, as the other tables of the app.
+const TABLE_CLASS_NAME = "min-w-[30rem] sm:min-w-0";
 
-function RowSkeleton() {
-  return (
-    <li className="flex flex-col gap-1.5 py-2.5" aria-hidden="true">
-      <div className="flex items-center gap-3">
-        <Skeleton width={16} height={16} />
-        <div className="flex-1">
-          <Skeleton width="45%" height={16} />
+/** Returns the rows that show while the ranking loads. */
+function getSkeletonRows(columnCount: number): TableRow[] {
+  return Array.from({ length: SKELETON_ROW_COUNT }, () => ({
+    cells: Array.from({ length: columnCount }, (_, i) => ({
+      // The height is the height of a cell with data.
+      item: (
+        <div
+          data-testid="ranking-row-skeleton"
+          className="flex h-12 items-center"
+          aria-hidden="true"
+        >
+          <Skeleton width="100%" height={16} />
         </div>
-        <Skeleton width={56} height={16} />
-        <Skeleton width={48} height={16} />
-        <Skeleton width={36} height={16} />
-      </div>
-    </li>
-  );
+      ),
+      // The trend column does not show on a narrow screen.
+      className: i === TREND_COLUMN_INDEX ? TREND_COLUMN_CLASS_NAME : "",
+    })),
+  }));
 }
 
 /** A card with the first rows of a ranking. */
@@ -123,6 +85,7 @@ export const RankingCard: FC<RankingCardProps> = function ({
 }) {
   const isRowsLoading = isLoading || items === undefined;
   const isEmpty = !isRowsLoading && items.length === 0;
+  const header = getRankingHeader(metric, entity);
 
   return (
     <Card
@@ -137,35 +100,30 @@ export const RankingCard: FC<RankingCardProps> = function ({
     >
       {isError ? (
         <p className={MESSAGE_CLASS_NAME}>{RANKING_CARD_ERROR_TEXT}</p>
-      ) : isRowsLoading ? (
-        <div role="status" aria-label={`Loading ${title}`}>
-          <ColumnHeaders metric={metric} entity={entity} />
-          <ol>
-            {Array.from({ length: SKELETON_ROW_COUNT }, (_, i) => (
-              <RowSkeleton key={i} />
-            ))}
-          </ol>
-        </div>
       ) : isEmpty ? (
         <div className="h-56">
           <EmptyState size="sm" description={RANKING_CARD_EMPTY_TEXT} />
         </div>
       ) : (
-        <>
-          <ColumnHeaders metric={metric} entity={entity} />
-          <ol className="divide-y divide-border-light/50 dark:divide-border-dark/50">
-            {items.map((item, i) => (
-              <RankedRow
-                key={item.address ?? item.rollup}
-                item={item}
-                metric={metric}
-                hasEthPrice={hasEthPrice}
-                isSharePartial={isSharePartial}
-                revealIndex={i}
-              />
-            ))}
-          </ol>
-        </>
+        <div
+          role={isRowsLoading ? "status" : undefined}
+          aria-label={isRowsLoading ? `Loading ${title}` : undefined}
+        >
+          <Table
+            className={TABLE_CLASS_NAME}
+            size="xs"
+            headers={[header]}
+            rows={
+              isRowsLoading
+                ? getSkeletonRows(header.cells.length)
+                : items.map((item) =>
+                    getRankedRow({ item, metric, hasEthPrice, isSharePartial })
+                  )
+            }
+            fixedColumnsWidth
+            revealRows={!isRowsLoading}
+          />
+        </div>
       )}
     </Card>
   );
