@@ -3,6 +3,7 @@ import { Fragment } from "react";
 
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
+import { STAT_PAGE_NAMES } from "~/routes";
 import type { StatPageName } from "~/routes";
 import type { StatsVariant } from "../types";
 import { CHART_COLUMNS } from "./charts";
@@ -16,8 +17,9 @@ export type StatsChartView = {
 
 /**
  * Selects the views that a section shows. The overview shows all the views
- * of the section. A detail page shows only the view of its page, or the
- * first view when no view has that page.
+ * of the section, in the order of `STAT_PAGE_NAMES`. The chart menu of a
+ * detail page uses the same order. A detail page shows only the view of its
+ * page, or the first view when no view has that page.
  */
 export function selectViews(
   variant: StatsVariant,
@@ -25,7 +27,10 @@ export function selectViews(
   page?: StatPageName
 ): StatsChartView[] {
   if (variant === "overview") {
-    return views;
+    return [...views].sort(
+      (a, b) =>
+        STAT_PAGE_NAMES.indexOf(a.page) - STAT_PAGE_NAMES.indexOf(b.page)
+    );
   }
 
   const view = views.find((v) => v.page === page) ?? views[0];

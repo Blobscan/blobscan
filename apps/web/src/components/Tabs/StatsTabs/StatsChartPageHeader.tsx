@@ -1,14 +1,13 @@
 import type { FC } from "react";
 import NextLink from "next/link";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { CheckIcon } from "@heroicons/react/20/solid";
 import { ChevronDownIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
-import cn from "classnames";
 
-import { iconVariants } from "~/components/IconButton";
+import { IconButton } from "~/components/IconButton";
 import {
-  getPopoverCardClassName,
-  POPOVER_MENU_ITEM_ACTIVE_CLASS_NAME,
+  getPopoverMenuClassName,
+  getPopoverMenuItemClassName,
+  PopoverMenuItemContent,
 } from "~/components/PopoverCard";
 
 export type StatsChartPageLink = {
@@ -16,30 +15,38 @@ export type StatsChartPageLink = {
   href: string;
 };
 
+export type StatsChartPageMenuItem = StatsChartPageLink & {
+  /** The chart of the page. The menu shows a check mark next to it. */
+  isCurrent: boolean;
+};
+
 export type StatsChartPageHeaderProps = {
   /** The name of the chart, the last part of the breadcrumb. */
-  title: string;
-  /** The stats section of the chart. "Stats" goes back to its tab. */
-  section: StatsChartPageLink;
+  chartLabel: string;
+  /**
+   * The stats section of the chart. "Stats" links to it, and the menu
+   * button uses its label.
+   */
+  sectionLink: StatsChartPageLink;
   /**
    * The charts of the section, the current chart included. With two charts
-   * or more, the arrow next to the title opens them in a menu.
+   * or more, the arrow next to the chart name opens them in a menu.
    */
-  charts: (StatsChartPageLink & { isCurrent?: boolean })[];
+  charts: StatsChartPageMenuItem[];
 };
 
 /**
  * The header of a stats chart page: a breadcrumb title. "Stats" goes back to
  * the section tab of the chart. The arrow after the chart name opens the
- * other charts of the section. The arrow has the style of the navigation
- * arrows of the details pages.
+ * charts of the section. The arrow has the style of the navigation arrows of
+ * the details pages.
  */
 export const StatsChartPageHeader: FC<StatsChartPageHeaderProps> = function ({
-  title,
-  section,
+  chartLabel,
+  sectionLink,
   charts,
 }) {
-  const menuLabel = `Other ${section.label} Stats`;
+  const menuLabel = `${sectionLink.label} Charts`;
 
   return (
     <nav
@@ -47,7 +54,7 @@ export const StatsChartPageHeader: FC<StatsChartPageHeaderProps> = function ({
       className="flex min-w-0 items-center gap-2 text-2xl font-bold"
     >
       <NextLink
-        href={section.href}
+        href={sectionLink.href}
         className="shrink-0 text-contentTertiary-light transition-colors hover:text-content-light dark:text-contentTertiary-dark dark:hover:text-content-dark"
       >
         Stats
@@ -57,25 +64,23 @@ export const StatsChartPageHeader: FC<StatsChartPageHeaderProps> = function ({
         className="h-5 w-5 shrink-0 text-icon-light dark:text-icon-dark"
       />
       <span aria-current="page" className="truncate">
-        {title}
+        {chartLabel}
       </span>
       {charts.length > 1 && (
         <Menu>
           <MenuButton
+            as={IconButton}
+            size="lg"
             aria-label={menuLabel}
             title={menuLabel}
-            className={cn(iconVariants({ size: "lg" }), "group")}
+            className="group"
           >
             <ChevronDownIcon className="transition-transform duration-150 group-data-[open]:rotate-180" />
           </MenuButton>
           <MenuItems
             anchor={{ to: "bottom start", gap: 4 }}
             transition
-            className={cn(
-              getPopoverCardClassName("menu"),
-              "z-50 min-w-48 focus:outline-none",
-              "origin-top-left transition duration-100 ease-out data-[closed]:scale-95 data-[closed]:opacity-0"
-            )}
+            className={getPopoverMenuClassName("top-left")}
           >
             {charts.map(({ label, href, isCurrent }) => (
               <MenuItem key={href}>
@@ -83,25 +88,11 @@ export const StatsChartPageHeader: FC<StatsChartPageHeaderProps> = function ({
                   <NextLink
                     href={href}
                     aria-current={isCurrent ? "page" : undefined}
-                    className={cn(
-                      "flex cursor-pointer select-none items-center justify-between gap-3 rounded-md px-2.5 py-1.5",
-                      { [POPOVER_MENU_ITEM_ACTIVE_CLASS_NAME]: focus }
-                    )}
+                    className={getPopoverMenuItemClassName(focus)}
                   >
-                    <span
-                      className={cn(
-                        "text-sm text-content-light dark:text-content-dark",
-                        { "font-medium": isCurrent }
-                      )}
-                    >
-                      {label}
-                    </span>
-                    <CheckIcon
-                      aria-hidden="true"
-                      className={cn(
-                        "h-4 w-4 text-accent-light dark:text-accent-dark",
-                        { invisible: !isCurrent }
-                      )}
+                    <PopoverMenuItemContent
+                      label={label}
+                      isSelected={isCurrent}
                     />
                   </NextLink>
                 )}

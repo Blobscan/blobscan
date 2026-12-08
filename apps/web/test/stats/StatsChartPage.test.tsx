@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { createRoot } from "react-dom/client";
 import { act } from "react-dom/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StatsChartPage } from "~/components/Tabs/StatsTabs/StatsChartPage";
 import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import type { StatPageName } from "~/routes";
+import { getMenuItems, openMenu } from "../helpers/menu";
+import { renderInDocument } from "../helpers/render";
 
 type QueryParams = {
   categories?: string[];
@@ -14,7 +16,8 @@ type QueryParams = {
   enabled?: boolean;
 };
 
-const { shown, queries } = vi.hoisted(() => ({
+const { shown, queries, network } = vi.hoisted(() => ({
+  network: { hasEthPrice: true },
   shown: { section: undefined as StatsSectionProps | undefined },
   queries: {
     categorized: undefined as unknown,
@@ -30,6 +33,9 @@ vi.mock("~/components/Tabs/StatsTabs/BlobsTab", () => ({
 
     return null;
   },
+}));
+vi.mock("~/components/Tabs/StatsTabs/BlobSpaceTab", () => ({
+  BlobSpaceTab: () => null,
 }));
 vi.mock("~/components/Tabs/StatsTabs/EthPriceTab", () => ({
   EthPriceTab: (props: StatsSectionProps) => {
@@ -60,7 +66,9 @@ vi.mock("~/hooks/useStatsFilters", () => ({
   }),
 }));
 vi.mock("~/hooks/useChain", () => ({ useChain: () => undefined }));
-vi.mock("~/hooks/useIsMainnet", () => ({ useIsMainnet: () => true }));
+vi.mock("~/hooks/useIsMainnet", () => ({
+  useIsMainnet: () => network.hasEthPrice,
+}));
 vi.mock("~/hooks/useBlobParams", () => ({
   useBlobParams: () => ({ gasPerBlob: BigInt(131072) }),
 }));
@@ -138,9 +146,27 @@ function renderMetrics(
   return shown.section?.metrics;
 }
 
+let unmount: (() => void) | undefined;
+
+/** Shows a page in the document and gives its breadcrumb title. */
+function renderBreadcrumb(page: StatPageName) {
+  const rendered = renderInDocument(<StatsChartPage page={page} />);
+
+  unmount = rendered.unmount;
+
+  return rendered.container.querySelector('nav[aria-label="Breadcrumb"]');
+}
+
 beforeEach(() => {
   shown.section = undefined;
   queries.calls = [];
+  network.hasEthPrice = true;
+});
+
+afterEach(() => {
+  unmount?.();
+  unmount = undefined;
+  vi.unstubAllGlobals();
 });
 
 describe("StatsChartPage", () => {
@@ -241,6 +267,61 @@ describe("StatsChartPage", () => {
 
     it("should give the metrics of the global dataset", () => {
       expect(renderMetrics("eth-price", undefined)?.minEthPrice).toBe(2900);
+    });
+  });
+});
+
+describe("StatsChartPage breadcrumb", () => {
+  describe("when the page shows a chart of a section", () => {
+    it("should show the name of the chart", () => {
+      expect(
+        renderBreadcrumb("total-blocks")?.querySelector('[aria-current="page"]')
+          ?.textContent
+      ).toBe("Blocks");
+    });
+
+    it("should link Stats to the tab of the section", () => {
+      expect(
+        renderBreadcrumb("total-blocks")
+          ?.querySelector("a")
+          ?.getAttribute("href")
+      ).toBe("/stats?tab=space");
+    });
+
+    it("should list the charts of the section in the order of the tab", async () => {
+      await openMenu(
+        renderBreadcrumb("total-blocks")?.querySelector<HTMLElement>(
+          'button[aria-label="Blob Space Charts"]'
+        )
+      );
+
+      expect(
+        getMenuItems().map((item) => [
+          item.textContent,
+          item.getAttribute("href"),
+          item.getAttribute("aria-current"),
+        ])
+      ).toEqual([
+        ["Blob Space Utilization", "/stats/blob-space-utilization", null],
+        ["Blocks", "/stats/total-blocks", "page"],
+        ["Gas Saved", "/stats/total-blob-gas-used-comparison", null],
+      ]);
+    });
+  });
+
+  describe("when the section has one chart", () => {
+    it("should not show the chart menu", () => {
+      expect(renderBreadcrumb("blobs")?.querySelector("button")).toBeNull();
+    });
+  });
+
+  describe("when the network has no ETH price", () => {
+    it("should link Stats to the stats page with no tab", () => {
+      network.hasEthPrice = false;
+
+      expect(
+        renderBreadcrumb("eth-price")?.querySelector("a")?.getAttribute("href")
+      ).toBe("/stats");
     });
   });
 });

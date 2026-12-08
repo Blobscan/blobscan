@@ -3,7 +3,11 @@ import { createRoot } from "react-dom/client";
 import { act } from "react-dom/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
-import { getPopoverCardClassName, PopoverCard } from "~/components/PopoverCard";
+import {
+  getPopoverCardClassName,
+  PopoverCard,
+  PopoverMenuItemContent,
+} from "~/components/PopoverCard";
 import type { PopoverCardProps } from "~/components/PopoverCard";
 
 function renderCard(props: PopoverCardProps) {
@@ -60,6 +64,57 @@ describe("PopoverCard", () => {
       );
       expect(card?.getAttribute("role")).toBe("note");
       expect(card?.textContent).toBe("Text");
+    });
+  });
+});
+
+describe("PopoverMenuItemContent", () => {
+  function renderContent(isSelected: boolean) {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    act(() =>
+      root.render(
+        <PopoverMenuItemContent
+          label="Total Fees"
+          description="ETH"
+          isSelected={isSelected}
+        />
+      )
+    );
+
+    const label = container.querySelector("span");
+    const check = container.querySelector("svg");
+    const text = container.textContent;
+
+    act(() => root.unmount());
+
+    return { label, check, text };
+  }
+
+  describe("when the row is selected", () => {
+    it("should show the check mark and a bold label", () => {
+      const { label, check } = renderContent(true);
+
+      expect(check?.classList.contains("invisible")).toBe(false);
+      expect(label?.classList.contains("font-medium")).toBe(true);
+    });
+  });
+
+  describe("when the row is not selected", () => {
+    it("should hide the check mark but keep its space", () => {
+      const { label, check } = renderContent(false);
+
+      expect(check?.classList.contains("invisible")).toBe(true);
+      expect(label?.classList.contains("font-medium")).toBe(false);
+    });
+  });
+
+  describe("when the row has a description", () => {
+    it("should show it under the label", () => {
+      expect(renderContent(false).text).toBe("Total FeesETH");
     });
   });
 });
