@@ -332,6 +332,7 @@ class TestSensor:
             patch("analytics.defs.late_data.send_alert") as alert,
         ):
             result = metrics_late_data_sensor(context)
+        self.ui_paths = [c.kwargs["ui_path"] for c in alert.call_args_list]
         return result, [c.args[0] for c in alert.call_args_list], context.cursor
 
     def test_is_stopped_by_default(self):
@@ -345,6 +346,7 @@ class TestSensor:
         )
         assert len(alerts) == 1
         assert "2 hour(s)" in alerts[0]
+        assert self.ui_paths == ["/assets/hourly_metrics"]
 
         # Until the run aggregates the hours: the same request, no new alert
         result, alerts, cursor = self._evaluate([_hour(0), _hour(1)], cursor)

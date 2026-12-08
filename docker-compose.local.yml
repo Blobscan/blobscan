@@ -138,6 +138,8 @@ services:
       NTFY_TOKEN: "${NTFY_TOKEN:-}"
       NTFY_TOPIC: "${NTFY_TOPIC:-}"
       NTFY_TITLE: "${NTFY_TITLE:-}"
+      # Opened when an ntfy notification is tapped (the webserver below)
+      DAGSTER_UI_URL: "${DAGSTER_UI_URL:-http://localhost:3003}"
       DATABASE_URL: "postgresql://blobscan:s3cr3t@postgres:5432/blobscan_dev"
       POSTGRES_USER: "blobscan"
       POSTGRES_PASSWORD: "s3cr3t"

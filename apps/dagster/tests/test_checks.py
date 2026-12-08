@@ -672,6 +672,7 @@ class TestMetricsCheckAlert:
         backfill: bool = False,
     ) -> tuple[list[str], str | None]:
         context = dg.build_sensor_context(instance=instance, cursor=cursor)
+        self.ui_paths: list[str] = []
         with (
             patch("analytics.defs.alerts.send_alert") as alert,
             patch(
@@ -679,6 +680,7 @@ class TestMetricsCheckAlert:
             ),
         ):
             metrics_check_alert(context)
+        self.ui_paths = [c.kwargs["ui_path"] for c in alert.call_args_list]
         return [c.args[0] for c in alert.call_args_list], context.cursor
 
     def test_is_stopped_by_default(self):
@@ -701,6 +703,7 @@ class TestMetricsCheckAlert:
         assert len(messages) == 1
         assert "hourly_metrics:matches_source_tables" in messages[0]
         assert "2 hour(s) differ" in messages[0]
+        assert self.ui_paths == ["/assets/hourly_metrics?view=checks"]
 
         messages, cursor = self._evaluate(instance, cursor)
         assert messages == []

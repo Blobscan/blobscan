@@ -14,12 +14,14 @@ from analytics.defs.alerts import (
     BACKFILL_FAILURE_STATUSES,
     HOURLY_METRICS_STALE_AFTER_SECONDS,
     BulkActionStatus,
+    asset_path,
     backfill_failure_alert,
     hourly_metrics_staleness_alert,
     last_live_update,
     metrics_run_failure_alert,
     ntfy_payload,
     send_alert,
+    ui_url,
 )
 from analytics.defs.assets import hourly_metrics
 
@@ -65,6 +67,7 @@ class TestNtfy:
         monkeypatch.setenv("NTFY_TOKEN", "tk_test")
         monkeypatch.delenv("NTFY_TOPIC", raising=False)
         monkeypatch.delenv("NTFY_TITLE", raising=False)
+        monkeypatch.delenv("DAGSTER_UI_URL", raising=False)
 
     def test_posts_ntfy_publish_with_token(self):
         with patch("analytics.defs.alerts.urllib.request.urlopen") as urlopen:
@@ -108,6 +111,40 @@ class TestNtfy:
 
         urls = [c.args[0].full_url for c in urlopen.call_args_list]
         assert urls == ["https://hooks.example/x", "https://ntfy.example"]
+
+    def test_click_opens_the_ui_path(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv("DAGSTER_UI_URL", "http://dagster.example/")
+        with patch("analytics.defs.alerts.urllib.request.urlopen") as urlopen:
+            send_alert("boom", ui_path="/runs/abc")
+
+        payload = json.loads(urlopen.call_args.args[0].data)
+        assert payload["click"] == "http://dagster.example/runs/abc"
+
+    def test_click_opens_the_ui_home_without_path(
+        self, monkeypatch: pytest.MonkeyPatch,
+    ):
+        monkeypatch.setenv("DAGSTER_UI_URL", "http://dagster.example")
+        with patch("analytics.defs.alerts.urllib.request.urlopen") as urlopen:
+            send_alert("boom")
+
+        payload = json.loads(urlopen.call_args.args[0].data)
+        assert payload["click"] == "http://dagster.example"
+
+    def test_no_click_without_ui_url(self):
+        with patch("analytics.defs.alerts.urllib.request.urlopen") as urlopen:
+            send_alert("boom", ui_path="/runs/abc")
+
+        assert "click" not in json.loads(urlopen.call_args.args[0].data)
+
+
+class TestUiLinks:
+    def test_ui_url_none_without_env(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.delenv("DAGSTER_UI_URL", raising=False)
+        assert ui_url("/runs/abc") is None
+
+    def test_asset_path(self):
+        assert asset_path(hourly_metrics.key) == "/assets/hourly_metrics"
+        assert asset_path(dg.AssetKey(["a", "b c"])) == "/assets/a/b%20c"
 
 
 class _Response:
@@ -192,6 +229,7 @@ class TestHourlyMetricsStalenessAlert:
         alert, cursor = self._evaluate(stale, cursor="fresh")
         alert.assert_called_once()
         assert "stale" in alert.call_args.args[0]
+        assert alert.call_args.kwargs["ui_path"] == "/assets/hourly_metrics"
         assert cursor == "stale"
 
     def test_alerts_when_never_materialized(self):
@@ -209,6 +247,7 @@ class TestHourlyMetricsStalenessAlert:
         alert, cursor = self._evaluate(time.time() - 60, cursor="stale")
         alert.assert_called_once()
         assert "updating again" in alert.call_args.args[0]
+        assert alert.call_args.kwargs["ui_path"] == "/assets/hourly_metrics"
         assert cursor == "fresh"
 
     def test_no_alert_while_fresh(self):
@@ -272,6 +311,9 @@ class TestBackfillFailureAlert:
         assert "`new`" in messages[0]
         assert "`newer`" in messages[1]
         assert "code location failing to load" in messages[1]
+        assert [c.kwargs["ui_path"] for c in alert.call_args_list] == [
+            "/runs/b/new", "/runs/b/newer",
+        ]
         assert cursor == "3000.0"
 
     def test_no_repeat_after_reporting(self):

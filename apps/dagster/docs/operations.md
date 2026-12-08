@@ -204,7 +204,10 @@ configured on the code location (`dagster-blobscan`) container:
   emoji code at the start of the alert sets the ntfy tag and priority:
   `:rotating_light:` (failed run or backfill) is high (4), `:warning:` is
   default (3), and `:white_check_mark:` and `:arrows_counterclockwise:` are
-  low (2).
+  low (2). Set `DAGSTER_UI_URL` (the webserver's address, for example
+  `http://localhost:3003`) and tapping the notification opens what the alert
+  is about: the failed run, the failed backfill, the asset's checks, or
+  `hourly_metrics`.
 
 The destinations are independent: if one fails, the alert is still sent to the
 other, and the error is logged.

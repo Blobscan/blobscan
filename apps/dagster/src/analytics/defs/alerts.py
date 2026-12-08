@@ -85,14 +85,36 @@ def _post_json(
         logger.exception("Failed to deliver alert to %s", host)
 
 
-def ntfy_payload(text: str, topic: str, title: str) -> dict:
+def ui_url(path: str = "") -> str | None:
+    """Return the Dagster UI URL of ``path``, or None without DAGSTER_UI_URL.
+
+    ``path`` is a UI route such as ``/runs/<run_id>``.
+    """
+    base = os.getenv("DAGSTER_UI_URL", "").rstrip("/")
+    return f"{base}{path}" if base else None
+
+
+def asset_path(asset_key: dg.AssetKey) -> str:
+    """Return the UI route of an asset."""
+    return "/assets/" + "/".join(urllib.parse.quote(p, safe="") for p in asset_key.path)
+
+
+def ntfy_payload(
+    text: str,
+    topic: str,
+    title: str,
+    click: str | None = None,
+) -> dict:
     """Build an ntfy JSON publish body from a Slack-style alert ``text``.
 
     A leading ``:shortcode:`` becomes the ntfy tag (shown as an emoji) and
-    sets the priority; it is removed from the message.
+    sets the priority; it is removed from the message. ``click`` is the URL
+    opened when the notification is tapped.
     """
     match = _SHORTCODE.match(text)
     payload: dict = {"topic": topic, "title": title, "message": text}
+    if click:
+        payload["click"] = click
     if match is None:
         payload["priority"] = _NTFY_DEFAULT_PRIORITY
         return payload
@@ -106,12 +128,15 @@ def ntfy_payload(text: str, topic: str, title: str) -> dict:
 def send_alert(
     text: str,
     log: logging.Logger | dg.DagsterLogManager | None = None,
+    ui_path: str = "",
 ) -> None:
     """Send ``text`` to every configured alert destination.
 
     - DAGSTER_ALERT_WEBHOOK_URL: a Slack-compatible ``{"text": ...}`` payload.
     - NTFY_URL and NTFY_TOKEN: an ntfy publish to NTFY_TOPIC (default
-      ``blobscan-dagster``) titled NTFY_TITLE (default ``Dagster``).
+      ``blobscan-dagster``) titled NTFY_TITLE (default ``Dagster``). With
+      DAGSTER_UI_URL, tapping the notification opens ``ui_path`` there (the
+      UI's home without a path).
 
     Always logs the alert. Delivery errors are logged and never raised, so a
     broken destination doesn't break the sensor that reports the problem, nor
@@ -132,6 +157,7 @@ def send_alert(
                 text,
                 topic=os.getenv("NTFY_TOPIC") or "blobscan-dagster",
                 title=os.getenv("NTFY_TITLE") or "Dagster",
+                click=ui_url(ui_path),
             ),
             logger,
             headers={"Authorization": f"Bearer {ntfy_token}"},
@@ -151,6 +177,7 @@ def metrics_run_failure_alert(context: dg.RunFailureSensorContext):
         + (f", partition `{partition}`" if partition else "")
         + f", run `{run.run_id}`\n{message}",
         context.log,
+        ui_path=f"/runs/{run.run_id}",
     )
 
 
@@ -203,11 +230,13 @@ def hourly_metrics_staleness_alert(context: dg.SensorEvaluationContext):
         send_alert(
             f":warning: `hourly_metrics` is stale: last updated {age}.",
             context.log,
+            ui_path=asset_path(hourly_metrics.key),
         )
     elif was_stale and not is_stale:
         send_alert(
             ":white_check_mark: `hourly_metrics` is updating again.",
             context.log,
+            ui_path=asset_path(hourly_metrics.key),
         )
 
     context.update_cursor("stale" if is_stale else "fresh")
@@ -252,6 +281,7 @@ def backfill_failure_alert(context: dg.SensorEvaluationContext):
             + (f": {backfill.title}" if backfill.title else "")
             + (f"\n{error}" if error else ""),
             context.log,
+            ui_path=f"/runs/b/{backfill.backfill_id}",
         )
         reported_until = backfill_end_time(backfill)
 
@@ -317,12 +347,14 @@ def metrics_check_alert(context: dg.SensorEvaluationContext):
                 f":warning: Dagster check `{name}` failed"
                 + (f"\n{description}" if description else ""),
                 context.log,
+                ui_path=asset_path(key.asset_key) + "?view=checks",
             )
             alerts += 1
         elif was_failed and not failed:
             send_alert(
                 f":white_check_mark: Dagster check `{name}` passes again.",
                 context.log,
+                ui_path=asset_path(key.asset_key) + "?view=checks",
             )
             alerts += 1
         reported[name] = "failed" if failed else "passed"
