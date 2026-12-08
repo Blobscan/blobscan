@@ -10,8 +10,15 @@ env:
   TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
 
 jobs:
+  # API and web build in parallel. Each pushes only its exact version tag
+  # (1.2.3), which nothing deploys from. publish_tags then moves the floating
+  # tags (1.2 and 1, the one keel follows), the API first: the API applies the
+  # database migrations on boot, and the web reads their columns.
   release_docker:
-    name: Build docker images (API, Web)
+    name: Build docker image (${{ matrix.target }})
+    strategy:
+      matrix:
+        target: [api, web]
     services:
       postgres:
         image: postgres:17
@@ -59,65 +66,69 @@ jobs:
             echo "NEXT_PUBLIC_BLOBSCAN_RELEASE=$(git describe --tags)"
           } >> "$GITHUB_ENV"
 
-      - name: Extract metadata (tags, labels) for Docker (API)
-        id: meta_api
+      - name: Extract metadata (tags, labels) for Docker
+        id: meta
         uses: docker/metadata-action@v6
         with:
           images: |
-            blossomlabs/blobscan-api
+            blossomlabs/blobscan-${{ matrix.target }}
           tags: |
             type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
 
-      - name: Build (scan, api)
+      - name: Build (scan)
         uses: ./tooling/github/docker-build
         with:
-          target: api
-          tags: blobscan-api:scan
+          target: ${{ matrix.target }}
+          tags: blobscan-${{ matrix.target }}:scan
 
-      - name: Trivy scan (api)
+      - name: Trivy scan
         uses: ./tooling/github/trivy-scan
         with:
-          image: blobscan-api:scan
+          image: blobscan-${{ matrix.target }}:scan
 
-      - name: Build and push (api)
+      - name: Build and push
         uses: ./tooling/github/docker-build
         with:
-          target: api
-          tags: ${{ steps.meta_api.outputs.tags }}
-          labels: ${{ steps.meta_api.outputs.labels }}
+          target: ${{ matrix.target }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
           push: "true"
 
-      - name: Extract metadata (tags, labels) for Docker (Web)
-        id: meta_web
-        uses: docker/metadata-action@v6
-        with:
-          images: |
-            blossomlabs/blobscan-web
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
+  publish_tags:
+    name: Publish floating tags (API, then Web)
+    needs: release_docker
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
 
-      - name: Build (scan, web)
-        uses: ./tooling/github/docker-build
+      - name: Login to DockerHub
+        uses: docker/login-action@v4
         with:
-          target: web
-          tags: blobscan-web:scan
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Trivy scan (web)
-        uses: ./tooling/github/trivy-scan
-        with:
-          image: blobscan-web:scan
-
-      - name: Build and push (web)
-        uses: ./tooling/github/docker-build
-        with:
-          target: web
-          tags: ${{ steps.meta_web.outputs.tags }}
-          labels: ${{ steps.meta_web.outputs.labels }}
-          push: "true"
+      # Same floating tags docker/metadata-action makes with the {{major}}.{{minor}}
+      # and {{major}} patterns: none for a pre-release, no major tag for 0.x.
+      - name: Point 1.2 and 1 at the new images
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          if [[ "$version" == *-* ]]; then
+            echo "pre-release $version: no floating tags"
+            exit 0
+          fi
+          major="${version%%.*}"
+          minor="$(cut -d. -f1-2 <<<"$version")"
+          for image in api web; do
+            repo="blossomlabs/blobscan-$image"
+            tags=(-t "$repo:$minor")
+            [[ "$major" != 0 ]] && tags+=(-t "$repo:$major")
+            docker buildx imagetools create "${tags[@]}" "$repo:$version"
+            echo "$repo:$version -> ${tags[*]}"
+          done
 
   release_dagster_docker:
     name: Build docker image (Dagster)
