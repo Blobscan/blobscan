@@ -145,13 +145,9 @@ export function createBlobTransactionSelect(expands: Expands) {
  * `GET /blobs/{id}` lists and counts only these transactions.
  * `GET /v2/blobs/{id}/transactions` lists and counts them by default.
  */
-const canonicalBlobTransactionsWhere = {
+export const canonicalBlobTransactionsWhere = {
   block: { transactionForks: { none: {} } },
 } satisfies Prisma.BlobsOnTransactionsWhereInput;
-
-const CANONICAL_BLOB_TRANSACTIONS_COUNT = {
-  where: canonicalBlobTransactionsWhere,
-} satisfies Prisma.BlobCountOutputTypeCountTransactionsArgs;
 
 /**
  * The fields that sort the transactions of a blob. `getByBlobId` and
@@ -181,9 +177,10 @@ export function createBlobSelect(
       })),
       take: transactionsLimit,
     },
-    _count: {
-      select: { transactions: CANONICAL_BLOB_TRANSACTIONS_COUNT },
-    },
+    // No `_count` here: Prisma computes a filtered relation count with a
+    // subquery that groups the whole `blobs_on_transactions` table before it
+    // joins the blob, which takes minutes on mainnet. `findResponseBlob`
+    // counts the blob's transactions in a separate query instead.
   } satisfies Prisma.BlobSelect;
 }
 

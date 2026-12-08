@@ -21,6 +21,7 @@ import type {
 import {
   baseBlobSelect,
   BLOB_TRANSACTIONS_ORDER_FIELDS,
+  canonicalBlobTransactionsWhere,
   createBlobTransactionSelect,
   createBlobIdWhere,
   createBlobSelect,
@@ -49,14 +50,27 @@ export async function findResponseBlob(
 ): Promise<ResponseBlob | null> {
   const isExpandEnabled = !!expands.block || !!expands.transaction;
 
-  const prismaBlob = (await prisma.blob.findFirst({
+  const blob = await prisma.blob.findFirst({
     select: createBlobSelect(expands, transactionsLimit),
     where: createBlobIdWhere(id),
-  })) as unknown as CompletedPrismaBlob | null;
+  });
 
-  if (!prismaBlob) {
+  if (!blob) {
     return null;
   }
+
+  // Counted on its own, filtered by the blob's hash, so that the query reads
+  // only this blob's rows (see `createBlobSelect`).
+  const transactionCount = await prisma.blobsOnTransactions.count({
+    where: {
+      blobHash: blob.versionedHash,
+      ...canonicalBlobTransactionsWhere,
+    },
+  });
+  const prismaBlob = {
+    ...blob,
+    _count: { transactions: transactionCount },
+  } as unknown as CompletedPrismaBlob;
 
   const ethUsdPrices = isExpandEnabled
     ? await findTransactionsEthUsdPrices(prisma, prismaBlob.transactions)
