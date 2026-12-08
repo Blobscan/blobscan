@@ -36,6 +36,8 @@ FORKED_RECEIVER = "0x0400000000000000000000000000000000000000"
 EARLY_SENDER = "0x0100000000000000000000000000000000000000"
 # An address that only receives in the fixtures.
 ONLY_RECEIVER = "0x0700000000000000000000000000000000000000"
+# An address that is not in the fixtures.
+NEW_ADDRESS = "0x0f00000000000000000000000000000000000000"
 
 _LEVELS = [
     ("hourly_metrics", "hour"),
@@ -276,25 +278,84 @@ class TestChangedData:
         assert row["total_churned_receivers"] is None
         assert row["total_churned_addresses"] is None
 
-    def test_all_time_row_includes_the_current_day(self, postgres):
-        # 0x07 only receives in the fixtures. A send today makes it a sender.
+    def test_all_time_rows_add_the_current_day_once_for_each_role(self, postgres):
+        # The current day is after aggregated_until. Each address of the day
+        # adds a role only when its all-time row does not have that role:
+        # - 0x01 is an all-time sender, and sends: it adds nothing.
+        # - 0x07 only receives in the fixtures, and sends: a new sender.
+        # - 0x06 is a self-sender, and receives: a new receiver.
+        # - NEW_ADDRESS has no all-time row, and sends: a new sender and a new
+        #   address, in the BASE rollup.
+        today = datetime.now(UTC).date()
         with postgres.get_connection() as conn:
             conn.execute(
+                text("INSERT INTO address (address, rollup) VALUES (:a, 'base')"),
+                {"a": NEW_ADDRESS},
+            )
+            conn.execute(
                 text(
-                    "INSERT INTO address_daily_metrics"
-                    " (address, period_start, sent_total_transactions)"
-                    " VALUES (:address, :day, 1)",
+                    "INSERT INTO address_daily_metrics (address, period_start,"
+                    " sent_total_transactions, received_total_transactions)"
+                    " VALUES (:a, :day, :sent, :received)",
                 ),
-                {"address": ONLY_RECEIVER, "day": datetime.now(UTC).date()},
+                [
+                    {"a": EARLY_SENDER, "day": today, "sent": 1, "received": 0},
+                    {"a": ONLY_RECEIVER, "day": today, "sent": 1, "received": 0},
+                    {"a": SELF_SENDER, "day": today, "sent": 0, "received": 1},
+                    {"a": NEW_ADDRESS, "day": today, "sent": 1, "received": 0},
+                ],
             )
             conn.commit()
 
-        run(postgres, all_time_metrics)
+        try:
+            before = {
+                (r["category"], r["rollup"]): r
+                for r in rows(postgres, "all_time_metrics")
+            }
+            run(postgres, all_time_metrics)
+            after = {
+                (r["category"], r["rollup"]): r
+                for r in rows(postgres, "all_time_metrics")
+            }
+        finally:
+            with postgres.get_connection() as conn:
+                conn.execute(
+                    text("DELETE FROM address_daily_metrics WHERE address = :a"),
+                    {"a": NEW_ADDRESS},
+                )
+                conn.execute(
+                    text("DELETE FROM address WHERE address = :a"),
+                    {"a": NEW_ADDRESS},
+                )
+                conn.commit()
 
-        [row] = [
-            r for r in rows(postgres, "all_time_metrics")
-            if r["category"] is None and r["rollup"] is None
-        ]
         expected = all_time_expected()
-        assert row["total_active_senders"] == expected["total_active_senders"] + 1
-        assert row["total_addresses"] == expected["total_addresses"]
+        expected.update(
+            {
+                column: expected[column] + 2
+                for column in (
+                    "total_active_senders", "total_unique_senders", "total_senders",
+                )
+            },
+        )
+        expected.update(
+            {
+                column: expected[column] + 1
+                for column in (
+                    "total_active_receivers", "total_unique_receivers",
+                    "total_receivers", "total_active_addresses",
+                    "total_new_addresses", "total_addresses",
+                )
+            },
+        )
+        actual = {c: after[(None, None)][c] for c in ADDRESS_ACTIVITY_COLUMNS}
+        assert actual == expected
+
+        added = {("other", None): 1, ("rollup", None): 1, (None, "base"): 1}
+        for key, row in after.items():
+            if key == (None, None):
+                continue
+            for column in DIMENSION_COLUMNS:
+                assert row[column] == before[key][column] + added.get(key, 0), (
+                    key, column,
+                )
