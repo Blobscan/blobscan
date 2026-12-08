@@ -1,5 +1,11 @@
 # @blobscan/api
 
+## 0.48.2
+
+### Patch Changes
+
+- [`2b56da7`](https://github.com/Blobscan/blobscan/commit/2b56da749593432a3f50b3459ed4f1c20e0eb337) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - `GET /blobs/{id}` counts the transactions of a blob as all its rows minus the rows in forked blocks, without joining each row's block. For a blob in hundreds of thousands of transactions the count takes seconds instead of most of a minute
+
 ## 0.48.1
 
 ### Patch Changes
