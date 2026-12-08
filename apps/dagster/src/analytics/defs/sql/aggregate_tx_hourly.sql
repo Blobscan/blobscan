@@ -65,6 +65,10 @@ block_metric AS (
     COUNT(*)::INT            AS total_blocks,
     MAX(blob_gas_price)::DECIMAL AS max_blob_gas_price,
     MIN(blob_gas_price)::DECIMAL AS min_blob_gas_price,
+    -- The last block with blobs of the hour. An hour without its end
+    -- boundary uses it as the end of its blob space (see hour_ends).
+    MAX(block_number)            AS last_block_number,
+    MAX(block_timestamp)         AS last_block_timestamp,
     -- The timestamp of the block with the extreme blob gas price. When many
     -- blocks have the extreme price, use the earliest block.
     (ARRAY_AGG(block_timestamp ORDER BY blob_gas_price DESC, block_timestamp ASC))[1]
@@ -105,17 +109,51 @@ hours AS (
   UNION
   SELECT period_start FROM bounded_hours
 ),
+-- The end of the known blocks of each hour. An hour with its end boundary
+-- has all its blocks. An hour without its end boundary (for example the
+-- in-progress hour) has its blocks up to its last block with blobs. The
+-- indexer did not send the boundary yet, thus the hour can get more blocks.
+hour_ends AS (
+  SELECT
+    p.period_start,
+    end_b.block_number IS NOT NULL AS has_end_boundary,
+    bm.last_block_number,
+    bm.last_block_timestamp
+  FROM hours p
+  LEFT JOIN block_time_boundary end_b
+    ON end_b.boundary_time = p.period_start + INTERVAL '1 hour'
+  LEFT JOIN block_metric bm ON bm.period_start = p.period_start
+),
 -- Each part of an hour that has one fork: the full hour, or the part before
 -- or after a fork activation. Its blocks are the difference of the block
 -- numbers of the boundaries at its start and at its end. A block number is
 -- NULL when its boundary is missing.
-hour_fork_blocks AS (
+--
+-- In an hour without its end boundary, the part with the last block with
+-- blobs ends at that block. Block numbers have no gaps, thus the difference
+-- also counts the blocks without blobs before that block. The blob gas used
+-- after that block is zero, thus the usage and the blob space cover the same
+-- blocks. A part after that block has no known blocks, and it is not used.
+-- When the end boundary comes, the hour is aggregated again (by the catch-up
+-- schedule, or by the late-data sensor for an older hour), and the values
+-- include all the blocks of the hour.
+hour_fork_parts AS (
   SELECT
     p.period_start,
+    p.last_block_number,
     f.blob_gas_limit,
     f.blob_gas_target,
-    end_b.block_number - start_b.block_number AS blocks
-  FROM hours p
+    w.window_start,
+    w.window_end,
+    -- The known blocks of the part go up to its end boundary: the hour has
+    -- its end boundary, or the part ends before the last block with blobs.
+    p.has_end_boundary OR w.window_end <= p.last_block_timestamp
+      AS ends_at_boundary,
+    -- The part has known blocks: the hour has its end boundary, or the part
+    -- starts before the last block with blobs.
+    p.has_end_boundary OR w.window_start <= p.last_block_timestamp
+      AS has_known_blocks
+  FROM hour_ends p
   CROSS JOIN chain_forks f
   CROSS JOIN LATERAL (
     SELECT
@@ -125,15 +163,29 @@ hour_fork_blocks AS (
         COALESCE(f.ends_at, 'infinity'::TIMESTAMP)
       ) AS window_end
   ) w
-  LEFT JOIN block_time_boundary start_b ON start_b.boundary_time = w.window_start
-  LEFT JOIN block_time_boundary end_b ON end_b.boundary_time = w.window_end
   WHERE w.window_end > w.window_start
 ),
+hour_fork_blocks AS (
+  SELECT
+    part.period_start,
+    part.blob_gas_limit,
+    part.blob_gas_target,
+    CASE
+      WHEN part.ends_at_boundary THEN end_b.block_number
+      ELSE part.last_block_number
+    END - start_b.block_number AS blocks
+  FROM hour_fork_parts part
+  LEFT JOIN block_time_boundary start_b ON start_b.boundary_time = part.window_start
+  LEFT JOIN block_time_boundary end_b ON end_b.boundary_time = part.window_end
+  WHERE part.has_known_blocks
+),
 -- The blob gas limit and target of each hour. Each one is the limit (or the
--- target) of each block of the hour, added together. A block counts with or
--- without blobs. A slot with no block (a missed slot) is not counted. The
--- values are NULL when a boundary of the hour is missing, for example in the
--- in-progress hour or before the indexer sends boundaries.
+-- target) of each block of the hour, added together. total_chain_blocks is
+-- the number of blocks of the hour. A block counts with or without blobs. A
+-- slot with no block (a missed slot) is not counted. The values are NULL when
+-- a boundary that a part needs is missing, for example before the indexer
+-- sends boundaries. An hour without its end boundary counts its blocks up to
+-- its last block with blobs (see hour_fork_blocks).
 blob_capacity AS (
   SELECT
     period_start,
@@ -142,7 +194,10 @@ blob_capacity AS (
     END AS total_blob_gas_limit,
     CASE WHEN COUNT(*) = COUNT(blocks)
       THEN SUM(blocks * blob_gas_target)
-    END AS total_blob_gas_target
+    END AS total_blob_gas_target,
+    CASE WHEN COUNT(*) = COUNT(blocks)
+      THEN SUM(blocks)::INT
+    END AS total_chain_blocks
   FROM hour_fork_blocks
   GROUP BY period_start
 )
@@ -160,6 +215,7 @@ INSERT INTO hourly_metrics (
   min_blob_gas_price_at,
   total_blob_gas_limit,
   total_blob_gas_target,
+  total_chain_blocks,
 
   -- ------------- DIMENSIONAL METRICS -------------
   total_transactions,
@@ -224,6 +280,9 @@ SELECT
   CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
     THEN ANY_VALUE(total_blob_gas_target)
   END AS total_blob_gas_target,
+  CASE WHEN GROUPING(category) = 1 AND GROUPING(rollup) = 1
+    THEN ANY_VALUE(total_chain_blocks)
+  END AS total_chain_blocks,
 
   -- ------------- DIMENSIONAL METRICS -------------
   COUNT(hash)::INT AS total_transactions,
@@ -312,6 +371,7 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   min_blob_gas_price_at = EXCLUDED.min_blob_gas_price_at,
   total_blob_gas_limit = EXCLUDED.total_blob_gas_limit,
   total_blob_gas_target = EXCLUDED.total_blob_gas_target,
+  total_chain_blocks = EXCLUDED.total_chain_blocks,
 
   total_transactions = EXCLUDED.total_transactions,
   total_unique_receivers = EXCLUDED.total_unique_receivers,
