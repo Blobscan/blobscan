@@ -18,24 +18,40 @@ export async function backfillTransactions({
   batchSize?: number;
   dryRun?: boolean;
 }) {
-  let cursor: string | undefined;
+  let cursor: { hash: string; blockNumber: number } | undefined;
   let completed = 0;
   let failed = 0;
   try {
     for (;;) {
       const transactions = await prisma.transaction.findMany({
         where: {
-          hash: cursor ? { gt: cursor } : undefined,
-          blockNumber: { gte: from, lte: to },
-          OR: [
-            { gasUsed: null },
-            { effectiveGasPrice: null },
-            { input: null },
-            { executionStatus: null },
-            { block: { baseFeePerGas: null } },
+          blockNumber: { gte: cursor?.blockNumber ?? from, lte: to },
+          // The node has no receipt for a transaction of a reorged block.
+          block: { transactionForks: { none: {} } },
+          AND: [
+            {
+              OR: [
+                { gasUsed: null },
+                { effectiveGasPrice: null },
+                { input: null },
+                { executionStatus: null },
+                { block: { baseFeePerGas: null } },
+              ],
+            },
+            // The rows after the cursor, in the order below.
+            cursor
+              ? {
+                  OR: [
+                    { blockNumber: { gt: cursor.blockNumber } },
+                    { hash: { gt: cursor.hash } },
+                  ],
+                }
+              : {},
           ],
         },
-        orderBy: { hash: "asc" },
+        // In block order the database uses the block number index and reads the
+        // table in sequence, not in the random order of the hashes.
+        orderBy: [{ blockNumber: "asc" }, { hash: "asc" }],
         take: batchSize,
         select: {
           hash: true,
@@ -76,7 +92,7 @@ export async function backfillTransactions({
           );
         }
       }
-      cursor = transactions[transactions.length - 1]!.hash;
+      cursor = transactions[transactions.length - 1]!;
       console.log(
         `${dryRun ? "Validated" : "Updated"}: ${completed}; failed: ${failed}`
       );
