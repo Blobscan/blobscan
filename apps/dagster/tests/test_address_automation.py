@@ -1,7 +1,7 @@
 """Unit tests for the automation conditions of the address metrics assets.
 
-address_hourly_metrics follows each update of hourly_metrics, and
-address_daily_metrics follows address_hourly_metrics. The weekly and the
+hourly_metrics_job runs address_hourly_metrics, and address_daily_metrics
+follows address_hourly_metrics. The weekly and the
 monthly levels follow the daily level, and the yearly level follows the
 monthly level. address_all_time_metrics runs only after an update of a closed
 day, month or year.
@@ -101,11 +101,10 @@ def next_month_evaluator() -> Evaluator:
 
 
 class TestAddressCascade:
-    def test_hourly_metrics_update_requests_address_hour(self, evaluator):
+    def test_hourly_metrics_update_requests_no_address_level(self, evaluator):
+        # hourly_metrics reads address_hourly_metrics, and not the reverse.
         evaluator.materialize(hourly_metrics, ["2024-03-20T14:00"])
-        assert evaluator.evaluate() == {
-            "address_hourly_metrics": {"2024-03-20T14:00"},
-        }
+        assert evaluator.evaluate() == {}
 
     def test_address_hour_update_requests_its_day(self, evaluator):
         evaluator.materialize(address_hourly_metrics, ["2024-03-20T14:00"])

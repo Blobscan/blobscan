@@ -3,6 +3,7 @@ import { z } from "@blobscan/zod";
 
 import type { TRPCContext } from "../../context";
 import { publicProcedure } from "../../procedures";
+import { getTimeFrameStart } from "../../time-frames";
 import { cacheTRPCQuery, normalize } from "../../utils";
 import type { AddressInput, RoleTotals } from "./helpers";
 import {
@@ -17,7 +18,6 @@ import {
   getLongestStreak,
   getNetworkMetricsModel,
   getRoleTotals,
-  getTimeFrameStart,
   mergeAggregates,
   NETWORK_WIDE_FILTER,
   roleTotalsSchema,

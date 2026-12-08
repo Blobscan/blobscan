@@ -4,6 +4,10 @@ Only the current hourly partition has a live schedule. The current partitions
 of the rollup levels must follow it in a cascade: hourly -> daily ->
 weekly/monthly -> yearly. all_time_metrics has its own schedule and must not
 run from an automation condition.
+
+Each network level also depends on the address metrics of its level, for the
+address activity: an update of an address period requests the network period
+and the period after it (for the churned addresses).
 """
 
 from datetime import UTC, datetime
@@ -12,6 +16,12 @@ import dagster as dg
 import pytest
 
 from analytics.defs.assets import (
+    address_all_time_metrics,
+    address_daily_metrics,
+    address_hourly_metrics,
+    address_monthly_metrics,
+    address_weekly_metrics,
+    address_yearly_metrics,
     all_time_metrics,
     daily_metrics,
     hourly_metrics,
@@ -28,10 +38,18 @@ ROLLUP_ASSETS = [
     yearly_metrics,
 ]
 ASSETS = [*ROLLUP_ASSETS, all_time_metrics]
+# The upstream address assets. The tests report only the requests of ASSETS.
+ADDRESS_ASSETS = [
+    address_hourly_metrics,
+    address_daily_metrics,
+    address_weekly_metrics,
+    address_monthly_metrics,
+    address_yearly_metrics,
+]
 
 # The conditions are only evaluated, the assets are not executed.
 DEFS = dg.Definitions(
-    assets=ASSETS,
+    assets=[*ASSETS, *ADDRESS_ASSETS, address_all_time_metrics],
     resources={"postgres": dg.ResourceDefinition.none_resource()},
 )
 
@@ -74,7 +92,7 @@ def evaluator() -> Evaluator:
     """Return an evaluator where every partition up to NOW is materialized."""
     evaluator = Evaluator()
     with dg.partition_loading_context(effective_dt=NOW):
-        for asset in ROLLUP_ASSETS:
+        for asset in [*ADDRESS_ASSETS, *ROLLUP_ASSETS]:
             assert asset.partitions_def is not None
             evaluator.materialize(
                 asset,
@@ -104,6 +122,33 @@ class TestRollupCascade:
         # The hourly catch-up schedule updates completed hours
         evaluator.materialize(hourly_metrics, ["2024-03-19T23:00"])
         assert evaluator.evaluate() == {"daily_metrics": {"2024-03-19"}}
+
+    def test_address_day_update_requests_its_day_and_the_next_day(self, evaluator):
+        # The churned addresses of a day read the address rows of the day
+        # before it.
+        # The week and the month of the days follow in the same tick.
+        evaluator.materialize(address_daily_metrics, ["2024-03-19"])
+        assert evaluator.evaluate() == {
+            "daily_metrics": {"2024-03-19", "2024-03-20"},
+            "weekly_metrics": {"2024-03-18"},
+            "monthly_metrics": {"2024-03"},
+        }
+
+    def test_address_week_update_requests_its_week_and_the_next_week(
+        self, evaluator,
+    ):
+        evaluator.materialize(address_weekly_metrics, ["2024-03-11"])
+        assert evaluator.evaluate() == {
+            "weekly_metrics": {"2024-03-11", "2024-03-18"},
+        }
+
+    def test_address_hour_update_requests_the_network_day(self, evaluator):
+        # hourly_metrics_job runs address_hourly_metrics and then
+        # hourly_metrics, so hourly_metrics is not requested. The address day
+        # follows the address hour, and the network day follows the address
+        # day in the same tick.
+        evaluator.materialize(address_hourly_metrics, ["2024-03-20T14:00"])
+        assert evaluator.evaluate() == {"daily_metrics": {"2024-03-20"}}
 
     def test_all_time_is_not_requested_by_automation(self, evaluator):
         evaluator.materialize(yearly_metrics, ["2024"])

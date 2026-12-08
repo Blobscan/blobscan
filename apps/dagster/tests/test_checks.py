@@ -22,6 +22,7 @@ from sqlalchemy import text
 
 from analytics.defs.alerts import metrics_check_alert
 from analytics.defs.assets import (
+    address_hourly_metrics,
     all_time_metrics,
     daily_metrics,
     hourly_metrics,
@@ -38,12 +39,14 @@ from analytics.defs.checks import (
     MAX_LAG_ENV_VAR,
     METRICS_CHECK_KEYS,
     METRICS_CHECKS,
+    address_activity_check_result,
     build_rollup_check_sql,
     closed_until,
     dimension_check_result,
     dimension_check_start,
     evaluate_freshness_check,
     evaluate_source_check,
+    find_address_activity_mismatches,
     find_dimension_mismatches,
     find_rollup_mismatches,
     find_source_mismatches,
@@ -61,6 +64,7 @@ from analytics.defs.jobs import (
     yearly_metrics_job,
 )
 from analytics.defs.resources.postgres import PostgresResource
+from tests.address_activity_setup import seeded_address_activity
 
 _FIXTURES = json.loads((Path(__file__).parent / "db-fixtures.json").read_text())
 _BLOCK_TIMES = [datetime.fromisoformat(b["timestamp"]) for b in _FIXTURES["blocks"]]
@@ -598,6 +602,7 @@ class TestMaxDataLag:
 
 _DEFS = dg.Definitions(
     assets=[
+        address_hourly_metrics,
         hourly_metrics,
         daily_metrics,
         weekly_metrics,
@@ -632,7 +637,10 @@ def test_scheduled_jobs_do_not_run_the_checks(job):
     # Without without_checks(), the live schedule would run every check of
     # hourly_metrics every 10 minutes.
     nodes = {node.name for node in _DEFS.resolve_job_def(job.name).graph.nodes}
-    assert nodes == {job.name.removesuffix("_job")}
+    asset = job.name.removesuffix("_job")
+    # hourly_metrics reads address_hourly_metrics, so its job runs both.
+    upstream = {"address_hourly_metrics"} if asset == "hourly_metrics" else set()
+    assert nodes == {asset, *upstream}
 
 
 class TestCheckAutomation:
@@ -789,3 +797,59 @@ class TestMetricsCheckAlert:
         messages, _ = self._evaluate(instance, cursor, backfill=False)
         assert len(messages) == 1
         assert self.SOURCE_KEY.to_user_string() in messages[0]
+
+
+# ---------------------------------------------------------------------------
+# Address activity of daily_metrics
+# ---------------------------------------------------------------------------
+
+# The days of the fixture data.
+_ACTIVITY_WINDOW = (date(2024, 1, 1), date(2025, 3, 1))
+
+
+# This class must stay last: its fixture seeds the address metrics too, and
+# empties all the metrics tables at the end.
+@pytest.mark.integration
+class TestAddressActivityCheck:
+    @pytest.fixture(scope="class")
+    def seeded(self, postgres: PostgresResource):
+        with seeded_address_activity(postgres):
+            yield
+
+    @pytest.fixture
+    def activity_conn(self, postgres: PostgresResource, seeded):  # noqa: ARG002
+        """Yield a connection whose changes are rolled back."""
+        with postgres.get_connection() as connection:
+            yield connection
+
+    def test_passes_on_the_fixture_data(self, activity_conn):
+        rows = find_address_activity_mismatches(activity_conn, *_ACTIVITY_WINDOW)
+        assert rows == []
+        assert address_activity_check_result(rows, *_ACTIVITY_WINDOW).passed
+
+    def test_finds_a_total_that_does_not_follow_the_new_values(self, activity_conn):
+        _execute(
+            activity_conn,
+            "UPDATE daily_metrics SET total_addresses = total_addresses + 1"
+            " WHERE category IS NULL AND rollup IS NULL"
+            " AND period_start = '2025-01-31'",
+        )
+        rows = find_address_activity_mismatches(activity_conn, *_ACTIVITY_WINDOW)
+        # The changed day, and the next day, whose total no longer follows it.
+        assert [(r["period_start"].date(), r["columns"]) for r in rows] == [
+            (date(2025, 1, 31), ["total_addresses"]),
+            (date(2025, 2, 1), ["total_addresses"]),
+        ]
+        assert not address_activity_check_result(rows, *_ACTIVITY_WINDOW).passed
+
+    def test_finds_active_addresses_out_of_range(self, activity_conn):
+        _execute(
+            activity_conn,
+            "UPDATE daily_metrics SET total_active_addresses = 0"
+            " WHERE category IS NULL AND rollup IS NULL"
+            " AND period_start = '2025-02-05'",
+        )
+        rows = find_address_activity_mismatches(activity_conn, *_ACTIVITY_WINDOW)
+        assert len(rows) == 1
+        assert "total_active_addresses" in rows[0]["columns"]
+        assert "total_new_addresses" in rows[0]["columns"]

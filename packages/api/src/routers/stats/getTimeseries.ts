@@ -9,11 +9,11 @@ import type { TRPCContext } from "../../context";
 import { withSortFilterSchema } from "../../middlewares/withFilters";
 import type { StatsFilters } from "../../middlewares/withStatFilters";
 import {
-  getPeriodStart,
   withStatFiltersSchema,
   withStatFilters,
 } from "../../middlewares/withStatFilters";
 import { publicProcedure } from "../../procedures";
+import { getPeriodStart } from "../../time-frames";
 import { normalize, cacheTRPCQuery } from "../../utils";
 import type { CacheTTL } from "../../utils/cache";
 import type { Dimension } from "../../zod-schemas";
@@ -45,6 +45,17 @@ const TIME_METRIC_NAME_SET = new Set(
   Object.entries(timeseriesMetricsSchema.shape)
     .filter(([, schema]) => isDateSchema(schema as z.ZodType))
     .map(([name]) => name)
+);
+
+// The running totals of the address activity. A period with no row has the
+// same total as the period before it, not zero.
+const RUNNING_TOTAL_METRIC_NAMES = [
+  "totalSenders",
+  "totalReceivers",
+  "totalAddresses",
+] as const satisfies readonly (keyof typeof timeseriesMetricsSchema.shape)[];
+const RUNNING_TOTAL_METRIC_NAME_SET = new Set<string>(
+  RUNNING_TOTAL_METRIC_NAMES
 );
 
 const inputSchema = withStatFiltersSchema.merge(withSortFilterSchema).merge(
@@ -192,9 +203,17 @@ function getMetricEntries(row: Record<string, unknown>) {
 
 /**
  * Returns the value of a period with no row: zero, or null for a metric that
- * the series does not have or for a time metric.
+ * the series does not have or for a time metric. A running total keeps
+ * `earlierValue`, the value of the last period before the gap.
  */
-function getGapValue(metricName: string, value: unknown) {
+function getGapValue(
+  metricName: string,
+  value: unknown,
+  earlierValue: unknown
+) {
+  if (RUNNING_TOTAL_METRIC_NAME_SET.has(metricName)) {
+    return earlierValue ?? null;
+  }
   // A metric with no value in a row (for example, a global-only metric in a
   // rollup row) has no value in the gaps either. A time metric (for example,
   // the time of the maximum blob gas price) has no zero value.
@@ -215,18 +234,40 @@ function getGapValue(metricName: string, value: unknown) {
 }
 
 /**
+ * Returns the value of the latest period of the values of a series. The
+ * values are in the order of the sort.
+ */
+function getLatestValue(values: unknown[] | undefined, isAscending: boolean) {
+  return isAscending ? values?.at(-1) : values?.[0];
+}
+
+/**
  * Adds a metric value to the end or to the start of the values of a series.
  * The `gap` periods between the value and the other values get the gap
  * value of the metric (see getGapValue).
+ *
+ * The values are in the order of `sort`. A value at the start is the latest
+ * period, thus `start` is only for a descending sort.
  */
 function addMetricValue(
   values: unknown[],
   metricName: string,
   value: unknown,
-  { gap, position }: { gap: number; position: "end" | "start" }
+  {
+    gap,
+    position,
+    sort,
+  }: { gap: number; position: "end" | "start"; sort: Prisma.SortOrder }
 ) {
+  // The value of the period just before the gap. At the end of a descending
+  // series, the new value is the earliest period, so it is before the gap.
+  // In the other cases, the gap is after the latest period of the series.
+  const earlierValue =
+    position === "end" && sort === "desc"
+      ? value
+      : getLatestValue(values, sort === "asc");
   const gapValues = Array<unknown>(Math.max(gap, 0)).fill(
-    getGapValue(metricName, value)
+    getGapValue(metricName, value, earlierValue)
   );
 
   if (position === "end") {
@@ -362,6 +403,7 @@ async function buildClosedPeriodsTimeseries({
             currTimestampIdx -
             (timeseriesMetric.length + currTimeseries.startTimestampIdx),
           position: "end",
+          sort: input.sort,
         });
       }
     }
@@ -506,7 +548,9 @@ function addCurrentPeriod(
                 metricName,
                 getGapValue(
                   metricName,
-                  values?.find((v) => v !== null && v !== undefined)
+                  values?.find((v) => v !== null && v !== undefined),
+                  // The last closed period.
+                  getLatestValue(values, isAscending)
                 ),
               ] as const
           );
@@ -522,6 +566,7 @@ function addCurrentPeriod(
           ? currentIdx - (startTimestampIdx + values.length)
           : startTimestampIdx,
         position: isAscending ? "end" : "start",
+        sort,
       });
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

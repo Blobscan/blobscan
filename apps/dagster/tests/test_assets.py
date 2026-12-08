@@ -329,7 +329,6 @@ _MONTHLY_ETH_PRICES = get_eth_prices(MONTHLY_PERIOD_START, MONTHLY_PERIOD_END)
 _YEARLY_ETH_PRICES = get_eth_prices(YEARLY_PERIOD_START, YEARLY_PERIOD_END)
 _ALL_ETH_PRICES = get_eth_prices()
 
-_ADDR_MAP = {a["address"]: a for a in _FIXTURES["addresses"]}
 
 
 def _usage_column(usage_size: int, size: int) -> str:
@@ -902,26 +901,6 @@ class _TxMetricsMixin:
     def test_total_blob_base_fee(self, postgres):
         expected = sum(tx["blob_base_fee"] for tx in self._txs)
         assert self._result(postgres)[(None, None)]["total_blob_base_fee"] == expected
-
-    def test_total_unique_senders(self, postgres):
-        expected = len({
-            tx["fromId"]
-            for tx in self._txs
-            if _ADDR_MAP.get(tx["fromId"], {}).get("firstBlockNumberAsSender")
-            == tx["blockNumber"]
-        })
-        assert self._result(postgres)[(None, None)]["total_unique_senders"] == expected
-
-    def test_total_unique_receivers(self, postgres):
-        expected = len({
-            tx["toId"]
-            for tx in self._txs
-            if _ADDR_MAP.get(tx["toId"], {}).get("firstBlockNumberAsReceiver")
-            == tx["blockNumber"]
-        })
-        assert (
-            self._result(postgres)[(None, None)]["total_unique_receivers"] == expected
-        )
 
     def test_total_blob_gas_used(self, postgres):
         expected = sum(tx["blobGasUsed"] for tx in self._txs)

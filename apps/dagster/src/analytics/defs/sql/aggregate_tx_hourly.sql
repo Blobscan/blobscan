@@ -8,10 +8,6 @@ WITH base AS (
     b.slot,
     b.epoch,
     tx.hash,
-    tx.to_id,
-    t.first_block_number_as_receiver                         AS to_first_block_number,
-    tx.from_id,
-    f.first_block_number_as_sender                           AS from_first_block_number,
     b.blob_gas_price,
     tx.blob_gas_used,
     tx.blob_as_calldata_gas_used,
@@ -39,7 +35,6 @@ WITH base AS (
   FROM transaction tx
     JOIN block b ON b.hash = tx.block_hash
     JOIN address f ON f.address = tx.from_id
-    JOIN address t ON t.address = tx.to_id
     -- Use only the ETH/USD price of the minute of the block, as the API does
     -- for the USD fees of a transaction. When that minute has no price, the
     -- USD fees of the transaction are NULL. An older price is not used, so a
@@ -219,8 +214,6 @@ INSERT INTO hourly_metrics (
 
   -- ------------- DIMENSIONAL METRICS -------------
   total_transactions,
-  total_unique_receivers,
-  total_unique_senders,
   total_blob_gas_used,
   total_blob_as_calldata_gas_used,
   total_blob_base_fee,
@@ -286,16 +279,6 @@ SELECT
 
   -- ------------- DIMENSIONAL METRICS -------------
   COUNT(hash)::INT AS total_transactions,
-  COUNT(
-    DISTINCT CASE
-      WHEN to_first_block_number = block_number THEN to_id
-    END
-  )::INT AS total_unique_receivers,
-  COUNT(
-    DISTINCT CASE
-      WHEN from_first_block_number = block_number THEN from_id
-    END
-  )::INT AS total_unique_senders,
   COALESCE(SUM(blob_gas_used)::DECIMAL, 0) AS total_blob_gas_used,
   COALESCE(SUM(blob_as_calldata_gas_used)::DECIMAL, 0) AS total_blob_as_calldata_gas_used,
   COALESCE(SUM(blob_base_fee)::DECIMAL, 0) AS total_blob_base_fee,
@@ -374,8 +357,6 @@ ON CONFLICT (period_start, category, rollup) DO UPDATE SET
   total_chain_blocks = EXCLUDED.total_chain_blocks,
 
   total_transactions = EXCLUDED.total_transactions,
-  total_unique_receivers = EXCLUDED.total_unique_receivers,
-  total_unique_senders = EXCLUDED.total_unique_senders,
   total_blob_gas_used = EXCLUDED.total_blob_gas_used,
   total_blob_as_calldata_gas_used = EXCLUDED.total_blob_as_calldata_gas_used,
   total_blob_base_fee = EXCLUDED.total_blob_base_fee,

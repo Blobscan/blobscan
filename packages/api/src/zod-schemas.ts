@@ -1,4 +1,3 @@
-import type { Category, Rollup } from "@blobscan/db/prisma/enums";
 import {
   blockAllComputedFieldsSchema,
   transactionAllComputedFieldsSchema,
@@ -10,6 +9,7 @@ import {
   DailyMetricsSchema,
   TransactionSchema,
 } from "@blobscan/db";
+import type { Category, Rollup } from "@blobscan/db/prisma/enums";
 import {
   blobStorageSchema,
   dbCategorySchema,
@@ -81,14 +81,69 @@ export const omitMetricsBlockRange = {
   lastBlockTimestamp: true,
 } as const;
 
-export const timeseriesMetricsSchema = DailyMetricsSchema.omit({
-  id: true,
-  periodStart: true,
-  category: true,
-  rollup: true,
-  updatedAt: true,
-  ...omitMetricsBlockRange,
-});
+// The descriptions of the address activity metrics in the OpenAPI document
+// (see docs/specs/network-address-metrics.md). Only canonical transactions
+// count. A receiver is an address that received a transaction that is not a
+// self-send.
+const ADDRESS_ACTIVITY_DESCRIPTIONS = {
+  totalUniqueSenders:
+    "The new senders: the addresses that sent their first blob transaction in the period. Only canonical transactions count.",
+  totalUniqueReceivers:
+    "The new receivers: the addresses that received their first blob transaction in the period. Only canonical transactions count, and a self-sender is not a receiver. Global series only.",
+  totalActiveSenders:
+    "The addresses that sent a blob transaction in the period.",
+  totalActiveReceivers:
+    "The addresses that received a blob transaction in the period. Global series only.",
+  totalActiveAddresses:
+    "The addresses that sent or received a blob transaction in the period. An address counts one time. Global series only.",
+  totalNewAddresses:
+    "The addresses with their first blob transaction, in either role, in the period. A category or rollup series counts only the new addresses that sent in the period.",
+  totalChurnedSenders:
+    "The senders of the period before that did not send in the period. Null for hours, for the current period and for all-time values. Global series only.",
+  totalChurnedReceivers:
+    "The receivers of the period before that did not receive in the period. Null for hours, for the current period and for all-time values. Global series only.",
+  totalChurnedAddresses:
+    "The active addresses of the period before that are not active in the period. Null for hours, for the current period and for all-time values. Global series only.",
+  totalSenders:
+    "All the senders until the end of the period. Global series only.",
+  totalReceivers:
+    "All the receivers until the end of the period. Global series only.",
+  totalAddresses:
+    "All the addresses until the end of the period. Global series only.",
+  totalActiveRollups:
+    "The rollups with at least one active sender in the period. Global series only.",
+} as const;
+
+type AddressActivityMetric = keyof typeof ADDRESS_ACTIVITY_DESCRIPTIONS;
+
+/**
+ * Adds the descriptions of the address activity metrics to a metrics schema.
+ */
+export function describeAddressActivity<
+  T extends z.ZodObject<Record<AddressActivityMetric, z.ZodTypeAny>>
+>(schema: T): T {
+  return schema.extend(
+    Object.fromEntries(
+      Object.entries(ADDRESS_ACTIVITY_DESCRIPTIONS).map(
+        ([metric, description]) => [
+          metric,
+          schema.shape[metric as AddressActivityMetric].describe(description),
+        ]
+      )
+    )
+  ) as unknown as T;
+}
+
+export const timeseriesMetricsSchema = describeAddressActivity(
+  DailyMetricsSchema.omit({
+    id: true,
+    periodStart: true,
+    category: true,
+    rollup: true,
+    updatedAt: true,
+    ...omitMetricsBlockRange,
+  })
+);
 
 export const toLogLevelSchema = z.string().transform((value, ctx) => {
   const result = logLevelEnum.safeParse(value);

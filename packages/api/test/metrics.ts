@@ -20,10 +20,6 @@ WITH base AS (
     tx.block_number,
     tx.block_timestamp,
     tx.hash,
-    tx.to_id,
-    t.first_block_number_as_receiver                         AS to_first_block_number,
-    tx.from_id,
-    f.first_block_number_as_sender                           AS from_first_block_number,
     b.blob_gas_price,
     tx.blob_gas_used,
     tx.blob_as_calldata_gas_used,
@@ -47,7 +43,6 @@ WITH base AS (
   FROM transaction tx
     JOIN block b ON b.hash = tx.block_hash
     JOIN address f ON f.address = tx.from_id
-    JOIN address t ON t.address = tx.to_id
     LEFT JOIN eth_usd_price p ON p.timestamp = DATE_TRUNC('minute', tx.block_timestamp)
     -- The execution fees of the transaction, in wei. They are NULL when the
     -- transaction or its block has no execution fee data.
@@ -91,8 +86,6 @@ INSERT INTO {{table}} (
   total_blob_gas_target,
   total_chain_blocks,
   total_transactions,
-  total_unique_receivers,
-  total_unique_senders,
   total_blob_gas_used,
   total_blob_as_calldata_gas_used,
   total_blob_base_fee,
@@ -144,8 +137,6 @@ SELECT
     THEN COALESCE(ANY_VALUE(total_blocks), 0)
   END,
   COUNT(hash)::INT,
-  COUNT(DISTINCT CASE WHEN to_first_block_number = block_number THEN to_id END)::INT,
-  COUNT(DISTINCT CASE WHEN from_first_block_number = block_number THEN from_id END)::INT,
   COALESCE(SUM(blob_gas_used)::DECIMAL, 0),
   COALESCE(SUM(blob_as_calldata_gas_used)::DECIMAL, 0),
   COALESCE(SUM(blob_base_fee)::DECIMAL, 0),
@@ -303,8 +294,6 @@ INSERT INTO all_time_metrics (
   total_blob_usage_size,
   total_transactions,
   total_unique_blobs,
-  total_unique_receivers,
-  total_unique_senders,
   total_max_blob_gas_fee,
   total_blob_base_fee_usd,
   total_blob_as_calldata_fee_usd,
@@ -348,8 +337,6 @@ SELECT
   SUM(total_blob_usage_size),
   SUM(total_transactions),
   SUM(total_unique_blobs),
-  SUM(total_unique_receivers),
-  SUM(total_unique_senders),
   SUM(total_max_blob_gas_fee),
   SUM(total_blob_base_fee_usd),
   SUM(total_blob_as_calldata_fee_usd),
@@ -429,11 +416,17 @@ export async function setExecutionFeeData(prisma: BlobscanPrismaClient) {
   ]);
 }
 
+/**
+ * Fills the network metrics tables and the address metrics tables from the
+ * data before `to`. The address activity of the network metrics comes from
+ * the address metrics, the same as in Dagster.
+ */
 export async function aggregateMetrics(
   prisma: BlobscanPrismaClient,
   { to = MAX_DATE }: { to?: string } = {}
 ) {
   await prisma.$transaction([
+    ...buildAddressMetricsQueries(prisma, to),
     prisma.hourlyMetrics.deleteMany(),
     prisma.dailyMetrics.deleteMany(),
     prisma.weeklyMetrics.deleteMany(),
@@ -449,7 +442,17 @@ export async function aggregateMetrics(
         prisma.$executeRawUnsafe(buildMetricsSql(sql, metricsTable), to)
       )
     ),
+    ...ADDRESS_ACTIVITY_TABLES.map(({ source, table, trunc }) =>
+      prisma.$executeRawUnsafe(
+        ADDRESS_ACTIVITY_SQL.replaceAll("{{source_table}}", source)
+          .replaceAll("{{target_table}}", table)
+          .replaceAll("{{trunc}}", trunc),
+        MIN_DATE,
+        to
+      )
+    ),
     prisma.$executeRawUnsafe(AGGREGATE_ALL_TIME_METRICS_SQL),
+    prisma.$executeRawUnsafe(ADDRESS_ACTIVITY_ALL_TIME_SQL),
   ]);
 }
 
@@ -475,6 +478,26 @@ const ADDRESS_ROLLUP_METRICS_SQL = readDagsterSql(
   "aggregate_address_rollup.sql"
 );
 
+const ADDRESS_ACTIVITY_SQL = readDagsterSql("aggregate_address_activity.sql");
+const ADDRESS_ACTIVITY_ALL_TIME_SQL = readDagsterSql(
+  "aggregate_address_activity_all_time.sql"
+);
+
+const MIN_DATE = "1970-01-01T00:00:00.000Z";
+
+// Each network level reads the address level of the same period.
+const ADDRESS_ACTIVITY_TABLES = [
+  { source: "address_hourly_metrics", table: "hourly_metrics", trunc: "hour" },
+  { source: "address_daily_metrics", table: "daily_metrics", trunc: "day" },
+  { source: "address_weekly_metrics", table: "weekly_metrics", trunc: "week" },
+  {
+    source: "address_monthly_metrics",
+    table: "monthly_metrics",
+    trunc: "month",
+  },
+  { source: "address_yearly_metrics", table: "yearly_metrics", trunc: "year" },
+] as const;
+
 const ADDRESS_METRICS_TABLES = [
   { table: "address_hourly_metrics", trunc: "hour" },
   { table: "address_daily_metrics", trunc: "day" },
@@ -499,14 +522,8 @@ const ADDRESS_ROLLUP_METRICS_TABLES = [
   },
 ] as const;
 
-/**
- * Fills the address metrics tables from the data in the database, in the
- * same way as the Dagster address assets. The all-time table has the days
- * before the current day of the database, from the closed years, months and
- * days.
- */
-export async function aggregateAddressMetrics(prisma: BlobscanPrismaClient) {
-  await prisma.$transaction([
+function buildAddressMetricsQueries(prisma: BlobscanPrismaClient, to: string) {
+  return [
     prisma.addressHourlyMetrics.deleteMany(),
     prisma.addressDailyMetrics.deleteMany(),
     prisma.addressWeeklyMetrics.deleteMany(),
@@ -519,8 +536,8 @@ export async function aggregateAddressMetrics(prisma: BlobscanPrismaClient) {
           "{{trunc}}",
           trunc
         ),
-        "1970-01-01T00:00:00.000Z",
-        MAX_DATE
+        MIN_DATE,
+        to
       )
     ),
     ...ADDRESS_ROLLUP_METRICS_TABLES.map(({ source, table, trunc }) =>
@@ -528,10 +545,20 @@ export async function aggregateAddressMetrics(prisma: BlobscanPrismaClient) {
         ADDRESS_ROLLUP_METRICS_SQL.replaceAll("{{source_table}}", source)
           .replaceAll("{{target_table}}", table)
           .replaceAll("{{trunc}}", trunc),
-        "1970-01-01T00:00:00.000Z",
-        MAX_DATE
+        MIN_DATE,
+        to
       )
     ),
     prisma.$executeRawUnsafe(ADDRESS_ALL_TIME_METRICS_SQL),
-  ]);
+  ];
+}
+
+/**
+ * Fills the address metrics tables from the data in the database, in the
+ * same way as the Dagster address assets. The all-time table has the days
+ * before the current day of the database, from the closed years, months and
+ * days.
+ */
+export async function aggregateAddressMetrics(prisma: BlobscanPrismaClient) {
+  await prisma.$transaction(buildAddressMetricsQueries(prisma, MAX_DATE));
 }

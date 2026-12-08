@@ -140,6 +140,41 @@ model AllTimeMetrics {
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
+  // Address activity (see docs/specs/network-address-metrics.md). Dagster
+  // calculates them from the address metrics table of the same level, so
+  // they are exact distinct counts. Only canonical transactions count, and a
+  // self-sender is not a receiver. totalUniqueSenders and
+  // totalUniqueReceivers are the new senders and the new receivers.
+  //
+  // The category and rollup rows have only totalActiveSenders,
+  // totalUniqueSenders and totalNewAddresses. Churned values are NULL at the
+  // hour level, in the all-time row and for the current period. All the
+  // values are NULL for the periods that Dagster did not aggregate again
+  // after these columns were added.
+
+  /// @zod.number.int().nonnegative()
+  totalActiveSenders    Int? @map("total_active_senders")
+  /// @zod.number.int().nonnegative()
+  totalActiveReceivers  Int? @map("total_active_receivers")
+  /// @zod.number.int().nonnegative()
+  totalActiveAddresses  Int? @map("total_active_addresses")
+  /// @zod.number.int().nonnegative()
+  totalNewAddresses     Int? @map("total_new_addresses")
+  /// @zod.number.int().nonnegative()
+  totalChurnedSenders   Int? @map("total_churned_senders")
+  /// @zod.number.int().nonnegative()
+  totalChurnedReceivers Int? @map("total_churned_receivers")
+  /// @zod.number.int().nonnegative()
+  totalChurnedAddresses Int? @map("total_churned_addresses")
+  /// @zod.number.int().nonnegative()
+  totalSenders          Int? @map("total_senders")
+  /// @zod.number.int().nonnegative()
+  totalReceivers        Int? @map("total_receivers")
+  /// @zod.number.int().nonnegative()
+  totalAddresses        Int? @map("total_addresses")
+  /// @zod.number.int().nonnegative()
+  totalActiveRollups    Int? @map("total_active_rollups")
+
   // Execution fee counters. NULL when one or more transactions of the row
   // have no execution fee data (gas used, effective gas price or base fee per
   // gas of the block). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
@@ -322,6 +357,41 @@ model HourlyMetrics {
   totalUniqueSenders   Int?     @map("total_unique_senders")
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
+
+  // Address activity (see docs/specs/network-address-metrics.md). Dagster
+  // calculates them from the address metrics table of the same level, so
+  // they are exact distinct counts. Only canonical transactions count, and a
+  // self-sender is not a receiver. totalUniqueSenders and
+  // totalUniqueReceivers are the new senders and the new receivers.
+  //
+  // The category and rollup rows have only totalActiveSenders,
+  // totalUniqueSenders and totalNewAddresses. Churned values are NULL at the
+  // hour level, in the all-time row and for the current period. All the
+  // values are NULL for the periods that Dagster did not aggregate again
+  // after these columns were added.
+
+  /// @zod.number.int().nonnegative()
+  totalActiveSenders    Int? @map("total_active_senders")
+  /// @zod.number.int().nonnegative()
+  totalActiveReceivers  Int? @map("total_active_receivers")
+  /// @zod.number.int().nonnegative()
+  totalActiveAddresses  Int? @map("total_active_addresses")
+  /// @zod.number.int().nonnegative()
+  totalNewAddresses     Int? @map("total_new_addresses")
+  /// @zod.number.int().nonnegative()
+  totalChurnedSenders   Int? @map("total_churned_senders")
+  /// @zod.number.int().nonnegative()
+  totalChurnedReceivers Int? @map("total_churned_receivers")
+  /// @zod.number.int().nonnegative()
+  totalChurnedAddresses Int? @map("total_churned_addresses")
+  /// @zod.number.int().nonnegative()
+  totalSenders          Int? @map("total_senders")
+  /// @zod.number.int().nonnegative()
+  totalReceivers        Int? @map("total_receivers")
+  /// @zod.number.int().nonnegative()
+  totalAddresses        Int? @map("total_addresses")
+  /// @zod.number.int().nonnegative()
+  totalActiveRollups    Int? @map("total_active_rollups")
 
   // Execution fee counters. NULL when one or more transactions of the row
   // have no execution fee data (gas used, effective gas price or base fee per
@@ -510,6 +580,41 @@ model DailyMetrics {
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
+  // Address activity (see docs/specs/network-address-metrics.md). Dagster
+  // calculates them from the address metrics table of the same level, so
+  // they are exact distinct counts. Only canonical transactions count, and a
+  // self-sender is not a receiver. totalUniqueSenders and
+  // totalUniqueReceivers are the new senders and the new receivers.
+  //
+  // The category and rollup rows have only totalActiveSenders,
+  // totalUniqueSenders and totalNewAddresses. Churned values are NULL at the
+  // hour level, in the all-time row and for the current period. All the
+  // values are NULL for the periods that Dagster did not aggregate again
+  // after these columns were added.
+
+  /// @zod.number.int().nonnegative()
+  totalActiveSenders    Int? @map("total_active_senders")
+  /// @zod.number.int().nonnegative()
+  totalActiveReceivers  Int? @map("total_active_receivers")
+  /// @zod.number.int().nonnegative()
+  totalActiveAddresses  Int? @map("total_active_addresses")
+  /// @zod.number.int().nonnegative()
+  totalNewAddresses     Int? @map("total_new_addresses")
+  /// @zod.number.int().nonnegative()
+  totalChurnedSenders   Int? @map("total_churned_senders")
+  /// @zod.number.int().nonnegative()
+  totalChurnedReceivers Int? @map("total_churned_receivers")
+  /// @zod.number.int().nonnegative()
+  totalChurnedAddresses Int? @map("total_churned_addresses")
+  /// @zod.number.int().nonnegative()
+  totalSenders          Int? @map("total_senders")
+  /// @zod.number.int().nonnegative()
+  totalReceivers        Int? @map("total_receivers")
+  /// @zod.number.int().nonnegative()
+  totalAddresses        Int? @map("total_addresses")
+  /// @zod.number.int().nonnegative()
+  totalActiveRollups    Int? @map("total_active_rollups")
+
   // Execution fee counters. NULL when one or more transactions of the row
   // have no execution fee data (gas used, effective gas price or base fee per
   // gas of the block). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
@@ -695,6 +800,41 @@ model WeeklyMetrics {
   totalUniqueSenders   Int?     @map("total_unique_senders")
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
+
+  // Address activity (see docs/specs/network-address-metrics.md). Dagster
+  // calculates them from the address metrics table of the same level, so
+  // they are exact distinct counts. Only canonical transactions count, and a
+  // self-sender is not a receiver. totalUniqueSenders and
+  // totalUniqueReceivers are the new senders and the new receivers.
+  //
+  // The category and rollup rows have only totalActiveSenders,
+  // totalUniqueSenders and totalNewAddresses. Churned values are NULL at the
+  // hour level, in the all-time row and for the current period. All the
+  // values are NULL for the periods that Dagster did not aggregate again
+  // after these columns were added.
+
+  /// @zod.number.int().nonnegative()
+  totalActiveSenders    Int? @map("total_active_senders")
+  /// @zod.number.int().nonnegative()
+  totalActiveReceivers  Int? @map("total_active_receivers")
+  /// @zod.number.int().nonnegative()
+  totalActiveAddresses  Int? @map("total_active_addresses")
+  /// @zod.number.int().nonnegative()
+  totalNewAddresses     Int? @map("total_new_addresses")
+  /// @zod.number.int().nonnegative()
+  totalChurnedSenders   Int? @map("total_churned_senders")
+  /// @zod.number.int().nonnegative()
+  totalChurnedReceivers Int? @map("total_churned_receivers")
+  /// @zod.number.int().nonnegative()
+  totalChurnedAddresses Int? @map("total_churned_addresses")
+  /// @zod.number.int().nonnegative()
+  totalSenders          Int? @map("total_senders")
+  /// @zod.number.int().nonnegative()
+  totalReceivers        Int? @map("total_receivers")
+  /// @zod.number.int().nonnegative()
+  totalAddresses        Int? @map("total_addresses")
+  /// @zod.number.int().nonnegative()
+  totalActiveRollups    Int? @map("total_active_rollups")
 
   // Execution fee counters. NULL when one or more transactions of the row
   // have no execution fee data (gas used, effective gas price or base fee per
@@ -883,6 +1023,41 @@ model MonthlyMetrics {
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
 
+  // Address activity (see docs/specs/network-address-metrics.md). Dagster
+  // calculates them from the address metrics table of the same level, so
+  // they are exact distinct counts. Only canonical transactions count, and a
+  // self-sender is not a receiver. totalUniqueSenders and
+  // totalUniqueReceivers are the new senders and the new receivers.
+  //
+  // The category and rollup rows have only totalActiveSenders,
+  // totalUniqueSenders and totalNewAddresses. Churned values are NULL at the
+  // hour level, in the all-time row and for the current period. All the
+  // values are NULL for the periods that Dagster did not aggregate again
+  // after these columns were added.
+
+  /// @zod.number.int().nonnegative()
+  totalActiveSenders    Int? @map("total_active_senders")
+  /// @zod.number.int().nonnegative()
+  totalActiveReceivers  Int? @map("total_active_receivers")
+  /// @zod.number.int().nonnegative()
+  totalActiveAddresses  Int? @map("total_active_addresses")
+  /// @zod.number.int().nonnegative()
+  totalNewAddresses     Int? @map("total_new_addresses")
+  /// @zod.number.int().nonnegative()
+  totalChurnedSenders   Int? @map("total_churned_senders")
+  /// @zod.number.int().nonnegative()
+  totalChurnedReceivers Int? @map("total_churned_receivers")
+  /// @zod.number.int().nonnegative()
+  totalChurnedAddresses Int? @map("total_churned_addresses")
+  /// @zod.number.int().nonnegative()
+  totalSenders          Int? @map("total_senders")
+  /// @zod.number.int().nonnegative()
+  totalReceivers        Int? @map("total_receivers")
+  /// @zod.number.int().nonnegative()
+  totalAddresses        Int? @map("total_addresses")
+  /// @zod.number.int().nonnegative()
+  totalActiveRollups    Int? @map("total_active_rollups")
+
   // Execution fee counters. NULL when one or more transactions of the row
   // have no execution fee data (gas used, effective gas price or base fee per
   // gas of the block). Their USD counters (totalExecutionBaseFeeUsd, totalPriorityFeeUsd)
@@ -1068,6 +1243,41 @@ model YearlyMetrics {
   totalUniqueSenders   Int?     @map("total_unique_senders")
   /// @zod.custom.use(nonNegativeDecimalSchema)
   totalMaxBlobGasFee   Decimal? @map("total_max_blob_gas_fee") @db.Decimal(100, 0)
+
+  // Address activity (see docs/specs/network-address-metrics.md). Dagster
+  // calculates them from the address metrics table of the same level, so
+  // they are exact distinct counts. Only canonical transactions count, and a
+  // self-sender is not a receiver. totalUniqueSenders and
+  // totalUniqueReceivers are the new senders and the new receivers.
+  //
+  // The category and rollup rows have only totalActiveSenders,
+  // totalUniqueSenders and totalNewAddresses. Churned values are NULL at the
+  // hour level, in the all-time row and for the current period. All the
+  // values are NULL for the periods that Dagster did not aggregate again
+  // after these columns were added.
+
+  /// @zod.number.int().nonnegative()
+  totalActiveSenders    Int? @map("total_active_senders")
+  /// @zod.number.int().nonnegative()
+  totalActiveReceivers  Int? @map("total_active_receivers")
+  /// @zod.number.int().nonnegative()
+  totalActiveAddresses  Int? @map("total_active_addresses")
+  /// @zod.number.int().nonnegative()
+  totalNewAddresses     Int? @map("total_new_addresses")
+  /// @zod.number.int().nonnegative()
+  totalChurnedSenders   Int? @map("total_churned_senders")
+  /// @zod.number.int().nonnegative()
+  totalChurnedReceivers Int? @map("total_churned_receivers")
+  /// @zod.number.int().nonnegative()
+  totalChurnedAddresses Int? @map("total_churned_addresses")
+  /// @zod.number.int().nonnegative()
+  totalSenders          Int? @map("total_senders")
+  /// @zod.number.int().nonnegative()
+  totalReceivers        Int? @map("total_receivers")
+  /// @zod.number.int().nonnegative()
+  totalAddresses        Int? @map("total_addresses")
+  /// @zod.number.int().nonnegative()
+  totalActiveRollups    Int? @map("total_active_rollups")
 
   // Execution fee counters. NULL when one or more transactions of the row
   // have no execution fee data (gas used, effective gas price or base fee per

@@ -5,7 +5,10 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.sql.elements import TextClause
 
+from analytics.defs import assets as assets_module
+from analytics.defs.assets import hourly_metrics
 from analytics.defs.helpers import (
+    ADDRESS_ACTIVITY_COLUMNS,
     CHAIN_FORKS,
     GAS_PER_BLOB,
     METRICS_PARTITION_START,
@@ -20,6 +23,7 @@ from analytics.defs.helpers import (
     partition_meta,
     start_of_week,
 )
+from tests.address_activity_setup import rows, run, seeded_address_activity
 
 
 class TestBuildAggregateSql:
@@ -374,3 +378,51 @@ class TestChainForks:
         sql = build_tx_hourly_sql(chain_id).text
         assert "{{" not in sql
         assert "}}" not in sql
+
+
+@pytest.mark.integration
+class TestExecuteMetricsWindowKeepsOldAddressActivity:
+    """An hour older than the retention keeps its address activity."""
+
+    HOUR = "2025-02-05T16:00"
+
+    @pytest.fixture(autouse=True)
+    def _seed(self, postgres):
+        with seeded_address_activity(postgres):
+            yield
+
+    def _hour_rows(self, postgres) -> dict[tuple, dict]:
+        start = datetime(2025, 2, 5, 16)  # noqa: DTZ001
+        return {
+            (r["category"], r["rollup"]): {c: r[c] for c in ADDRESS_ACTIVITY_COLUMNS}
+            for r in rows(postgres, "hourly_metrics")
+            if r["period_start"] == start
+        }
+
+    def _use_current_cutoff(self, monkeypatch) -> None:
+        """Use the real cutoff: the fixture hour is older than the retention."""
+        monkeypatch.setattr(
+            assets_module,
+            "address_activity_cutoff",
+            lambda: datetime.now(UTC).replace(minute=0, second=0, microsecond=0),
+        )
+
+    def test_rerun_keeps_the_activity(self, postgres, monkeypatch):
+        before = self._hour_rows(postgres)
+        assert before[(None, None)]["total_active_senders"]
+        self._use_current_cutoff(monkeypatch)
+        run(postgres, hourly_metrics, self.HOUR)
+        assert self._hour_rows(postgres) == before
+
+    def test_first_run_after_the_retention_has_no_activity(
+        self, postgres, monkeypatch,
+    ):
+        with postgres.get_connection() as conn:
+            conn.execute(text("DELETE FROM hourly_metrics"))
+            conn.commit()
+        self._use_current_cutoff(monkeypatch)
+        run(postgres, hourly_metrics, self.HOUR)
+        hour_rows = self._hour_rows(postgres)
+        assert hour_rows
+        for values in hour_rows.values():
+            assert all(value is None for value in values.values())

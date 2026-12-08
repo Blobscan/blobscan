@@ -4,6 +4,7 @@ import { z } from "@blobscan/zod";
 
 import type { TRPCContext } from "../../context";
 import { publicProcedure } from "../../procedures";
+import { getTimeFrameStart } from "../../time-frames";
 import { cacheTRPCQuery, normalize } from "../../utils";
 import { includeCurrentPeriodSchema } from "../../zod-schemas";
 import type { AddressGranularity, Role } from "./helpers";
@@ -16,7 +17,6 @@ import {
   getCurrentPeriodStart,
   getNetworkMetricsModel,
   getRoleTotals,
-  getTimeFrameStart,
   NETWORK_WIDE_FILTER,
 } from "./helpers";
 

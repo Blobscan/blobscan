@@ -42,9 +42,14 @@ all_time_metrics_job = dg.define_asset_job(
     selection=[all_time_metrics],
 )
 
+# hourly_metrics reads address_hourly_metrics for its address activity, so the
+# job runs address_hourly_metrics first. The live and the catch-up schedules
+# start this job.
 hourly_metrics_job = dg.define_asset_job(
     name="hourly_metrics_job",
-    selection=dg.AssetSelection.assets(hourly_metrics).without_checks(),
+    selection=dg.AssetSelection.assets(
+        address_hourly_metrics, hourly_metrics,
+    ).without_checks(),
 )
 
 daily_metrics_job = dg.define_asset_job(

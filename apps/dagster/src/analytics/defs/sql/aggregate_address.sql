@@ -46,12 +46,12 @@ tx_full AS (
 ),
 roles AS (
   SELECT period_start, from_id AS address, TRUE AS is_sent, (from_id = to_id) AS is_self,
-    block_timestamp, blobs, usage_size, blob_base_fee, blob_as_calldata_fee,
+    (from_id = to_id) AS is_self_send, block_timestamp, blobs, usage_size, blob_base_fee, blob_as_calldata_fee,
     blob_base_fee_usd, blob_as_calldata_fee_usd
   FROM tx_full
   UNION ALL
   SELECT period_start, to_id AS address, FALSE AS is_sent, FALSE AS is_self,
-    block_timestamp, blobs, usage_size, blob_base_fee, blob_as_calldata_fee,
+    (from_id = to_id) AS is_self_send, block_timestamp, blobs, usage_size, blob_base_fee, blob_as_calldata_fee,
     blob_base_fee_usd, blob_as_calldata_fee_usd
   FROM tx_full
 )
@@ -80,6 +80,7 @@ INSERT INTO {{target_table}} (
   received_total_usd_priced_transactions,
   received_first_block_timestamp,
   received_last_block_timestamp,
+  received_first_non_self_block_timestamp,
 
   self_total_transactions,
   self_total_blobs,
@@ -112,6 +113,10 @@ SELECT
   COUNT(blob_base_fee_usd) FILTER (WHERE NOT is_sent)::INT AS received_total_usd_priced_transactions,
   MIN(block_timestamp) FILTER (WHERE NOT is_sent) AS received_first_block_timestamp,
   MAX(block_timestamp) FILTER (WHERE NOT is_sent) AS received_last_block_timestamp,
+  -- The first received transaction that is not a self-send: the time at
+  -- which the address became a receiver.
+  MIN(block_timestamp) FILTER (WHERE NOT is_sent AND NOT is_self_send)
+    AS received_first_non_self_block_timestamp,
 
   COUNT(*) FILTER (WHERE is_self)::INT AS self_total_transactions,
   COALESCE(SUM(blobs) FILTER (WHERE is_self), 0)::INT AS self_total_blobs,
@@ -141,6 +146,7 @@ ON CONFLICT (address, period_start) DO UPDATE SET
   received_total_usd_priced_transactions = EXCLUDED.received_total_usd_priced_transactions,
   received_first_block_timestamp = EXCLUDED.received_first_block_timestamp,
   received_last_block_timestamp = EXCLUDED.received_last_block_timestamp,
+  received_first_non_self_block_timestamp = EXCLUDED.received_first_non_self_block_timestamp,
 
   self_total_transactions = EXCLUDED.self_total_transactions,
   self_total_blobs = EXCLUDED.self_total_blobs,

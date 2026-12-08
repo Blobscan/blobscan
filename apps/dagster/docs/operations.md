@@ -17,7 +17,12 @@ deployment, every partition from that date to now has to be backfilled once.
    `daily_metrics`, `weekly_metrics`, `monthly_metrics`, `yearly_metrics` and
    `all_time_metrics` → **Materialize selected** → **All partitions** →
    **Launch backfill**. Dagster runs each level after its upstream partitions
-   are done, so a single backfill covers the whole chain.
+   are done, so a single backfill covers the whole chain. The network levels
+   read the address metrics for their address activity, and this backfill
+   does not include the address assets. Thus the address activity columns
+   are not correct until you do the steps of
+   [Address metrics](#address-metrics) and of
+   [Address activity of the network metrics](#address-activity-of-the-network-metrics).
 4. Enable the schedules once the backfill has caught up to the current
    period. Starting them earlier also works: runs replace their window, so
    overlapping live and backfill runs don't corrupt data.
@@ -51,6 +56,29 @@ before it is done:
 3. `address_yearly_metrics` for all partitions.
 4. `address_all_time_metrics` one time. It also runs from its automation
    condition.
+
+### Address activity of the network metrics
+
+The network metrics read the address metrics for their address activity (see
+the [README](../README.md#address-activity-of-the-network-metrics)). On a
+deployment that already has the network metrics (also after the initial
+backfill), fill the address activity columns after the address metrics
+backfill:
+
+1. Backfill the address metrics (see above), also `address_all_time_metrics`.
+   This fills `received_first_non_self_block_timestamp`, which the address
+   activity reads.
+2. `daily_metrics` for **all partitions**. The automation conditions then run
+   `weekly_metrics`, `monthly_metrics` and `yearly_metrics` again.
+3. `hourly_metrics` for the **last 30 days**. The older hours keep `NULL` in
+   the address activity columns, and the values of `total_unique_senders` and
+   `total_unique_receivers` from before the change.
+4. `all_time_metrics` one time, or wait for its schedule.
+
+The other columns are calculated again from the same rows, so their values do
+not change. A network level waits for the address level of the same period:
+when an address partition is missing, the automation condition does not run
+the network partition.
 
 Avoid `dg launch --partition-range` for large ranges: it executes the whole
 range in-process as a single run and a single query, without the backfill
@@ -135,6 +163,7 @@ known mismatch does not keep it failing.
 | `hourly_metrics:matches_source_tables` | hourly at :20 | The transactions, blocks or blobs of a global hourly row differ from the `transaction` and `blobs_on_transactions` tables. It compares the 48 hours before the 3 hours that the catch-up schedule re-aggregates. |
 | `hourly_metrics:data_is_fresh` | every 10 minutes (:07, :17, ...) | The newest aggregated block is older than `DAGSTER_METRICS_MAX_LAG_MINUTES` (default 60). The description tells whether the indexer has newer transactions (the pipeline is behind) or not (the indexer has stopped, or the chain has had no blob transaction). |
 | `hourly_metrics:dimensions_add_up` | hourly at :20 | For one of the last 48 hours (the in-progress hour included), the category rows do not add up to the global row, or the rollup rows do not add up to the `rollup` category row. |
+| `daily_metrics:address_activity_is_consistent` | hourly at :20 | For one of the last 14 closed days of the global row: the active addresses are not between the larger role and the sum of the roles, a new value is more than its active value, or a total is not the total of the day before plus the new value. The days without address activity are not compared. |
 | `daily_metrics:sums_match_hourly_metrics`, `weekly_metrics:sums_match_daily_metrics`, `monthly_metrics:sums_match_daily_metrics`, `yearly_metrics:sums_match_monthly_metrics` | hourly at :20 | A row of a closed period is not the sum of the rows it is aggregated from, or a row is missing or extra. It compares the last closed periods: 14 days, 8 weeks, 6 months or 2 years. A period is closed 1 hour after its end. |
 
 `data_is_fresh` has the `ERROR` severity, the others `WARN`. The checks
@@ -160,6 +189,10 @@ How to fix a failure:
   metadata again. Usually, the cascade did not run after an upstream update.
 - `dimensions_add_up`: a run writes all the rows of an hour in one statement,
   so a failure means a bug in the hourly SQL. Fix it, then backfill.
+- `address_activity_is_consistent`: materialize the days in the
+  `first_mismatches` metadata again. If a day before them has no address
+  activity, backfill `daily_metrics` from that day. A total that does not
+  follow the day before it usually comes from a re-run of an older day.
 
 The checks run from their own automation condition (a cron tick), through the
 `default_automation_condition_sensor`. The jobs of the schedules

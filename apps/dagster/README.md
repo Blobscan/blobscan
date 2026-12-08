@@ -158,9 +158,9 @@ More assets store the metrics of each address (see
 address is `from`) and the `received_*` values (the address is `to`) of one
 period.
 
-- **`address_hourly_metrics`** follows each update of `hourly_metrics`, so the
-  live and the catch-up schedules also update it. It keeps only the last 30
-  days. A partition older than that does nothing and logs a warning, and
+- **`address_hourly_metrics`** runs in `hourly_metrics_job` before
+  `hourly_metrics`, so the live and the catch-up schedules also update it. It
+  keeps only the last 30 days. A partition older than that does nothing and logs a warning, and
   `address_hourly_metrics_cleanup_schedule` deletes the older rows every day
   at 03:30 UTC. The cleanup schedule is running by default.
 - **`address_daily_metrics`** follows `address_hourly_metrics`, but it reads
@@ -176,9 +176,55 @@ period.
   month or year is updated. `aggregated_until` is the last day that it
   includes. The API adds the daily rows after that day.
 
+### Address activity of the network metrics
+
+The network metrics tables also have the address activity of each period:
+the active, new, churned and total senders, receivers and addresses, and the
+active rollups (see `docs/specs/network-address-metrics.md`). Each network
+level calculates them from the address metrics table of the same level, so
+they are exact distinct counts. Thus each network level depends on the address
+level of the same period, and on the period before it for the churned
+addresses (see `docs/adr/0003-network-metrics-read-address-metrics.md`).
+
+- `total_unique_senders` and `total_unique_receivers` are the new senders and
+  the new receivers. They count only canonical transactions, and a
+  self-sender is not a receiver.
+- The category and rollup rows have only `total_active_senders`,
+  `total_unique_senders` and `total_new_addresses`. Their
+  `total_new_addresses` counts only the new addresses that sent in the
+  period: an address that only received can have no row of its category.
+- The churned columns are `NULL` at the hour level, in the all-time row and
+  for the current period.
+- To find the earlier activity of an address, the SQL reads its row in
+  `address_all_time_metrics`: `sent_first_block_timestamp` and
+  `received_first_non_self_block_timestamp` (the first received transaction
+  that is not a self-send). It adds the address rows that are not in the
+  all-time rows yet: the daily rows after `aggregated_until`, and the rows of
+  the day before and of the same day. Thus a run does not read the full daily
+  history.
+- The address activity of an hour also reads the address hourly rows of the
+  day before. Thus it does not wait for `address_daily_metrics` of that day.
+- `address_hourly_metrics` keeps 30 days, but `hourly_metrics` keeps all
+  hours. The address activity of an hour is calculated only when all the
+  hours of its day are still in `address_hourly_metrics`. A run of an older
+  hour keeps the values of its earlier runs.
+- `stats.getAddressActivity` reads the all-time row for the `All` time
+  frame. For the other time frames, it adds up the new values of the global
+  network rows, counts the rollups whose network rows have an active sender,
+  and adds up the active values of the global daily rows for the active
+  days. Only the distinct active addresses of the time frame are a read of
+  the address tables for each request (`address_hourly_metrics` for `1d`,
+  `address_daily_metrics` for the other time frames). The network rows
+  cannot give this value: a sum of periods counts an address one time for
+  each period. This is the only API read of the address tables for the
+  network metrics (see the ADR).
+- The new and total values of a period depend on all the periods before it. A
+  re-run of an old day does not run the later periods again. A backfill of
+  the network levels corrects them.
+
 Asset checks compare the network metrics with the source tables, each rollup
-level with the level it comes from, and the dimension rows of each hour with
-their totals. A freshness check fails when the newest aggregated block is too
+level with the level it comes from, the dimension rows of each hour with
+their totals, and the address activity of each day with the day before it. A freshness check fails when the newest aggregated block is too
 old. See [Checks](docs/operations.md#checks).
 
 For backfills, reprocessing, checks, alerts and concurrency, see
