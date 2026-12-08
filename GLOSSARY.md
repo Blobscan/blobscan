@@ -13,6 +13,21 @@ The domain terms of Blobscan. For the decisions, see `docs/adr/`.
   metrics tables store the number of these blocks as `totalBlocks`. Do not
   use it as the divisor of a per-block limit or target.
 
+## Blob parameters
+
+- **Blob parameters**: the protocol values that control the blob space and
+  the blob gas price of a block: the minimum blob base fee, the blob base fee
+  update fraction, the target and the maximum blobs per block, and the gas and
+  the size of a blob. Each fork has default blob parameters, which are those
+  of Ethereum mainnet (`packages/chains/src/forks.ts`).
+- **Derived blob parameters**: the blob parameters that are calculated from
+  others: the blob gas limit (`gasPerBlob × maxBlobsPerBlock`) and the target
+  blob gas per block (`gasPerBlob × targetBlobsPerBlock`).
+- **Blob parameter overrides**: the blob parameters of a chain that are
+  different from the fork defaults. They apply to all the forks of the chain.
+  Gnosis has overrides: a 1 gwei minimum blob base fee, an update fraction of
+  1,112,826, and 1 target and 2 maximum blobs per block.
+
 ## Fees
 
 All the fee metrics include only blob transactions (type 3), because Blobscan

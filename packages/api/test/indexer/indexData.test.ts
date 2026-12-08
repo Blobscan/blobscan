@@ -10,6 +10,8 @@ import {
   vi,
 } from "vitest";
 
+import { chains } from "@blobscan/chains";
+import type { Chain } from "@blobscan/chains";
 import { Category, Rollup } from "@blobscan/db/prisma/enums";
 import { omitDBTimestampFields, testValidError } from "@blobscan/test";
 
@@ -285,6 +287,54 @@ describe("indexData", () => {
         expect(indexedTxHashesAndCategories).toEqual(
           expectedTxHashesAndCategories
         );
+      });
+    });
+
+    describe("when calculating the blob gas price", () => {
+      async function indexBlock(
+        chain: Chain,
+        block: Pick<typeof INPUT.block, "slot" | "excessBlobGas">
+      ) {
+        const caller = createIndexerCaller({ ...authorizedCtx, chain });
+
+        await caller.indexData({
+          ...INPUT,
+          block: { ...INPUT.block, ...block },
+        });
+
+        const indexedBlock = await authorizedCtx.prisma.block.findUnique({
+          where: { hash: INPUT.block.hash },
+        });
+
+        return indexedBlock?.blobGasPrice.toString();
+      }
+
+      // The expected values are the blob gas prices of Gnosis receipts
+      // (eth_getTransactionReceipt) for blocks with these excess blob gas
+      // values, before and after the Pectra activation slot.
+      it.each([
+        ["dencun", "0", 14_237_696, "1000000000"],
+        ["dencun", "655360", 14_237_696, "1802032272"],
+        ["pectra", "131072", 21_405_696, "1124999975"],
+      ])(
+        "should store the blob gas price of a Gnosis node in %s with excess blob gas %s",
+        async (_, excessBlobGas, slot, expectedBlobGasPrice) => {
+          const blobGasPrice = await indexBlock(chains.gnosis, {
+            slot,
+            excessBlobGas,
+          });
+
+          expect(blobGasPrice).toBe(expectedBlobGasPrice);
+        }
+      );
+
+      it("should keep the 1 wei minimum on mainnet", async () => {
+        const blobGasPrice = await indexBlock(chains.mainnet, {
+          slot: 8_626_176,
+          excessBlobGas: "0",
+        });
+
+        expect(blobGasPrice).toBe("1");
       });
     });
 
