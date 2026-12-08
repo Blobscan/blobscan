@@ -125,6 +125,7 @@ class TestGetPartitionStartDate:
             (11155111, datetime(2024, 1, 30, 22, 51, tzinfo=UTC)),
             (560048, datetime(2025, 3, 17, 12, 0, tzinfo=UTC)),
             (100, datetime(2024, 3, 11, 18, 30, tzinfo=UTC)),
+            (10200, datetime(2024, 1, 31, 18, 15, tzinfo=UTC)),
         ],
     )
     def test_known_chain_id_returns_metrics_partition_start(

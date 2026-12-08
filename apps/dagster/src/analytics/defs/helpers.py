@@ -32,6 +32,7 @@ METRICS_PARTITION_START = {
     11155111: "2024-01-30T22:51",
     560048: "2025-03-17T12:00",
     100: "2024-03-11T18:30",
+    10200: "2024-01-31T18:15",
 }
 
 # The blob gas of one blob. It is the same in all the forks.
