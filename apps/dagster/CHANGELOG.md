@@ -1,5 +1,11 @@
 # @blobscan/dagster
 
+## 0.11.1
+
+### Patch Changes
+
+- [#1213](https://github.com/Blobscan/blobscan/pull/1213) [`6e4f17c`](https://github.com/Blobscan/blobscan/commit/6e4f17cf830499745ab0cd66601240131418f17a) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - Gnosis uses its own blob parameters: a 1 gwei minimum blob base fee, an update fraction of 1,112,826, and 1 target and 2 max blobs per block. Gnosis blob gas prices were computed with Ethereum mainnet's (1 wei minimum, 3 and 6 blobs, later 6 and 9), so blob fees were understated, and the blob space metrics used the wrong target and limit. Chains can now override the blob parameters of a fork. Gnosis blocks indexed before this release keep their stored blob gas price until it is recomputed
+
 ## 0.11.0
 
 ### Minor Changes
