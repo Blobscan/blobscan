@@ -6,7 +6,7 @@ import { createTimeseriesChart } from "./factories";
  */
 export const ActiveSendersChart = createTimeseriesChart({
   baseProps: {
-    title: "Active Senders",
+    title: "Active Senders by Rollup",
     description:
       "The number of addresses that sent at least one blob transaction in each period, by rollup and category.",
     yAxis: { type: "count" },

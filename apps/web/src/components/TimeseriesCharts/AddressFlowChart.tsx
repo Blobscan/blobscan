@@ -12,7 +12,7 @@ import {
 } from "./colors";
 import { createTimeseriesChart } from "./factories";
 import type { TimeseriesChartComponent } from "./factories";
-import { getMetricColumns } from "./helpers";
+import { getMetricColumns, toSingleDataset } from "./helpers";
 
 /**
  * The stack of the bars. ECharts puts the negative values of a stack under
@@ -112,11 +112,6 @@ const CHARTS = Object.fromEntries(
   Record<"withChurned" | "withoutChurned", TimeseriesChartComponent>
 >;
 
-/** The metrics that the global query must have for the chart of all roles. */
-export const ADDRESS_FLOW_CHART_METRICS = NETWORK_ADDRESS_ROLES.flatMap(
-  (role) => CHARTS[role].withChurned.requiredMetrics
-);
-
 export type AddressFlowChartProps = TimeseriesChartProps & {
   role: NetworkAddressRole;
 };
@@ -127,16 +122,17 @@ export type AddressFlowChartProps = TimeseriesChartProps & {
  * and the net growth in a line. An hour has no churned value, so hourly
  * periods show only the new and the returning addresses.
  */
-export function AddressFlowChart({
-  role,
-  ...chartProps
-}: AddressFlowChartProps) {
-  const { dataset } = chartProps;
-  const granularity = Array.isArray(dataset)
-    ? dataset[0]?.granularity
-    : dataset?.granularity;
+function AddressFlowChartBase({ role, ...chartProps }: AddressFlowChartProps) {
+  const granularity = toSingleDataset(chartProps.dataset)?.granularity;
   const Chart =
     CHARTS[role][granularity === "hour" ? "withoutChurned" : "withChurned"];
 
   return <Chart {...chartProps} />;
 }
+
+export const AddressFlowChart = Object.assign(AddressFlowChartBase, {
+  /** The metrics that the global query must have for the chart of all roles. */
+  requiredMetrics: NETWORK_ADDRESS_ROLES.flatMap(
+    (role) => CHARTS[role].withChurned.requiredMetrics
+  ),
+});

@@ -202,13 +202,23 @@ Add an **Addresses** tab to the stats page, with a section page for each chart, 
 
 | Card | Value | Note |
 |---|---|---|
-| Active Addresses | `uniqueActive` | The average daily active addresses (from the timeseries) under it |
+| Total Addresses | `totalAddresses` of the all-time row | It does not depend on the time frame. A section page reads the last value of the timeseries, which is the same value. |
+| Unique Active Addresses | `uniqueActive` | The average daily active addresses (from a daily timeseries) under it. The name is the glossary term. |
 | New Addresses | `new` | |
-| Total Addresses | `totalAddresses` of the all-time row | It does not depend on the time frame. |
 | Avg. Active Days | `avgActiveDays` | Hidden for `1d`, where it is from 1 to 2 |
 | Active Rollups | `activeRollups` | |
 
 The cards show the role of the role selector (see "Charts"), except Active Rollups.
+
+- The overview shows the five cards. Its cards are for all time. For all time, the unique active and the new addresses are equal to the total addresses, so these two cards show the last 30 days and have "(30D)" in their names.
+- A section page shows only the cards of its chart, for the time frame of the URL:
+  - Active Addresses: the unique active addresses, senders and receivers (one card for each line of the chart), and Avg. Active Days. This page has no role selector.
+  - Address Flow: the new addresses of the selected role.
+  - Total Addresses: the total of the selected role.
+  - New Senders and Receivers: New Senders and New Receivers.
+  - Active Senders by Rollup: Unique Active Senders.
+  - Active Rollups: Active Rollups.
+- A category or rollup filter does not change the cards. They get the network-wide mark.
 
 **Charts**
 
@@ -216,18 +226,18 @@ The cards show the role of the role selector (see "Charts"), except Active Rollu
 |---|---|
 | Active Addresses | Three lines: active senders, active receivers and active addresses |
 | Address Flow | Stacked bars: new and returning. A bar under the axis: churned. A line: net growth (`new − churned`). |
-| Total Addresses | A line: total |
+| Total Addresses | A line: the total of the selected role |
 | New Senders and Receivers | The current chart, moved from the Transactions tab, with the new labels |
 | Active Senders by Rollup | The categorized chart of `totalActiveSenders` |
 | Active Rollups | A line: `totalActiveRollups` |
 
-- A role selector (Addresses, Senders, Receivers) controls the cards and the Address Flow and Total Addresses charts. The default is Addresses. The selector is kept in the URL, the same as the other chart filters.
+- A role selector (Addresses, Senders, Receivers) controls the cards and the Address Flow and Total Addresses charts. The selector is in the header of these two charts. The default is Addresses. On a section page, the selector is kept in the URL, the same as the other chart filters. The overview keeps it in the state, and its links give it to the section pages.
 - The Address Flow chart hides the churned bars at the hour level, and for the current period.
 - The charts use `ChartBase`, with the legend at the bottom. The current period is partial, the same as the other charts.
 
 ### Transactions tab
 
-- Move the Total Unique Senders and Total Unique Receivers cards and the unique addresses chart to the Addresses tab.
+- Move the Total Unique Senders and Total Unique Receivers cards and the unique addresses chart to the Addresses tab. The cards show on the section page of the chart. On the overview, the New Addresses card and the role selector give these values.
 - Rename them: "New Senders", "New Receivers", and "New Senders and Receivers".
 - Remove the total from the tooltip of that chart. It can count an address two times.
 - Keep the section page URL `total-unique-addresses`.

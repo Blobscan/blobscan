@@ -76,6 +76,50 @@ export function getPeriodValueExtremes(
     : undefined;
 }
 
+function isPresent(value: unknown) {
+  return value !== null && value !== undefined;
+}
+
+/**
+ * The mean of a metric in the closed periods of a dataset. The current
+ * period is not complete, so it is not used.
+ */
+export function getPeriodAverage(
+  dataset: TimeseriesDataset | undefined,
+  metric: ChartMetric
+): number | undefined {
+  if (!dataset) {
+    return undefined;
+  }
+
+  const source = dataset.source as unknown as Source;
+  const currentPeriodTime = dataset.currentPeriod?.timestamp
+    ? new Date(dataset.currentPeriod.timestamp).getTime()
+    : undefined;
+  const values = (source[metric] ?? []).filter(
+    (value, i) =>
+      isPresent(value) &&
+      new Date(source.timestamp?.[i] as string | number | Date).getTime() !==
+        currentPeriodTime
+  );
+
+  return values.length
+    ? values.reduce<number>((acc, value) => acc + Number(value), 0) /
+        values.length
+    : undefined;
+}
+
+/** The value of a metric in the last period of a dataset that has it. */
+export function getLatestPeriodValue(
+  dataset: TimeseriesDataset | undefined,
+  metric: ChartMetric
+): number | undefined {
+  const values = (dataset?.source as unknown as Source | undefined)?.[metric];
+  const latest = [...(values ?? [])].reverse().find(isPresent);
+
+  return isPresent(latest) ? Number(latest) : undefined;
+}
+
 const PERIOD_FORMATS: Record<TimeseriesGranularity, string> = {
   hour: "[on] MMM D, YYYY [at] HH:mm [UTC]",
   day: "[on] MMM D, YYYY",

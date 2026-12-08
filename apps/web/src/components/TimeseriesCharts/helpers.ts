@@ -78,6 +78,13 @@ export type TimeseriesDataset<T extends TimeseriesData = TimeseriesData> =
     };
   }>;
 
+/** The dataset of a query for all the network: the first dataset. */
+export function toSingleDataset(
+  datasets?: TimeseriesDataset | TimeseriesDataset[]
+): TimeseriesDataset | undefined {
+  return Array.isArray(datasets) ? datasets[0] : datasets;
+}
+
 function padSeries<S extends (string | number | null)[]>(
   series: S,
   offset: number,
@@ -271,16 +278,17 @@ function feePerKib([fee = 0, usage = 0]: number[]) {
 }
 
 // The active addresses that are not new. It is not less than zero.
-function returning([active = 0, newAddresses = 0]: number[]) {
+function countReturningAddresses([active = 0, newAddresses = 0]: number[]) {
   return Math.max(active - newAddresses, 0);
 }
 
-// Zero stays zero, not "-0".
-function negative([value = 0]: number[]) {
+// The churned addresses as a negative value. Zero stays zero, not "-0".
+function toNegativeCount([value = 0]: number[]) {
   return value ? -value : 0;
 }
 
-function netGrowth([newAddresses = 0, churned = 0]: number[]) {
+// The new addresses minus the churned addresses.
+function countNetAddressGrowth([newAddresses = 0, churned = 0]: number[]) {
   return newAddresses - churned;
 }
 
@@ -345,36 +353,39 @@ export const FORMULA_METRICS = {
   // null for hours and for the current period, and so are their formulas.
   returningAddresses: {
     columns: ["totalActiveAddresses", "totalNewAddresses"],
-    compute: returning,
+    compute: countReturningAddresses,
   },
   returningSenders: {
     columns: ["totalActiveSenders", "totalUniqueSenders"],
-    compute: returning,
+    compute: countReturningAddresses,
   },
   returningReceivers: {
     columns: ["totalActiveReceivers", "totalUniqueReceivers"],
-    compute: returning,
+    compute: countReturningAddresses,
   },
   churnedAddressesFlow: {
     columns: ["totalChurnedAddresses"],
-    compute: negative,
+    compute: toNegativeCount,
   },
-  churnedSendersFlow: { columns: ["totalChurnedSenders"], compute: negative },
+  churnedSendersFlow: {
+    columns: ["totalChurnedSenders"],
+    compute: toNegativeCount,
+  },
   churnedReceiversFlow: {
     columns: ["totalChurnedReceivers"],
-    compute: negative,
+    compute: toNegativeCount,
   },
   netAddressGrowth: {
     columns: ["totalNewAddresses", "totalChurnedAddresses"],
-    compute: netGrowth,
+    compute: countNetAddressGrowth,
   },
   netSenderGrowth: {
     columns: ["totalUniqueSenders", "totalChurnedSenders"],
-    compute: netGrowth,
+    compute: countNetAddressGrowth,
   },
   netReceiverGrowth: {
     columns: ["totalUniqueReceivers", "totalChurnedReceivers"],
-    compute: netGrowth,
+    compute: countNetAddressGrowth,
   },
 } as const satisfies Record<string, Formula>;
 

@@ -1,3 +1,5 @@
+import { NETWORK_ADDRESS_ROLE_CONFIG } from "./address-roles";
+import type { NetworkAddressRole } from "./address-roles";
 import {
   GLOBAL_MAIN_SERIES_COLOR,
   GLOBAL_SECONDARY_SERIES_COLOR,
@@ -5,8 +7,20 @@ import {
 } from "./colors";
 import { createTimeseriesChart } from "./factories";
 
-// The areas of the lines would cover each other.
-const LINE_STYLE = { type: "line", showArea: false } as const;
+const { addresses, senders, receivers } = NETWORK_ADDRESS_ROLE_CONFIG;
+
+/** The line of the active addresses of a role. */
+function activeLine(role: NetworkAddressRole) {
+  const { label, metrics } = NETWORK_ADDRESS_ROLE_CONFIG[role];
+
+  return {
+    type: "line",
+    // The areas of the lines would cover each other.
+    showArea: false,
+    name: `Active ${label}`,
+    metric: metrics.active,
+  } as const;
+}
 
 export const ActiveAddressesChart = createTimeseriesChart({
   baseProps: {
@@ -20,23 +34,17 @@ export const ActiveAddressesChart = createTimeseriesChart({
     sortSeries: false,
     timeseries: [
       {
-        ...LINE_STYLE,
-        name: "Active Receivers",
-        metric: "totalActiveReceivers",
+        ...activeLine("receivers"),
         color: GLOBAL_SECONDARY_SERIES_COLOR,
         lineStyle: { width: 2 },
       },
       {
-        ...LINE_STYLE,
-        name: "Active Senders",
-        metric: "totalActiveSenders",
+        ...activeLine("senders"),
         color: LINE_ACCENT_COLOR,
         lineStyle: { width: 2 },
       },
       {
-        ...LINE_STYLE,
-        name: "Active Addresses",
-        metric: "totalActiveAddresses",
+        ...activeLine("addresses"),
         color: GLOBAL_MAIN_SERIES_COLOR,
         lineStyle: { width: 3 },
         z: 3,
@@ -45,9 +53,9 @@ export const ActiveAddressesChart = createTimeseriesChart({
     skeletonOpts: { chart: { variant: "line" }, legend: { itemCount: 3 } },
   },
   requiredMetrics: [
-    "totalActiveReceivers",
-    "totalActiveSenders",
-    "totalActiveAddresses",
+    receivers.metrics.active,
+    senders.metrics.active,
+    addresses.metrics.active,
   ],
   componentName: "ActiveAddressesChart",
 });

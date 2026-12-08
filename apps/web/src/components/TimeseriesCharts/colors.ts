@@ -18,8 +18,8 @@ export const LINE_ACCENT_COLOR = { light: "#D97706", dark: "#FBBF24" };
 export const REFERENCE_LINE_COLOR = { light: "#A3A3A3", dark: "#7D80AB" };
 
 // The color of the churned addresses. They are not active, so the color is
-// neutral (neutral 400 in light mode).
-export const CHURNED_SERIES_COLOR = { light: "#A3A3A3", dark: "#7D80AB" };
+// neutral: the same as a reference line.
+export const CHURNED_SERIES_COLOR = REFERENCE_LINE_COLOR;
 
 // The colors of the parts of a fee. They are the same as the fee
 // distribution of a transaction (see TransactionFeeDistribution). The two

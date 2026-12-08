@@ -16,6 +16,12 @@ export type NetworkAddressRole = (typeof NETWORK_ADDRESS_ROLES)[number];
 
 export const DEFAULT_NETWORK_ADDRESS_ROLE: NetworkAddressRole = "addresses";
 
+/** The running total metrics. The all-time metrics have the same names. */
+export type TotalAddressesMetric = Extract<
+  TimeseriesMetric,
+  "totalAddresses" | "totalSenders" | "totalReceivers"
+>;
+
 export type NetworkAddressRoleConfig = {
   /** The plural name of the role, for example "Senders". */
   label: string;
@@ -25,7 +31,7 @@ export type NetworkAddressRoleConfig = {
     active: TimeseriesMetric;
     new: TimeseriesMetric;
     churned: TimeseriesMetric;
-    total: TimeseriesMetric;
+    total: TotalAddressesMetric;
     /** The active addresses that are not new. */
     returning: FormulaMetric;
     /** The churned addresses, as a negative value. */

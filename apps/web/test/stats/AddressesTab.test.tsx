@@ -19,7 +19,7 @@ type RoleSelectProps = {
   onChange: (role: string) => void;
 };
 
-const { shown, router, activityQuery } = vi.hoisted(() => ({
+const { shown, router, activityQuery, dailyQuery } = vi.hoisted(() => ({
   shown: {
     cards: [] as MetricCardProps[],
     roleSelect: undefined as RoleSelectProps | undefined,
@@ -32,6 +32,12 @@ const { shown, router, activityQuery } = vi.hoisted(() => ({
     query: {} as Record<string, string>,
     push: vi.fn().mockResolvedValue(true),
     replace: vi.fn().mockResolvedValue(true),
+  },
+  dailyQuery: {
+    input: undefined as
+      | { timeFrame?: string; granularity?: string; enabled?: boolean }
+      | undefined,
+    data: undefined as unknown,
   },
   activityQuery: {
     // The input of the query of the cards of the time frame.
@@ -103,6 +109,20 @@ vi.mock("~/components/TimeseriesCharts/TotalAddressesChart", () => ({
     return <>{headerControls}</>;
   },
 }));
+vi.mock("~/hooks/useTimeseriesQuery", () => ({
+  useTimeseriesQuery: (input: {
+    timeFrame?: string;
+    granularity?: string;
+    enabled?: boolean;
+  }) => {
+    dailyQuery.input = input;
+
+    return {
+      data: input.enabled ? dailyQuery.data : undefined,
+      isError: false,
+    };
+  },
+}));
 vi.mock("~/api-client", () => ({
   api: {
     stats: {
@@ -150,7 +170,7 @@ const RECENT_ACTIVITY = {
 };
 
 // Three daily periods. The last period is the current one.
-const GLOBAL_DATASET = {
+const DAILY_DATASET = {
   id: "global",
   granularity: "day",
   currentPeriod: { timestamp: "2026-12-03T00:00:00.000Z" },
@@ -162,6 +182,22 @@ const GLOBAL_DATASET = {
     ],
     totalActiveAddresses: [100, 200, 10],
     totalActiveSenders: [40, 60, 5],
+  },
+} as unknown as TimeseriesDataset;
+
+// The periods of the chart are weeks. The last period is the current one.
+const GLOBAL_DATASET = {
+  id: "global",
+  granularity: "week",
+  currentPeriod: { timestamp: "2026-12-03T00:00:00.000Z" },
+  source: {
+    timestamp: [
+      "2026-12-01T00:00:00.000Z",
+      "2026-12-02T00:00:00.000Z",
+      "2026-12-03T00:00:00.000Z",
+    ],
+    totalActiveAddresses: [700, 900, 10],
+    totalActiveSenders: [300, 400, 5],
     totalAddresses: [5000, 5100, 5110],
     totalSenders: [2000, 2050, 2052],
   },
@@ -216,6 +252,8 @@ beforeEach(() => {
   activityQuery.data = ACTIVITY;
   activityQuery.recentData = RECENT_ACTIVITY;
   activityQuery.isError = false;
+  dailyQuery.input = undefined;
+  dailyQuery.data = DAILY_DATASET;
 });
 
 describe("AddressesTab", () => {
@@ -223,7 +261,7 @@ describe("AddressesTab", () => {
     it("should show the total addresses first, then the other cards", () => {
       expect(names(renderTab())).toEqual([
         "Total Addresses",
-        "Active Addresses (30D)",
+        "Unique Active Addresses (30D)",
         "New Addresses (30D)",
         "Avg. Active Days",
         "Active Rollups",
@@ -234,11 +272,23 @@ describe("AddressesTab", () => {
       const cards = renderTab();
 
       expect(activityQuery.recentTimeFrame).toBe("30d");
-      expect(card(cards, "Active Addresses (30D)")?.metric?.primary.value).toBe(
-        300
-      );
+      expect(
+        card(cards, "Unique Active Addresses (30D)")?.metric?.primary.value
+      ).toBe(300);
       expect(card(cards, "New Addresses (30D)")?.metric?.primary.value).toBe(
         45
+      );
+    });
+
+    it("should show the daily average of the last 30 days under the active card", () => {
+      const cards = renderTab();
+
+      expect(dailyQuery.input).toMatchObject({
+        timeFrame: "30d",
+        granularity: "day",
+      });
+      expect(card(cards, "Unique Active Addresses (30D)")?.secondaryValue).toBe(
+        "150 daily average"
       );
     });
 
@@ -291,15 +341,15 @@ describe("AddressesTab", () => {
 
       expect(names(cards)).toEqual([
         "Total Senders",
-        "Active Senders (30D)",
+        "Unique Active Senders (30D)",
         "New Senders (30D)",
         "Avg. Active Days",
         "Active Rollups",
       ]);
       expect(card(cards, "Total Senders")?.metric?.primary.value).toBe(2052);
-      expect(card(cards, "Active Senders (30D)")?.metric?.primary.value).toBe(
-        180
-      );
+      expect(
+        card(cards, "Unique Active Senders (30D)")?.metric?.primary.value
+      ).toBe(180);
       expect(card(cards, "New Senders (30D)")?.metric?.primary.value).toBe(25);
       expect(card(cards, "Avg. Active Days")?.metric?.primary.value).toBe(6.5);
       expect(card(cards, "Active Rollups")?.metric?.primary.value).toBe(31);
@@ -320,24 +370,35 @@ describe("AddressesTab", () => {
 
       expect(activityQuery.input).toEqual({ timeFrame: "90d" });
       expect(names(cards)).toEqual([
-        "Active Addresses",
-        "Active Senders",
-        "Active Receivers",
+        "Unique Active Addresses",
+        "Unique Active Senders",
+        "Unique Active Receivers",
         "Avg. Active Days",
       ]);
-      expect(card(cards, "Active Addresses")?.metric?.primary.value).toBe(900);
-      expect(card(cards, "Active Senders")?.metric?.primary.value).toBe(500);
-      expect(card(cards, "Active Receivers")?.metric?.primary.value).toBe(450);
+      expect(
+        card(cards, "Unique Active Addresses")?.metric?.primary.value
+      ).toBe(900);
+      expect(card(cards, "Unique Active Senders")?.metric?.primary.value).toBe(
+        500
+      );
+      expect(
+        card(cards, "Unique Active Receivers")?.metric?.primary.value
+      ).toBe(450);
       expect(card(cards, "Avg. Active Days")?.metric?.primary.value).toBe(4.25);
     });
 
-    it("should show the average of the closed periods under each active card", () => {
-      const cards = renderDetail("active-addresses");
+    it("should show the average of the closed days under each active card", () => {
+      const cards = renderDetail("active-addresses", { timeFrame: "90d" });
 
-      expect(card(cards, "Active Addresses")?.secondaryValue).toBe(
+      expect(dailyQuery.input).toMatchObject({
+        timeFrame: "90d",
+        granularity: "day",
+        enabled: true,
+      });
+      expect(card(cards, "Unique Active Addresses")?.secondaryValue).toBe(
         "150 daily average"
       );
-      expect(card(cards, "Active Senders")?.secondaryValue).toBe(
+      expect(card(cards, "Unique Active Senders")?.secondaryValue).toBe(
         "50 daily average"
       );
     });
@@ -354,10 +415,19 @@ describe("AddressesTab", () => {
       const cards = renderDetail("active-addresses", { timeFrame: "1d" });
 
       expect(names(cards)).toEqual([
-        "Active Addresses",
-        "Active Senders",
-        "Active Receivers",
+        "Unique Active Addresses",
+        "Unique Active Senders",
+        "Unique Active Receivers",
       ]);
+    });
+
+    it("should not show a daily average", () => {
+      const cards = renderDetail("active-addresses", { timeFrame: "1d" });
+
+      expect(dailyQuery.input?.enabled).toBe(false);
+      expect(
+        card(cards, "Unique Active Addresses")?.secondaryValue
+      ).toBeUndefined();
     });
   });
 
@@ -368,6 +438,14 @@ describe("AddressesTab", () => {
       expect(shown.roleSelect?.value).toBe("receivers");
       expect(shown.flowRole).toBe("receivers");
       expect(card(cards, "New Receivers")?.metric?.primary.value).toBe(60);
+    });
+
+    it("should tell that a self-send does not make a receiver", () => {
+      const cards = renderDetail("address-flow", { role: "receivers" });
+
+      expect(card(cards, "New Receivers")?.description).toContain(
+        "A self-send does not make an address a receiver."
+      );
     });
   });
 
@@ -465,7 +543,7 @@ describe("AddressesTab", () => {
     it("should mark the cards as network-wide", () => {
       const cards = renderDetail("active-senders", {}, { isFiltered: true });
 
-      expect(names(cards)).toEqual(["Active Senders"]);
+      expect(names(cards)).toEqual(["Unique Active Senders"]);
       expect(cards.every((c) => c.badge)).toBe(true);
     });
   });

@@ -1,7 +1,7 @@
 import { ActiveAddressesChart } from "~/components/TimeseriesCharts/ActiveAddressesChart";
 import { ActiveRollupsChart } from "~/components/TimeseriesCharts/ActiveRollupsChart";
 import { ActiveSendersChart } from "~/components/TimeseriesCharts/ActiveSendersChart";
-import { ADDRESS_FLOW_CHART_METRICS } from "~/components/TimeseriesCharts/AddressFlowChart";
+import { AddressFlowChart } from "~/components/TimeseriesCharts/AddressFlowChart";
 import { TotalAddressesChart } from "~/components/TimeseriesCharts/TotalAddressesChart";
 import { TotalBlobGasUsedChart } from "~/components/TimeseriesCharts/TotalBlobGasUsedChart";
 import { TotalUniqueAddressesChart } from "~/components/TimeseriesCharts/TotalUniqueAddressesChart";
@@ -65,7 +65,7 @@ export function getGlobalMetrics(
     // and rollup, so the other address charts are for all the network.
     ...TotalUniqueAddressesChart.requiredMetrics,
     ...ActiveAddressesChart.requiredMetrics,
-    ...ADDRESS_FLOW_CHART_METRICS,
+    ...AddressFlowChart.requiredMetrics,
     ...TotalAddressesChart.requiredMetrics,
     ...ActiveRollupsChart.requiredMetrics,
     "totalBlobAsCalldataGasUsed",

@@ -5,6 +5,7 @@ import type { AppRouterOutputs } from "@blobscan/api";
 import type { TimeFrame } from "@blobscan/zod";
 import { z } from "@blobscan/zod";
 
+import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
 import { DEFAULT_CHART_TIME_FRAME } from "~/components/Selectors";
 import { ChartMetricSelect } from "~/components/Selects";
 import type { ChartMetricOption } from "~/components/Selects";
@@ -20,15 +21,17 @@ import {
   NETWORK_ADDRESS_ROLES,
 } from "~/components/TimeseriesCharts/address-roles";
 import type { NetworkAddressRole } from "~/components/TimeseriesCharts/address-roles";
+import { toSingleDataset } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import { api } from "~/api-client";
+import { useTimeseriesQuery } from "~/hooks/useTimeseriesQuery";
 import { useUrlState } from "~/hooks/useUrlState";
+import type { StatPageName } from "~/routes";
 import { timeFrameParamSchema } from "~/schemas/filters";
-import type { TimeseriesMetric } from "~/types";
 import { formatNumber } from "~/utils";
 import { markNetworkWide } from "./helpers/cards";
 import { buildChartProps } from "./helpers/charts";
-import { getPeriodName } from "./helpers/periods";
+import { getLatestPeriodValue, getPeriodAverage } from "./helpers/periods";
 import { StatsViewsLayout } from "./helpers/views";
 import type { StatsChartView } from "./helpers/views";
 import type { StatsSectionProps, StatsVariant } from "./types";
@@ -39,26 +42,40 @@ type AddressActivity = AppRouterOutputs["stats"]["getAddressActivity"]["data"];
 const OVERVIEW_TIME_FRAME: TimeFrame = "All";
 
 /**
- * The time frame of the active and the new addresses cards of the overview.
- * For all time, these values are the total addresses.
+ * The time frame of the unique active and the new addresses cards of the
+ * overview. For all time, these values are the total addresses.
  */
-const OVERVIEW_RECENT_TIME_FRAME: TimeFrame = "30d";
-const OVERVIEW_RECENT_LABEL = "30D";
-const OVERVIEW_RECENT_TEXT = "the last 30 days";
+const OVERVIEW_RECENT = {
+  timeFrame: "30d",
+  /** The mark of the time frame in the name of a card. */
+  label: "30D",
+  /** The time frame in a sentence. */
+  text: "the last 30 days",
+} as const satisfies { timeFrame: TimeFrame; label: string; text: string };
 
-const ROLE_OPTIONS: readonly ChartMetricOption<NetworkAddressRole>[] = [
-  {
-    value: "addresses",
-    label: "Addresses",
-    description: "Senders and receivers",
-  },
-  { value: "senders", label: "Senders", description: "Sent a transaction" },
-  {
-    value: "receivers",
-    label: "Receivers",
-    description: "Received a transaction",
-  },
-];
+/** The text of each role in the role selector. */
+const ROLE_DESCRIPTIONS: Record<NetworkAddressRole, string> = {
+  addresses: "Senders and receivers",
+  senders: "Sent a transaction",
+  receivers: "Received a transaction",
+};
+
+const ROLE_OPTIONS: readonly ChartMetricOption<NetworkAddressRole>[] =
+  NETWORK_ADDRESS_ROLES.map((role) => ({
+    value: role,
+    label: NETWORK_ADDRESS_ROLE_CONFIG[role].label,
+    description: ROLE_DESCRIPTIONS[role],
+  }));
+
+/**
+ * The metrics of the daily averages: the active addresses of each role in
+ * each day.
+ */
+const DAILY_ACTIVE_METRICS = [
+  NETWORK_ADDRESS_ROLE_CONFIG.addresses.metrics.active,
+  NETWORK_ADDRESS_ROLE_CONFIG.senders.metrics.active,
+  NETWORK_ADDRESS_ROLE_CONFIG.receivers.metrics.active,
+] as const;
 
 // An unknown role selects the default role.
 const paramsSchema = timeFrameParamSchema.merge(
@@ -66,6 +83,12 @@ const paramsSchema = timeFrameParamSchema.merge(
     role: z.enum(NETWORK_ADDRESS_ROLES).optional().catch(undefined),
   })
 );
+
+/** The query of a link to a detail page for a role. */
+function getRoleQuery(role: NetworkAddressRole) {
+  // The default role is not in the URL.
+  return { role: role !== DEFAULT_NETWORK_ADDRESS_ROLE ? role : undefined };
+}
 
 /**
  * The selected role and the time frame of the cards. The detail page keeps
@@ -91,73 +114,25 @@ function useAddressesSelection(variant: StatsVariant) {
 
   return {
     role: state?.role ?? DEFAULT_NETWORK_ADDRESS_ROLE,
-    // The default role is not in the URL.
-    setRole: (role: NetworkAddressRole) =>
-      updateState({
-        role: role !== DEFAULT_NETWORK_ADDRESS_ROLE ? role : undefined,
-      }),
+    setRole: (role: NetworkAddressRole) => updateState(getRoleQuery(role)),
     timeFrame: state?.timeFrame ?? DEFAULT_CHART_TIME_FRAME,
     isReady,
   };
 }
 
-/** The query of a link to a detail page for a role. */
-function getRoleQuery(role: NetworkAddressRole) {
-  return { role: role !== DEFAULT_NETWORK_ADDRESS_ROLE ? role : undefined };
-}
-
-type Source = Record<string, unknown[] | undefined>;
-
-function isPresent(value: unknown) {
-  return value !== null && value !== undefined;
-}
-
-function toSingle(datasets?: TimeseriesDataset | TimeseriesDataset[]) {
-  return Array.isArray(datasets) ? datasets[0] : datasets;
-}
-
-/**
- * The mean of a metric in the closed periods of a dataset. The current
- * period is not complete, so it is not used.
- */
-function getPeriodAverage(
-  dataset: TimeseriesDataset | undefined,
-  metric: TimeseriesMetric
-): number | undefined {
-  if (!dataset) {
-    return undefined;
-  }
-
-  const source = dataset.source as unknown as Source;
-  const currentPeriodTime = dataset.currentPeriod?.timestamp
-    ? new Date(dataset.currentPeriod.timestamp).getTime()
-    : undefined;
-  const values = (source[metric] ?? []).filter(
-    (value, i) =>
-      isPresent(value) &&
-      new Date(source.timestamp?.[i] as Date).getTime() !== currentPeriodTime
-  );
-
-  return values.length
-    ? values.reduce<number>((acc, value) => acc + Number(value), 0) /
-        values.length
-    : undefined;
-}
-
-/** The value of a metric in the last period of a dataset that has it. */
-function getLatestValue(
-  dataset: TimeseriesDataset | undefined,
-  metric: TimeseriesMetric
-): number | undefined {
-  const values = (dataset?.source as unknown as Source | undefined)?.[metric];
-  const latest = [...(values ?? [])].reverse().find(isPresent);
-
-  return isPresent(latest) ? Number(latest) : undefined;
-}
-
 /** A value that loads is undefined. A value that is not known is null. */
 function cardValue(value: number | undefined, isUnknown: boolean) {
   return value ?? (isUnknown ? null : undefined);
+}
+
+/**
+ * A sentence for the description of a card of new addresses. The glossary
+ * definition of a new receiver does not include the self-sends.
+ */
+function getNewAddressesNote(role: NetworkAddressRole) {
+  return role === "receivers"
+    ? " A self-send does not make an address a receiver."
+    : "";
 }
 
 /**
@@ -182,76 +157,199 @@ function withRoleSelect(
   );
 }
 
-/** The name of a card of the recent time frame of the overview. */
-function getRecentCardName(name: string) {
-  return `${name} (${OVERVIEW_RECENT_LABEL})`;
-}
-
-/** The order of the cards of the overview for a role: the total is first. */
-function getOverviewCardOrder(role: NetworkAddressRole) {
-  const { label } = NETWORK_ADDRESS_ROLE_CONFIG[role];
-
-  return [
-    `Total ${label}`,
-    getRecentCardName(`Active ${label}`),
-    getRecentCardName(`New ${label}`),
-    "Avg. Active Days",
-    "Active Rollups",
-  ];
-}
-
-/**
- * Puts the cards of the overview in the order of `getOverviewCardOrder`. The
- * layout shows the cards in the order of the views, so the first view gets
- * all the cards.
- */
-function orderOverviewCards(
-  views: StatsChartView[],
-  role: NetworkAddressRole
-): StatsChartView[] {
-  const order = getOverviewCardOrder(role);
-  const cards = views
-    .flatMap((view) => view.cards)
-    .sort(
-      (a, b) =>
-        order.indexOf(a.name as string) - order.indexOf(b.name as string)
-    );
-
-  return views.map((view, i) => ({ ...view, cards: i === 0 ? cards : [] }));
-}
-
-type AddressesViewsOptions = {
+type AddressesCardsOptions = {
   section: StatsSectionProps;
   role: NetworkAddressRole;
-  onRoleChange: (role: NetworkAddressRole) => void;
   timeFrame: TimeFrame;
+  /** The address activity of the time frame of the cards. */
   activity?: AddressActivity;
   /** True when the address activity is not available. */
   isActivityError: boolean;
   /** The address activity of the recent time frame of the overview. */
   recentActivity?: AddressActivity;
   isRecentActivityError: boolean;
+  /**
+   * The active addresses of each day: of the time frame on a detail page,
+   * and of the recent time frame on the overview.
+   */
+  dailyDataset?: TimeseriesDataset;
+  isDailyLoading: boolean;
 };
 
-function getAddressesViews({
-  section: { variant, metrics, categorized, global, isFiltered },
+/**
+ * The cards of the tab. The overview shows its cards in the order of
+ * `overview`. A detail page shows the cards of its page.
+ */
+function getAddressesCards({
+  section: { variant, metrics, global },
   role,
-  onRoleChange,
   timeFrame,
   activity,
   isActivityError,
   recentActivity,
   isRecentActivityError,
-}: AddressesViewsOptions): StatsChartView[] {
+  dailyDataset,
+  isDailyLoading,
+}: AddressesCardsOptions): {
+  overview: MetricsSectionCard[];
+  detail: Partial<Record<StatPageName, MetricsSectionCard[]>>;
+} {
+  const isDetail = variant === "detail";
+  const timeFrameText = isDetail ? "in the time frame" : "for all time";
+  const activityValue = (value?: number) => cardValue(value, isActivityError);
+  const dailyAverage = (activeRole: NetworkAddressRole) => {
+    const average = getPeriodAverage(
+      dailyDataset,
+      NETWORK_ADDRESS_ROLE_CONFIG[activeRole].metrics.active
+    );
+
+    return {
+      secondaryValue:
+        average !== undefined
+          ? `${formatNumber(Math.round(average))} daily average`
+          : undefined,
+      isSecondaryValueLoading: isDailyLoading,
+    };
+  };
+  const dailyAverageText = (noun: string) =>
+    `The text under the value shows the average number of active ${noun} in one day.`;
+
   const {
     label,
     noun,
     metrics: roleMetrics,
   } = NETWORK_ADDRESS_ROLE_CONFIG[role];
-  const roleActivity = activity?.[role];
-  const isDetail = variant === "detail";
-  const globalDataset = toSingle(global.datasets);
-  const activityValue = (value?: number) => cardValue(value, isActivityError);
+
+  const totalCard: MetricsSectionCard = {
+    name: `Total ${label}`,
+    description: `All the ${noun} with at least one blob transaction. The time frame does not change this value.`,
+    metric: {
+      primary: {
+        // The detail page has no all-time metrics. The total of the last
+        // period of the chart is the same value.
+        value: isDetail
+          ? cardValue(
+              getLatestPeriodValue(
+                toSingleDataset(global.datasets),
+                roleMetrics.total
+              ),
+              !global.isLoading
+            )
+          : metrics?.[roleMetrics.total],
+      },
+    },
+  };
+  const uniqueActiveCard = (
+    activeRole: NetworkAddressRole
+  ): MetricsSectionCard => {
+    const config = NETWORK_ADDRESS_ROLE_CONFIG[activeRole];
+
+    return {
+      name: `Unique Active ${config.label}`,
+      description: `The ${
+        config.noun
+      } with at least one blob transaction in the time frame. Each one counts one time. ${dailyAverageText(
+        config.noun
+      )}`,
+      metric: {
+        primary: {
+          value: activityValue(activity?.[activeRole].uniqueActive),
+        },
+      },
+      ...dailyAverage(activeRole),
+    };
+  };
+  const recentCardValue = (value?: number) => ({
+    primary: { value: cardValue(value, isRecentActivityError) },
+  });
+  const recentUniqueActiveCard: MetricsSectionCard = {
+    name: `Unique Active ${label} (${OVERVIEW_RECENT.label})`,
+    description: `The ${noun} with at least one blob transaction in ${
+      OVERVIEW_RECENT.text
+    }. Each one counts one time. ${dailyAverageText(noun)}`,
+    metric: recentCardValue(recentActivity?.[role].uniqueActive),
+    ...dailyAverage(role),
+  };
+  const recentNewCard: MetricsSectionCard = {
+    name: `New ${label} (${OVERVIEW_RECENT.label})`,
+    description: `The ${noun} with their first blob transaction in ${
+      OVERVIEW_RECENT.text
+    }.${getNewAddressesNote(role)}`,
+    metric: recentCardValue(recentActivity?.[role].new),
+  };
+  const newCard = (newRole: NetworkAddressRole): MetricsSectionCard => {
+    const config = NETWORK_ADDRESS_ROLE_CONFIG[newRole];
+
+    return {
+      name: `New ${config.label}`,
+      description: `The ${
+        config.noun
+      } with their first blob transaction in the time frame.${getNewAddressesNote(
+        newRole
+      )}`,
+      metric: { primary: { value: activityValue(activity?.[newRole].new) } },
+    };
+  };
+  // With one day, the value is from 1 to 2 only.
+  const avgActiveDaysCards: MetricsSectionCard[] =
+    timeFrame !== "1d"
+      ? [
+          {
+            name: "Avg. Active Days",
+            description: `The average number of days on which one of the active ${noun} has a blob transaction, ${timeFrameText}.`,
+            metric: {
+              primary: {
+                value: activityValue(activity?.[role].avgActiveDays),
+                unit: "days",
+                numberFormatOpts: { maximumFractionDigits: 1 },
+              },
+            },
+          },
+        ]
+      : [];
+  const activeRollupsCard: MetricsSectionCard = {
+    name: "Active Rollups",
+    description: `The rollups with at least one active sender ${timeFrameText}.`,
+    metric: { primary: { value: activityValue(activity?.activeRollups) } },
+  };
+
+  return {
+    // The total is first.
+    overview: [
+      totalCard,
+      recentUniqueActiveCard,
+      recentNewCard,
+      ...avgActiveDaysCards,
+      activeRollupsCard,
+    ],
+    detail: {
+      // The chart of this page has no role selector: one card for each line
+      // of the chart.
+      "active-addresses": [
+        ...NETWORK_ADDRESS_ROLES.map(uniqueActiveCard),
+        ...avgActiveDaysCards,
+      ],
+      "address-flow": [newCard(role)],
+      "total-addresses": [totalCard],
+      "total-unique-addresses": [newCard("senders"), newCard("receivers")],
+      "active-senders": [uniqueActiveCard("senders")],
+      "active-rollups": [activeRollupsCard],
+    },
+  };
+}
+
+type AddressesChartsOptions = {
+  section: StatsSectionProps;
+  role: NetworkAddressRole;
+  onRoleChange: (role: NetworkAddressRole) => void;
+};
+
+/** The charts of the tab, each one with its detail page. */
+function getAddressesCharts({
+  section: { variant, categorized, global },
+  role,
+  onRoleChange,
+}: AddressesChartsOptions): Pick<StatsChartView, "page" | "chart">[] {
   // The charts that the role changes have the role selector before their
   // other header controls. The link to their detail page keeps the role.
   const buildRoleChartProps = (page: "address-flow" | "total-addresses") => {
@@ -268,91 +366,10 @@ function getAddressesViews({
       headerControls: withRoleSelect(headerControls, role, onRoleChange),
     };
   };
-  // The filters do not change the address cards.
-  const detailCards = (cards: StatsChartView["cards"]) =>
-    isDetail ? cards.map((card) => markNetworkWide(card, isFiltered)) : [];
-  // For all time, the active and the new addresses are the total addresses,
-  // so the overview shows them for a recent time frame. They are of the
-  // selected role.
-  const overviewRecentCard = (
-    name: string,
-    description: string,
-    value?: number
-  ): StatsChartView["cards"] =>
-    isDetail
-      ? []
-      : [
-          markNetworkWide(
-            {
-              name: getRecentCardName(name),
-              description,
-              metric: {
-                primary: { value: cardValue(value, isRecentActivityError) },
-              },
-            },
-            isFiltered
-          ),
-        ];
 
   return [
     {
       page: "active-addresses",
-      cards: [
-        // The chart of the detail page has no role selector: one card for
-        // each line of the chart.
-        ...detailCards(
-          NETWORK_ADDRESS_ROLES.map((activeRole) => {
-            const config = NETWORK_ADDRESS_ROLE_CONFIG[activeRole];
-            const periodAverage = getPeriodAverage(
-              globalDataset,
-              config.metrics.active
-            );
-
-            return {
-              name: `Active ${config.label}`,
-              description: `The ${config.noun} with at least one blob transaction in the time frame. Each one counts one time. The text under the value shows the average number of active ${config.noun} in one period of the time frame.`,
-              metric: {
-                primary: {
-                  value: activityValue(activity?.[activeRole].uniqueActive),
-                },
-              },
-              secondaryValue:
-                periodAverage !== undefined
-                  ? `${formatNumber(Math.round(periodAverage))} ${getPeriodName(
-                      globalDataset?.granularity
-                    )} average`
-                  : undefined,
-              isSecondaryValueLoading: global.isLoading,
-            };
-          })
-        ),
-        ...overviewRecentCard(
-          `Active ${label}`,
-          `The ${noun} with at least one blob transaction in ${OVERVIEW_RECENT_TEXT}. Each one counts one time.`,
-          recentActivity?.[role].uniqueActive
-        ),
-        // With one day, the value is from 1 to 2 only.
-        ...(timeFrame !== "1d"
-          ? [
-              markNetworkWide(
-                {
-                  name: "Avg. Active Days",
-                  description: `The average number of days on which one of the active ${noun} has a blob transaction, ${
-                    isDetail ? "in the time frame" : "for all time"
-                  }.`,
-                  metric: {
-                    primary: {
-                      value: activityValue(roleActivity?.avgActiveDays),
-                      unit: "days",
-                      numberFormatOpts: { maximumFractionDigits: 1 },
-                    },
-                  },
-                },
-                isFiltered
-              ),
-            ]
-          : []),
-      ],
       chart: (
         <ActiveAddressesChart
           {...buildChartProps(variant, global, "active-addresses")}
@@ -361,71 +378,16 @@ function getAddressesViews({
     },
     {
       page: "address-flow",
-      cards: [
-        ...detailCards([
-          {
-            name: `New ${label}`,
-            description: `The ${noun} with their first blob transaction in the time frame.`,
-            metric: { primary: { value: activityValue(roleActivity?.new) } },
-          },
-        ]),
-        ...overviewRecentCard(
-          `New ${label}`,
-          `The ${noun} with their first blob transaction in ${OVERVIEW_RECENT_TEXT}.`,
-          recentActivity?.[role].new
-        ),
-      ],
       chart: <AddressFlowChart {...buildRoleChartProps("address-flow")} />,
     },
     {
       page: "total-addresses",
-      cards: [
-        markNetworkWide(
-          {
-            name: `Total ${label}`,
-            description: `All the ${noun} with at least one blob transaction. The time frame does not change this value.`,
-            metric: {
-              primary: {
-                // The detail page has no all-time metrics. The total of the
-                // last period of the chart is the same value.
-                value: isDetail
-                  ? cardValue(
-                      getLatestValue(globalDataset, roleMetrics.total),
-                      !global.isLoading
-                    )
-                  : (metrics?.[roleMetrics.total as "totalAddresses"] as
-                      | number
-                      | undefined),
-              },
-            },
-          },
-          isFiltered
-        ),
-      ],
       chart: (
         <TotalAddressesChart {...buildRoleChartProps("total-addresses")} />
       ),
     },
     {
       page: "total-unique-addresses",
-      cards: detailCards([
-        {
-          name: "New Senders",
-          description:
-            "The addresses that sent their first blob transaction in the time frame.",
-          metric: {
-            primary: { value: activityValue(activity?.senders.new) },
-          },
-        },
-        {
-          name: "New Receivers",
-          description:
-            "The addresses that received their first blob transaction in the time frame. A self-send does not make an address a receiver.",
-          metric: {
-            primary: { value: activityValue(activity?.receivers.new) },
-          },
-        },
-      ]),
       chart: (
         <TotalUniqueAddressesChart
           {...buildChartProps(variant, global, "total-unique-addresses")}
@@ -434,16 +396,6 @@ function getAddressesViews({
     },
     {
       page: "active-senders",
-      cards: detailCards([
-        {
-          name: "Active Senders",
-          description:
-            "The addresses that sent at least one blob transaction in the time frame. Each one counts one time.",
-          metric: {
-            primary: { value: activityValue(activity?.senders.uniqueActive) },
-          },
-        },
-      ]),
       chart: (
         <ActiveSendersChart
           {...buildChartProps(variant, categorized, "active-senders")}
@@ -452,20 +404,6 @@ function getAddressesViews({
     },
     {
       page: "active-rollups",
-      cards: [
-        markNetworkWide(
-          {
-            name: "Active Rollups",
-            description: `The rollups with at least one active sender ${
-              isDetail ? "in the time frame" : "for all time"
-            }.`,
-            metric: {
-              primary: { value: activityValue(activity?.activeRollups) },
-            },
-          },
-          isFiltered
-        ),
-      ],
       chart: (
         <ActiveRollupsChart
           {...buildChartProps(variant, global, "active-rollups")}
@@ -484,7 +422,8 @@ function getAddressesViews({
  * chart has values by rollup and category.
  */
 export const AddressesTab: FC<StatsSectionProps> = function (props) {
-  const { variant } = props;
+  const { variant, isFiltered } = props;
+  const isOverview = variant === "overview";
   const { role, setRole, timeFrame, isReady } = useAddressesSelection(variant);
   // The timeseries cannot give these values: a sum of the periods counts an
   // address one time for each period.
@@ -499,34 +438,60 @@ export const AddressesTab: FC<StatsSectionProps> = function (props) {
     );
   const { data: recentActivity, isError: isRecentActivityError } =
     api.stats.getAddressActivity.useQuery(
-      { timeFrame: OVERVIEW_RECENT_TIME_FRAME },
+      { timeFrame: OVERVIEW_RECENT.timeFrame },
       {
-        enabled: variant === "overview",
+        enabled: isOverview,
         refetchOnWindowFocus: false,
         select: ({ data }) => data,
       }
     );
+  // The periods of the charts can be hours, weeks or months, so the daily
+  // averages have their own query. One day has no closed daily period.
+  const dailyTimeFrame = isOverview ? OVERVIEW_RECENT.timeFrame : timeFrame;
+  const isDailyEnabled = isReady && dailyTimeFrame !== "1d";
+  const { data: dailyDatasets, isError: isDailyError } = useTimeseriesQuery({
+    metrics: [...DAILY_ACTIVE_METRICS],
+    timeFrame: dailyTimeFrame,
+    granularity: "day",
+    enabled: isDailyEnabled,
+  });
 
-  const views = getAddressesViews({
+  const cards = getAddressesCards({
     section: props,
     role,
-    onRoleChange: setRole,
     timeFrame,
     activity,
     isActivityError,
     recentActivity,
     isRecentActivityError,
+    dailyDataset: toSingleDataset(dailyDatasets),
+    isDailyLoading:
+      isDailyEnabled && dailyDatasets === undefined && !isDailyError,
   });
+  // The layout shows the cards in the order of the views, so the first view
+  // gets all the cards of the overview. The filters do not change the
+  // address cards.
+  const views: StatsChartView[] = getAddressesCharts({
+    section: props,
+    role,
+    onRoleChange: setRole,
+  }).map((view, i) => ({
+    ...view,
+    cards: (isOverview
+      ? i === 0
+        ? cards.overview
+        : []
+      : cards.detail[view.page] ?? []
+    ).map((card) => markNetworkWide(card, isFiltered)),
+  }));
   const isActivityLoading = activity === undefined && !isActivityError;
   const isRecentActivityLoading =
-    variant === "overview" &&
-    recentActivity === undefined &&
-    !isRecentActivityError;
+    isOverview && recentActivity === undefined && !isRecentActivityError;
 
   return (
     <StatsViewsLayout
       section={props}
-      views={variant === "overview" ? orderOverviewCards(views, role) : views}
+      views={views}
       isLoading={
         !props.metrics ||
         props.global.isLoading ||
