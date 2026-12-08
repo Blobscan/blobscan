@@ -5,6 +5,7 @@ export default defineProject({
   esbuild: { jsx: "automatic" },
   test: {
     include: ["test/**/*.test.{ts,tsx}"],
+    setupFiles: ["./test/setup.ts"],
     fileParallelism: false,
     maxWorkers: 1,
   },
