@@ -9,6 +9,9 @@ from unittest.mock import patch
 
 import dagster as dg
 import pytest
+from dagster._core.storage.asset_check_execution_record import (
+    AssetCheckExecutionRecordStatus,
+)
 
 from analytics.defs.alerts import (
     BACKFILL_FAILURE_STATUSES,
@@ -16,6 +19,8 @@ from analytics.defs.alerts import (
     BulkActionStatus,
     asset_path,
     backfill_failure_alert,
+    backfill_in_progress,
+    check_description,
     hourly_metrics_staleness_alert,
     last_live_update,
     metrics_run_failure_alert,
@@ -261,6 +266,49 @@ def test_run_failure_alert_is_registered():
     assert isinstance(metrics_run_failure_alert, dg.RunStatusSensorDefinition)
 
 
+@dg.op
+def _boom() -> None:
+    msg = "kaboom"
+    raise RuntimeError(msg)
+
+
+@dg.job
+def _failing_job() -> None:
+    _boom()
+
+
+class TestRunFailureAlert:
+    def _alert(self, tags: dict[str, str] | None = None):
+        instance = dg.DagsterInstance.ephemeral()
+        result = _failing_job.execute_in_process(
+            instance=instance, raise_on_error=False, tags=tags,
+        )
+        context = dg.build_run_status_sensor_context(
+            sensor_name=metrics_run_failure_alert.name,
+            dagster_event=result.get_run_failure_event(),
+            dagster_instance=instance,
+            dagster_run=result.dagster_run,
+        ).for_run_failure()
+        with patch("analytics.defs.alerts.send_alert") as alert:
+            metrics_run_failure_alert(context)
+        alert.assert_called_once()
+        return alert.call_args, result.dagster_run.run_id
+
+    def test_names_the_job_and_run_and_links_to_it(self):
+        call, run_id = self._alert()
+        text = call.args[0]
+        assert text.startswith(
+            ":rotating_light: Dagster run failed: job `_failing_job`",
+        )
+        assert f"run `{run_id}`" in text
+        assert "partition" not in text
+        assert call.kwargs["ui_path"] == f"/runs/{run_id}"
+
+    def test_names_the_partition(self):
+        call, _ = self._alert({"dagster/partition": "2024-06-01-10:00"})
+        assert ", partition `2024-06-01-10:00`" in call.args[0]
+
+
 def _backfill(backfill_id: str, end: float | None, error: str | None = None):
     return SimpleNamespace(
         backfill_id=backfill_id,
@@ -270,6 +318,33 @@ def _backfill(backfill_id: str, end: float | None, error: str | None = None):
         backfill_timestamp=1_000.0,
         backfill_end_timestamp=end,
     )
+
+
+class TestBackfillInProgress:
+    def test_false_without_backfills(self):
+        assert backfill_in_progress(dg.DagsterInstance.ephemeral()) is False
+
+    def test_true_with_a_requested_backfill(self):
+        instance = dg.DagsterInstance.ephemeral()
+        with patch.object(
+            dg.DagsterInstance, "get_backfills", return_value=[object()],
+        ) as get_backfills:
+            assert backfill_in_progress(instance) is True
+        filters = get_backfills.call_args.kwargs["filters"]
+        assert filters.statuses == [BulkActionStatus.REQUESTED]
+
+
+class TestCheckDescription:
+    def test_none_without_event(self):
+        record = SimpleNamespace(event=None, status=None)
+        assert check_description(record) is None
+
+    def test_none_while_planned(self):
+        record = SimpleNamespace(
+            event=SimpleNamespace(dagster_event=object()),
+            status=AssetCheckExecutionRecordStatus.PLANNED,
+        )
+        assert check_description(record) is None
 
 
 class TestBackfillFailureAlert:
