@@ -43,3 +43,15 @@ export function createForkBlobParams(
     targetBlobGasPerBlock,
   };
 }
+
+/**
+ * Replaces blob parameters of a fork with those of a chain. The derived values
+ * (`blobGasLimit` and `targetBlobGasPerBlock`) are calculated again from the
+ * result.
+ */
+export function overrideBlobParams(
+  forkBlobParams: ChainBlobParams,
+  overrides: Partial<BaseChainBlobParams>
+): ChainBlobParams {
+  return createForkBlobParams({ ...forkBlobParams, ...overrides });
+}

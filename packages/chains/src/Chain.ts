@@ -1,6 +1,11 @@
-import { createForkBlobParams } from "./blob-params";
+import { overrideBlobParams } from "./blob-params";
 import * as forkBlobParams from "./forks";
-import type { ForkActivationParams, ForkName, Fork } from "./types";
+import type {
+  BaseChainBlobParams,
+  ForkActivationParams,
+  ForkName,
+  Fork,
+} from "./types";
 
 export class Chain {
   public readonly forks: [Fork, ...Fork[]];
@@ -11,33 +16,30 @@ export class Chain {
     public readonly firstBlobBlock: { number: number },
     activeForks: Partial<Record<ForkName, ForkActivationParams>>,
     public readonly slotsPerEpoch: number = 32,
-    public readonly secondsPerSlot: number = 12
+    public readonly secondsPerSlot: number = 12,
+    /**
+     * The blob parameters of this chain that are different from the defaults
+     * in `forks.ts`. The defaults are those of Ethereum mainnet. The overrides
+     * apply to all the forks of the chain.
+     */
+    blobParamOverrides?: Partial<BaseChainBlobParams>
   ) {
     const forks_ = Object.entries(activeForks)
-      .reduce(
-        (
-          acc,
-          [forkName_, { activationSlot, activationDate, blobParamOverrides }]
-        ) => {
-          const forkName = forkName_ as ForkName;
-          const blobParams = blobParamOverrides
-            ? createForkBlobParams({
-                ...forkBlobParams[forkName],
-                ...blobParamOverrides,
-              })
-            : forkBlobParams[forkName];
+      .reduce((acc, [forkName_, { activationSlot, activationDate }]) => {
+        const forkName = forkName_ as ForkName;
+        const blobParams = blobParamOverrides
+          ? overrideBlobParams(forkBlobParams[forkName], blobParamOverrides)
+          : forkBlobParams[forkName];
 
-          acc.push({
-            forkName,
-            activationSlot,
-            activationDate,
-            blobParams,
-          });
+        acc.push({
+          forkName,
+          activationSlot,
+          activationDate,
+          blobParams,
+        });
 
-          return acc;
-        },
-        [] as Fork[]
-      )
+        return acc;
+      }, [] as Fork[])
       .sort((a, b) => a.activationSlot - b.activationSlot);
 
     if (forks_.length === 0) {

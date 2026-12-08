@@ -160,6 +160,45 @@ describe("Chain", () => {
     );
   });
 
+  describe("when the chain overrides blob parameters", () => {
+    it.each(gnosis.forks.map((fork) => fork.forkName))(
+      "should use the blob parameters of the chain in %s",
+      (forkName) => {
+        expect(gnosis.getFork(forkName)?.blobParams).toMatchObject({
+          minBlobBaseFee: BigInt(1_000_000_000),
+          blobBaseFeeUpdateFraction: BigInt(1_112_826),
+          maxBlobsPerBlock: 2,
+          targetBlobsPerBlock: 1,
+        });
+      }
+    );
+
+    it("should calculate the derived blob parameters again", () => {
+      expect(gnosis.latestFork.blobParams).toMatchObject({
+        blobGasLimit: BigInt(262_144),
+        targetBlobGasPerBlock: BigInt(131_072),
+      });
+    });
+
+    it("should keep the fork defaults of the other blob parameters", () => {
+      const { gasPerBlob, fieldElementsPerBlob, bytesPerFieldElement } =
+        forks.pectra;
+
+      expect(gnosis.getFork("pectra")?.blobParams).toMatchObject({
+        gasPerBlob,
+        fieldElementsPerBlob,
+        bytesPerFieldElement,
+      });
+    });
+  });
+
+  describe("when the chain does not override blob parameters", () => {
+    it("should use the fork defaults", () => {
+      expect(mainnet.getFork("dencun")?.blobParams).toEqual(forks.dencun);
+      expect(mainnet.getFork("pectra")?.blobParams).toEqual(forks.pectra);
+    });
+  });
+
   testValidError(
     "should throw an error when instantiating a chain without providing any forks",
     () => {
@@ -167,27 +206,4 @@ describe("Chain", () => {
     },
     Error
   );
-});
-
-describe("blob parameters", () => {
-  it.each(["dencun", "pectra"] as const)(
-    "should use the Gnosis blob parameters in %s",
-    (forkName) => {
-      const blobParams = gnosis.getFork(forkName)?.blobParams;
-
-      expect(blobParams).toMatchObject({
-        minBlobBaseFee: BigInt(1_000_000_000),
-        blobBaseFeeUpdateFraction: BigInt(1_112_826),
-        maxBlobsPerBlock: 2,
-        targetBlobsPerBlock: 1,
-        blobGasLimit: BigInt(262_144),
-        targetBlobGasPerBlock: BigInt(131_072),
-      });
-    }
-  );
-
-  it("should keep the fork defaults on a chain without overrides", () => {
-    expect(mainnet.getFork("dencun")?.blobParams).toEqual(forks.dencun);
-    expect(mainnet.getFork("pectra")?.blobParams).toEqual(forks.pectra);
-  });
 });
