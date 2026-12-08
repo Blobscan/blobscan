@@ -28,7 +28,7 @@ from analytics.defs.resources.postgres import PostgresResource
 # always left for them.
 LIVE_RUN_TAGS = {"dagster/priority": "10"}
 
-# The limit of one run per metrics table is set with a pool on each asset (see
+# The limit of runs per metrics table is set with a pool on each asset (see
 # assets.py and dagster.yaml), so it also applies to automation and backfill
 # runs, not only to these jobs.
 #

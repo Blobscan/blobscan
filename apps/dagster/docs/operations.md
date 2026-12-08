@@ -236,21 +236,22 @@ The runs that keep the metrics current (the live and catch-up schedules,
 `default_automation_condition_sensor`, and `metrics_late_data_sensor`) carry
 `dagster/priority: 10` (`LIVE_RUN_TAGS` in `jobs.py`). The run queue starts
 higher priorities first, and their steps get a freed pool slot first, so they
-don't wait for a backfill that queued its runs earlier. They can still wait for
-the backfill runs that already hold a table's slots: with a pool limit of 1
-(below), a live run waits for the backfill run in progress and then goes next;
-a pool limit above the per-backfill limit (3, for example) always leaves it a
-free slot, at the cost of more concurrent writes to the table.
+don't wait for a backfill that queued its runs earlier. A backfill can still
+hold slots of a table, so keep each pool's limit above the per-backfill limit
+(2): a backfill then always leaves a free slot for the live runs.
 
-Each metrics asset has its own concurrency pool (`metrics/<table>`). Set each pool's limit to 1, so at
-most one run writes a metrics table at a time, for scheduled, automation and
-backfill runs:
+Each metrics asset has its own concurrency pool (`metrics/<table>`). Set each
+pool's limit to 3. Runs of one table write different partitions, so they don't
+collide, and in parallel they finish sooner (two `hourly_metrics` weeks took
+~90s each in parallel, against 113-162s one at a time). A limit of 1 or 2 is not
+enough: a backfill can take every slot of a table, and the live runs of that
+table wait for its runs to finish.
 
 ```bash
 for t in hourly daily weekly monthly yearly all_time \
   address_hourly address_daily address_weekly address_monthly address_yearly \
   address_all_time; do
-  dagster instance concurrency set "metrics/${t}_metrics" 1
+  dagster instance concurrency set "metrics/${t}_metrics" 3
 done
 ```
 
