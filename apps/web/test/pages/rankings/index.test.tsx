@@ -13,6 +13,7 @@ import {
 
 type QueryInput = {
   entity: string;
+  category?: string;
   metric: string;
   timeFrame: string;
   ps: number;
@@ -30,6 +31,7 @@ const { router, query } = vi.hoisted(() => ({
     data: undefined as unknown,
     inputs: [] as {
       entity: string;
+      category?: string;
       metric: string;
       timeFrame: string;
       ps: number;
@@ -93,12 +95,18 @@ async function renderPage({
     ).values(),
   ];
 
+  // The bar has the time frame selector and then the category selector.
+  const [selectorButton, categoryButton] = [
+    ...container.querySelectorAll<HTMLElement>(
+      'button[aria-haspopup="listbox"]'
+    ),
+  ];
+
   return {
     inputs,
     cardInputs: inputs.filter(({ ps }) => ps === 10),
-    selectorButton: container.querySelector<HTMLElement>(
-      'button[aria-haspopup="listbox"]'
-    ),
+    categoryButton,
+    selectorButton,
   };
 }
 
@@ -168,8 +176,15 @@ describe("Rankings", () => {
     });
   });
 
-  describe("when the page renders", () => {
-    it("should request the top 10 of each metric for the rollups and the sender addresses", async () => {
+  describe("when the URL has no category", () => {
+    it("should select the Rollup category and show the treemap", async () => {
+      const { categoryButton } = await renderPage();
+
+      expect(categoryButton?.textContent).toBe("Rollup");
+      expect(container.querySelector('[data-testid="treemap"]')).not.toBeNull();
+    });
+
+    it("should request the top 10 of each metric for the rollups only", async () => {
       const { cardInputs } = await renderPage();
 
       expect(
@@ -179,14 +194,10 @@ describe("Rankings", () => {
         "rollup/transactions",
         "rollup/fees",
         "rollup/usageSize",
-        "address/blobs",
-        "address/transactions",
-        "address/fees",
-        "address/usageSize",
       ]);
     });
 
-    it("should request all the rollups by blobs for the treemap and the totals", async () => {
+    it("should request all the rollups by blobs for the treemap", async () => {
       const { inputs } = await renderPage();
 
       expect(inputs).toContainEqual({
@@ -197,36 +208,77 @@ describe("Rankings", () => {
       });
     });
 
-    it("should show the two sections and the treemap", async () => {
-      await renderPage();
-
-      expect(
-        [...container.querySelectorAll("h2")].map((h) => h.textContent)
-      ).toEqual(["Rollups", "Sender addresses"]);
-      expect(container.querySelector('[data-testid="treemap"]')).not.toBeNull();
-    });
-  });
-
-  describe("when the totals have a total fee", () => {
-    it("should name the fee card Total fee", async () => {
+    it("should show no cards with the network totals", async () => {
       await renderPage({
         data: ranking({ totals: { totalFee: 3n * ETHER, totalFeeUsd: 9000 } }),
       });
 
-      expect(container.textContent).toContain("Total fee");
-      expect(container.textContent).not.toContain("Blob fees");
+      expect(container.textContent).not.toContain("Total fee");
     });
   });
 
-  describe("when the totals have no total fee", () => {
-    it("should name the fee card Blob fees", async () => {
-      await renderPage({
-        data: ranking({
-          totals: { totalFee: null, totalBlobBaseFee: ETHER },
-        }),
+  describe("when the URL has the category other", () => {
+    it("should select the Other category", async () => {
+      const { categoryButton } = await renderPage({
+        url: { category: "other" },
       });
 
-      expect(container.textContent).toContain("Blob fees");
+      expect(categoryButton?.textContent).toBe("Other");
+    });
+
+    it("should request the top 10 of each metric for the senders with no rollup label", async () => {
+      const { cardInputs } = await renderPage({ url: { category: "other" } });
+
+      expect(
+        cardInputs.map(
+          ({ entity, category, metric }) => `${entity}/${category}/${metric}`
+        )
+      ).toEqual([
+        "address/other/blobs",
+        "address/other/transactions",
+        "address/other/fees",
+        "address/other/usageSize",
+      ]);
+    });
+
+    it("should request the senders with no rollup label by blobs for the treemap", async () => {
+      const { inputs } = await renderPage({ url: { category: "other" } });
+
+      expect(container.querySelector('[data-testid="treemap"]')).not.toBeNull();
+      expect(inputs).toContainEqual({
+        entity: "address",
+        category: "other",
+        metric: "blobs",
+        timeFrame: "1d",
+        ps: 50,
+      });
+    });
+  });
+
+  describe("when the URL has a category that the page does not have", () => {
+    it("should select the Rollup category", async () => {
+      const { categoryButton } = await renderPage({
+        url: { category: "addresses" },
+      });
+
+      expect(categoryButton?.textContent).toBe("Rollup");
+    });
+  });
+
+  describe("when the user selects the Other category", () => {
+    it("should put the category in the URL", async () => {
+      const { categoryButton } = await renderPage();
+
+      await openOptions(categoryButton);
+      await selectOption(
+        getOptions().find((option) => option.textContent === "Other")
+      );
+
+      expect(router.push).toHaveBeenCalledWith(
+        { pathname: "/rankings", query: { category: "other" } },
+        undefined,
+        { shallow: true }
+      );
     });
   });
 });

@@ -33,6 +33,7 @@ export type StatPageName = (typeof STAT_PAGE_NAMES)[number];
 /** The query of a ranking page. A value that is not set uses its default. */
 export type RankingsQuery = {
   timeFrame?: string;
+  category?: string;
 };
 
 function withQuery(path: string, query: RankingsQuery = {}) {
@@ -68,7 +69,5 @@ export const routes = {
   tx: (hash: string) => `/tx/${hash}`,
   statPage: (name: StatPageName) => `/stats/${name}`,
   statsSection: (section: StatsSection) => `${routes.stats}?tab=${section}`,
-  // The rankings overview has one window selector, so it reads only the
-  // time frame.
   rankingsOverview: (query?: RankingsQuery) => withQuery("/rankings", query),
 };

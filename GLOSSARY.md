@@ -104,7 +104,9 @@ different periods, but it is a new address one time only.
 - **Ranking**: an ordered list of entities of one type, by one metric, in one
   rolling window. Do not use "leaderboard" or "top statistic".
 - **Ranked entity**: the type of thing that a ranking orders. It is a rollup
-  or a sender address.
+  or a sender address. A sender address ranking can have only the senders
+  with no rollup label. These are the category "Other" on the Rankings
+  page.
 - **Rank movement**: the change of position of a ranked entity between the
   previous rolling window and the current one of the same length.
 - **Blob space share**: the part of all the blob gas used in a time window

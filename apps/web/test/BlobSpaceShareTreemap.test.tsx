@@ -17,7 +17,7 @@ type Tile = {
 };
 
 type Option = {
-  tooltip: { formatter: (params: { data: Tile }) => string };
+  tooltip: { formatter: (params: { data?: Tile }) => string };
   series: [
     {
       type: string;
@@ -135,6 +135,12 @@ describe("BlobSpaceShareTreemap", () => {
       expect(tooltip).not.toContain("Senders with no rollup label");
     });
 
+    it("should show no tooltip for an area that is not a tile", () => {
+      const { option } = renderTreemap({ ranking: RANKING });
+
+      expect(option?.tooltip.formatter({})).toBe("");
+    });
+
     it("should give the same data as text", () => {
       const { container } = renderTreemap({ ranking: RANKING });
       const items = [...container.querySelectorAll("figcaption li")].map(
@@ -212,6 +218,74 @@ describe("BlobSpaceShareTreemap", () => {
 
       expect(tile("Base").label.show).toBe(true);
       expect(tile("Arbitrum").label.show).toBe(false);
+    });
+  });
+
+  describe("when the entity is address", () => {
+    const SENDER_A = "0x5050f69a9786f081509234f1a7f4684b5e5b76c9";
+    const SENDER_B = "0x6887246668a3b87f54deb3b94ba47a6f63f32985";
+    // The network has 100 blobs. The senders with no rollup label have 30:
+    // 15, 10, and 5 that are not in the rows.
+    const ADDRESS_RANKING = ranking({
+      items: [
+        rankingItem({
+          rollup: null,
+          address: SENDER_A,
+          metrics: { totalBlobs: 15 },
+        }),
+        rankingItem({
+          rollup: null,
+          address: SENDER_B,
+          metrics: { totalBlobs: 10 },
+        }),
+      ],
+      totals: { totalBlobs: 100 },
+      other: { totalBlobs: 30 },
+    });
+
+    it("should give each sender a tile with its short address and its blobs", () => {
+      const { tiles } = renderTreemap({
+        ranking: ADDRESS_RANKING,
+        entity: "address",
+      });
+
+      expect(tiles.slice(0, 2).map((t) => [t.name, t.value])).toEqual([
+        ["0x5050F6…5b76C9", 15],
+        ["0x688724…F32985", 10],
+      ]);
+    });
+
+    it("should add one tile for the senders that are not in the rows", () => {
+      const { tile } = renderTreemap({
+        ranking: ADDRESS_RANKING,
+        entity: "address",
+      });
+
+      expect(tile("More senders").value).toBe(5);
+    });
+
+    it("should add no tile for the rollups", () => {
+      const { tiles } = renderTreemap({
+        ranking: ADDRESS_RANKING,
+        entity: "address",
+      });
+
+      expect(tiles.map((t) => t.name)).toEqual([
+        "0x5050F6…5b76C9",
+        "0x688724…F32985",
+        "More senders",
+      ]);
+    });
+
+    it("should keep the share of a tile as a part of the network total", () => {
+      const { option, tile } = renderTreemap({
+        ranking: ADDRESS_RANKING,
+        entity: "address",
+      });
+
+      expect(
+        option?.tooltip.formatter({ data: tile("0x5050F6…5b76C9") })
+      ).toContain("15%");
     });
   });
 

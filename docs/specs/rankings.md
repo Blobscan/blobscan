@@ -30,7 +30,8 @@
 - The fee rankings sort by the total fee, in wei. USD is a secondary value.
 - An entity with no total fee has no rank in a fee ranking, and is at the end of it. See "Total fee".
 - The denominator of each share is the network total of the window, with **Other** included.
-- The sender address rankings include all senders. A sender with a rollup label shows a rollup badge.
+- A sender address ranking includes all senders by default. The `category` input gives only the senders with a rollup label (`rollup`) or only the senders with no rollup label (`other`). The ranks are positions among the returned senders. A sender with a rollup label shows a rollup badge.
+- The Rankings page shows the rollups, and the senders with no rollup label (the category "Other"). It does not show the senders with a rollup label one by one: their activity is in the rollup rankings.
 - **Other** is not a row in a rollup ranking.
 - A self-send counts for its sender one time, through the `sent_*` columns.
 
@@ -84,11 +85,12 @@
 
 ## API
 
-### `rankings.get({ entity, metric, timeFrame, sort, p, ps })`
+### `rankings.get({ entity, category, metric, timeFrame, sort, p, ps })`
 
 | Input       | Values                                       | Default  |
 | ----------- | -------------------------------------------- | -------- |
 | `entity`    | `rollup`, `address`                          | Required |
+| `category`  | `rollup`, `other` (only for `address`)       | Not set  |
 | `metric`    | `blobs`, `transactions`, `fees`, `usageSize` | Required |
 | `timeFrame` | `1d`, `7d`, `30d`                            | `1d`     |
 | `sort`      | `desc`, `asc`                                | `desc`   |
@@ -128,12 +130,15 @@ Rules:
 
 ### `/rankings`
 
-- One window selector for the page. Its value is in the URL (`?timeFrame=7d`).
-- A header row of totals for the window: blobs, blob transactions, fees, usage size.
-- A Rollups section:
-  - A treemap of blob space share. Each tile has the rollup colour and icon. **Other** is a grey tile with the tooltip "Senders with no rollup label".
-  - Four ranking cards.
-- A Sender addresses section with four ranking cards.
+- A card bar with two selectors. A change applies immediately.
+  - The window selector. Its value is in the URL (`?timeFrame=7d`).
+  - The category selector, with the categories of the app: Rollup (default) and Other. Its value is in the URL (`?category=other`).
+  - At the other end of the bar, the dates of the window in UTC, from `window` of the API response. For example "Dec 1 – Dec 8, 2026 UTC". A window of 24 hours also shows the hours.
+- No cards with the network totals. The Stats page shows the totals.
+- The page requests only the rankings of the selected category.
+- Each category shows a treemap of blob space share and four ranking cards.
+- The Rollup category shows the rollups. In the treemap, each tile has the rollup colour, and **Other** is a grey tile with the tooltip "Senders with no rollup label".
+- The Other category shows the sender addresses with no rollup label (`entity: address`, `category: other`). In the treemap, each tile is a sender, and a "More senders" tile shows the senders after the first 50. The rollups have no tile, so that the senders are easy to compare. The share of a tile is a part of the network total.
 - Each card calls `rankings.get` one time and shows the top 10.
 - Each row shows: rank, entity, a bar in proportion to the first row, value, share, rank movement, and a sparkline of `series`.
 - The usage size cards show efficiency as a secondary value.

@@ -10,6 +10,12 @@ export const rankedEntitySchema = z.enum(["rollup", "address"]);
 
 export type RankedEntity = z.infer<typeof rankedEntitySchema>;
 
+// The categories of the sender addresses: `rollup` has a rollup label and
+// `other` has no rollup label.
+export const rankedAddressCategorySchema = z.enum(["rollup", "other"]);
+
+export type RankedAddressCategory = z.infer<typeof rankedAddressCategorySchema>;
+
 export const rankingMetricSchema = z.enum([
   "blobs",
   "transactions",
@@ -111,9 +117,20 @@ type EntitySource = {
   having: string;
 };
 
+// The addresses that have a rollup label. The address metrics tables do not
+// have the label.
+const LABELLED_ADDRESSES_SQL =
+  "SELECT a.address FROM address a WHERE a.rollup IS NOT NULL";
+
+const ADDRESS_CATEGORY_WHERE = {
+  rollup: `address IN (${LABELLED_ADDRESSES_SQL})`,
+  other: `address NOT IN (${LABELLED_ADDRESSES_SQL})`,
+} satisfies Record<RankedAddressCategory, string>;
+
 function getEntitySource(
   entity: RankedEntity,
-  granularity: RankingGranularity
+  granularity: RankingGranularity,
+  category?: RankedAddressCategory
 ): EntitySource {
   if (entity === "rollup") {
     return {
@@ -133,7 +150,7 @@ function getEntitySource(
     entityColumn: "address",
     prefix: "sent_total",
     blobSize: `sent_total_blobs::NUMERIC * ${BLOB_SIZE}`,
-    where: "TRUE",
+    where: category ? ADDRESS_CATEGORY_WHERE[category] : "TRUE",
     having: "SUM(sent_total_transactions) > 0",
   };
 }
@@ -229,6 +246,7 @@ export function findRankedRows(
   prisma: BlobscanPrismaClient,
   {
     entity,
+    category,
     metric,
     sort,
     windows,
@@ -236,6 +254,8 @@ export function findRankedRows(
     skip,
   }: {
     entity: RankedEntity;
+    /** Only for the sender addresses. Not set gives all the senders. */
+    category?: RankedAddressCategory;
     metric: RankingMetric;
     sort: "asc" | "desc";
     windows: RankingWindows;
@@ -243,7 +263,7 @@ export function findRankedRows(
     skip: number;
   }
 ) {
-  const source = getEntitySource(entity, windows.granularity);
+  const source = getEntitySource(entity, windows.granularity, category);
   const value = METRIC_VALUE_SQL[metric];
   const order = sort === "asc" ? "DESC" : "ASC";
   const isAddress = entity === "address";

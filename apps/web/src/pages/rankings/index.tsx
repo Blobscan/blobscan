@@ -1,131 +1,105 @@
 import type { NextPage } from "next";
 
 import { Card } from "~/components/Cards/Card";
-import { MetricCard } from "~/components/Cards/MetricCard";
-import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { Header } from "~/components/Header";
 import { HelpIcon } from "~/components/HelpIcon";
 import { BlobSpaceShareTreemap } from "~/components/Rankings/BlobSpaceShareTreemap";
-import { RankingCard } from "~/components/Rankings/RankingCard";
 import {
-  getEfficiency,
+  RANKING_CARD_ERROR_TEXT,
+  RankingCard,
+} from "~/components/Rankings/RankingCard";
+import { RankingWindowDates } from "~/components/Rankings/RankingWindowDates";
+import {
   RANKING_METRIC_DESCRIPTIONS,
   RANKING_METRIC_LABELS,
   RANKING_QUERY_OPTIONS,
 } from "~/components/Rankings/helpers";
-import type {
-  RankedEntityType,
-  RankingMetrics,
-} from "~/components/Rankings/helpers";
+import { RankingCategorySelector } from "~/components/Selectors/RankingCategorySelector";
 import {
   RANKING_TIME_FRAME_NAMES,
   RankingTimeFrameSelector,
 } from "~/components/Selectors/RankingTimeFrameSelector";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
-import { buildFeeValues } from "~/components/Tabs/StatsTabs/helpers/cards";
 import { api } from "~/api-client";
 import { useIsMainnet } from "~/hooks/useIsMainnet";
 import { useUrlState } from "~/hooks/useUrlState";
-import ErrorPage from "~/pages/_error";
 import {
+  DEFAULT_RANKING_CATEGORY,
   DEFAULT_RANKING_TIME_FRAME,
   rankingMetricSchema,
-  rankingTimeFrameParamSchema,
+  rankingsParamsSchema,
 } from "~/schemas/rankings";
-import type { RankingMetric, RankingTimeFrame } from "~/schemas/rankings";
+import type {
+  RankingMetric,
+  RankingCategory,
+  RankingTimeFrame,
+} from "~/schemas/rankings";
 
 // The number of rows of a ranking card.
 const CARD_ROW_COUNT = 10;
-// The treemap shows all the rollups. This is the maximum page size of the
-// API.
+// The treemap shows as many entities as the API gives in one page. One
+// more tile shows the entities after them.
 const TREEMAP_ROW_COUNT = 50;
 
-const TREEMAP_DESCRIPTION =
-  'The part of the blob gas of the window that each rollup used. The tile "Other" shows the senders with no rollup label.';
+const TREEMAP_DESCRIPTIONS: Record<RankingCategory, string> = {
+  rollup:
+    'The part of the blob gas of the window that each rollup used. The tile "Other" shows the senders with no rollup label.',
+  other:
+    "The blob gas of the window that each sender with no rollup label used. The chart does not show the rollups. Each percentage is a part of the network total.",
+};
 
-/**
- * The cards with the network totals of the window. A value that is not set
- * shows as a placeholder while the totals load.
- */
-function getTotalCards(
-  totals: RankingMetrics | undefined,
-  hasEthPrice: boolean | undefined
-): MetricCardProps[] {
-  // The total fee is null when some transactions have no execution fee
-  // data. The card then shows the blob fee.
-  const isTotalFeeAvailable = !totals || totals.totalFee !== null;
-  const efficiency = totals ? getEfficiency(totals) : null;
+const CATEGORY_DESCRIPTIONS: Record<RankingCategory, string> = {
+  rollup: "The rollups that use the most blob space.",
+  other:
+    "The sender addresses with no rollup label that use the most blob space.",
+};
 
-  return [
-    {
-      name: "Blobs",
-      metric: { primary: { value: totals?.totalBlobs } },
-    },
-    {
-      name: "Blob transactions",
-      metric: { primary: { value: totals?.totalTransactions } },
-    },
-    {
-      name: isTotalFeeAvailable ? "Total fee" : "Blob fees",
-      description: isTotalFeeAvailable
-        ? "The blob fee, the execution base fee and the priority fee of the blob transactions in the window."
-        : "The total fee is not available, because some transactions have no execution fee data. This value is the blob fee only.",
-      ...buildFeeValues(
-        hasEthPrice,
-        {
-          eth: totals
-            ? isTotalFeeAvailable
-              ? totals.totalFee
-              : totals.totalBlobBaseFee
-            : undefined,
-          usd: isTotalFeeAvailable
-            ? totals?.totalFeeUsd
-            : totals?.totalBlobBaseFeeUsd,
-        },
-        !totals
-      ),
-    },
-    {
-      name: "Blob usage size",
-      description:
-        "The size of the blob data. The percentage is the efficiency: the blob usage size divided by the blob size.",
-      metric: {
-        primary: { value: totals?.totalBlobUsageSize, type: "bytes" },
-        secondary:
-          efficiency === null
-            ? undefined
-            : { value: efficiency, type: "percentage", label: "efficiency" },
-      },
-    },
-  ];
+/** The rankings that a category shows. */
+const CATEGORY_RANKINGS = {
+  rollup: { entity: "rollup" },
+  // The sender addresses with no rollup label.
+  other: { entity: "address", category: "other" },
+} as const satisfies Record<RankingCategory, object>;
+
+/** The input of the request that gives the tiles of the treemap. */
+function getTreemapInput(
+  category: RankingCategory,
+  timeFrame: RankingTimeFrame
+) {
+  return {
+    ...CATEGORY_RANKINGS[category],
+    metric: "blobs",
+    timeFrame,
+    ps: TREEMAP_ROW_COUNT,
+  } as const;
 }
+
+type SectionProps = {
+  timeFrame: RankingTimeFrame;
+  hasEthPrice: boolean;
+  /** False until the page has read the URL. */
+  enabled: boolean;
+};
 
 /**
  * A ranking card that gets its rows. Each card makes its own request, so a
  * slow ranking does not stop the other cards.
  */
 function RankingCardQuery({
-  entity,
+  category,
   metric,
   timeFrame,
   hasEthPrice,
   enabled,
-}: {
-  entity: RankedEntityType;
-  metric: RankingMetric;
-  timeFrame: RankingTimeFrame;
-  hasEthPrice: boolean;
-  enabled: boolean;
-}) {
+}: SectionProps & { category: RankingCategory; metric: RankingMetric }) {
   const { data, isLoading, isError } = api.rankings.get.useQuery(
-    { entity, metric, timeFrame, ps: CARD_ROW_COUNT },
+    { ...CATEGORY_RANKINGS[category], metric, timeFrame, ps: CARD_ROW_COUNT },
     { enabled, ...RANKING_QUERY_OPTIONS }
   );
-  const title = RANKING_METRIC_LABELS[metric];
 
   return (
     <RankingCard
-      title={title}
+      title={RANKING_METRIC_LABELS[metric]}
       description={RANKING_METRIC_DESCRIPTIONS[metric]}
       metric={metric}
       items={data?.items}
@@ -136,123 +110,139 @@ function RankingCardQuery({
   );
 }
 
-function SectionTitle({ id, children }: { id: string; children: string }) {
+/** The four ranking cards of a category, one for each metric. */
+function RankingCards({
+  category,
+  ...props
+}: SectionProps & { category: RankingCategory }) {
   return (
-    <h2 id={id} className="text-xl font-semibold">
-      {children}
-    </h2>
+    <>
+      {rankingMetricSchema.options.map((metric) => (
+        <RankingCardQuery
+          key={metric}
+          category={category}
+          metric={metric}
+          {...props}
+        />
+      ))}
+    </>
+  );
+}
+
+function BlobSpaceShareCard({
+  category,
+  timeFrame,
+  enabled,
+}: Pick<SectionProps, "timeFrame" | "enabled"> & {
+  category: RankingCategory;
+}) {
+  const { data, isLoading, isError } = api.rankings.get.useQuery(
+    getTreemapInput(category, timeFrame),
+    { enabled, ...RANKING_QUERY_OPTIONS }
+  );
+
+  return (
+    <Card
+      dense
+      header={
+        <h3 className="flex items-center gap-1.5 text-base">
+          Blob space share
+          <HelpIcon description={TREEMAP_DESCRIPTIONS[category]} />
+        </h3>
+      }
+    >
+      {isError ? (
+        <p className="flex h-64 items-center justify-center text-center text-sm text-contentTertiary-light dark:text-contentTertiary-dark sm:h-80">
+          {RANKING_CARD_ERROR_TEXT}
+        </p>
+      ) : (
+        <BlobSpaceShareTreemap
+          ranking={data}
+          entity={CATEGORY_RANKINGS[category].entity}
+          isLoading={!enabled || isLoading}
+        />
+      )}
+    </Card>
+  );
+}
+
+/** The treemap and the four ranking cards of a category. */
+function CategoryRankings({
+  category,
+  ...props
+}: SectionProps & { category: RankingCategory }) {
+  return (
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="lg:col-span-2">
+        <BlobSpaceShareCard category={category} {...props} />
+      </div>
+      <RankingCards category={category} {...props} />
+    </div>
   );
 }
 
 const Rankings: NextPage = function () {
   // Only mainnet has an ETH price.
   const hasEthPrice = useIsMainnet();
-  const { state, updateState, isReady } = useUrlState(
-    rankingTimeFrameParamSchema
-  );
+  const { state, updateState, isReady } = useUrlState(rankingsParamsSchema);
   const timeFrame = state?.timeFrame ?? DEFAULT_RANKING_TIME_FRAME;
-  // This request gives the totals of the window and the tiles of the
-  // treemap.
-  const {
-    data: blobSpaceRanking,
-    isLoading: isBlobSpaceLoading,
-    error,
-  } = api.rankings.get.useQuery(
-    { entity: "rollup", metric: "blobs", timeFrame, ps: TREEMAP_ROW_COUNT },
+  const category = state?.category ?? DEFAULT_RANKING_CATEGORY;
+  const windowName = RANKING_TIME_FRAME_NAMES[timeFrame];
+  // This is the request of the treemap, so the page makes it one time.
+  const { data: windowRanking } = api.rankings.get.useQuery(
+    getTreemapInput(category, timeFrame),
     { enabled: isReady, ...RANKING_QUERY_OPTIONS }
   );
-
-  if (error) {
-    return <ErrorPage error={error} />;
-  }
-
-  const windowName = RANKING_TIME_FRAME_NAMES[timeFrame];
-  const cardProps = {
-    timeFrame,
-    hasEthPrice: hasEthPrice ?? false,
-    enabled: isReady,
-  };
 
   return (
     <>
       <SeoMetaTags
         title="Rankings"
-        description="See the rollups and the sender addresses that use the most blob space, in the order of their blobs, blob transactions, fees and blob usage size."
+        description="See the rollups and the other senders that use the most blob space, in the order of their blobs, blob transactions, fees and blob usage size."
       />
       <div className="flex flex-col gap-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-1">
-            <Header>Rankings</Header>
-            <p className="text-sm text-contentSecondary-light dark:text-contentSecondary-dark">
-              The last {windowName}. The rank movement compares this window with
-              the {windowName} before it.
-            </p>
-          </div>
-          <div className="w-24 shrink-0">
-            <RankingTimeFrameSelector
-              selected={timeFrame}
-              onChange={(nextTimeFrame) =>
-                updateState({ timeFrame: nextTimeFrame })
-              }
-            />
-          </div>
+        <div className="flex min-w-0 flex-col gap-1">
+          <Header>Rankings</Header>
+          <p className="text-sm text-contentSecondary-light dark:text-contentSecondary-dark">
+            {CATEGORY_DESCRIPTIONS[category]} The last {windowName}. The rank
+            movement compares this window with the {windowName} before it.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
-          {getTotalCards(blobSpaceRanking?.totals, hasEthPrice).map((card) => (
-            <MetricCard key={card.name} {...card} />
-          ))}
-        </div>
-
-        <section
-          aria-labelledby="rollup-rankings"
-          className="flex flex-col gap-4"
-        >
-          <SectionTitle id="rollup-rankings">Rollups</SectionTitle>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="lg:col-span-2">
-              <Card
-                dense
-                header={
-                  <h3 className="flex items-center gap-1.5 text-base">
-                    Blob space share
-                    <HelpIcon description={TREEMAP_DESCRIPTION} />
-                  </h3>
-                }
-              >
-                <BlobSpaceShareTreemap
-                  ranking={blobSpaceRanking}
-                  isLoading={!isReady || isBlobSpaceLoading}
+        {/* The bar has the style of the control bars of the app. A change
+            applies immediately, so the bar has no Apply button. */}
+        <Card compact>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-row gap-2">
+              <div className="w-20 shrink-0 sm:w-24">
+                <RankingTimeFrameSelector
+                  selected={timeFrame}
+                  onChange={(nextTimeFrame) =>
+                    updateState({ timeFrame: nextTimeFrame })
+                  }
                 />
-              </Card>
+              </div>
+              <div className="min-w-0 flex-1 sm:w-40 sm:flex-none">
+                <RankingCategorySelector
+                  selected={category}
+                  onChange={(nextCategory) =>
+                    updateState({ category: nextCategory })
+                  }
+                />
+              </div>
             </div>
-            {rankingMetricSchema.options.map((metric) => (
-              <RankingCardQuery
-                key={metric}
-                entity="rollup"
-                metric={metric}
-                {...cardProps}
-              />
-            ))}
+            <RankingWindowDates window={windowRanking?.window} />
           </div>
-        </section>
+        </Card>
 
-        <section
-          aria-labelledby="address-rankings"
-          className="flex flex-col gap-4"
-        >
-          <SectionTitle id="address-rankings">Sender addresses</SectionTitle>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            {rankingMetricSchema.options.map((metric) => (
-              <RankingCardQuery
-                key={metric}
-                entity="address"
-                metric={metric}
-                {...cardProps}
-              />
-            ))}
-          </div>
-        </section>
+        <CategoryRankings
+          // A new category shows its own loading state and reveals its rows.
+          key={category}
+          category={category}
+          timeFrame={timeFrame}
+          hasEthPrice={hasEthPrice ?? false}
+          enabled={isReady}
+        />
       </div>
     </>
   );

@@ -47,5 +47,17 @@ export const RankedEntity: FC<RankedEntityProps> = function ({
     return <span className="truncate">{capitalize(rollup)}</span>;
   }
 
-  return <RollupBadge rollup={rollupInfo.id} />;
+  // On a narrow screen, the full badge does not fit next to a long value.
+  // There, the compact badge shows with a name that can be cut.
+  return (
+    <>
+      <span className="hidden sm:block">
+        <RollupBadge rollup={rollupInfo.id} />
+      </span>
+      <span className="flex min-w-0 items-center gap-1.5 sm:hidden">
+        <RollupBadge rollup={rollupInfo.id} compact />
+        <span className="truncate">{rollupInfo.definition.name}</span>
+      </span>
+    </>
+  );
 };

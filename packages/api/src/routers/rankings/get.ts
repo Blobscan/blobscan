@@ -13,6 +13,7 @@ import {
   getMetricValue,
   getRankingWindows,
   getShare,
+  rankedAddressCategorySchema,
   rankedEntitySchema,
   rankingMetricSchema,
   rankingMetricsSchema,
@@ -31,6 +32,11 @@ const inputSchema = z.object({
   entity: rankedEntitySchema.describe(
     "The type of the ranked entities: rollups or sender addresses."
   ),
+  category: rankedAddressCategorySchema
+    .optional()
+    .describe(
+      "Only for the sender addresses. `rollup` gives only the senders with a rollup label. `other` gives only the senders with no rollup label. When not set, the ranking has all the senders."
+    ),
   metric: rankingMetricSchema.describe(
     "The metric that orders the ranking. `fees` is the total fee: the blob fee, the execution base fee and the priority fee together."
   ),
@@ -140,12 +146,13 @@ const getRanking = cacheTRPCQuery(
     ctx: TRPCContext;
     input: Input;
   }): Promise<Output> => {
-    const { entity, metric, timeFrame, sort, p, ps } = input;
+    const { entity, category, metric, timeFrame, sort, p, ps } = input;
     const windows = getRankingWindows(timeFrame);
 
     const [rows, totalsRows] = await Promise.all([
       findRankedRows(prisma, {
         entity,
+        category,
         metric,
         sort,
         windows,
@@ -181,6 +188,7 @@ const getRanking = cacheTRPCQuery(
           ? []
           : await findRankedRows(prisma, {
               entity,
+              category,
               metric,
               sort,
               windows,

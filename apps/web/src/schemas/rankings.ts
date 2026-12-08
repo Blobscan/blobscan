@@ -24,8 +24,17 @@ export const rankingMetricSchema = z.enum([
 
 export type RankingMetric = z.infer<typeof rankingMetricSchema>;
 
+// The categories of the Rankings page. `rollup` shows the rollups. `other`
+// shows the sender addresses with no rollup label.
+export const rankingCategorySchema = z.enum(["rollup", "other"]);
+
+export type RankingCategory = z.infer<typeof rankingCategorySchema>;
+
+export const DEFAULT_RANKING_CATEGORY: RankingCategory = "rollup";
+
 // An incorrect value in the URL becomes "not set", so that the page uses
 // the default value and still loads.
-export const rankingTimeFrameParamSchema = z.object({
+export const rankingsParamsSchema = z.object({
   timeFrame: rankingTimeFrameSchema.optional().catch(undefined),
+  category: rankingCategorySchema.optional().catch(undefined),
 });

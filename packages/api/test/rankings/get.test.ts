@@ -490,6 +490,48 @@ describe("rankings router", () => {
         expect(items.map((i) => i.rollup)).toEqual(["optimism", null]);
       });
 
+      describe("when the category is other", () => {
+        it("should return only the senders with no rollup label, with ranks among them", async () => {
+          const { items, totalItems } = await caller.get({
+            entity: "address",
+            category: "other",
+            metric: "blobs",
+            timeFrame: "7d",
+          });
+
+          expect(totalItems).toBe(1);
+          expect(items.map((i) => [i.rank, i.address, i.rollup])).toEqual([
+            [1, UNLABELLED_SENDER, null],
+          ]);
+        });
+
+        it("should keep the share of the network blobs", async () => {
+          const { items } = await caller.get({
+            entity: "address",
+            category: "other",
+            metric: "blobs",
+            timeFrame: "7d",
+          });
+
+          expect(items[0]?.share).toBeCloseTo(5 / 20);
+        });
+      });
+
+      describe("when the category is rollup", () => {
+        it("should return only the senders with a rollup label", async () => {
+          const { items } = await caller.get({
+            entity: "address",
+            category: "rollup",
+            metric: "blobs",
+            timeFrame: "7d",
+          });
+
+          expect(items.map((i) => [i.rank, i.address, i.rollup])).toEqual([
+            [1, OPTIMISM_SENDER, "optimism"],
+          ]);
+        });
+      });
+
       it("should calculate the blob size from the blob count", async () => {
         const { items } = await caller.get({
           entity: "address",
