@@ -26,6 +26,9 @@ export type BlobUrlFieldParams = {
   ipfs: Partial<{
     gatewayUrl: string;
   }>;
+  swarm: Partial<{
+    gatewayUrl: string;
+  }>;
 };
 
 export type ExtensionConfig = {
@@ -90,7 +93,7 @@ export type BlockAllComputedFields = z.output<
 export const createComputedFieldsExtension = ({
   blobUrlField,
 }: ExtensionConfig = {}) => {
-  const { gcs, ipfs, loadNetwork, postgres, s3 } =
+  const { gcs, ipfs, loadNetwork, postgres, s3, swarm } =
     blobUrlField ?? ({} as BlobUrlFieldParams);
   return Prisma.defineExtension((prisma) =>
     prisma
@@ -136,8 +139,16 @@ export const createComputedFieldsExtension = ({
                     return `${postgres.apiBaseUrl}/blobs/${dataReference}/data`;
                   }
                   case "SWARMYCLOUD":
-                  case "SWARM":
-                    return `https://api.gateway.ethswarm.org/bzz/${dataReference}`;
+                  case "SWARM": {
+                    if (!swarm?.gatewayUrl) {
+                      return;
+                    }
+
+                    return `${swarm.gatewayUrl.replace(
+                      /\/$/,
+                      ""
+                    )}/bzz/${dataReference}`;
+                  }
                   case "WEAVEVM": {
                     if (!loadNetwork?.apiBaseUrl) {
                       return;
@@ -160,7 +171,10 @@ export const createComputedFieldsExtension = ({
                     // the first bytes to find the type, and blobs that start
                     // with 00 00 01 00 or 00 00 02 00 are served as
                     // image/x-icon.
-                    return `${ipfs.gatewayUrl.replace(/\/$/, "")}/ipfs/${dataReference}?filename=${dataReference}.bin`;
+                    return `${ipfs.gatewayUrl.replace(
+                      /\/$/,
+                      ""
+                    )}/ipfs/${dataReference}?filename=${dataReference}.bin`;
                   }
                 }
               },

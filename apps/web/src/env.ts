@@ -66,6 +66,9 @@ export const env = createEnv({
     S3_STORAGE_BUCKET_NAME: z.string().optional(),
     S3_STORAGE_ENDPOINT: z.string().url().optional(),
     WEAVEVM_STORAGE_API_BASE_URL: z.string().optional(),
+    // Gateway the blob data URLs of Swarm references point at. Unset, no URL
+    // is built for them.
+    SWARM_STORAGE_GATEWAY_URL: z.string().url().optional(),
     IPFS_STORAGE_ENABLED: booleanSchema.default(false),
     IPFS_STORAGE_GATEWAY_URL: z
       .string()
@@ -114,6 +117,7 @@ export const env = createEnv({
     S3_STORAGE_BUCKET_NAME: process.env.S3_STORAGE_BUCKET_NAME,
     S3_STORAGE_ENDPOINT: process.env.S3_STORAGE_ENDPOINT,
     WEAVEVM_STORAGE_API_BASE_URL: process.env.WEAVEVM_STORAGE_API_BASE_URL,
+    SWARM_STORAGE_GATEWAY_URL: process.env.SWARM_STORAGE_GATEWAY_URL,
     IPFS_STORAGE_ENABLED: process.env.IPFS_STORAGE_ENABLED,
     IPFS_STORAGE_GATEWAY_URL: process.env.IPFS_STORAGE_GATEWAY_URL,
     IPFS_STORAGE_INTERNAL_GATEWAY_URL:

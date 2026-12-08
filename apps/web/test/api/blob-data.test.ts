@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { env } from "~/env";
 import handler from "../../src/pages/api/blob-data";
 
 vi.mock("~/env", () => ({
@@ -11,6 +12,7 @@ vi.mock("~/env", () => ({
     IPFS_STORAGE_GATEWAY_URL: "https://gateway.example.com/",
     S3_STORAGE_ENDPOINT: "https://s3.example.com",
     S3_STORAGE_BUCKET_NAME: "blobscan-s3-bucket",
+    SWARM_STORAGE_GATEWAY_URL: "https://api.gateway.ethswarm.org",
     WEAVEVM_STORAGE_API_BASE_URL: "https://loadnetwork.example.com",
   },
 }));
@@ -219,6 +221,26 @@ describe("GET /api/blob-data", () => {
 
       expect(res.statusCode).toBe(502);
       expect(requestedUrls(fetchMock)).toEqual([swarmUrl]);
+    });
+
+    it("should reject Swarm URLs when no Swarm gateway is configured", async () => {
+      const mutableEnv = env as { SWARM_STORAGE_GATEWAY_URL?: string };
+      const gatewayUrl = mutableEnv.SWARM_STORAGE_GATEWAY_URL;
+      const fetchMock = stubFetch();
+
+      mutableEnv.SWARM_STORAGE_GATEWAY_URL = undefined;
+
+      try {
+        const res = await callHandler({
+          storage: "swarm",
+          url: "https://api.gateway.ethswarm.org/bzz/0123abcd",
+        });
+
+        expect(res.statusCode).toBe(400);
+        expect(fetchMock).not.toHaveBeenCalled();
+      } finally {
+        mutableEnv.SWARM_STORAGE_GATEWAY_URL = gatewayUrl;
+      }
     });
 
     it("should follow an IPFS subdomain gateway redirect", async () => {

@@ -1,11 +1,5 @@
 import { env } from "~/env";
 
-/**
- * Gateway that serves Swarm references. It must match the URL built for the
- * `swarm` and `swarmycloud` storages in `@blobscan/db`'s computed fields.
- */
-export const SWARM_GATEWAY_URL = "https://api.gateway.ethswarm.org";
-
 function trimTrailingSlashes(url: string) {
   return url.replace(/\/+$/, "");
 }
@@ -57,7 +51,9 @@ export function getAllowedBlobDataUrlPrefixes(storage: string): string[] {
       return [`${trimTrailingSlashes(env.IPFS_STORAGE_GATEWAY_URL)}/ipfs/`];
     case "swarm":
     case "swarmycloud":
-      return [`${SWARM_GATEWAY_URL}/bzz/`];
+      return env.SWARM_STORAGE_GATEWAY_URL
+        ? [`${trimTrailingSlashes(env.SWARM_STORAGE_GATEWAY_URL)}/bzz/`]
+        : [];
     default:
       return [];
   }

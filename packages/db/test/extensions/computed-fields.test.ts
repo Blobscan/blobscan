@@ -33,6 +33,9 @@ describe("Computed Fields Extension", () => {
         ipfs: {
           gatewayUrl: env.IPFS_STORAGE_GATEWAY_URL,
         },
+        swarm: {
+          gatewayUrl: env.SWARM_STORAGE_GATEWAY_URL,
+        },
       },
     },
   });
@@ -108,7 +111,7 @@ describe("Computed Fields Extension", () => {
           });
 
         expect(url).toBe(
-          `https://api.gateway.ethswarm.org/bzz/${dataReference}`
+          `${env.SWARM_STORAGE_GATEWAY_URL}/bzz/${dataReference}`
         );
       });
 
@@ -144,6 +147,7 @@ describe("Computed Fields Extension", () => {
         ["S3", "api base url or bucket name"],
         ["WEAVEVM", "api base url"],
         ["IPFS", "gateway url"],
+        ["SWARM", "gateway url"],
       ])(
         "should return undefined when returning a %s url without a configured %s",
         async (storage, _) => {
