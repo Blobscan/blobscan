@@ -178,6 +178,33 @@ function withRoleSelect(
   );
 }
 
+/** The order of the cards of the overview: the totals are first. */
+const OVERVIEW_CARD_ORDER = [
+  ...NETWORK_ADDRESS_ROLES.map(
+    (role) => `Total ${NETWORK_ADDRESS_ROLE_CONFIG[role].label}`
+  ),
+  `Active Addresses (${OVERVIEW_RECENT_LABEL})`,
+  `New Addresses (${OVERVIEW_RECENT_LABEL})`,
+  "Avg. Active Days",
+  "Active Rollups",
+];
+
+/**
+ * Puts the cards of the overview in `OVERVIEW_CARD_ORDER`. The layout shows
+ * the cards in the order of the views, so the first view gets all the cards.
+ */
+function orderOverviewCards(views: StatsChartView[]): StatsChartView[] {
+  const cards = views
+    .flatMap((view) => view.cards)
+    .sort(
+      (a, b) =>
+        OVERVIEW_CARD_ORDER.indexOf(a.name as string) -
+        OVERVIEW_CARD_ORDER.indexOf(b.name as string)
+    );
+
+  return views.map((view, i) => ({ ...view, cards: i === 0 ? cards : [] }));
+}
+
 type AddressesViewsOptions = {
   section: StatsSectionProps;
   role: NetworkAddressRole;
@@ -439,7 +466,7 @@ function getAddressesViews({
  * category.
  */
 export const AddressesTab: FC<StatsSectionProps> = function (props) {
-  const { variant, page } = props;
+  const { variant } = props;
   const { role, setRole, timeFrame, isReady } = useAddressesSelection(variant);
   // The timeseries cannot give these values: a sum of the periods counts an
   // address one time for each period.
@@ -462,23 +489,32 @@ export const AddressesTab: FC<StatsSectionProps> = function (props) {
       }
     );
 
+  const views = getAddressesViews({
+    section: props,
+    role,
+    onRoleChange: setRole,
+    timeFrame,
+    activity,
+    isActivityError,
+    recentActivity,
+    isRecentActivityError,
+  });
+  const isActivityLoading = activity === undefined && !isActivityError;
+  const isRecentActivityLoading =
+    variant === "overview" &&
+    recentActivity === undefined &&
+    !isRecentActivityError;
+
   return (
     <StatsViewsLayout
-      variant={variant}
-      views={getAddressesViews({
-        section: props,
-        role,
-        onRoleChange: setRole,
-        timeFrame,
-        activity,
-        isActivityError,
-        recentActivity,
-        isRecentActivityError,
-      })}
-      page={page}
-      overviewFirstCards={NETWORK_ADDRESS_ROLES.map(
-        (totalRole) => `Total ${NETWORK_ADDRESS_ROLE_CONFIG[totalRole].label}`
-      )}
+      section={props}
+      views={variant === "overview" ? orderOverviewCards(views) : views}
+      isLoading={
+        !props.metrics ||
+        props.global.isLoading ||
+        isActivityLoading ||
+        isRecentActivityLoading
+      }
     />
   );
 };

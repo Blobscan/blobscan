@@ -219,8 +219,8 @@ describe("AddressesTab", () => {
         "Total Senders",
         "Total Receivers",
         "Active Addresses (30D)",
-        "Avg. Active Days",
         "New Addresses (30D)",
+        "Avg. Active Days",
         "Active Rollups",
       ]);
     });

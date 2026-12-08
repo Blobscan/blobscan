@@ -373,7 +373,7 @@ describe("FeesTab", () => {
 
   describe("when the tab is on the detail page of a chart", () => {
     it.each(["fees", "total-fees"] as const)(
-      "should not put the cards of the %s page in rows of their own",
+      "should show the cards of the %s page on one line",
       (page) => {
         renderCards({ variant: "detail", page });
 
@@ -383,7 +383,7 @@ describe("FeesTab", () => {
   });
 
   describe("when the tab is on the overview", () => {
-    it("should show the two cards with a bar in the first row", () => {
+    it("should show the two cards with a bar on the first line", () => {
       renderCards();
 
       const rowBreak = container.querySelector("[data-row-break]");

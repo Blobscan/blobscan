@@ -17,9 +17,9 @@ import { useStatsSection } from "~/hooks/useStatsSection";
 import { STAT_PAGE_NAMES } from "~/routes";
 import type { StatPageName } from "~/routes";
 import { AddressesTab } from "./AddressesTab";
-import { BlobSpaceTab } from "./BlobSpaceTab";
 import { BlobUsageTab } from "./BlobUsageTab";
 import { BlobsTab } from "./BlobsTab";
+import { BlocksTab } from "./BlocksTab";
 import { EthPriceTab } from "./EthPriceTab";
 import { FeesTab } from "./FeesTab";
 import { GasTab } from "./GasTab";
@@ -71,21 +71,15 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
       "The number of blobs in each usage size range, in each period. The usage size shows how full a blob is.",
   },
   "blob-space-utilization": {
-    section: "space",
+    section: "usage",
     label: "Blob Space Utilization",
     description:
       "The part of the blob space of the blocks that blobs used, in each period, compared with the blob gas target.",
   },
   "total-blocks": {
-    section: "space",
+    section: "blocks",
     label: "Blocks",
     description: "The blocks that contain blob transactions, in each period.",
-  },
-  "total-blob-gas-used-comparison": {
-    section: "space",
-    label: "Gas Saved",
-    description:
-      "The blob gas used, compared with the estimated gas needed to send the same data as calldata, in each period.",
   },
   "total-transactions": {
     section: "transactions",
@@ -133,6 +127,12 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
     label: "Blob Gas Used",
     description:
       "The blob gas that blobs used in each period by rollup and category.",
+  },
+  "total-blob-gas-used-comparison": {
+    section: "gas",
+    label: "Gas Saved",
+    description:
+      "The blob gas used, compared with the estimated gas needed to send the same data as calldata, in each period.",
   },
   "blob-gas-price": {
     section: "gas",
@@ -201,10 +201,10 @@ export const STATS_SECTION_CONFIG: Record<StatsSection, StatsSectionConfig> = {
     icon: CircleStackIcon,
     Component: BlobUsageTab,
   },
-  space: {
-    label: "Blob Space",
+  blocks: {
+    label: "Blocks",
     icon: CubeIcon,
-    Component: BlobSpaceTab,
+    Component: BlocksTab,
   },
   transactions: {
     label: "Transactions",

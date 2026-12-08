@@ -1,8 +1,13 @@
 import type { FC } from "react";
 
 import { BlobGasPriceChart } from "~/components/TimeseriesCharts/BlobGasPriceChart";
+import { TotalBlobGasComparisonChart } from "~/components/TimeseriesCharts/TotalBlobGasComparisonChart";
 import { TotalBlobGasUsedChart } from "~/components/TimeseriesCharts/TotalBlobGasUsedChart";
-import { buildAvgPriceCard, markNetworkWide } from "./helpers/cards";
+import {
+  buildAvgPriceCard,
+  difference,
+  markNetworkWide,
+} from "./helpers/cards";
 import { buildChartProps } from "./helpers/charts";
 import { useGlobalPeriodExtremes } from "./helpers/periods";
 import type { PeriodValueExtremes } from "./helpers/periods";
@@ -30,6 +35,33 @@ function getGasViews(
       chart: (
         <TotalBlobGasUsedChart
           {...buildChartProps(variant, categorized, "total-blob-gas-used")}
+        />
+      ),
+    },
+    {
+      page: "total-blob-gas-used-comparison",
+      cards: [
+        {
+          name: "Total Gas Saved",
+          description:
+            "The estimated gas needed to send blob data as calldata, minus the blob gas used.",
+          metric: {
+            primary: {
+              value: difference(
+                metrics?.totalBlobAsCalldataGasUsed,
+                metrics?.totalBlobGasUsed
+              ),
+            },
+          },
+        },
+      ],
+      chart: (
+        <TotalBlobGasComparisonChart
+          {...buildChartProps(
+            variant,
+            global,
+            "total-blob-gas-used-comparison"
+          )}
         />
       ),
     },
@@ -66,18 +98,14 @@ function getGasViews(
 }
 
 /**
- * The blob gas that blobs used, by rollup and category, and the price of
- * blob gas. The price is the same for all the network, so a filter does not
- * change it.
+ * The blob gas that blobs used, by rollup and category, the gas that blobs
+ * saved compared with calldata, and the price of blob gas. The price is the
+ * same for all the network, so a filter does not change it.
  */
 export const GasTab: FC<StatsSectionProps> = function (props) {
   const averages = useGlobalPeriodExtremes(props, "avgBlobGasPrice");
 
   return (
-    <StatsViewsLayout
-      variant={props.variant}
-      views={getGasViews(props, averages)}
-      page={props.page}
-    />
+    <StatsViewsLayout section={props} views={getGasViews(props, averages)} />
   );
 };

@@ -11,13 +11,14 @@ import {
 } from "~/components/Cards/MetricProgressBar";
 import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
 import type { AggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
+import { BlobSpaceUtilizationChart } from "~/components/TimeseriesCharts/BlobSpaceUtilizationChart";
 import { BlobUsageSizeDistributionChart } from "~/components/TimeseriesCharts/BlobUsageSizeDistributionChart";
 import { TotalBlobUsageSizeChart } from "~/components/TimeseriesCharts/TotalBlobUsageSizeChart";
 import { BLOB_USAGE_RANGES } from "~/components/TimeseriesCharts/blob-usage-ranges";
 import { TooltipContent } from "~/components/Tooltip";
 import { findBestBytesUnit, formatBytesInWords, formatShare } from "~/utils";
 import { buildChartProps } from "./helpers/charts";
-import { useDistributionQuery } from "./helpers/datasets";
+import { useDistributionQuery, useUtilizationQuery } from "./helpers/datasets";
 import { formatPeriod, getPeriodName } from "./helpers/periods";
 import { getPeriodUsageExtremes } from "./helpers/usage";
 import type { PeriodUsage, PeriodUsageExtremes } from "./helpers/usage";
@@ -25,34 +26,66 @@ import { StatsViewsLayout } from "./helpers/views";
 import type { StatsChartView } from "./helpers/views";
 import type { StatsQuery, StatsSectionProps } from "./types";
 
-/** A bar with the blobs in each usage size range. */
-function BlobUsageDistribution({
+function toBlobCount(blobGas: bigint | undefined, gasPerBlob: bigint) {
+  return blobGas === undefined ? undefined : Number(blobGas / gasPerBlob);
+}
+
+/** A bar with the blobs of the blob space that were used, and the target. */
+function BlobSpaceProgress({
   metrics,
-  isFiltered,
+  gasPerBlob,
 }: {
   metrics?: AggregatedMetrics;
-  isFiltered: boolean;
+  gasPerBlob?: bigint;
 }) {
-  if (!metrics) {
-    return <MetricDistributionSkeleton partCount={BLOB_USAGE_RANGES.length} />;
+  if (!metrics || !gasPerBlob) {
+    return <MetricProgressBarSkeleton />;
   }
 
+  const used = toBlobCount(metrics.totalBlobGasUsed, gasPerBlob);
+  const limit = toBlobCount(metrics.totalBlobGasLimit, gasPerBlob);
+  const target = toBlobCount(metrics.totalBlobGasTarget, gasPerBlob);
+
+  if (used === undefined || !limit) {
+    return null;
+  }
+
+  return (
+    <MetricProgressBar
+      value={used}
+      total={limit}
+      unit="blobs"
+      markers={
+        target !== undefined
+          ? [{ label: "Target", value: target, isUsedCompared: true }]
+          : undefined
+      }
+      ariaLabel="Blob space"
+    />
+  );
+}
+
+/**
+ * The number of blobs in each usage size range. The ranges of a selection
+ * are not known when a selected row has blobs with no range counts (see
+ * aggregateTimeFrame). Without a selection, the ranges are not known until
+ * the backfill of the range counts is done.
+ */
+function getUsageRangeCounts(metrics: AggregatedMetrics): number[] | undefined {
   const counts = BLOB_USAGE_RANGES.map(
     ({ totalMetric }) => metrics[totalMetric]
   );
 
-  // The ranges of a selection are unknown when a selected row has blobs with
-  // no range counts (see aggregateTimeFrame). Without a selection, the
-  // ranges are unknown until the backfill of the range counts is done.
-  if (counts.some((count) => count === undefined)) {
-    return (
-      <div className="text-sm text-contentTertiary-light dark:text-contentTertiary-dark">
-        {isFiltered ? "No data for the selected filters" : "No data"}
-      </div>
-    );
-  }
+  return counts.every((count): count is number => count !== undefined)
+    ? counts
+    : undefined;
+}
 
-  const rangeCounts = counts.map((count) => count ?? 0);
+/** A bar with the blobs in each usage size range. */
+function BlobUsageDistribution({ counts }: { counts?: number[] }) {
+  if (!counts) {
+    return <MetricDistributionSkeleton partCount={BLOB_USAGE_RANGES.length} />;
+  }
 
   return (
     <MetricDistribution
@@ -60,7 +93,7 @@ function BlobUsageDistribution({
       unit="blobs"
       parts={BLOB_USAGE_RANGES.map(({ label, color }, i) => ({
         label,
-        value: rangeCounts[i] ?? 0,
+        value: counts[i] ?? 0,
         color,
       }))}
     />
@@ -187,11 +220,13 @@ function AvgBlobUsageProgress({
 }
 
 function getBlobUsageViews(
-  { variant, metrics, isFiltered, categorized }: StatsSectionProps,
+  { variant, metrics, gasPerBlob, categorized, markers }: StatsSectionProps,
   distribution: StatsQuery,
+  utilization: StatsQuery,
   extremes: PeriodUsageExtremes | undefined
 ): StatsChartView[] {
   const { totalBlobUsageSize, totalBlobSize } = metrics ?? {};
+  const rangeCounts = metrics ? getUsageRangeCounts(metrics) : undefined;
   const sizeCards: MetricsSectionCard[] = [
     {
       name: "Total Blob Usage",
@@ -254,9 +289,11 @@ function getBlobUsageViews(
           name: "Blob Usage Distribution",
           description:
             "The number of blobs in each usage size range, and their share of all the blobs. The usage size shows how full a blob is, not how much of its data is useful to an application.",
-          footer: (
-            <BlobUsageDistribution metrics={metrics} isFiltered={isFiltered} />
-          ),
+          // The card has only a bar. When the ranges are not known, it shows
+          // N/A and keeps its place with the bar cards.
+          ...(metrics && !rangeCounts
+            ? { metric: { primary: { value: null } }, hasBar: true }
+            : { footer: <BlobUsageDistribution counts={rangeCounts} /> }),
         },
       ],
       chart: (
@@ -269,12 +306,40 @@ function getBlobUsageViews(
         />
       ),
     },
+    {
+      page: "blob-space-utilization",
+      cards: [
+        {
+          name: "Blob Space Utilization",
+          description:
+            "The number of blobs that the blob gas used can hold. The bar compares it with the blob gas limit and the blob gas target of all the blocks, in blobs. With a filter, it is the part of the blob space that the selection used.",
+          metric: {
+            primary: {
+              value:
+                metrics && gasPerBlob
+                  ? toBlobCount(metrics.totalBlobGasUsed, gasPerBlob) ?? null
+                  : undefined,
+            },
+          },
+          footer: (
+            <BlobSpaceProgress metrics={metrics} gasPerBlob={gasPerBlob} />
+          ),
+        },
+      ],
+      chart: (
+        <BlobSpaceUtilizationChart
+          {...buildChartProps(variant, utilization, "blob-space-utilization")}
+          markers={variant === "detail" ? markers : undefined}
+        />
+      ),
+    },
   ];
 }
 
 export const BlobUsageTab: FC<StatsSectionProps> = function (props) {
-  const { variant, categorized, page } = props;
+  const { variant, categorized } = props;
   const distribution = useDistributionQuery(props);
+  const utilization = useUtilizationQuery(props);
   // Only a detail page has the periods of its time frame. The overview cards
   // are all-time values, and its charts show only the last days.
   const usageDatasets = variant === "detail" ? categorized.datasets : undefined;
@@ -285,9 +350,13 @@ export const BlobUsageTab: FC<StatsSectionProps> = function (props) {
 
   return (
     <StatsViewsLayout
-      variant={variant}
-      views={getBlobUsageViews(props, distribution, extremes)}
-      page={page}
+      section={props}
+      views={getBlobUsageViews(props, distribution, utilization, extremes)}
+      // The blob space card also needs the blob gas of a blob.
+      isLoading={!props.metrics || !props.gasPerBlob}
+      // The four bar cards are on two lines, so that each bar has the width
+      // of two card spaces.
+      maxBarCardsPerLine={2}
     />
   );
 };
