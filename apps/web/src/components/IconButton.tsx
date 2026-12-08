@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes, FC } from "react";
+import { forwardRef } from "react";
+import type { ButtonHTMLAttributes } from "react";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { twMerge } from "tailwind-merge";
@@ -59,18 +60,20 @@ const iconVariants = cva(
 export type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
   VariantProps<typeof iconVariants>;
 
-const IconButton: FC<IconButtonProps> = ({
-  className,
-  variant,
-  size,
-  ...props
-}) => {
-  return (
-    <button
-      className={twMerge(iconVariants({ variant, size }), className)}
-      {...props}
-    />
-  );
-};
+/**
+ * A button that shows only an icon. It forwards its ref, so a Headless UI
+ * button can use it with `as`, for example a menu button.
+ */
+const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
+  function IconButton({ className, variant, size, ...props }, ref) {
+    return (
+      <button
+        ref={ref}
+        className={twMerge(iconVariants({ variant, size }), className)}
+        {...props}
+      />
+    );
+  }
+);
 
 export { IconButton };

@@ -4,12 +4,13 @@ import {
   ListboxOption,
   ListboxOptions,
 } from "@headlessui/react";
-import { CheckIcon, ChevronDownIcon } from "@heroicons/react/20/solid";
+import { ChevronDownIcon } from "@heroicons/react/20/solid";
 import cn from "classnames";
 
 import {
-  getPopoverCardClassName,
-  POPOVER_MENU_ITEM_ACTIVE_CLASS_NAME,
+  getPopoverMenuClassName,
+  getPopoverMenuItemClassName,
+  PopoverMenuItemContent,
 } from "../PopoverCard";
 
 export type ChartMetricOption<T extends string> = {
@@ -66,42 +67,21 @@ export function ChartMetricSelect<T extends string>({
       <ListboxOptions
         anchor={{ to: "bottom end", gap: 4 }}
         transition
-        className={cn(
-          getPopoverCardClassName("menu"),
-          "z-50 min-w-48 focus:outline-none",
-          "origin-top-right transition duration-100 ease-out data-[closed]:scale-95 data-[closed]:opacity-0"
-        )}
+        className={getPopoverMenuClassName("top-right")}
       >
         {options.map((option) => (
           <ListboxOption
             key={option.value}
             value={option.value}
-            className={({ focus }) =>
-              cn(
-                "group flex cursor-pointer select-none items-center justify-between gap-3 rounded-md px-2.5 py-1.5",
-                { [POPOVER_MENU_ITEM_ACTIVE_CLASS_NAME]: focus }
-              )
-            }
+            className={({ focus }) => getPopoverMenuItemClassName(focus)}
           >
-            <div className="flex flex-col">
-              <span
-                className={cn(
-                  "text-sm text-content-light dark:text-content-dark",
-                  "group-data-[selected]:font-medium"
-                )}
-              >
-                {option.label}
-              </span>
-              {option.description && (
-                <span className="text-xs text-hint-light dark:text-hint-dark">
-                  {option.description}
-                </span>
-              )}
-            </div>
-            <CheckIcon
-              aria-hidden="true"
-              className="invisible h-4 w-4 text-accent-light group-data-[selected]:visible dark:text-accent-dark"
-            />
+            {({ selected }) => (
+              <PopoverMenuItemContent
+                label={option.label}
+                description={option.description}
+                isSelected={selected}
+              />
+            )}
           </ListboxOption>
         ))}
       </ListboxOptions>

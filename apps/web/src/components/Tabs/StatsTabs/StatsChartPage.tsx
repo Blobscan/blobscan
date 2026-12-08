@@ -2,7 +2,6 @@ import type { FC } from "react";
 import { useMemo } from "react";
 
 import { TimeseriesControlBar } from "~/components/ControlBars/TimeseriesControlBar";
-import { Header } from "~/components/Header";
 import { DEFAULT_CHART_TIME_FRAME } from "~/components/Selectors";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { getForkMarkers } from "~/components/TimeseriesCharts/fork-markers";
@@ -11,18 +10,25 @@ import { useBlobParams } from "~/hooks/useBlobParams";
 import { useChain } from "~/hooks/useChain";
 import { useIsMainnet } from "~/hooks/useIsMainnet";
 import { useStatsFilters } from "~/hooks/useStatsFilters";
+import { getAvailableStatsSections } from "~/hooks/useStatsSection";
 import { useTimeseriesQuery } from "~/hooks/useTimeseriesQuery";
 import { useUrlState } from "~/hooks/useUrlState";
 import ErrorPage from "~/pages/_error";
+import { routes } from "~/routes";
 import type { StatPageName } from "~/routes";
 import {
   granularityParamSchema,
   timeFrameParamSchema,
 } from "~/schemas/filters";
 import { getTimeFrameGranularity, isTimeFrameGranularity } from "~/utils";
+import { StatsChartPageHeader } from "./StatsChartPageHeader";
 import { aggregateTimeFrame } from "./helpers/metrics";
 import { getCategorizedMetrics, getGlobalMetrics } from "./helpers/queries";
-import { STATS_CHART_PAGES, STATS_SECTION_CONFIG } from "./index";
+import {
+  getSectionChartPages,
+  STATS_CHART_PAGES,
+  STATS_SECTION_CONFIG,
+} from "./index";
 
 const timeParamsSchema = timeFrameParamSchema.merge(granularityParamSchema);
 
@@ -115,12 +121,30 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
   }
 
   const title = `${label} Stats`;
+  // A network without an ETH price has no ETH price tab, so "Stats" opens
+  // the stats page on its first tab.
+  const isSectionAvailable =
+    getAvailableStatsSections(hasEthPrice).includes(section);
+  const charts = getSectionChartPages(section).map((name) => ({
+    label: STATS_CHART_PAGES[name].label,
+    href: routes.statPage(name),
+    isCurrent: name === page,
+  }));
 
   return (
     <>
       <SeoMetaTags title={title} description={description} />
       <div className="flex flex-col gap-8">
-        <Header>{title}</Header>
+        <StatsChartPageHeader
+          chartLabel={label}
+          sectionLink={{
+            label: STATS_SECTION_CONFIG[section].label,
+            href: isSectionAvailable
+              ? routes.statsSection(section)
+              : routes.stats,
+          }}
+          charts={charts}
+        />
         <div>{description}</div>
         <TimeseriesControlBar isCategorizedTimeseries={isCategorized} />
         <Component

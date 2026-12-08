@@ -13,6 +13,7 @@ import { SectionTabs } from "~/components/Tabs/SectionTabs";
 import type { SectionConfig } from "~/components/Tabs/SectionTabs";
 import type { StatsSection } from "~/hooks/useStatsSection";
 import { useStatsSection } from "~/hooks/useStatsSection";
+import { STAT_PAGE_NAMES } from "~/routes";
 import type { StatPageName } from "~/routes";
 import { BlobSpaceTab } from "./BlobSpaceTab";
 import { BlobUsageTab } from "./BlobUsageTab";
@@ -34,7 +35,10 @@ export type StatsSectionConfig = SectionConfig<StatsSectionProps> & {
 export type StatsChartPageConfig = {
   /** The section of the chart. Its component shows the chart and its cards. */
   section: StatsSection;
-  /** The title of the page, before "Stats". */
+  /**
+   * The name of the chart: the last part of the breadcrumb title, and the
+   * browser tab title before "Stats".
+   */
   label: string;
   /** The text under the title of the page. */
   description: string;
@@ -64,16 +68,16 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
     description:
       "The number of blobs in each usage size range, in each period. The usage size shows how full a blob is.",
   },
-  "total-blocks": {
-    section: "space",
-    label: "Blocks",
-    description: "The blocks that contain blob transactions, in each period.",
-  },
   "blob-space-utilization": {
     section: "space",
     label: "Blob Space Utilization",
     description:
       "The part of the blob space of the blocks that blobs used, in each period, compared with the blob gas target.",
+  },
+  "total-blocks": {
+    section: "space",
+    label: "Blocks",
+    description: "The blocks that contain blob transactions, in each period.",
   },
   "total-blob-gas-used-comparison": {
     section: "space",
@@ -145,6 +149,13 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
     description: "The price of ETH in USD in each period.",
   },
 };
+
+/** The chart pages of a section, in the order of the section. */
+export function getSectionChartPages(section: StatsSection): StatPageName[] {
+  return STAT_PAGE_NAMES.filter(
+    (name) => STATS_CHART_PAGES[name].section === section
+  );
+}
 
 /** The label, the icon and the component of each section. */
 export const STATS_SECTION_CONFIG: Record<StatsSection, StatsSectionConfig> = {
