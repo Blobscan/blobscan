@@ -96,10 +96,17 @@ const IS_ACTIVE = Prisma.sql`(is_sender OR is_receiver)`;
  * Returns the active and the new addresses of each role, and the active
  * rollups, for a time frame that is not `All`.
  *
- * The active addresses and the rollups are distinct counts of the address
- * metrics rows of the time frame. An address is new in one period only, so
- * the new addresses of the time frame are the sum of the new addresses of
- * its periods in the network metrics.
+ * The active addresses are distinct counts of the address metrics rows of
+ * the time frame. An address is new in one period only, so the new addresses
+ * of the time frame are the sum of the new addresses of its periods in the
+ * network metrics.
+ *
+ * The active rollups come from the rollup rows of the network metrics. Dagster
+ * writes the active senders of each rollup with the rollup of the address
+ * (address.rollup). Thus a rollup is active in the time frame when one of its
+ * rows has an active sender, and the address rows need no join to address.
+ * After a rollup change, the rows have the earlier rollup until
+ * backfill_rollup_change runs the network metrics again.
  */
 async function getTimeFrameCounts(
   prisma: TRPCContext["prisma"],
@@ -117,14 +124,12 @@ async function getTimeFrameCounts(
   const [row] = await prisma.$queryRaw<FrameRow[]>`
     WITH frame AS (
       SELECT
-        m.address,
-        BOOL_OR(m.is_sender)    AS is_sender,
-        BOOL_OR(m.is_receiver)  AS is_receiver,
-        a.rollup
-      FROM ${addressTable} m
-        JOIN address a ON a.address = m.address
-      WHERE m.period_start >= ${start}::TIMESTAMP
-      GROUP BY m.address, a.rollup
+        address,
+        BOOL_OR(is_sender)    AS is_sender,
+        BOOL_OR(is_receiver)  AS is_receiver
+      FROM ${addressTable}
+      WHERE period_start >= ${start}::TIMESTAMP
+      GROUP BY address
     ),
     new_addresses AS (
       SELECT
@@ -138,13 +143,19 @@ async function getTimeFrameCounts(
     ),
     active AS (
       SELECT
-        COUNT(*) FILTER (WHERE is_sender)::INT                AS active_senders,
-        COUNT(*) FILTER (WHERE is_receiver)::INT              AS active_receivers,
-        COUNT(*) FILTER (WHERE ${IS_ACTIVE})::INT             AS active_addresses,
-        COUNT(DISTINCT rollup) FILTER (WHERE is_sender)::INT  AS active_rollups
+        COUNT(*) FILTER (WHERE is_sender)::INT     AS active_senders,
+        COUNT(*) FILTER (WHERE is_receiver)::INT   AS active_receivers,
+        COUNT(*) FILTER (WHERE ${IS_ACTIVE})::INT  AS active_addresses
       FROM frame
+    ),
+    rollups AS (
+      SELECT COUNT(DISTINCT rollup)::INT AS active_rollups
+      FROM ${networkTable}
+      WHERE rollup IS NOT NULL
+        AND total_active_senders > 0
+        AND period_start >= ${start}::TIMESTAMP
     )
-    SELECT * FROM active CROSS JOIN new_addresses
+    SELECT * FROM active CROSS JOIN new_addresses CROSS JOIN rollups
   `;
 
   return row;
@@ -188,9 +199,10 @@ async function getAllTimeCounts(
 }
 
 /**
- * Returns the active days of each role: the daily rows of the role. The
- * daily rows are read also for the hourly time frame, so that the value is
- * in days.
+ * Returns the active days of each role: the sum of the active values of the
+ * global daily rows of the network metrics in the time frame. Each value is
+ * the count of the active address daily rows of that day. The daily rows are
+ * read also for the hourly time frame, so that the value is in days.
  */
 async function getActiveDays(
   prisma: TRPCContext["prisma"],

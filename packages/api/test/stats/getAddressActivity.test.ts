@@ -1,5 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { Prisma } from "@blobscan/db";
+
 import type { TRPCContext } from "../../src";
 import { outputSchema } from "../../src/routers/stats/getAddressActivity";
 import { getTimeFrameStart } from "../../src/time-frames";
@@ -18,6 +20,24 @@ import { createStatsCaller } from "./caller";
 // - receivers: address2 (2022-10-16, 2023-08-20), address3 (2023-05-10),
 //   address4 (2022-10-16 and all the days of August), address6 (2022-10-16,
 //   2023-08-20, 2023-08-31).
+// The rollups of the active senders since the start, from the address rows
+// and address.rollup.
+async function getSenderRollups(
+  prisma: TRPCContext["prisma"],
+  table: "address_hourly_metrics" | "address_daily_metrics",
+  start: Date
+) {
+  const rows = await prisma.$queryRaw<{ rollup: string }[]>`
+    SELECT DISTINCT a.rollup::TEXT AS rollup
+    FROM ${Prisma.raw(table)} m
+      JOIN address a ON a.address = m.address
+    WHERE m.is_sender AND a.rollup IS NOT NULL
+      AND m.period_start >= ${start}::TIMESTAMP
+  `;
+
+  return rows.map(({ rollup }) => rollup);
+}
+
 describe("getAddressActivity", () => {
   let ctx: TRPCContext;
   let caller: StatsCaller;
@@ -122,6 +142,40 @@ describe("getAddressActivity", () => {
       expect(data.senders.avgActiveDays).toBe(0);
       expect(data.addresses.avgActiveDays).toBe(0);
     });
+
+    it("should count the rollups of the active senders of the time frame", async () => {
+      const rollups = await getSenderRollups(
+        ctx.prisma,
+        "address_daily_metrics",
+        getTimeFrameStart("30d", "day")
+      );
+
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "30d",
+      });
+
+      expect(rollups.length).toBeGreaterThan(0);
+      expect(data.activeRollups).toBe(rollups.length);
+    });
+
+    it("should not count a rollup whose network rows have no active sender", async () => {
+      const start = getTimeFrameStart("30d", "day");
+      const [rollup, ...otherRollups] = await getSenderRollups(
+        ctx.prisma,
+        "address_daily_metrics",
+        start
+      );
+      await ctx.prisma.$executeRaw`
+        UPDATE daily_metrics SET total_active_senders = 0
+        WHERE rollup = ${rollup}::rollup AND period_start >= ${start}::DATE
+      `;
+
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "30d",
+      });
+
+      expect(data.activeRollups).toBe(otherRollups.length);
+    });
   });
 
   describe("when the time frame is 1d", () => {
@@ -175,6 +229,21 @@ describe("getAddressActivity", () => {
 
       expect(data.senders.uniqueActive).toBe(2);
       expect(data.senders.avgActiveDays).toBeCloseTo(3 / 2);
+    });
+
+    it("should count the rollups of the hourly rows of the network metrics", async () => {
+      const rollups = await getSenderRollups(
+        ctx.prisma,
+        "address_hourly_metrics",
+        getTimeFrameStart("1d", "hour")
+      );
+
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "1d",
+      });
+
+      expect(rollups.length).toBeGreaterThan(0);
+      expect(data.activeRollups).toBe(rollups.length);
     });
   });
 
