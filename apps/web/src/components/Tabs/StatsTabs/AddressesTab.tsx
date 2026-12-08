@@ -47,17 +47,10 @@ import { useUrlState } from "~/hooks/useUrlState";
 import type { StatPageName } from "~/routes";
 import { timeFrameParamSchema } from "~/schemas/filters";
 import { formatNumber } from "~/utils";
-import { markNetworkWide } from "./helpers/cards";
+import { buildPeriodAverageCard, markNetworkWide } from "./helpers/cards";
 import { buildChartProps } from "./helpers/charts";
 import { combineRollups } from "./helpers/datasets";
-import {
-  formatPeriod,
-  getLatestPeriodValue,
-  getPeriodName,
-  getPeriodAverage,
-  getPeriodValueExtremes,
-} from "./helpers/periods";
-import type { PeriodValueExtremes } from "./helpers/periods";
+import { getLatestPeriodValue, getPeriodAverage } from "./helpers/periods";
 import { StatsViewsLayout } from "./helpers/views";
 import type { StatsChartView } from "./helpers/views";
 import type { StatsQuery, StatsSectionProps, StatsVariant } from "./types";
@@ -376,66 +369,6 @@ const NetGrowthDistribution: FC<NetGrowthDistributionProps> = function ({
   );
 };
 
-type PeriodRangeBarProps = {
-  /** The name of the value in a sentence, for example "new". */
-  kind: string;
-  /** The name of the role in a sentence, for example "senders". */
-  noun: string;
-  /** The average of the closed periods. */
-  average?: number;
-  /** The periods with the lowest and the highest values. */
-  extremes?: PeriodValueExtremes;
-  isLoading: boolean;
-};
-
-/**
- * A bar from the period with the lowest value to the period with the highest
- * value, with a dot at the average of the periods. The periods are those of
- * the chart: the granularity filter sets their length. A period has one
- * value, so the bar has no markers for averages of one period.
- */
-const PeriodRangeBar: FC<PeriodRangeBarProps> = function ({
-  kind,
-  noun,
-  average,
-  extremes,
-  isLoading,
-}) {
-  if (isLoading) {
-    return <MetricProgressBarSkeleton />;
-  }
-
-  if (average === undefined || !extremes) {
-    return null;
-  }
-
-  const { granularity = "day" } = extremes;
-  const periodName = getPeriodName(granularity);
-
-  return (
-    <MetricRangeBar
-      value={average}
-      valueLabel={`${periodName[0]?.toUpperCase()}${periodName.slice(
-        1
-      )} average`}
-      range={{
-        min: {
-          label: `Lowest ${granularity}`,
-          value: extremes.min.value,
-          detail: formatPeriod(extremes.min.at, granularity),
-        },
-        max: {
-          label: `Highest ${granularity}`,
-          value: extremes.max.value,
-          detail: formatPeriod(extremes.max.at, granularity),
-        },
-      }}
-      unit={noun}
-      ariaLabel={`${kind} ${noun} in one ${granularity}`}
-    />
-  );
-};
-
 type ActiveDaysRangeBarProps = {
   /** The name of the role in a sentence, for example "senders". */
   noun: string;
@@ -658,11 +591,9 @@ function getAddressesCards({
     }
 
     const config = NETWORK_ADDRESS_ROLE_CONFIG[cardRole];
-    const metric = config.metrics[kind];
-    const average = getPeriodAverage(periodDataset, metric);
 
     return [
-      {
+      buildPeriodAverageCard({
         name: `Avg. ${kind[0]?.toUpperCase()}${kind.slice(1)} ${config.label}`,
         description: `The average number of ${kind} ${
           config.noun
@@ -671,25 +602,12 @@ function getAddressesCards({
         }. The current period is not used.${PERIOD_KIND_NOTES[kind](
           config.noun
         )}`,
-        metric: {
-          primary: {
-            value: cardValue(
-              average !== undefined ? Math.round(average) : undefined,
-              !global.isLoading
-            ),
-          },
-        },
-        footer: (
-          <PeriodRangeBar
-            kind={kind}
-            noun={config.noun}
-            average={average}
-            extremes={getPeriodValueExtremes(periodDataset, metric)}
-            isLoading={global.isLoading}
-          />
-        ),
-        hasBar: true,
-      },
+        dataset: periodDataset,
+        metric: config.metrics[kind],
+        isLoading: global.isLoading,
+        unit: config.noun,
+        ariaLabel: `${kind} ${config.noun} in one period`,
+      }),
     ];
   };
   const avgActiveCards = (activeRole: NetworkAddressRole) =>
@@ -703,35 +621,23 @@ function getAddressesCards({
 
     const average = getPeriodAverage(periodDataset, roleMetrics.netGrowth);
     const avgChurned = getPeriodAverage(periodDataset, roleMetrics.churned);
-    const value = cardValue(
-      average !== undefined ? Math.round(average) : undefined,
-      !global.isLoading
-    );
     const text = `The average net growth of the ${noun} in one period of the chart: the new ${noun} minus the churned ones. A negative value shows that more ${noun} churned than started. The current period is not used.`;
+    const netGrowthCard = buildPeriodAverageCard({
+      name: "Avg. Net Growth",
+      description: `${text} The bar shows the periods with the lowest and the highest net growth.`,
+      dataset: periodDataset,
+      metric: roleMetrics.netGrowth,
+      isLoading: global.isLoading,
+      unit: noun,
+      ariaLabel: `Net growth of the ${noun} in one period`,
+    });
 
     return [
-      {
-        name: "Avg. Net Growth",
-        description: `${text} The bar shows the periods with the lowest and the highest net growth.`,
-        metric: { primary: { value } },
-        footer: (
-          <PeriodRangeBar
-            kind="net growth of"
-            noun={noun}
-            average={average}
-            extremes={getPeriodValueExtremes(
-              periodDataset,
-              roleMetrics.netGrowth
-            )}
-            isLoading={global.isLoading}
-          />
-        ),
-        hasBar: true,
-      },
+      netGrowthCard,
       {
         name: `New vs. Churned ${label}`,
         description: `${text} The bar shows the average number of new ${noun} and of churned ${noun} in one period.`,
-        metric: { primary: { value } },
+        metric: netGrowthCard.metric,
         footer: (
           <NetGrowthDistribution
             noun={noun}

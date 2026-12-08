@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import dayjs from "@blobscan/dayjs";
 
 import {
@@ -9,13 +11,24 @@ import {
   formatAmount,
   MetricProgressBarSkeleton,
 } from "~/components/Cards/MetricProgressBar";
+import type { MetricProgressBarType } from "~/components/Cards/MetricProgressBar";
 import { MetricRangeBar } from "~/components/Cards/MetricRangeBar";
+import type { MetricRangeBarMarker } from "~/components/Cards/MetricRangeBar";
 import { EthFiatDisplay } from "~/components/Displays/EthFiatDisplay";
 import { FiatDisplay } from "~/components/Displays/FiatDisplay";
 import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
+import type {
+  ChartMetric,
+  TimeseriesDataset,
+} from "~/components/TimeseriesCharts/helpers";
 import { TooltipContent } from "~/components/Tooltip";
 import type { StatsSectionProps } from "../types";
-import { formatPeriod, getPeriodName } from "./periods";
+import {
+  formatPeriod,
+  getPeriodAverage,
+  getPeriodName,
+  getPeriodValueExtremes,
+} from "./periods";
 import type { PeriodValue, PeriodValueExtremes } from "./periods";
 
 /**
@@ -117,6 +130,172 @@ export function markNetworkWide<T extends MetricCardProps>(
   };
 }
 
+/**
+ * The markers of the lowest and the highest averages of one period, for a
+ * bar that shows an average of the time frame. When the two averages are the
+ * same, for example with only one period, there are no markers.
+ */
+export function getPeriodAverageMarkers(
+  extremes: PeriodValueExtremes | undefined,
+  {
+    labels,
+    renderTooltip,
+  }: {
+    /** The short texts of the markers, for example "Min avg". */
+    labels: { min: string; max: string };
+    /** The tooltip of a marker. The heading names the period length. */
+    renderTooltip: (heading: string, value: PeriodValue) => ReactNode;
+  }
+): MetricRangeBarMarker[] | undefined {
+  if (!extremes || extremes.min.value === extremes.max.value) {
+    return undefined;
+  }
+
+  const periodName = getPeriodName(extremes.granularity);
+
+  return [
+    {
+      label: labels.min,
+      value: extremes.min.value,
+      tooltip: renderTooltip(`Lowest ${periodName} average`, extremes.min),
+    },
+    {
+      label: labels.max,
+      value: extremes.max.value,
+      tooltip: renderTooltip(`Highest ${periodName} average`, extremes.max),
+    },
+  ];
+}
+
+export type PeriodRangeBarProps = {
+  /** The value of the dot: the average of the time frame. */
+  average?: number | bigint | null;
+  /** The periods with the lowest and the highest values. */
+  extremes?: PeriodValueExtremes;
+  isLoading: boolean;
+  /**
+   * What the value of one period is. "total": a count of the period, for
+   * example its active addresses. The ends are "Lowest week" and "Highest
+   * week", and the dot is "Weekly average". "average": an average of the
+   * period, for example its average fee. The ends are "Lowest weekly avg"
+   * and "Highest weekly avg", and the dot is "Average".
+   */
+  periodValue?: "total" | "average";
+  /** See MetricProgressBar. */
+  type?: MetricProgressBarType;
+  /** The unit of a count, for example "senders". */
+  unit?: string;
+  ariaLabel: string;
+};
+
+function capitalize(text: string) {
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+}
+
+/**
+ * A bar from the period with the lowest value to the period with the highest
+ * value, with a dot at the average. The tooltips of the ends show their
+ * periods. The periods are those of the chart: the time frame and the
+ * granularity set them. The bar loads while its data loads. It is not there
+ * when a value is not known.
+ */
+export function PeriodRangeBar({
+  average,
+  extremes,
+  isLoading,
+  periodValue = "total",
+  type,
+  unit,
+  ariaLabel,
+}: PeriodRangeBarProps) {
+  if (isLoading) {
+    return <MetricProgressBarSkeleton />;
+  }
+
+  if (average === undefined || average === null || !extremes) {
+    return null;
+  }
+
+  const { granularity = "day" } = extremes;
+  const periodName = getPeriodName(granularity);
+  const isTotal = periodValue === "total";
+  const end = (name: "Lowest" | "Highest", { value, at }: PeriodValue) => ({
+    label: isTotal ? `${name} ${granularity}` : `${name} ${periodName} avg`,
+    value,
+    detail: formatPeriod(at, granularity),
+  });
+
+  return (
+    <MetricRangeBar
+      value={Number(average)}
+      valueLabel={isTotal ? `${capitalize(periodName)} average` : "Average"}
+      range={{
+        min: end("Lowest", extremes.min),
+        max: end("Highest", extremes.max),
+      }}
+      type={type}
+      unit={unit}
+      ariaLabel={ariaLabel}
+    />
+  );
+}
+
+export type PeriodAverageCardOptions = Pick<
+  MetricsSectionCard,
+  "name" | "description"
+> & {
+  /** The dataset with the periods of the chart. */
+  dataset?: TimeseriesDataset;
+  /** The metric with a count for each period. */
+  metric: ChartMetric;
+  isLoading: boolean;
+  /** The unit of the count, for example "senders". */
+  unit: string;
+  ariaLabel: string;
+};
+
+/**
+ * A card with the average of a count in the closed periods of a chart, and
+ * a bar from the lowest to the highest period. The value has no decimals.
+ * After the data loads, a value that is not known shows N/A.
+ */
+export function buildPeriodAverageCard({
+  name,
+  description,
+  dataset,
+  metric,
+  isLoading,
+  unit,
+  ariaLabel,
+}: PeriodAverageCardOptions): MetricsSectionCard {
+  const average = getPeriodAverage(dataset, metric);
+
+  return {
+    name,
+    description,
+    metric: {
+      primary: {
+        value:
+          average !== undefined
+            ? Math.round(average)
+            : isLoading
+            ? undefined
+            : null,
+      },
+    },
+    footer: (
+      <PeriodRangeBar
+        average={average}
+        extremes={getPeriodValueExtremes(dataset, metric)}
+        isLoading={isLoading}
+        unit={unit}
+        ariaLabel={ariaLabel}
+      />
+    ),
+    hasBar: true,
+  };
+}
+
 type Price = number | bigint | null | undefined;
 
 /** The average, the lowest and the highest prices, and their dates. */
@@ -162,15 +341,9 @@ export function PriceRangeBar({
     return null;
   }
 
-  const periodName = getPeriodName(averages?.granularity);
-  const averageMarker = (
-    label: string,
-    heading: string,
-    { value, at }: PeriodValue
-  ) => ({
-    label,
-    value,
-    tooltip: (
+  const markers = getPeriodAverageMarkers(averages, {
+    labels: { min: "Min avg", max: "Max avg" },
+    renderTooltip: (heading, { value, at }) => (
       <TooltipContent heading={heading}>
         <span className="text-content-light dark:text-content-dark">
           {formatAmount(value, type, "full")}
@@ -179,23 +352,6 @@ export function PriceRangeBar({
       </TooltipContent>
     ),
   });
-  // When the two averages are the same, for example with only one period,
-  // the markers are not shown.
-  const markers =
-    averages && averages.min.value !== averages.max.value
-      ? [
-          averageMarker(
-            "Min avg",
-            `Lowest ${periodName} average`,
-            averages.min
-          ),
-          averageMarker(
-            "Max avg",
-            `Highest ${periodName} average`,
-            averages.max
-          ),
-        ]
-      : undefined;
 
   return (
     <MetricRangeBar
