@@ -1,5 +1,11 @@
 # @blobscan/api
 
+## 0.48.1
+
+### Patch Changes
+
+- [`e3392d6`](https://github.com/Blobscan/blobscan/commit/e3392d657a645bcd52e7bcc01a2599106fe215d7) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - `GET /blobs/{id}` counts the transactions of the blob with a separate query filtered by its hash. The relation count it used before grouped the whole `blobs_on_transactions` table and took minutes on mainnet
+
 ## 0.48.0
 
 ### Minor Changes
