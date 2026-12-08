@@ -1,6 +1,7 @@
 import type { FC } from "react";
 import { ArrowDownIcon, ArrowUpIcon } from "@heroicons/react/20/solid";
 
+import { Badge } from "~/components/Badges/Badge";
 import { pluralize } from "~/utils";
 import { getRankMovement, NO_VALUE } from "./helpers";
 import type { RankingItem } from "./helpers";
@@ -26,13 +27,14 @@ export const RankMovement: FC<RankMovementProps> = function (props) {
 
   if (direction === "new") {
     return (
-      <span
+      <Badge
         role="img"
         aria-label="New in this window"
-        className="rounded bg-primary-100 px-1 py-0.5 text-[10px] font-semibold uppercase leading-none text-primary-700 dark:bg-primary-800 dark:text-primary-300"
+        variant="primary"
+        size="xs"
       >
         New
-      </span>
+      </Badge>
     );
   }
 

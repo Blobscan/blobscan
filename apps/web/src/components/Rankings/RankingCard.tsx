@@ -1,9 +1,9 @@
 import type { FC, ReactNode } from "react";
-import Skeleton from "react-loading-skeleton";
 
-import "react-loading-skeleton/dist/skeleton.css";
 import { Card } from "~/components/Cards/Card";
+import { EmptyState } from "~/components/EmptyState";
 import { HelpIcon } from "~/components/HelpIcon";
+import { Skeleton } from "~/components/Skeleton";
 import type { RankingMetric } from "~/schemas/rankings";
 import { RankedRow } from "./RankedRow";
 import { getMetricValue } from "./helpers";
@@ -46,7 +46,7 @@ function RowSkeleton() {
         <Skeleton width={36} height={16} />
       </div>
       <div className="pl-9">
-        <Skeleton height={4} />
+        <Skeleton height={4} borderRadius={6} />
       </div>
     </li>
   );
@@ -91,16 +91,19 @@ export const RankingCard: FC<RankingCardProps> = function ({
           </ol>
         </div>
       ) : isEmpty ? (
-        <p className={MESSAGE_CLASS_NAME}>{RANKING_CARD_EMPTY_TEXT}</p>
+        <div className="h-56">
+          <EmptyState size="sm" description={RANKING_CARD_EMPTY_TEXT} />
+        </div>
       ) : (
-        <ol className="content-reveal divide-y divide-border-light/50 dark:divide-border-dark/50">
-          {items.map((item) => (
+        <ol className="divide-y divide-border-light/50 dark:divide-border-dark/50">
+          {items.map((item, i) => (
             <RankedRow
               key={item.address ?? item.rollup}
               item={item}
               metric={metric}
               maxValue={maxValue}
               hasEthPrice={hasEthPrice}
+              revealIndex={i}
             />
           ))}
         </ol>

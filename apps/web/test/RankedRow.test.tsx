@@ -22,6 +22,8 @@ vi.mock("@blobscan/rollups/icons", () => ({
 
 const ADDRESS = "0x5050f69a9786f081509234f1a7f4684b5e5b76c9";
 
+const REST_LABEL = "Difference from the first row";
+
 const { container, render } = setupReducedMotionRoot();
 
 async function renderRow(props: Partial<RankedRowProps> = {}) {
@@ -36,6 +38,11 @@ async function renderRow(props: Partial<RankedRowProps> = {}) {
     </ol>
   );
 
+  // The segments of the bar that have a color. The last segment of a bar
+  // has no color and fills the rest of the bar.
+  const segments = [
+    ...container.querySelectorAll<HTMLElement>('[role="group"] > *'),
+  ].filter((segment) => segment.getAttribute("aria-label") !== REST_LABEL);
   const text = (testId: string) =>
     container.querySelector(`[data-testid="${testId}"]`)?.textContent;
 
@@ -44,11 +51,11 @@ async function renderRow(props: Partial<RankedRowProps> = {}) {
     value: text("ranked-row-value"),
     secondary: text("ranked-row-secondary"),
     share: text("ranked-row-share"),
-    barWidth:
-      container.querySelector<HTMLElement>("[data-bar-fill]")?.style.width,
-    feeParts: [
-      ...container.querySelectorAll('[aria-label="Fee parts"] > *'),
-    ].map((part) => part.getAttribute("aria-label")),
+    barWidth: segments[0]?.style.width,
+    barWidths: segments.map((segment) => segment.style.width),
+    feeParts: [...container.querySelectorAll('[aria-label="Fee parts"] > *')]
+      .map((part) => part.getAttribute("aria-label"))
+      .filter((label) => label !== REST_LABEL),
   };
 }
 
@@ -209,7 +216,7 @@ describe("RankedRow", () => {
     });
 
     it("should split the bar into the three parts of the fee", async () => {
-      const { feeParts, barWidth } = await renderRow({
+      const { feeParts, barWidths } = await renderRow({
         item: rankingItem({ metrics: fees }),
         metric: "fees",
         maxValue: Number(8n * ETHER),
@@ -220,7 +227,8 @@ describe("RankedRow", () => {
         "Execution base fee: 2 Ether",
         "Priority fee: 1 Ether",
       ]);
-      expect(barWidth).toBe("50%");
+      // The total fee is half of the first row.
+      expect(barWidths).toEqual(["12.5%", "25%", "12.5%"]);
     });
   });
 

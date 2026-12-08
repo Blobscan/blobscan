@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RankedEntity } from "~/components/Rankings/RankedEntity";
 import type { RankedEntityProps } from "~/components/Rankings/RankedEntity";
+import { toChecksumAddress } from "~/utils";
 import { renderInDocument } from "./helpers/render";
 
 // The rollup icons are SVG files that the tests cannot load. An icon shows
@@ -77,6 +78,15 @@ describe("RankedEntity", () => {
       const { link } = renderEntity({ rollup: null, address: ADDRESS });
 
       expect(link?.getAttribute("href")).toBe(`/address/${ADDRESS}`);
+    });
+
+    it("should have a button that copies the checksum address", () => {
+      const { container } = renderEntity({ rollup: null, address: ADDRESS });
+
+      expect(
+        container.querySelector(`[title="${toChecksumAddress(ADDRESS)}"]`)
+      ).not.toBeNull();
+      expect(container.querySelector("button")).not.toBeNull();
     });
 
     it("should show the short checksum form of the address", () => {

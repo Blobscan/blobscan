@@ -1,5 +1,6 @@
 import type { FC } from "react";
 import { useMemo } from "react";
+import cn from "classnames";
 import type { EChartsOption } from "echarts";
 import ReactEChartsCore from "echarts-for-react/lib/core";
 import { useTheme } from "next-themes";
@@ -8,6 +9,9 @@ import {
   DEFAULT_SERIES_COLOR,
   getDimensionColor,
 } from "~/components/Charts/ChartBase/helpers/series";
+import { getContentRevealProps } from "~/components/ContentReveal";
+import { EmptyState } from "~/components/EmptyState";
+import { Skeleton } from "~/components/Skeleton";
 import { CATEGORY_COLORS } from "~/defintions/categories";
 import echarts from "~/echarts";
 import type { ThemeMode } from "~/types";
@@ -222,26 +226,30 @@ export const BlobSpaceShareTreemap: FC<BlobSpaceShareTreemapProps> = function ({
   );
   const option = useMemo(() => buildOption(tiles, theme), [tiles, theme]);
 
+  const reveal = getContentRevealProps();
+
   if (isLoading || !ranking) {
     return (
       <div
         role="status"
         aria-label="Loading the blob space share"
-        className="h-64 w-full animate-pulse rounded-md bg-primary-100 dark:bg-primary-900 sm:h-80"
-      />
+        className="h-64 w-full sm:h-80"
+      >
+        <Skeleton height="100%" borderRadius={6} />
+      </div>
     );
   }
 
   if (!tiles.length) {
     return (
-      <p className="flex h-64 items-center justify-center text-sm text-contentTertiary-light dark:text-contentTertiary-dark sm:h-80">
-        No activity in this window
-      </p>
+      <div className="h-64 sm:h-80">
+        <EmptyState size="sm" description="No activity in this window" />
+      </div>
     );
   }
 
   return (
-    <figure className="content-reveal m-0">
+    <figure className={cn("m-0", reveal.className)} style={reveal.style}>
       {/* The chart is an image for a screen reader. The list after it gives
           the same data as text. */}
       <div

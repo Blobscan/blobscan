@@ -27,8 +27,13 @@ async function renderCard(props: Partial<RankingCardProps> = {}) {
     rows: [...container.querySelectorAll("li:not([aria-hidden])")],
     skeletonRows: container.querySelectorAll('li[aria-hidden="true"]'),
     barWidths: [
-      ...container.querySelectorAll<HTMLElement>("[data-bar-fill]"),
+      ...container.querySelectorAll<HTMLElement>(
+        '[role="group"] > :first-child'
+      ),
     ].map((bar) => bar.style.width),
+    revealDelays: [
+      ...container.querySelectorAll<HTMLElement>("li.content-reveal"),
+    ].map((row) => row.style.animationDelay),
   };
 }
 
@@ -52,6 +57,12 @@ describe("RankingCard", () => {
       const { barWidths } = await renderCard();
 
       expect(barWidths).toEqual(["100%", "25%"]);
+    });
+
+    it("should show the rows one after the other", async () => {
+      const { revealDelays } = await renderCard();
+
+      expect(revealDelays).toEqual(["0ms", "30ms"]);
     });
 
     it("should show the rows that have no rank", async () => {
