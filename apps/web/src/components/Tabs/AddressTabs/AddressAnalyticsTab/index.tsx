@@ -10,7 +10,6 @@ import {
 
 import { BlobIcon } from "~/components/BlobIcon";
 import {
-  DEFAULT_CHART_TIME_FRAME,
   getTimeFrameOption,
   TimeFrameSelector,
 } from "~/components/Selectors";
@@ -23,6 +22,7 @@ import { useSectionParam } from "~/hooks/useSectionParam";
 import { useUrlState } from "~/hooks/useUrlState";
 import { feeUnitParamsSchema } from "~/schemas/feeUnit";
 import { timeFrameParamSchema } from "~/schemas/filters";
+import type { ChartTimeFrame } from "~/schemas/filters";
 import { ActivityTab } from "./ActivityTab";
 import { BlobUsageTab } from "./BlobUsageTab";
 import { BlobsTab } from "./BlobsTab";
@@ -44,6 +44,9 @@ export const ADDRESS_SECTIONS = [
 export type AddressSection = (typeof ADDRESS_SECTIONS)[number];
 
 const controlParamsSchema = timeFrameParamSchema.merge(feeUnitParamsSchema);
+
+// The address analytics show all the time by default.
+const DEFAULT_TIME_FRAME: ChartTimeFrame = "All";
 
 /** The label, the icon and the component of each section. ADDRESS_SECTIONS gives the order. */
 const SECTIONS: Record<AddressSection, SectionConfig<AnalyticsSectionProps>> = {
@@ -81,7 +84,7 @@ export const AddressAnalyticsTab: FC<AddressAnalyticsTabProps> = function ({
   const { state, updateState, isReady } = useUrlState(controlParamsSchema);
   const isMainnet = useIsMainnet();
   const showUsd = isMainnet === true;
-  const timeFrame = state?.timeFrame ?? DEFAULT_CHART_TIME_FRAME;
+  const timeFrame = state?.timeFrame ?? DEFAULT_TIME_FRAME;
   const unit: FeeUnit = showUsd ? state?.unit ?? "eth" : "eth";
   const {
     section,
