@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { TRPCContext } from "../../src";
 import { outputSchema } from "../../src/routers/stats/getAddressActivity";
+import { getTimeFrameStart } from "../../src/time-frames";
 import { createTestContext } from "../helpers";
 import { aggregateMetrics } from "../metrics";
 import { runTRPCQueryCacheTests } from "../test-suites/cache";
@@ -75,6 +76,51 @@ describe("getAddressActivity", () => {
       expect(data.senders.avgActiveDays).toBeCloseTo(5 / 3);
       expect(data.receivers.avgActiveDays).toBeCloseTo(3 / 2);
       expect(data.addresses.avgActiveDays).toBeCloseTo(8 / 5);
+    });
+
+    it("should add up the active values of the daily rows of the network metrics", async () => {
+      // The time frame has 3 active senders, 2 active receivers and 5 active
+      // addresses.
+      const { count } = await ctx.prisma.dailyMetrics.updateMany({
+        where: {
+          category: null,
+          rollup: null,
+          periodStart: { gte: getTimeFrameStart("7d", "day") },
+        },
+        data: {
+          totalActiveSenders: 6,
+          totalActiveReceivers: 3,
+          totalActiveAddresses: 10,
+        },
+      });
+
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "7d",
+      });
+
+      expect(count).toBeGreaterThan(1);
+      expect(data.senders.avgActiveDays).toBeCloseTo((6 * count) / 3);
+      expect(data.receivers.avgActiveDays).toBeCloseTo((3 * count) / 2);
+      expect(data.addresses.avgActiveDays).toBeCloseTo((10 * count) / 5);
+    });
+
+    it("should count no active days for the days with no activity values", async () => {
+      await ctx.prisma.dailyMetrics.updateMany({
+        where: { category: null, rollup: null },
+        data: {
+          totalActiveSenders: null,
+          totalActiveReceivers: null,
+          totalActiveAddresses: null,
+        },
+      });
+
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "7d",
+      });
+
+      expect(data.senders.uniqueActive).toBe(3);
+      expect(data.senders.avgActiveDays).toBe(0);
+      expect(data.addresses.avgActiveDays).toBe(0);
     });
   });
 

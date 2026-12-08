@@ -197,17 +197,22 @@ async function getActiveDays(
   timeFrame: TimeFrame
 ) {
   const start = getTimeFrameStart(timeFrame, "day");
-  const where = start
-    ? Prisma.sql`WHERE period_start >= ${start}::DATE`
+  const since = start
+    ? Prisma.sql`AND period_start >= ${start}::DATE`
     : Prisma.empty;
 
+  // The active values of a global daily row are the counts of the active
+  // address daily rows of that day. Thus their sum is the active days, and
+  // the query reads one row for each day, not one row for each address and
+  // day. A day with NULL values (before the backfill) adds 0.
   const [row] = await prisma.$queryRaw<RoleRow<"days">[]>`
     SELECT
-      COUNT(*) FILTER (WHERE is_sender)::INT       AS days_senders,
-      COUNT(*) FILTER (WHERE is_receiver)::INT     AS days_receivers,
-      COUNT(*) FILTER (WHERE ${IS_ACTIVE})::INT    AS days_addresses
-    FROM address_daily_metrics
-    ${where}
+      COALESCE(SUM(total_active_senders), 0)::INT   AS days_senders,
+      COALESCE(SUM(total_active_receivers), 0)::INT AS days_receivers,
+      COALESCE(SUM(total_active_addresses), 0)::INT AS days_addresses
+    FROM daily_metrics
+    WHERE category IS NULL AND rollup IS NULL
+    ${since}
   `;
 
   return row;
