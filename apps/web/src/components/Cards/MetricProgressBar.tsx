@@ -3,7 +3,7 @@ import { animated } from "@react-spring/web";
 import cn from "classnames";
 import Skeleton from "react-loading-skeleton";
 
-import { formatWei, prettyFormatWei } from "@blobscan/eth-format";
+import { formatWei } from "@blobscan/eth-format";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
 import { useAnimatedPercentage } from "~/hooks/useAnimatedPercentage";
@@ -11,6 +11,7 @@ import {
   findBestBytesUnit,
   formatBytes,
   formatBytesInWords,
+  formatDisplayWei,
   formatFiat,
   formatNumber,
   formatShare,
@@ -96,9 +97,14 @@ export function formatAmount(
   }
 
   if (type === "ethereum") {
-    return length === "short"
-      ? prettyFormatWei(amount)
-      : formatWei(Math.round(amount));
+    if (length === "full") {
+      return formatWei(Math.round(amount));
+    }
+
+    // The short amount uses the same unit as a metric card. Thus a large
+    // amount in wei shows in Gwei, for example "0.034 Gwei" and not
+    // "34.007M wei".
+    return formatDisplayWei(amount).text;
   }
 
   if (type === "fiat") {

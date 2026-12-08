@@ -1,9 +1,9 @@
 import type { FC } from "react";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
-import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import { BlobsChart, getBlobMetricQuery, useBlobMetric } from "./BlobsChart";
-import { buildChartProps, CHART_COLUMNS } from "./helpers/charts";
+import { buildChartProps } from "./helpers/charts";
+import { StatsViewsLayout } from "./helpers/views";
 import type { StatsSectionProps } from "./types";
 
 function getBlobsCards({ metrics }: StatsSectionProps): MetricCardProps[] {
@@ -33,17 +33,23 @@ export const BlobsTab: FC<StatsSectionProps> = function (props) {
   const { metric, setMetric } = useBlobMetric(variant);
 
   return (
-    <MetricsSectionLayout
-      cards={getBlobsCards(props)}
-      chartColumns={CHART_COLUMNS[variant]}
-    >
-      <BlobsChart
-        {...buildChartProps(variant, categorized, "blobs", {
-          query: getBlobMetricQuery(metric),
-        })}
-        metric={metric}
-        onMetricChange={setMetric}
-      />
-    </MetricsSectionLayout>
+    <StatsViewsLayout
+      section={props}
+      views={[
+        {
+          page: "blobs",
+          cards: getBlobsCards(props),
+          chart: (
+            <BlobsChart
+              {...buildChartProps(variant, categorized, "blobs", {
+                query: getBlobMetricQuery(metric),
+              })}
+              metric={metric}
+              onMetricChange={setMetric}
+            />
+          ),
+        },
+      ]}
+    />
   );
 };
