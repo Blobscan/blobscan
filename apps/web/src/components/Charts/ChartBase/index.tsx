@@ -602,8 +602,8 @@ export const ChartBase: FC<ChartBaseProps> = function ({
             "h-[220px] sm:h-[354px]": size === "md",
             "h-[260px] sm:h-96": size === "lg",
             "h-[300px] sm:h-[26rem]": size === "xl",
-            // 30% higher than "xl".
-            "h-[390px] sm:h-[33.8rem]": size === "2xl",
+            // 40% higher than "xl".
+            "h-[420px] sm:h-[36.4rem]": size === "2xl",
           },
           {
             "animate-pulse": isLoading,
