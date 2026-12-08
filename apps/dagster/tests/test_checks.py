@@ -286,6 +286,42 @@ class TestRollupChecks:
             },
         ]
 
+    def test_expects_no_chain_blocks_for_a_day_with_an_hour_without_them(
+        self, conn,
+    ):
+        # The fixture hours have no boundaries, thus no blob gas limit. Give
+        # the two global hours of 2025-02-01 a limit and a block count, and
+        # the day their sums. Then one hour loses its block count, as an hour
+        # from before the total_chain_blocks column existed. A plain SUM gives
+        # a partial block count for the day, and the check must report it.
+        _execute(
+            conn,
+            "UPDATE hourly_metrics SET total_blob_gas_limit = 1,"
+            " total_chain_blocks = CASE WHEN period_start = :first_hour"
+            " THEN NULL ELSE 1 END"
+            " WHERE category IS NULL AND rollup IS NULL"
+            " AND period_start >= :day AND period_start < :next_day",
+            first_hour=datetime(2025, 2, 1, 12, tzinfo=UTC),
+            day=datetime(2025, 2, 1, tzinfo=UTC),
+            next_day=datetime(2025, 2, 2, tzinfo=UTC),
+        )
+        _execute(
+            conn,
+            "UPDATE daily_metrics SET total_blob_gas_limit = 2,"
+            " total_chain_blocks = 1"
+            " WHERE category IS NULL AND rollup IS NULL AND period_start = :day",
+            day=datetime(2025, 2, 1, tzinfo=UTC),
+        )
+        assert self._daily_mismatches(conn) == [
+            {
+                "period_start": _naive(2025, 2, 1),
+                "category": None,
+                "rollup": None,
+                "problem": "differs",
+                "columns": ["total_chain_blocks"],
+            },
+        ]
+
     def test_reports_a_missing_row(self, conn):
         _execute(
             conn,
@@ -680,6 +716,7 @@ class TestMetricsCheckAlert:
         backfill: bool = False,
     ) -> tuple[list[str], str | None]:
         context = dg.build_sensor_context(instance=instance, cursor=cursor)
+        self.ui_paths: list[str] = []
         with (
             patch("analytics.defs.alerts.send_alert") as alert,
             patch(
@@ -687,6 +724,7 @@ class TestMetricsCheckAlert:
             ),
         ):
             metrics_check_alert(context)
+        self.ui_paths = [c.kwargs["ui_path"] for c in alert.call_args_list]
         return [c.args[0] for c in alert.call_args_list], context.cursor
 
     def test_is_stopped_by_default(self):
@@ -709,6 +747,7 @@ class TestMetricsCheckAlert:
         assert len(messages) == 1
         assert "hourly_metrics:matches_source_tables" in messages[0]
         assert "2 hour(s) differ" in messages[0]
+        assert self.ui_paths == ["/assets/hourly_metrics?view=checks"]
 
         messages, cursor = self._evaluate(instance, cursor)
         assert messages == []

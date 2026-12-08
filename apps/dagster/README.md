@@ -90,8 +90,19 @@ rolls it up into `daily_metrics`, `weekly_metrics`, `monthly_metrics`,
   with or without blobs, added together. A missed slot is not counted. The
   block count of an hour comes from the `block_time_boundary` rows that the indexer
   sends: the last block before each full hour and before each fork
-  activation time. The values of an hour are `NULL` when one of its
-  boundaries is missing, for example in the in-progress hour. Dagster gets the blob limits of each fork from
+  activation time. The values of an hour are `NULL` when a boundary that it
+  needs is missing, for example before the indexer sent boundaries. An hour
+  without its end boundary (the in-progress hour, or an hour that the indexer
+  did not complete yet) needs its start boundary. Its blocks then go up to its
+  last block with blobs: block numbers have no gaps, so the blocks without
+  blobs before that block count too. The blob gas used after that block is
+  zero, so the usage and the blob space cover the same blocks. A fork
+  activation after that block is not used yet. When the end boundary comes,
+  Dagster aggregates the hour again with all its blocks: the catch-up schedule
+  does this for the last 3 hours, and the late-data sensor for older hours.
+  Until then, the values of the hour are partial, and nothing in the row
+  shows this. An hour whose end boundary never comes keeps these partial
+  values. Dagster gets the blob limits of each fork from
   `chain_forks.json`, for the chain of `CHAIN_ID`. `packages/chains` makes
   this file: do not edit it. After a change to `packages/chains`, run
   `pnpm --filter @blobscan/chains export:chain-forks`. A test in
@@ -105,6 +116,27 @@ rolls it up into `daily_metrics`, `weekly_metrics`, `monthly_metrics`,
   Only the global row has values. `blob_space_utilization` and
   `blob_space_target_utilization` are generated columns: the blob gas used
   divided by these values.
+- `total_chain_blocks` is the number of blocks of the period, with or without
+  blobs. A missed slot is not counted. `total_blocks` counts only the blocks
+  with blob transactions. Use `total_chain_blocks` as the divisor of a
+  per-block value, for example the average blob gas limit of a block
+  (`total_blob_gas_limit / total_chain_blocks`). Dagster calculates it from
+  the same boundaries as `total_blob_gas_limit`, with the same rules: only the
+  global row has a value, the in-progress hour counts its blocks up to its
+  last block with blobs, and the value is `NULL` when a boundary that the
+  hour needs is missing. It is also `NULL` for a chain that is not in
+  `chain_forks.json`. Thus in each hour, the two values come from the same
+  blocks. The daily and higher levels and the all-time row add the hours. A
+  level is `NULL` when one of its hours has a blob gas limit but no block
+  count, for example an hour from before this column was added. Thus
+  `total_blob_gas_limit / total_chain_blocks` is always correct when it is not
+  `NULL`. An hour with a missing boundary has no limit and no block count, so
+  a level that contains it counts fewer blocks. The blob gas used of that hour
+  is in the level, thus a per-block usage value (for example
+  `total_blob_gas_used / total_chain_blocks`) is then too high, the same as
+  `blob_space_utilization`. Rows from before this column was added are `NULL`.
+  Backfill all the `hourly_metrics` partitions to fill them: the late-data
+  sensor looks back only 30 days.
 - The `total_blobs_usage_*` columns are the blob usage size distribution: the
   number of blobs whose usage size is in 0-25%, 25-50%, 50-75% or 75-100% of
   the blob size. A value at a limit goes in the higher range.

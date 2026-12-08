@@ -3,7 +3,7 @@ import { Prisma } from "@blobscan/db";
 import { Rollup } from "@blobscan/db/prisma/enums";
 import { Category } from "@blobscan/db/prisma/enums";
 import type { MetricsGranularity } from "@blobscan/zod";
-import { booleanSchema, metricsGranularitySchema, z } from "@blobscan/zod";
+import { metricsGranularitySchema, z } from "@blobscan/zod";
 
 import type { TRPCContext } from "../../context";
 import { withSortFilterSchema } from "../../middlewares/withFilters";
@@ -21,6 +21,7 @@ import {
   arrayOptionalizeShape,
   dimensionSchema,
   getDimension,
+  includeCurrentPeriodSchema,
   timeseriesMetricsSchema,
 } from "../../zod-schemas";
 import { buildStatsPath } from "./helpers";
@@ -59,13 +60,9 @@ const RUNNING_TOTAL_METRIC_NAME_SET = new Set<string>(
 
 const inputSchema = withStatFiltersSchema.merge(withSortFilterSchema).merge(
   z.object({
-    // Do not use z.boolean() here. The OpenAPI adapter changes a z.boolean()
-    // query value with Boolean(), and "false" then becomes true.
-    includeCurrentPeriod: booleanSchema
-      .describe(
-        "Include the current period, which is not complete yet. Its values are partial, and the response gives its timestamp in `currentPeriod`."
-      )
-      .optional(),
+    includeCurrentPeriod: includeCurrentPeriodSchema.describe(
+      "Include the current period, which is not complete yet. Its values are partial, and the response gives its timestamp in `currentPeriod`."
+    ),
   })
 );
 

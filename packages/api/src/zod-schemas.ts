@@ -20,7 +20,11 @@ import {
   dbRollupSchema,
 } from "@blobscan/db/prisma/zod-utils";
 import { logLevelEnum } from "@blobscan/logger";
-import { z } from "@blobscan/zod";
+import { booleanSchema, z } from "@blobscan/zod";
+
+// Do not use z.boolean() here. The OpenAPI adapter changes a z.boolean() query
+// value with Boolean(), and "false" then becomes true.
+export const includeCurrentPeriodSchema = booleanSchema.optional();
 
 export const dimensionSchema = z
   .object({

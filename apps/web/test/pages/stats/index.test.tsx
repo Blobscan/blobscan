@@ -81,4 +81,18 @@ describe("Stats", () => {
       expect(renderMetrics(undefined)).toBeUndefined();
     });
   });
+
+  describe("when the page renders", () => {
+    it("should show the Stats title", () => {
+      const container = document.createElement("div");
+      const root = createRoot(container);
+
+      act(() => root.render(<Stats />));
+
+      // The tabs are mocked, so the title is the only text of the page.
+      expect(container.textContent).toBe("Stats");
+
+      act(() => root.unmount());
+    });
+  });
 });

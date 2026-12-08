@@ -27,10 +27,10 @@ from typing import TYPE_CHECKING
 import dagster as dg
 from sqlalchemy import text
 
-from analytics.defs.alerts import send_alert
-from analytics.defs.assets import hourly_partitions
+from analytics.defs.alerts import asset_path, send_alert
+from analytics.defs.assets import hourly_metrics, hourly_partitions
 from analytics.defs.helpers import BOUNDED_HOURS_SQL
-from analytics.defs.jobs import hourly_metrics_job
+from analytics.defs.jobs import LIVE_RUN_TAGS, hourly_metrics_job
 from analytics.defs.resources.postgres import PostgresResource
 from analytics.defs.schedules import CATCH_UP_HOURS
 
@@ -256,6 +256,7 @@ def build_run_request(late_range: LateRange) -> dg.RunRequest:
             _RANGE_END_TAG: late_range.last_key,
             LATE_DATA_TAG: "true",
             "dagster/max_retries": str(MAX_RETRIES),
+            **LIVE_RUN_TAGS,
         },
     )
 
@@ -300,7 +301,10 @@ def metrics_late_data_sensor(
     previous = set(json.loads(context.cursor)) if context.cursor else set()
     new_ranges = [r for r in ranges if r.run_key not in previous]
     if new_ranges:
-        send_alert(_describe(new_ranges), context.log)
+        send_alert(
+            _describe(new_ranges), context.log,
+            ui_path=asset_path(hourly_metrics.key),
+        )
     context.update_cursor(json.dumps(sorted(r.run_key for r in ranges)))
 
     if not ranges:

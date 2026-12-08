@@ -225,6 +225,11 @@ exports[`getTimeseriesStats > when getting stats for a specific timeframe > shou
             1,
             1,
           ],
+          "totalChainBlocks": [
+            1,
+            1,
+            1,
+          ],
           "totalChurnedAddresses": [
             null,
             null,
@@ -596,6 +601,12 @@ exports[`getTimeseriesStats > when getting stats for a specific timeframe > shou
             1,
             1,
           ],
+          "totalChainBlocks": [
+            1,
+            1,
+            1,
+            1,
+          ],
           "totalChurnedAddresses": [
             null,
             null,
@@ -939,6 +950,11 @@ exports[`getTimeseriesStats > when getting stats for a specific timeframe > shou
             2,
           ],
           "totalBlocks": [
+            3,
+            1,
+            1,
+          ],
+          "totalChainBlocks": [
             3,
             1,
             1,
@@ -1309,6 +1325,12 @@ exports[`getTimeseriesStats > when getting stats for a specific timeframe > shou
             6,
           ],
           "totalBlocks": [
+            3,
+            1,
+            1,
+            1,
+          ],
+          "totalChainBlocks": [
             3,
             1,
             1,
@@ -1699,6 +1721,12 @@ exports[`getTimeseriesStats > when getting stats for a specific timeframe > shou
             6,
           ],
           "totalBlocks": [
+            3,
+            1,
+            1,
+            1,
+          ],
+          "totalChainBlocks": [
             3,
             1,
             1,
@@ -2131,6 +2159,13 @@ exports[`getTimeseriesStats > when getting stats for a specific timeframe > shou
             0,
           ],
           "totalBlocks": [
+            3,
+            1,
+            1,
+            1,
+            1,
+          ],
+          "totalChainBlocks": [
             3,
             1,
             1,
@@ -2632,6 +2667,14 @@ exports[`getTimeseriesStats > when getting stats for a specific timeframe > shou
             1,
             1,
           ],
+          "totalChainBlocks": [
+            3,
+            1,
+            1,
+            1,
+            1,
+            1,
+          ],
           "totalChurnedAddresses": [
             0,
             0,
@@ -2845,6 +2888,7 @@ exports[`getTimeseriesStats > when getting stats for a specific timeframe > shou
           "totalBlobsUsage50To75": [],
           "totalBlobsUsage75To100": [],
           "totalBlocks": [],
+          "totalChainBlocks": [],
           "totalChurnedAddresses": [],
           "totalChurnedReceivers": [],
           "totalChurnedSenders": [],

@@ -18,7 +18,17 @@ from analytics.defs.assets import (
 from analytics.defs.helpers import address_hourly_retention_cutoff
 from analytics.defs.resources.postgres import PostgresResource
 
-# The limit of one run per metrics table is set with a pool on each asset (see
+# Runs that keep the metrics current (the live and catch-up schedules,
+# Declarative Automation, late data) go before backfill runs: higher
+# dagster/priority is dequeued first, and its steps get a freed pool slot
+# first. Without it the queue is FIFO, so a backfill that queued its runs
+# first holds every slot of a table until it ends, and the live metrics go
+# stale (staging, 2026-12-08: 35 minutes behind a 23988-partition backfill).
+# dagster.yaml also caps each backfill below the pool limit, so a slot is
+# always left for them.
+LIVE_RUN_TAGS = {"dagster/priority": "10"}
+
+# The limit of runs per metrics table is set with a pool on each asset (see
 # assets.py and dagster.yaml), so it also applies to automation and backfill
 # runs, not only to these jobs.
 #

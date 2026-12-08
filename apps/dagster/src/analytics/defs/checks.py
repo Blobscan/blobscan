@@ -117,6 +117,7 @@ ROLLUP_COLUMNS = (
     "total_usd_priced_transactions",
     "total_blob_gas_limit",
     "total_blob_gas_target",
+    "total_chain_blocks",
     "total_execution_base_fee",
     "total_priority_fee",
 )
@@ -137,9 +138,11 @@ NULL_IF_INCOMPLETE_COLUMNS = frozenset(
 # NULL, so the check does not compare a NULL row with a partial sum.
 # - The blob usage columns: each row with blobs (see aggregate.sql).
 # - The execution fee columns: each row.
+# - total_chain_blocks: each row with a blob gas limit (see aggregate.sql).
 _REQUIRED_VALUE_COUNTS = {
     **dict.fromkeys(BLOB_USAGE_COLUMNS, "COUNT(total_blobs)"),
     **dict.fromkeys(NULL_IF_INCOMPLETE_COLUMNS, "COUNT(*)"),
+    "total_chain_blocks": "COUNT(total_blob_gas_limit)",
 }
 
 # The columns whose category rows add up to the global row, and whose rollup
@@ -147,8 +150,8 @@ _REQUIRED_VALUE_COUNTS = {
 # - total_unique_blobs: a blob that first appears in transactions of two
 #   categories (or rollups) is counted once in each of them, and once in the
 #   global row.
-# - the global-only columns (blocks, blob gas price, ETH price, blob gas
-#   limit and target), which only the global row has.
+# - the global-only columns (blocks, chain blocks, blob gas price, ETH price,
+#   blob gas limit and target), which only the global row has.
 # - the address activity columns that the dimension rows do not have, and
 #   total_new_addresses: the dimension rows count only the new addresses
 #   that sent, and the global row counts all of them.

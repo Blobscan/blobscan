@@ -35,6 +35,51 @@ function canonicalTxs(ctx: TRPCContext, address: string) {
   );
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** Returns the start of the current hour or day, in UTC. */
+function getCurrentPeriodStart(granularity: "hour" | "day") {
+  const now = Date.now();
+  const length = granularity === "hour" ? HOUR_MS : DAY_MS;
+
+  return new Date(now - (now % length));
+}
+
+/**
+ * Creates a daily row two days ago with 1 sent transaction, and a row in the
+ * current day with 4 sent transactions.
+ */
+async function createClosedAndCurrentDayRows(
+  ctx: TRPCContext,
+  address: string,
+  {
+    closedUpdatedAt,
+    currentUpdatedAt,
+  }: { closedUpdatedAt: Date; currentUpdatedAt: Date }
+) {
+  const today = getCurrentPeriodStart("day");
+
+  await ctx.prisma.addressDailyMetrics.createMany({
+    data: [
+      {
+        address,
+        periodStart: new Date(today.getTime() - 2 * DAY_MS),
+        sentTotalTransactions: 1,
+        sentTotalBlobs: 1,
+        updatedAt: closedUpdatedAt,
+      },
+      {
+        address,
+        periodStart: today,
+        sentTotalTransactions: 4,
+        sentTotalBlobs: 4,
+        updatedAt: currentUpdatedAt,
+      },
+    ],
+  });
+}
+
 describe("address router", () => {
   let caller: AddressCaller;
   let txCaller: TxCaller;
@@ -301,7 +346,10 @@ describe("address router", () => {
         },
       });
 
-      const { data } = await caller.getTimeseries({ address });
+      const { data } = await caller.getTimeseries({
+        address,
+        includeCurrentPeriod: "true",
+      });
 
       expect(data.timestamps[0]?.getTime()).toBe(day.getTime());
       expect(data.selfTotalTransactions).toEqual([2, 0, 0]);
@@ -315,7 +363,151 @@ describe("address router", () => {
       });
 
       expect(data.granularity).toBe("hour");
-      expect(data.timestamps).toHaveLength(7 * 24 + 1);
+    });
+
+    describe("when includeCurrentPeriod is not set", () => {
+      it("should stop at the last closed period", async () => {
+        const { data } = await caller.getTimeseries({
+          address: BOTH_ROLES,
+          timeFrame: "7d",
+        });
+
+        expect(data.timestamps).toHaveLength(7 * 24);
+        expect(data.timestamps.at(-1)?.getTime()).toBe(
+          getCurrentPeriodStart("hour").getTime() - HOUR_MS
+        );
+      });
+
+      it("should stop at the last closed day for a daily time frame", async () => {
+        const { data } = await caller.getTimeseries({
+          address: BOTH_ROLES,
+          timeFrame: "30d",
+        });
+
+        expect(data.granularity).toBe("day");
+        expect(data.timestamps).toHaveLength(30);
+        expect(data.timestamps.at(-1)?.getTime()).toBe(
+          getCurrentPeriodStart("day").getTime() - DAY_MS
+        );
+      });
+
+      it("should not return the current period", async () => {
+        const { data } = await caller.getTimeseries({ address: BOTH_ROLES });
+
+        expect(data.currentPeriod).toBeUndefined();
+      });
+
+      describe("when the address has rows in closed periods and in the current period", () => {
+        const address = "0x00000000000000000000000000000000000000dd";
+        const closedUpdatedAt = new Date("2026-01-01T00:00:00Z");
+        const currentUpdatedAt = new Date("2026-01-02T00:00:00Z");
+
+        beforeEach(async () => {
+          await createClosedAndCurrentDayRows(ctx, address, {
+            closedUpdatedAt,
+            currentUpdatedAt,
+          });
+        });
+
+        it("should not include the values of the current period", async () => {
+          const { data } = await caller.getTimeseries({ address });
+
+          expect(data.timestamps.at(-1)?.getTime()).toBe(
+            getCurrentPeriodStart("day").getTime() - DAY_MS
+          );
+          expect(data.sent.totalTransactions).toEqual([1, 0]);
+        });
+
+        it("should return the updatedAt of the closed periods", async () => {
+          const { data } = await caller.getTimeseries({ address });
+
+          expect(data.updatedAt).toEqual(closedUpdatedAt);
+        });
+      });
+
+      describe("when the address has rows only in the current period", () => {
+        it("should return an empty timeseries", async () => {
+          const address = "0x00000000000000000000000000000000000000cc";
+
+          await ctx.prisma.addressDailyMetrics.create({
+            data: {
+              address,
+              periodStart: getCurrentPeriodStart("day"),
+              sentTotalTransactions: 1,
+              sentTotalBlobs: 1,
+            },
+          });
+
+          const { data } = await caller.getTimeseries({ address });
+
+          expect(data.timestamps).toEqual([]);
+          expect(data.sent.totalTransactions).toEqual([]);
+          expect(data.updatedAt).toBeNull();
+        });
+      });
+    });
+
+    describe("when includeCurrentPeriod is true", () => {
+      it("should end with the current period", async () => {
+        const { data } = await caller.getTimeseries({
+          address: BOTH_ROLES,
+          timeFrame: "7d",
+          includeCurrentPeriod: "true",
+        });
+        const currentHour = getCurrentPeriodStart("hour");
+
+        expect(data.timestamps).toHaveLength(7 * 24 + 1);
+        expect(data.timestamps.at(-1)?.getTime()).toBe(currentHour.getTime());
+        expect(data.currentPeriod?.timestamp).toEqual(currentHour);
+      });
+
+      describe("when the address has rows in closed periods and in the current period", () => {
+        const address = "0x00000000000000000000000000000000000000ee";
+        const closedUpdatedAt = new Date("2026-01-01T00:00:00Z");
+        const currentUpdatedAt = new Date("2026-01-02T00:00:00Z");
+
+        beforeEach(async () => {
+          await createClosedAndCurrentDayRows(ctx, address, {
+            closedUpdatedAt,
+            currentUpdatedAt,
+          });
+        });
+
+        it("should include the partial values of the current period", async () => {
+          const { data } = await caller.getTimeseries({
+            address,
+            includeCurrentPeriod: "true",
+          });
+
+          expect(data.sent.totalTransactions).toEqual([1, 0, 4]);
+        });
+
+        it("should return the updatedAt of the current period", async () => {
+          const { data } = await caller.getTimeseries({
+            address,
+            includeCurrentPeriod: "true",
+          });
+
+          expect(data.currentPeriod).toEqual({
+            timestamp: getCurrentPeriodStart("day"),
+            updatedAt: currentUpdatedAt,
+          });
+          expect(data.updatedAt).toEqual(currentUpdatedAt);
+        });
+      });
+    });
+
+    describe("when includeCurrentPeriod is false", () => {
+      it("should not include the current period", async () => {
+        const { data } = await caller.getTimeseries({
+          address: BOTH_ROLES,
+          timeFrame: "7d",
+          includeCurrentPeriod: "false",
+        });
+
+        expect(data.timestamps).toHaveLength(7 * 24);
+        expect(data.currentPeriod).toBeUndefined();
+      });
     });
   });
 

@@ -17,7 +17,7 @@ export type RollupSelectorOption = SelectOption<Rollup>;
 type CategoryOrRollupOption = SelectOption<Category | Rollup>;
 
 export interface CategoryRollupSelection {
-  category: CategorySelectorOption | null;
+  categories: CategorySelectorOption[];
   rollups: RollupSelectorOption[];
 }
 
@@ -46,7 +46,7 @@ function isCategoryOption(
 }
 
 export interface CategoryRollupSelectorProps {
-  category: CategorySelectorOption | null;
+  categories: CategorySelectorOption[] | null;
   rollups: RollupSelectorOption[] | null;
   disabled?: boolean;
 
@@ -56,11 +56,11 @@ export interface CategoryRollupSelectorProps {
 /**
  * One combobox for the category and the rollups. The options panel shows
  * the categories first and then the rollups of the network. The search finds
- * options in the two groups. The user can select one category and any number
- * of rollups at the same time. A new category replaces the selected category.
+ * options in the two groups. The user can select any number of categories
+ * and rollups at the same time.
  */
 export function CategoryRollupSelector({
-  category,
+  categories,
   rollups,
   disabled,
   onChange,
@@ -82,17 +82,15 @@ export function CategoryRollupSelector({
   }, [rollupRegistry]);
 
   const selected = useMemo<CategoryOrRollupOption[]>(
-    () => [...(category ? [category] : []), ...(rollups ?? [])],
-    [category, rollups]
+    () => [...(categories ?? []), ...(rollups ?? [])],
+    [categories, rollups]
   );
 
   function handleChange(newSelected: CategoryOrRollupOption[] | null) {
     const selectedOptions = newSelected ?? [];
-    const selectedCategories = selectedOptions.filter(isCategoryOption);
 
     onChange({
-      // The combobox adds a new option at the end of the list.
-      category: selectedCategories[selectedCategories.length - 1] ?? null,
+      categories: selectedOptions.filter(isCategoryOption),
       rollups: selectedOptions.filter(
         (option): option is RollupSelectorOption => !isCategoryOption(option)
       ),

@@ -58,11 +58,11 @@ const Stats: NextPage = function () {
   return (
     <>
       <SeoMetaTags
-        title="Stats Overview"
+        title="Stats"
         description="Explore comprehensive metrics and stats about blobs, blocks, transactions, gas usage, fees, etc."
       />
       <div className="flex flex-col gap-8">
-        <Header>Stats Overview</Header>
+        <Header>Stats</Header>
         <StatsTabs
           variant="overview"
           metrics={getOverallMetrics(overallStats)}

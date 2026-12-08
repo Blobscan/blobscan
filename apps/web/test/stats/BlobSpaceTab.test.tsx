@@ -12,6 +12,7 @@ import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 const { shown } = vi.hoisted(() => ({
   shown: {
     cards: [] as MetricCardProps[],
+    charts: [] as string[],
     utilization: undefined as TimeseriesChartProps["dataset"],
   },
 }));
@@ -26,13 +27,22 @@ vi.mock("~/components/Cards/MetricCard", () => ({
   },
 }));
 vi.mock("~/components/TimeseriesCharts/TotalBlocksChart", () => ({
-  TotalBlocksChart: () => null,
+  TotalBlocksChart: () => {
+    shown.charts.push("TotalBlocksChart");
+
+    return null;
+  },
 }));
 vi.mock("~/components/TimeseriesCharts/TotalBlobGasComparisonChart", () => ({
-  TotalBlobGasComparisonChart: () => null,
+  TotalBlobGasComparisonChart: () => {
+    shown.charts.push("TotalBlobGasComparisonChart");
+
+    return null;
+  },
 }));
 vi.mock("~/components/TimeseriesCharts/BlobSpaceUtilizationChart", () => ({
   BlobSpaceUtilizationChart: (props: TimeseriesChartProps) => {
+    shown.charts.push("BlobSpaceUtilizationChart");
     shown.utilization = props.dataset;
 
     return null;
@@ -106,10 +116,23 @@ function utilizationColumn(
 
 beforeEach(() => {
   shown.cards = [];
+  shown.charts = [];
   shown.utilization = undefined;
 });
 
 describe("BlobSpaceTab", () => {
+  describe("when the overview shows the charts", () => {
+    it("should show them in the order of the chart menu of the detail pages", () => {
+      renderCards();
+
+      expect(shown.charts).toEqual([
+        "BlobSpaceUtilizationChart",
+        "TotalBlocksChart",
+        "TotalBlobGasComparisonChart",
+      ]);
+    });
+  });
+
   describe("when the stats have the blob space utilization", () => {
     it("should show it first, before the cards with no bar", () => {
       expect(renderCards().map((c) => c.name)).toEqual([
