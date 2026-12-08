@@ -417,7 +417,7 @@ def execute_sql_window(
 
 
 @dataclass(frozen=True)
-class AddressActivity:
+class AddressActivityUpdate:
     """The SQL that updates the address activity columns of a metrics table.
 
     With ``start``, the SQL updates only the periods from that time. The older
@@ -434,7 +434,7 @@ def execute_metrics_window(
     postgres: PostgresResource,
     sqls: Sequence[TextClause],
     table: str,
-    activity: AddressActivity,
+    activity: AddressActivityUpdate,
 ) -> list[tuple[int, int]]:
     """Replace ``table`` rows in the partition window, with their address activity.
 
@@ -477,20 +477,20 @@ def execute_full_refresh(
     postgres: PostgresResource,
     sql: TextClause,
     table: str,
-    after_sqls: Sequence[TextClause] = (),
+    after_sql: TextClause | None = None,
 ) -> tuple[int, int]:
     """Replace every row of ``table`` with the result of ``sql``.
 
     The delete drops groups (e.g. a rollup) that no longer have data. Both run
     in one transaction, so readers see the old rows until it commits.
-    ``after_sqls`` run next, in the same transaction, for example to update
-    columns of the new rows. Returns (rowcount of ``sql``, elapsed_ms).
+    ``after_sql`` runs next, in the same transaction, to update columns of the
+    new rows. Returns (rowcount of ``sql``, elapsed_ms).
     """
     with postgres.transaction() as conn:
         t0 = time.perf_counter()
         conn.execute(text(f"DELETE FROM {table}"))  # noqa: S608 - table names are internal constants
         res = conn.execute(sql)
-        for after_sql in after_sqls:
+        if after_sql is not None:
             conn.execute(after_sql)
         ms = int((time.perf_counter() - t0) * 1000)
 

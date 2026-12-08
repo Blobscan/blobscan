@@ -9,11 +9,11 @@ import type { TRPCContext } from "../../context";
 import { withSortFilterSchema } from "../../middlewares/withFilters";
 import type { StatsFilters } from "../../middlewares/withStatFilters";
 import {
-  getPeriodStart,
   withStatFiltersSchema,
   withStatFilters,
 } from "../../middlewares/withStatFilters";
 import { publicProcedure } from "../../procedures";
+import { getPeriodStart } from "../../time-frames";
 import { normalize, cacheTRPCQuery } from "../../utils";
 import type { CacheTTL } from "../../utils/cache";
 import type { Dimension } from "../../zod-schemas";
@@ -48,11 +48,14 @@ const TIME_METRIC_NAME_SET = new Set(
 
 // The running totals of the address activity. A period with no row has the
 // same total as the period before it, not zero.
-const RUNNING_TOTAL_METRIC_NAME_SET = new Set([
+const RUNNING_TOTAL_METRIC_NAMES = [
   "totalSenders",
   "totalReceivers",
   "totalAddresses",
-]);
+] as const satisfies readonly (keyof typeof timeseriesMetricsSchema.shape)[];
+const RUNNING_TOTAL_METRIC_NAME_SET = new Set<string>(
+  RUNNING_TOTAL_METRIC_NAMES
+);
 
 const inputSchema = withStatFiltersSchema.merge(withSortFilterSchema).merge(
   z.object({
@@ -234,6 +237,14 @@ function getGapValue(
 }
 
 /**
+ * Returns the value of the latest period of the values of a series. The
+ * values are in the order of the sort.
+ */
+function getLatestValue(values: unknown[] | undefined, isAscending: boolean) {
+  return isAscending ? values?.at(-1) : values?.[0];
+}
+
+/**
  * Adds a metric value to the end or to the start of the values of a series.
  * The `gap` periods between the value and the other values get the gap
  * value of the metric (see getGapValue).
@@ -251,9 +262,13 @@ function addMetricValue(
     sort,
   }: { gap: number; position: "end" | "start"; sort: Prisma.SortOrder }
 ) {
-  // The value of the period just before the gap.
+  // The value of the period just before the gap. At the end of a descending
+  // series, the new value is the earliest period, so it is before the gap.
+  // In the other cases, the gap is after the latest period of the series.
   const earlierValue =
-    position === "start" ? values[0] : sort === "asc" ? values.at(-1) : value;
+    position === "end" && sort === "desc"
+      ? value
+      : getLatestValue(values, sort === "asc");
   const gapValues = Array<unknown>(Math.max(gap, 0)).fill(
     getGapValue(metricName, value, earlierValue)
   );
@@ -538,7 +553,7 @@ function addCurrentPeriod(
                   metricName,
                   values?.find((v) => v !== null && v !== undefined),
                   // The last closed period.
-                  isAscending ? values?.at(-1) : values?.[0]
+                  getLatestValue(values, isAscending)
                 ),
               ] as const
           );

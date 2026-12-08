@@ -11,7 +11,7 @@ from analytics.defs.helpers import (
     AGGREGATE_BLOB_HOURLY_SQL,
     AGGREGATE_ETH_PRICE_HOURLY_SQL,
     AGGREGATE_TX_HOURLY_SQL,
-    AddressActivity,
+    AddressActivityUpdate,
     address_activity_cutoff,
     address_hourly_retention_cutoff,
     build_address_activity_sql,
@@ -135,7 +135,7 @@ def hourly_metrics(
             AGGREGATE_ETH_PRICE_HOURLY_SQL,
         ],
         table="hourly_metrics",
-        activity=AddressActivity(_hourly_activity_sql, address_activity_cutoff()),
+        activity=AddressActivityUpdate(_hourly_activity_sql, address_activity_cutoff()),
     )
 
     return dg.MaterializeResult(
@@ -190,7 +190,7 @@ def _materialize_network_level(
         postgres=postgres,
         sqls=[sql],
         table=table,
-        activity=AddressActivity(activity_sql),
+        activity=AddressActivityUpdate(activity_sql),
     )
     return dg.MaterializeResult(
         metadata={
@@ -293,7 +293,7 @@ def all_time_metrics(postgres: PostgresResource) -> dg.MaterializeResult:
         postgres=postgres,
         sql=AGGREGATE_ALL_TIME_SQL,
         table="all_time_metrics",
-        after_sqls=[AGGREGATE_ADDRESS_ACTIVITY_ALL_TIME_SQL],
+        after_sql=AGGREGATE_ADDRESS_ACTIVITY_ALL_TIME_SQL,
     )
 
     return dg.MaterializeResult(

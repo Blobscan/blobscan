@@ -17,7 +17,12 @@ deployment, every partition from that date to now has to be backfilled once.
    `daily_metrics`, `weekly_metrics`, `monthly_metrics`, `yearly_metrics` and
    `all_time_metrics` → **Materialize selected** → **All partitions** →
    **Launch backfill**. Dagster runs each level after its upstream partitions
-   are done, so a single backfill covers the whole chain.
+   are done, so a single backfill covers the whole chain. The network levels
+   read the address metrics for their address activity, and this backfill
+   does not include the address assets. Thus the address activity columns
+   are not correct until you do the steps of
+   [Address metrics](#address-metrics) and of
+   [Address activity of the network metrics](#address-activity-of-the-network-metrics).
 4. Enable the schedules once the backfill has caught up to the current
    period. Starting them earlier also works: runs replace their window, so
    overlapping live and backfill runs don't corrupt data.
@@ -56,8 +61,9 @@ before it is done:
 
 The network metrics read the address metrics for their address activity (see
 the [README](../README.md#address-activity-of-the-network-metrics)). On a
-deployment that already has the network metrics, fill the address activity
-columns after the address metrics backfill:
+deployment that already has the network metrics (also after the initial
+backfill), fill the address activity columns after the address metrics
+backfill:
 
 1. Backfill the address metrics (see above), also `address_all_time_metrics`.
    This fills `received_first_non_self_block_timestamp`, which the address

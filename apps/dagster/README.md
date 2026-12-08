@@ -177,8 +177,15 @@ addresses (see `docs/adr/0003-network-metrics-read-address-metrics.md`).
   hours of its day are still in `address_hourly_metrics`. A run of an older
   hour keeps the values of its earlier runs.
 - `stats.getAddressActivity` reads the all-time row for the `All` time
-  frame, and adds up the new values of the network rows for the other time
-  frames.
+  frame. For the other time frames, it adds up the new values of the global
+  network rows, counts the rollups whose network rows have an active sender,
+  and adds up the active values of the global daily rows for the active
+  days. Only the distinct active addresses of the time frame are a read of
+  the address tables for each request (`address_hourly_metrics` for `1d`,
+  `address_daily_metrics` for the other time frames). The network rows
+  cannot give this value: a sum of periods counts an address one time for
+  each period. This is the only API read of the address tables for the
+  network metrics (see the ADR).
 - The new and total values of a period depend on all the periods before it. A
   re-run of an old day does not run the later periods again. A backfill of
   the network levels corrects them.

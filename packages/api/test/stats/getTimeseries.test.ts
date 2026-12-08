@@ -5,7 +5,7 @@ import { Rollup } from "@blobscan/db/prisma/enums";
 import { fixtures, redis } from "@blobscan/test";
 
 import type { TRPCContext } from "../../src";
-import { getPeriodStart } from "../../src/middlewares/withStatFilters";
+import { getPeriodStart } from "../../src/time-frames";
 import { outputSchema } from "../../src/routers/stats/getTimeseries";
 import { superjson } from "../../src/superjson";
 import { getTimeFrameGranularity } from "../../src/time-frames";

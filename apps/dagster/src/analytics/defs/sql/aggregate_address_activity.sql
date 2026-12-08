@@ -162,23 +162,40 @@ flagged AS (
     JOIN earlier e ON e.address = c.address
 ),
 
+-- The periods of the window with a global row. A period can have a global row
+-- and no address row, for example an hour without blob transactions. Such a
+-- period has no active and no new addresses, its totals are the totals of the
+-- period before it, and all the active addresses of the period before it are
+-- churned.
+periods AS (
+  SELECT t.period_start::TIMESTAMP AS period_start
+  FROM {{target_table}} t
+  WHERE t.category IS NULL
+    AND t.rollup IS NULL
+    AND t.period_start >= (:from)::TIMESTAMP
+    AND t.period_start < (:to)::TIMESTAMP
+),
+
 global_counts AS (
   SELECT
-    period_start,
+    p.period_start,
     -- The churned addresses are not known until the period ends. At the hour
     -- level they are not calculated: an address that posts less often than
     -- each hour would churn in most hours.
     '{{trunc}}' <> 'hour'
-      AND period_start + INTERVAL '1 {{trunc}}' <= now()::TIMESTAMP AS has_churned,
-    COUNT(*) FILTER (WHERE is_sender)                  AS active_senders,
-    COUNT(*) FILTER (WHERE is_receiver)                AS active_receivers,
-    COUNT(*) FILTER (WHERE is_sender OR is_receiver)   AS active_addresses,
-    COUNT(*) FILTER (WHERE is_new_sender)              AS new_senders,
-    COUNT(*) FILTER (WHERE is_new_receiver)            AS new_receivers,
-    COUNT(*) FILTER (WHERE is_new_address)             AS new_addresses,
-    COUNT(DISTINCT rollup) FILTER (WHERE is_sender)    AS active_rollups
-  FROM flagged
-  GROUP BY period_start
+      AND p.period_start + INTERVAL '1 {{trunc}}' <= now()::TIMESTAMP AS has_churned,
+    -- A period with no address row has one joined row of NULL values, which
+    -- no filter counts.
+    COUNT(*) FILTER (WHERE f.is_sender)                    AS active_senders,
+    COUNT(*) FILTER (WHERE f.is_receiver)                  AS active_receivers,
+    COUNT(*) FILTER (WHERE f.is_sender OR f.is_receiver)   AS active_addresses,
+    COUNT(*) FILTER (WHERE f.is_new_sender)                AS new_senders,
+    COUNT(*) FILTER (WHERE f.is_new_receiver)              AS new_receivers,
+    COUNT(*) FILTER (WHERE f.is_new_address)               AS new_addresses,
+    COUNT(DISTINCT f.rollup) FILTER (WHERE f.is_sender)    AS active_rollups
+  FROM periods p
+    LEFT JOIN flagged f ON f.period_start = p.period_start
+  GROUP BY p.period_start
 ),
 
 -- The addresses of the period before, that have no row of the same role in

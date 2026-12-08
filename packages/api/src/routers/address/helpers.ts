@@ -4,7 +4,7 @@ import { AddressSchema, Prisma } from "@blobscan/db";
 import type { TimeFrame } from "@blobscan/zod";
 import { timeFrameSchema, z } from "@blobscan/zod";
 
-import { getPeriodStart } from "../../middlewares/withStatFilters";
+import { getPeriodStart } from "../../time-frames";
 
 export const addressInputSchema = z.object({
   // The same as the address filters of the transactions: no format check, and

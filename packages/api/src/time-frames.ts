@@ -23,6 +23,26 @@ export function getTimeFrameDays(timeFrame: Exclude<TimeFrame, "All">) {
 }
 
 /**
+ * Returns the start of the period that contains the date, in UTC. A week
+ * starts on Monday, the same as Postgres DATE_TRUNC('week', ...), which
+ * Dagster uses to aggregate the weekly metrics.
+ */
+export function getPeriodStart(
+  date: dayjs.ConfigType,
+  granularity: MetricsGranularity
+) {
+  const utcDate = dayjs(date).utc();
+
+  if (granularity === "week") {
+    const startOfDay = utcDate.startOf("day");
+
+    return startOfDay.subtract((startOfDay.day() + 6) % 7, "day");
+  }
+
+  return utcDate.startOf(granularity);
+}
+
+/**
  * Returns the start of the first period of the time frame. The periods are
  * the `days` closed periods before the current period, and the current
  * period, the same as stats.getTimeseries with `includeCurrentPeriod`.
@@ -30,26 +50,24 @@ export function getTimeFrameDays(timeFrame: Exclude<TimeFrame, "All">) {
  */
 export function getTimeFrameStart(
   timeFrame: Exclude<TimeFrame, "All">,
-  granularity: "hour" | "day",
+  granularity: MetricsGranularity,
   now?: dayjs.ConfigType
 ): Date;
 export function getTimeFrameStart(
   timeFrame: TimeFrame,
-  granularity: "hour" | "day",
+  granularity: MetricsGranularity,
   now?: dayjs.ConfigType
 ): Date | undefined;
 export function getTimeFrameStart(
   timeFrame: TimeFrame,
-  granularity: "hour" | "day",
+  granularity: MetricsGranularity,
   now: dayjs.ConfigType = dayjs()
 ) {
   if (timeFrame === "All") {
     return undefined;
   }
 
-  return dayjs(now)
-    .utc()
-    .startOf(granularity)
+  return getPeriodStart(now, granularity)
     .subtract(getTimeFrameDays(timeFrame), "day")
     .toDate();
 }

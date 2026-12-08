@@ -278,6 +278,46 @@ class TestChangedData:
         assert row["total_churned_receivers"] is None
         assert row["total_churned_addresses"] is None
 
+    def test_period_without_address_rows_keeps_the_totals(self, postgres):
+        # The day after the last fixture day has a global row (for example,
+        # from the ETH price) and no address row. It has no active and no new
+        # addresses, it keeps the totals, and all the active addresses of the
+        # day before it are churned.
+        activity = Activity("day")
+        last_day = max(fixture_periods("day"))
+        day = last_day + timedelta(days=1)
+        with postgres.get_connection() as conn:
+            conn.execute(
+                text("INSERT INTO daily_metrics (period_start) VALUES (:day)"),
+                {"day": day},
+            )
+            conn.execute(
+                build_address_activity_sql(
+                    "address_daily_metrics", "daily_metrics", "day",
+                ),
+                {"from": day, "to": day + timedelta(days=1)},
+            )
+            conn.commit()
+
+        row = _global_row(postgres, "daily_metrics", day)
+        last = activity.global_row(last_day)
+        assert last["total_active_addresses"] > 0
+        assert {c: row[c] for c in ADDRESS_ACTIVITY_COLUMNS} == {
+            "total_active_senders": 0,
+            "total_active_receivers": 0,
+            "total_active_addresses": 0,
+            "total_unique_senders": 0,
+            "total_unique_receivers": 0,
+            "total_new_addresses": 0,
+            "total_churned_senders": last["total_active_senders"],
+            "total_churned_receivers": last["total_active_receivers"],
+            "total_churned_addresses": last["total_active_addresses"],
+            "total_senders": last["total_senders"],
+            "total_receivers": last["total_receivers"],
+            "total_addresses": last["total_addresses"],
+            "total_active_rollups": 0,
+        }
+
     def test_all_time_rows_add_the_current_day_once_for_each_role(self, postgres):
         # The current day is after aggregated_until. Each address of the day
         # adds a role only when its all-time row does not have that role:

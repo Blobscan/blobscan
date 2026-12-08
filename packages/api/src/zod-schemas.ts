@@ -83,9 +83,9 @@ export const omitMetricsBlockRange = {
 // self-send.
 const ADDRESS_ACTIVITY_DESCRIPTIONS = {
   totalUniqueSenders:
-    "The new senders: the addresses that sent their first blob transaction in the period.",
+    "The new senders: the addresses that sent their first blob transaction in the period. Only canonical transactions count.",
   totalUniqueReceivers:
-    "The new receivers: the addresses that received their first blob transaction in the period. A self-sender is not a receiver. Global series only.",
+    "The new receivers: the addresses that received their first blob transaction in the period. Only canonical transactions count, and a self-sender is not a receiver. Global series only.",
   totalActiveSenders:
     "The addresses that sent a blob transaction in the period.",
   totalActiveReceivers:

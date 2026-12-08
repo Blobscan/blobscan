@@ -86,7 +86,8 @@ type ActivityCounts = Record<Role, RoleCounts> & { activeRollups: number };
 /** A row with one column for each role, for example `active_senders`. */
 type RoleRow<P extends string> = Record<`${P}_${Role}`, number | null>;
 
-type FrameRow = RoleRow<"active" | "new"> & { active_rollups: number | null };
+/** The active and the new addresses of each role, and the active rollups. */
+type CountsRow = RoleRow<"active" | "new"> & { active_rollups: number | null };
 
 // The active roles of an address row (generated columns of the address
 // metrics tables). An address is active when it has at least one of them.
@@ -121,7 +122,7 @@ async function getTimeFrameCounts(
   );
   const start = getTimeFrameStart(timeFrame, isHourly ? "hour" : "day");
 
-  const [row] = await prisma.$queryRaw<FrameRow[]>`
+  const [row] = await prisma.$queryRaw<CountsRow[]>`
     WITH frame AS (
       SELECT
         address,
@@ -169,7 +170,7 @@ async function getTimeFrameCounts(
  */
 async function getAllTimeCounts(
   prisma: TRPCContext["prisma"]
-): Promise<FrameRow | undefined> {
+): Promise<CountsRow | undefined> {
   const allTime = await prisma.allTimeMetrics.findFirst({
     where: { category: null, rollup: null },
     select: {
@@ -199,15 +200,49 @@ async function getAllTimeCounts(
 }
 
 /**
+ * Returns the active days of each role for the `1d` time frame: one active
+ * day for each address and day of the address hourly rows of the time frame.
+ *
+ * The hours of the time frame can be in two days. The daily rows of these
+ * days also count the addresses that are active only in the hours before the
+ * time frame. Thus they cannot give the active days of the addresses of the
+ * time frame.
+ */
+async function getLastDayActiveDays(prisma: TRPCContext["prisma"]) {
+  const start = getTimeFrameStart("1d", "hour");
+
+  const [row] = await prisma.$queryRaw<RoleRow<"days">[]>`
+    SELECT
+      COUNT(*) FILTER (WHERE is_sender)::INT     AS days_senders,
+      COUNT(*) FILTER (WHERE is_receiver)::INT   AS days_receivers,
+      COUNT(*) FILTER (WHERE ${IS_ACTIVE})::INT  AS days_addresses
+    FROM (
+      SELECT
+        BOOL_OR(is_sender)    AS is_sender,
+        BOOL_OR(is_receiver)  AS is_receiver
+      FROM address_hourly_metrics
+      WHERE period_start >= ${start}::TIMESTAMP
+      GROUP BY address, DATE_TRUNC('day', period_start)
+    ) address_days
+  `;
+
+  return row;
+}
+
+/**
  * Returns the active days of each role: the sum of the active values of the
  * global daily rows of the network metrics in the time frame. Each value is
- * the count of the active address daily rows of that day. The daily rows are
- * read also for the hourly time frame, so that the value is in days.
+ * the count of the active address daily rows of that day. The `1d` time
+ * frame reads the address hourly rows (see getLastDayActiveDays).
  */
 async function getActiveDays(
   prisma: TRPCContext["prisma"],
   timeFrame: TimeFrame
 ) {
+  if (timeFrame === "1d") {
+    return getLastDayActiveDays(prisma);
+  }
+
   const start = getTimeFrameStart(timeFrame, "day");
   const since = start
     ? Prisma.sql`AND period_start >= ${start}::DATE`

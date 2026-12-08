@@ -216,9 +216,10 @@ describe("getAddressActivity", () => {
       expect(data.addresses.new).toBe(3 * count);
     });
 
-    it("should divide the active days by the unique active addresses", async () => {
+    it("should count the active days of only the addresses of the hours of the last day", async () => {
       // address5 sends on 2023-08-31. Without its hours, it is not active in
-      // the hours of the last day, but its daily row is still an active day.
+      // the hours of the last day. Its daily row is not an active day of the
+      // time frame.
       await ctx.prisma.addressHourlyMetrics.deleteMany({
         where: { address: "address5" },
       });
@@ -228,7 +229,25 @@ describe("getAddressActivity", () => {
       });
 
       expect(data.senders.uniqueActive).toBe(2);
-      expect(data.senders.avgActiveDays).toBeCloseTo(3 / 2);
+      expect(data.senders.avgActiveDays).toBe(1);
+    });
+
+    it("should count two active days for an address that is active on the two days of the hours", async () => {
+      // The three senders of the time frame send on 2023-08-31. address2
+      // also sends in the current hour, which is on 2023-09-01.
+      await ctx.prisma.$executeRaw`
+        INSERT INTO address_hourly_metrics
+          (address, period_start, sent_total_transactions)
+        VALUES
+          ('address2', ${getTimeFrameStart("1d", "hour")}::TIMESTAMP + INTERVAL '1 day', 1)
+      `;
+
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "1d",
+      });
+
+      expect(data.senders.uniqueActive).toBe(3);
+      expect(data.senders.avgActiveDays).toBeCloseTo(4 / 3);
     });
 
     it("should count the rollups of the hourly rows of the network metrics", async () => {
