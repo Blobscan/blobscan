@@ -224,7 +224,7 @@ The cards show the role of the role selector (see "Charts"), except Active Rollu
     - New vs. Churned, with a distribution bar of the average new and the average churned addresses of one period. Its value is the average net growth.
   - Total Addresses: the total of the selected role.
   - New Senders and Receivers: New Senders and New Receivers.
-  - Active Senders by Rollup: Unique Active Senders and Avg. Active Senders.
+  - Active Senders: Unique Active Senders and Avg. Active Senders.
   - Active Rollups: Active Rollups.
 - The average cards of a section page use the periods of the chart, so they change with the time frame and the granularity. The dot of the range bar is the average, and the ends are the lowest and the highest period, with the period in the tooltip. The current period is not used. The churned and the net growth cards are hidden for hourly periods, which have no churned value.
 - A category or rollup filter does not change the cards. They get the network-wide mark.
@@ -238,7 +238,7 @@ The cards show the role of the role selector (see "Charts"), except Active Rollu
 | Address Flow | Stacked bars: new and returning. A bar under the axis: churned. A line: net growth (`new − churned`). |
 | Total Addresses | A line: the total of the selected role |
 | New Senders and Receivers | The current chart, moved from the Transactions tab, with the new labels |
-| Active Senders by Rollup | The categorized chart of `totalActiveSenders` |
+| Active Senders | Stacked bars of `totalActiveSenders`: Rollup (the sum of the rollups) and Other. The chart does not show each rollup, because most rollups have one or a few senders. |
 | Active Rollups | A line: `totalActiveRollups` |
 
 - A role selector (Addresses, Senders, Receivers) controls the cards and the Address Flow and Total Addresses charts. The selector is in the header of these two charts. The default is Addresses. On a section page, the selector is kept in the URL, the same as the other chart filters. The overview keeps it in the state, and its links give it to the section pages.

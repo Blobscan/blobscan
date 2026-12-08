@@ -34,6 +34,8 @@ const { shown, router, activityQuery, dailyQuery } = vi.hoisted(() => ({
     roleSelect: undefined as RoleSelectProps | undefined,
     flowRole: undefined as string | undefined,
     totalRole: undefined as string | undefined,
+    // The datasets of the Active Senders chart.
+    senderDatasets: undefined as TimeseriesDataset[] | undefined,
     // The parts of the last distribution bar that a card shows.
     parts: undefined as Part[] | undefined,
     // The parts of all the distribution bars, in the order of the cards.
@@ -128,7 +130,14 @@ vi.mock("~/components/TimeseriesCharts/ActiveRollupsChart", () => ({
   ActiveRollupsChart: () => null,
 }));
 vi.mock("~/components/TimeseriesCharts/ActiveSendersChart", () => ({
-  ActiveSendersChart: () => null,
+  ActiveSendersChart: Object.assign(
+    ({ dataset }: { dataset?: TimeseriesDataset[] }) => {
+      shown.senderDatasets = dataset;
+
+      return null;
+    },
+    { requiredMetrics: ["totalActiveSenders"] }
+  ),
 }));
 vi.mock("~/components/TimeseriesCharts/TotalUniqueAddressesChart", () => ({
   TotalUniqueAddressesChart: () => null,
@@ -285,6 +294,17 @@ const GLOBAL_DATASET = {
   },
 } as unknown as TimeseriesDataset;
 
+function senderDataset(id: string, totalActiveSenders: (number | null)[]) {
+  return {
+    id,
+    granularity: "day",
+    source: {
+      timestamp: ["2026-12-01T00:00:00.000Z", "2026-12-02T00:00:00.000Z"],
+      totalActiveSenders,
+    },
+  } as unknown as TimeseriesDataset;
+}
+
 const PROPS: StatsSectionProps = {
   variant: "overview",
   metrics: { totalAddresses: 5110, totalSenders: 2052, totalReceivers: 3300 },
@@ -332,6 +352,7 @@ beforeEach(() => {
   shown.roleSelect = undefined;
   shown.flowRole = undefined;
   shown.totalRole = undefined;
+  shown.senderDatasets = undefined;
   shown.parts = undefined;
   shown.distributions = [];
   shown.rangeBars = [];
@@ -814,6 +835,51 @@ describe("AddressesTab", () => {
       renderDetail("active-rollups");
 
       expect(activityQuery.recentTimeFrame).toBeUndefined();
+    });
+  });
+
+  describe("when the active senders have a dataset for each rollup", () => {
+    it("should give the chart one dataset for the rollups and one for the other senders", () => {
+      renderTab({
+        categorized: {
+          datasets: [
+            senderDataset("category-other", [7, 9]),
+            senderDataset("rollup-base", [2, 1]),
+            senderDataset("rollup-arbitrum", [3, null]),
+          ],
+          isLoading: false,
+        },
+      });
+
+      expect(shown.senderDatasets?.map((d) => d.id)).toEqual([
+        "category-rollup",
+        "category-other",
+      ]);
+      expect(
+        shown.senderDatasets?.map((d) => d.source.totalActiveSenders)
+      ).toEqual([
+        [5, 1],
+        [7, 9],
+      ]);
+    });
+  });
+
+  describe("when the active senders have no dataset of a rollup", () => {
+    it("should give the chart the datasets with no change", () => {
+      renderTab({
+        categorized: {
+          datasets: [
+            senderDataset("category-rollup", [5, 1]),
+            senderDataset("category-other", [7, 9]),
+          ],
+          isLoading: false,
+        },
+      });
+
+      expect(shown.senderDatasets?.map((d) => d.id)).toEqual([
+        "category-rollup",
+        "category-other",
+      ]);
     });
   });
 

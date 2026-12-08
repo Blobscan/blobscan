@@ -89,6 +89,29 @@ export function addSelectionUtilization(
   } as TimeseriesDataset;
 }
 
+/**
+ * Adds the datasets of the rollups into one dataset of the rollup category,
+ * for a chart that shows the categories and not each rollup. The other
+ * datasets do not change. The sum is correct only for a metric that counts
+ * each item in one rollup, for example the active senders.
+ */
+export function combineRollups(
+  datasets: TimeseriesDataset | TimeseriesDataset[] | undefined,
+  columns: TimeseriesMetric[]
+): TimeseriesDataset[] | undefined {
+  const all = toArray(datasets);
+  const rollups = all?.filter((d) => d.id.startsWith("rollup-")) ?? [];
+
+  if (!all || !rollups.length) {
+    return all;
+  }
+
+  return [
+    { ...combineDatasets(rollups, columns), id: "category-rollup" },
+    ...all.filter((d) => !rollups.includes(d)),
+  ];
+}
+
 function toSingle(datasets?: TimeseriesDataset | TimeseriesDataset[]) {
   return Array.isArray(datasets) ? datasets[0] : datasets;
 }

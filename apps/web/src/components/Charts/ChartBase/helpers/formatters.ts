@@ -178,6 +178,10 @@ export function formatSeriesName(name?: string) {
     return "Other";
   }
 
+  if (name === "rollup") {
+    return "Rollup";
+  }
+
   if (name === "global") {
     return "Total";
   }

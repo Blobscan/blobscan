@@ -1,5 +1,5 @@
 import type { FC, ReactNode } from "react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { AppRouterOutputs } from "@blobscan/api";
 import type { TimeFrame } from "@blobscan/zod";
@@ -49,6 +49,7 @@ import { timeFrameParamSchema } from "~/schemas/filters";
 import { formatNumber } from "~/utils";
 import { markNetworkWide } from "./helpers/cards";
 import { buildChartProps } from "./helpers/charts";
+import { combineRollups } from "./helpers/datasets";
 import {
   formatPeriod,
   getLatestPeriodValue,
@@ -59,7 +60,7 @@ import {
 import type { PeriodValueExtremes } from "./helpers/periods";
 import { StatsViewsLayout } from "./helpers/views";
 import type { StatsChartView } from "./helpers/views";
-import type { StatsSectionProps, StatsVariant } from "./types";
+import type { StatsQuery, StatsSectionProps, StatsVariant } from "./types";
 
 type AddressActivity = AppRouterOutputs["stats"]["getAddressActivity"]["data"];
 
@@ -873,13 +874,16 @@ function getAddressesCards({
 
 type AddressesChartsOptions = {
   section: StatsSectionProps;
+  /** The active senders of each category. */
+  activeSenders: StatsQuery;
   role: NetworkAddressRole;
   onRoleChange: (role: NetworkAddressRole) => void;
 };
 
 /** The charts of the tab, each one with its detail page. */
 function getAddressesCharts({
-  section: { variant, categorized, global },
+  section: { variant, global },
+  activeSenders,
   role,
   onRoleChange,
 }: AddressesChartsOptions): Pick<StatsChartView, "page" | "chart">[] {
@@ -931,7 +935,7 @@ function getAddressesCharts({
       page: "active-senders",
       chart: (
         <ActiveSendersChart
-          {...buildChartProps(variant, categorized, "active-senders")}
+          {...buildChartProps(variant, activeSenders, "active-senders")}
         />
       ),
     },
@@ -1003,8 +1007,21 @@ export const AddressesTab: FC<StatsSectionProps> = function (props) {
   // The layout shows the cards in the order of the views, so the first view
   // gets all the cards of the overview. The filters do not change the
   // address cards.
+  // The Active Senders chart shows the rollups as one series.
+  const { datasets: categorizedDatasets, isLoading: isCategorizedLoading } =
+    props.categorized;
+  const activeSenders = useMemo(
+    () => ({
+      datasets: combineRollups(categorizedDatasets, [
+        ...ActiveSendersChart.requiredMetrics,
+      ]),
+      isLoading: isCategorizedLoading,
+    }),
+    [categorizedDatasets, isCategorizedLoading]
+  );
   const views: StatsChartView[] = getAddressesCharts({
     section: props,
+    activeSenders,
     role,
     onRoleChange: setRole,
   }).map((view, i) => ({

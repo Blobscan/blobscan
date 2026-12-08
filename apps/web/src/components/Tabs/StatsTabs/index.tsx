@@ -113,9 +113,9 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
   },
   "active-senders": {
     section: "addresses",
-    label: "Active Senders by Rollup",
+    label: "Active Senders",
     description:
-      "The addresses that send blob transactions in each period by rollup and category.",
+      "The addresses that send blob transactions in each period: the senders of the rollups and the other senders.",
   },
   "active-rollups": {
     section: "addresses",

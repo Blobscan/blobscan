@@ -435,10 +435,11 @@ function createTooltipFormater({
             leftValueAxis.type
           );
 
+      // The series of the rollup category is not the series of one rollup.
       const rollupSeries = paramOrParams.filter((d) =>
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-ignore
-        (d.seriesId as string).includes("rollup")
+        (d.seriesId as string).startsWith("rollup-")
       );
       const totalItems = 15;
       let filteredParams: DefaultLabelFormatterCallbackParams[];
