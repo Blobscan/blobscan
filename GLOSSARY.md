@@ -118,3 +118,22 @@ Returning, churned, net growth, address flow and total also apply to one
 role. For example, a churned sender was an active sender in the previous
 period and is not an active sender in this period. An address can be a new sender and a new receiver in
 different periods, but it is a new address one time only.
+
+## Rankings
+
+- **Ranking**: an ordered list of entities of one type, by one metric, in one
+  rolling window. Do not use "leaderboard" or "top statistic".
+- **Ranked entity**: the type of thing that a ranking orders. It is a rollup
+  or a sender address. A sender address ranking can have only the senders
+  with no rollup label. These are the category "Other" on the Rankings
+  page.
+- **Rank movement**: the change of position of a ranked entity between the
+  previous rolling window and the current one of the same length.
+- **Blob space share**: the part of all the blob gas used in a time window
+  that one ranked entity used. The activity of the senders with no rollup
+  label is in the total.
+- **Rolling window**: a time window of a fixed length that ends at the
+  present time, for example the last 24 hours. It has the closed periods
+  (hours or UTC days) of its length, and the current period.
+
+For the design of the Rankings page, see `docs/specs/rankings.md`.

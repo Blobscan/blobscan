@@ -3,6 +3,7 @@ import {
   HeatmapChart,
   LineChart,
   ScatterChart,
+  TreemapChart,
 } from "echarts/charts";
 import {
   CalendarComponent,
@@ -37,6 +38,7 @@ echarts.use([
   TitleComponent,
   ToolboxComponent,
   TooltipComponent,
+  TreemapChart,
   VisualMapComponent,
 ]);
 

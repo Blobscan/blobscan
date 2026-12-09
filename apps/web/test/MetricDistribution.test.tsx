@@ -126,4 +126,24 @@ describe("MetricDistribution", () => {
       );
     });
   });
+
+  describe("when the legend is hidden", () => {
+    it("should show the segments and no legend item", async () => {
+      await render({ hideLegend: true });
+
+      expect(segment("0-25%")).not.toBeNull();
+      expect(legendItem("0-25%")).toBeUndefined();
+    });
+  });
+
+  describe("when the bar has a total", () => {
+    it("should give each segment its share of the total", async () => {
+      await render({
+        parts: [{ label: "Share", value: 0.25, color: COLOR }],
+        total: 1,
+      });
+
+      expect(parseFloat(segment("Share")?.style.width ?? "")).toBeCloseTo(25);
+    });
+  });
 });
