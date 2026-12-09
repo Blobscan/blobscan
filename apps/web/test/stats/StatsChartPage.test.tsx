@@ -271,6 +271,32 @@ describe("StatsChartPage", () => {
     });
   });
 
+  describe("when all the periods have the number of all the blocks", () => {
+    it("should add the blocks of all the periods", () => {
+      const global = dataset("global", {
+        totalBlocks: [10, 30],
+        totalChainBlocks: [50, 50],
+      });
+
+      expect(renderMetrics("blobs", [BASE], global)?.totalChainBlocks).toBe(
+        100
+      );
+    });
+  });
+
+  describe("when a period has blocks with blobs but no number of all the blocks", () => {
+    it("should not give a partial number of all the blocks", () => {
+      const global = dataset("global", {
+        totalBlocks: [10, 30],
+        totalChainBlocks: [50, null],
+      });
+      const metrics = renderMetrics("blobs", [BASE], global);
+
+      expect(metrics?.totalChainBlocks).toBeUndefined();
+      expect(metrics?.totalBlocks).toBe(40);
+    });
+  });
+
   describe("when the page shows a categorized chart", () => {
     it("should use the same granularity for the two queries", () => {
       renderMetrics("blobs", [BASE]);

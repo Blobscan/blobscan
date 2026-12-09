@@ -154,7 +154,6 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
           }}
           charts={charts}
         />
-        <div>{description}</div>
         <TimeseriesControlBar isCategorizedTimeseries={isCategorized} />
         <Component
           variant="detail"
@@ -169,6 +168,7 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
           gasPerBlob={gasPerBlob}
           isFiltered={isCategorized && isFiltered}
           page={page}
+          forks={chain?.forks}
           markers={markers}
         />
       </div>

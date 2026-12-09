@@ -1,5 +1,42 @@
 # @blobscan/web
 
+## 0.70.0
+
+### Minor Changes
+
+- [#1227](https://github.com/Blobscan/blobscan/pull/1227) [`a93b8b5`](https://github.com/Blobscan/blobscan/commit/a93b8b57810c3333d3ae5a5152f14e5487191d53) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the Avg. Blobs per Block and the Avg. Blob Txs per Block metric cards and charts to the Blocks tab of the stats page. The blobs average counts all the blocks, with or without blobs. Its range bar goes from 0 to the maximum number of blobs that a block allows. The blob transactions average counts only the blocks that contain blobs. Its range bar goes from 1 to the same maximum. On the detail pages, the two bars have markers for the lowest and the highest averages of one period of the time frame.
+
+  The Blocks chart now shows stacked bars: the blocks that contain blobs and the blocks with no blobs. The Total Blocks card of the tab now shows all the blocks, with a distribution bar of the blocks with blobs and without blobs. When the stats do not have the number of all the blocks, the card shows only the blocks with blobs. The Avg. Blobs per Block chart has a target line: the number of blobs in a block that the protocol targets, which each fork changes. The chart also marks the fork activations of its periods.
+
+### Patch Changes
+
+- [#1232](https://github.com/Blobscan/blobscan/pull/1232) [`822e465`](https://github.com/Blobscan/blobscan/commit/822e4651fe01dd0dd138dc72d2e129f06498660c) Thanks [@PJColombo](https://github.com/PJColombo)! - Fixed the skeletons of the rankings page. The skeletons of the table rows had no width, so the rows were empty while the rankings loaded. The skeleton of the window dates was higher than its calendar icon.
+
+- [#1228](https://github.com/Blobscan/blobscan/pull/1228) [`4b84081`](https://github.com/Blobscan/blobscan/commit/4b8408160917488396febd4d474d81e8b8fc9dba) Thanks [@PJColombo](https://github.com/PJColombo)! - Removed the description text from the stats detail pages. The help icons of the cards and of the charts give the same information. The text stays in the SEO meta tags.
+
+## 0.69.0
+
+### Minor Changes
+
+- [#1221](https://github.com/Blobscan/blobscan/pull/1221) [`35b145e`](https://github.com/Blobscan/blobscan/commit/35b145ed8e6e5dce9ea52f23f84f3ec00bd4ccfa) Thanks [@PJColombo](https://github.com/PJColombo)! - The chart pages of the stats (`/stat/...`) now show the last year (`365d`) by default and not all the time.
+
+- [#1202](https://github.com/Blobscan/blobscan/pull/1202) [`5d39f33`](https://github.com/Blobscan/blobscan/commit/5d39f33604321c6af3820a26e20b3d37336876de) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the Rankings page (`/rankings`). A category selector shows the rollups or the other senders (the sender addresses with no rollup label). The page shows the entities that use the most blob space in the last 24 hours, 7 days or 30 days: a treemap of the blob space share of the rollups, and rankings by blobs, blob transactions, fees and blob usage size, with the rank movement and a trend line for each row. Each ranking shows the top 10. The navigation bar has a new Analytics menu with Stats and Rankings.
+
+- [#1221](https://github.com/Blobscan/blobscan/pull/1221) [`35b145e`](https://github.com/Blobscan/blobscan/commit/35b145ed8e6e5dce9ea52f23f84f3ec00bd4ccfa) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the 6M (`180d`) time frame to the time frame selector of the chart pages and of the address analytics. It allows the `day` and `week` granularities. The `180d` time frame of `/stats/timeseries` does not allow `granularity=month` now.
+
+- [#1222](https://github.com/Blobscan/blobscan/pull/1222) [`7261e65`](https://github.com/Blobscan/blobscan/commit/7261e65e2892373b0d2a142fbfe134fff3a7357c) Thanks [@PJColombo](https://github.com/PJColombo)! - The chart of the stats detail pages (`/stats/...`) is now 40% higher.
+
+- [#1205](https://github.com/Blobscan/blobscan/pull/1205) [`d7a12bf`](https://github.com/Blobscan/blobscan/commit/d7a12bf184e3c7428a54183e247a707f6b415dde) Thanks [@PJColombo](https://github.com/PJColombo)! - Added a unit selector (ETH, Gwei, wei) to the charts with Ether values. The fee charts have one selector with USD and the Ether units. The chart titles no longer show the unit when a selector or the values show it, for example "(USD)".
+
+- [#1205](https://github.com/Blobscan/blobscan/pull/1205) [`d7a12bf`](https://github.com/Blobscan/blobscan/commit/d7a12bf184e3c7428a54183e247a707f6b415dde) Thanks [@PJColombo](https://github.com/PJColombo)! - Added an Addresses tab to the stats page. It shows the active, new, returning, churned and total senders, receivers and addresses, the active senders by rollup, and the active rollups, with a detail page for each chart. A role selector in the header of the Address Flow and the Total Addresses charts sets the role of these charts and of the cards. The cards have distribution bars for the parts of the active addresses and range bars for the averages of the periods of the chart, the active days and the net growth. The Address Flow chart shows the new and the returning addresses in green and the churned addresses in red. Moved the unique senders and receivers cards and chart from the Transactions tab to the new tab, with the names "New Senders", "New Receivers" and "New Senders and Receivers".
+
+### Patch Changes
+
+- Updated dependencies [[`d7a12bf`](https://github.com/Blobscan/blobscan/commit/d7a12bf184e3c7428a54183e247a707f6b415dde), [`5d39f33`](https://github.com/Blobscan/blobscan/commit/5d39f33604321c6af3820a26e20b3d37336876de), [`5d39f33`](https://github.com/Blobscan/blobscan/commit/5d39f33604321c6af3820a26e20b3d37336876de), [`35b145e`](https://github.com/Blobscan/blobscan/commit/35b145ed8e6e5dce9ea52f23f84f3ec00bd4ccfa)]:
+  - @blobscan/api@0.49.0
+  - @blobscan/db@0.39.0
+  - @blobscan/blob-storage-manager@0.15.9
+
 ## 0.68.0
 
 ### Minor Changes

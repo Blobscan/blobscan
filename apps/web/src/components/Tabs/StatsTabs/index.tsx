@@ -42,7 +42,10 @@ export type StatsChartPageConfig = {
    * browser tab title before "Stats".
    */
   label: string;
-  /** The text under the title of the page. */
+  /**
+   * The text of the SEO meta tags of the page. The page does not show it: the
+   * help icons of the cards and of the charts give the visible text.
+   */
   description: string;
 };
 
@@ -79,7 +82,20 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
   "total-blocks": {
     section: "blocks",
     label: "Blocks",
-    description: "The blocks that contain blob transactions, in each period.",
+    description:
+      "The blocks of each period: the blocks that contain blob transactions and the blocks with no blobs.",
+  },
+  "avg-blobs-per-block": {
+    section: "blocks",
+    label: "Avg. Blobs per Block",
+    description:
+      "The average number of blobs in a block, in each period, compared with the target of the protocol. All the blocks of the period count, with or without blobs.",
+  },
+  "avg-blob-txs-per-block": {
+    section: "blocks",
+    label: "Avg. Blob Txs per Block",
+    description:
+      "The average number of blob transactions in a block that contains blobs, in each period.",
   },
   "total-transactions": {
     section: "transactions",

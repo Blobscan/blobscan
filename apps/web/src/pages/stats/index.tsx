@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import type { NextPage } from "next";
 
 import { Header } from "~/components/Header";
@@ -11,8 +12,10 @@ import {
   getCategorizedMetrics,
   getGlobalMetrics,
 } from "~/components/Tabs/StatsTabs/helpers/queries";
+import { getForkMarkers } from "~/components/TimeseriesCharts/fork-markers";
 import { api } from "~/api-client";
 import { useBlobParams } from "~/hooks/useBlobParams";
+import { useChain } from "~/hooks/useChain";
 import { useIsMainnet } from "~/hooks/useIsMainnet";
 import { useTimeseriesQuery } from "~/hooks/useTimeseriesQuery";
 import ErrorPage from "~/pages/_error";
@@ -23,6 +26,13 @@ const Stats: NextPage = function () {
   // Only mainnet has an ETH price.
   const hasEthPrice = useIsMainnet();
   const { gasPerBlob } = useBlobParams();
+  const chain = useChain();
+  // The charts of the overview show the last days, so a fork line shows only
+  // when a fork is in these days.
+  const markers = useMemo(
+    () => (chain ? getForkMarkers(chain.forks) : undefined),
+    [chain]
+  );
 
   // The overview has no filters: the charts show each rollup and the "other"
   // category.
@@ -77,6 +87,8 @@ const Stats: NextPage = function () {
           global={{ datasets: globalDatasets, isLoading: isGlobalLoading }}
           hasEthPrice={hasEthPrice}
           gasPerBlob={gasPerBlob}
+          forks={chain?.forks}
+          markers={markers}
           isFiltered={false}
         />
       </div>
