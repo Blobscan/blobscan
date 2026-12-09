@@ -102,9 +102,10 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
     () =>
       aggregateTimeFrame(
         isCategorized ? toArray(categorizedDatasets) : [],
-        toSingleDataset(globalDatasets)
+        toSingleDataset(globalDatasets),
+        { isFiltered: isCategorized && isFiltered }
       ),
-    [isCategorized, categorizedDatasets, globalDatasets]
+    [isCategorized, isFiltered, categorizedDatasets, globalDatasets]
   );
 
   const error = categorizedError || globalError;

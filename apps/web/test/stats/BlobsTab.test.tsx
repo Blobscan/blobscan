@@ -58,6 +58,19 @@ const DATASETS = [
   },
 ] as unknown as TimeseriesDataset[];
 
+// The network. One blob first appears in transactions of the two rollups on
+// day 2, so the global row has 13 and not 14.
+const GLOBAL = {
+  id: "global",
+  granularity: "day",
+  source: { timestamp: TIMESTAMPS, totalUniqueBlobs: [6, 13, 4] },
+} as unknown as TimeseriesDataset;
+
+const QUERIES = {
+  categorized: { datasets: DATASETS, isLoading: false },
+  global: { datasets: GLOBAL, isLoading: false },
+};
+
 function renderCards(props: Partial<StatsSectionProps> = {}) {
   const root = createRoot(document.createElement("div"));
 
@@ -90,46 +103,109 @@ describe("BlobsTab", () => {
 
   describe("when the tab is on the overview", () => {
     it("should show the total unique blobs with no bar", () => {
-      expect(
-        uniqueBlobsCard({
-          categorized: { datasets: DATASETS, isLoading: false },
-        })?.footer
-      ).toBeUndefined();
+      expect(uniqueBlobsCard(QUERIES)?.footer).toBeUndefined();
+    });
+
+    it("should describe only the unique blobs", () => {
+      expect(uniqueBlobsCard(QUERIES)?.description).not.toContain("bar");
     });
   });
 
-  describe("when a detail page has periods with unique blobs", () => {
-    const categorized = { datasets: DATASETS, isLoading: false };
-
-    it("should give the periods with the lowest and the highest unique blobs to the bar", () => {
-      const { extremes } = uniqueBlobsBar({ categorized });
+  describe("when a detail page has no filter", () => {
+    it("should give the periods of the network to the bar", () => {
+      const { extremes } = uniqueBlobsBar(QUERIES);
 
       expect(extremes?.min).toEqual({ value: 4, at: TIMESTAMPS[2] });
-      expect(extremes?.max).toEqual({ value: 14, at: TIMESTAMPS[1] });
+      expect(extremes?.max).toEqual({ value: 13, at: TIMESTAMPS[1] });
+      expect(extremes?.granularity).toBe("day");
     });
 
     it("should give the average unique blobs of one period to the bar", () => {
-      expect(uniqueBlobsBar({ categorized }).average).toBe(8);
+      expect(uniqueBlobsBar(QUERIES).average).toBeCloseTo(23 / 3);
     });
 
     it("should not use the current period", () => {
-      const datasets = DATASETS.map((dataset) => ({
-        ...dataset,
+      const global = {
+        ...GLOBAL,
         currentPeriod: { timestamp: TIMESTAMPS[2] },
-      })) as unknown as TimeseriesDataset[];
+      } as unknown as TimeseriesDataset;
       const { average, extremes } = uniqueBlobsBar({
-        categorized: { datasets, isLoading: false },
+        ...QUERIES,
+        global: { datasets: global, isLoading: false },
       });
 
       expect(extremes?.min).toEqual({ value: 6, at: TIMESTAMPS[0] });
-      expect(average).toBe(10);
+      expect(average).toBe(9.5);
+    });
+
+    it("should describe the bar", () => {
+      const card = uniqueBlobsCard({ variant: "detail", ...QUERIES });
+
+      expect(card?.description).toContain("The bar shows the periods");
+      expect(card?.description).not.toContain("counted in each of them");
+    });
+  });
+
+  describe("when a detail page has a filter", () => {
+    const filtered = { ...QUERIES, isFiltered: true };
+
+    it("should add the unique blobs of the selected rows in each period", () => {
+      const { average, extremes } = uniqueBlobsBar(filtered);
+
+      expect(extremes?.min).toEqual({ value: 4, at: TIMESTAMPS[2] });
+      expect(extremes?.max).toEqual({ value: 14, at: TIMESTAMPS[1] });
+      expect(average).toBe(8);
+    });
+
+    it("should tell that a blob can be in two selected rows", () => {
+      const card = uniqueBlobsCard({ variant: "detail", ...filtered });
+
+      expect(card?.description).toContain("counted in each of them");
+    });
+  });
+
+  // The query of a selection has only the periods where the selection has a
+  // row. Here the rollup has no row on day 2.
+  describe("when the selection has no row in a period", () => {
+    const datasets = [
+      {
+        id: "rollup-base",
+        granularity: "day",
+        source: {
+          timestamp: [TIMESTAMPS[0], TIMESTAMPS[2]],
+          totalUniqueBlobs: [2, 4],
+        },
+      },
+    ] as unknown as TimeseriesDataset[];
+    const filtered = {
+      ...QUERIES,
+      categorized: { datasets, isLoading: false },
+      isFiltered: true,
+    };
+
+    it("should give zero unique blobs for that period", () => {
+      const { extremes } = uniqueBlobsBar(filtered);
+
+      expect(extremes?.min).toEqual({ value: 0, at: TIMESTAMPS[1] });
+      expect(extremes?.max).toEqual({ value: 4, at: TIMESTAMPS[2] });
+    });
+
+    it("should divide the average by all the periods of the time frame", () => {
+      expect(uniqueBlobsBar(filtered).average).toBe(2);
     });
   });
 
   describe("when the periods of a detail page are not loaded", () => {
-    it("should load the bar", () => {
+    it("should load the bar while the selection loads", () => {
       expect(
-        uniqueBlobsBar({ categorized: { isLoading: true } }).isLoading
+        uniqueBlobsBar({ ...QUERIES, categorized: { isLoading: true } })
+          .isLoading
+      ).toBe(true);
+    });
+
+    it("should load the bar while the network loads", () => {
+      expect(
+        uniqueBlobsBar({ ...QUERIES, global: { isLoading: true } }).isLoading
       ).toBe(true);
     });
   });

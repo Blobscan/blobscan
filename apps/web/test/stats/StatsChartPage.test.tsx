@@ -16,8 +16,9 @@ type QueryParams = {
   enabled?: boolean;
 };
 
-const { shown, queries, network } = vi.hoisted(() => ({
+const { shown, queries, network, selection } = vi.hoisted(() => ({
   network: { hasEthPrice: true },
+  selection: { isFiltered: false },
   shown: { section: undefined as StatsSectionProps | undefined },
   queries: {
     categorized: undefined as unknown,
@@ -62,7 +63,7 @@ vi.mock("~/hooks/useUrlState", () => ({
 vi.mock("~/hooks/useStatsFilters", () => ({
   useStatsFilters: () => ({
     filters: { categories: [], rollups: [] },
-    isFiltered: false,
+    isFiltered: selection.isFiltered,
   }),
 }));
 vi.mock("~/hooks/useChain", () => ({ useChain: () => undefined }));
@@ -161,6 +162,7 @@ beforeEach(() => {
   shown.section = undefined;
   queries.calls = [];
   network.hasEthPrice = true;
+  selection.isFiltered = false;
 });
 
 afterEach(() => {
@@ -191,6 +193,28 @@ describe("StatsChartPage", () => {
 
       expect(metrics?.avgBlobBaseFee).toBe(20);
       expect(metrics?.avgBlobUsageSize).toBe(200);
+    });
+  });
+
+  // One blob first appears in transactions of the two rollups on day 1, so
+  // each rollup row counts it. The global row counts it one time.
+  describe("when a blob first appears in two rollups", () => {
+    const base = dataset("rollup-base", { totalUniqueBlobs: [3, 2] });
+    const arbitrum = dataset("rollup-arbitrum", { totalUniqueBlobs: [2, 1] });
+    const global = dataset("global", { totalUniqueBlobs: [4, 3] });
+
+    it("should count the blob one time without a filter", () => {
+      const metrics = renderMetrics("blobs", [base, arbitrum], global);
+
+      expect(metrics?.totalUniqueBlobs).toBe(7);
+    });
+
+    it("should add the unique blobs of the selected rollups with a filter", () => {
+      selection.isFiltered = true;
+
+      const metrics = renderMetrics("blobs", [base, arbitrum], global);
+
+      expect(metrics?.totalUniqueBlobs).toBe(8);
     });
   });
 

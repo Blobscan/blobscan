@@ -21,8 +21,10 @@ const DEFAULT_BLOB_METRIC: BlobMetric = "blobs";
 
 // The bars of the blobs and of the size have the same rollups: each blob has
 // the same size. The unique blobs are the blobs that first appear in each
-// period, so the periods add up to the total with no blob counted two times.
-// The blob gas used is in the Gas section.
+// period, so the periods of one row add up with no blob counted two times.
+// A blob that first appears in transactions of two rollups is in the unique
+// blobs of each of them, so the total of the stacked bars can count it two
+// times. The blob gas used is in the Gas section.
 const CHARTS: Record<BlobMetric, TimeseriesChartComponent> = {
   blobs: TotalBlobsChart,
   unique: TotalUniqueBlobsChart,
