@@ -11,7 +11,10 @@ import {
   GLOBAL_MAIN_SERIES_COLOR,
   GLOBAL_SECONDARY_SERIES_COLOR,
 } from "~/components/TimeseriesCharts/colors";
-import { toSingleDataset } from "~/components/TimeseriesCharts/helpers";
+import {
+  countDuplicatedBlobs,
+  toSingleDataset,
+} from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import { BlobsChart, getBlobMetricQuery, useBlobMetric } from "./BlobsChart";
 import { buildPeriodAverageCard } from "./helpers/cards";
@@ -37,8 +40,16 @@ const PERIOD_METRICS = ["totalBlobs"] as const;
  * A bar with the unique and the duplicated blobs of all the blobs. The
  * duplicated blobs are the total blobs minus the unique blobs. The bar loads
  * while the stats load. It is not there when a value is not known.
+ *
+ * The two parts always add up to the total blobs. With a filter, the unique
+ * blobs are the sum of the selected rows, and wrong data can make that sum
+ * larger than the total blobs. The bar then shows only unique blobs.
  */
-function BlobsDistribution({ metrics }: { metrics?: AggregatedMetrics }) {
+function BlobDuplicationDistribution({
+  metrics,
+}: {
+  metrics?: AggregatedMetrics;
+}) {
   if (!metrics) {
     return <MetricDistributionSkeleton partCount={2} />;
   }
@@ -49,6 +60,8 @@ function BlobsDistribution({ metrics }: { metrics?: AggregatedMetrics }) {
     return null;
   }
 
+  const uniqueBlobs = Math.min(totalUniqueBlobs, totalBlobs);
+
   return (
     <MetricDistribution
       ariaLabel="Unique and duplicated blobs"
@@ -56,12 +69,12 @@ function BlobsDistribution({ metrics }: { metrics?: AggregatedMetrics }) {
       parts={[
         {
           label: "Unique",
-          value: totalUniqueBlobs,
+          value: uniqueBlobs,
           color: GLOBAL_MAIN_SERIES_COLOR,
         },
         {
           label: "Duplicated",
-          value: Math.max(totalBlobs - totalUniqueBlobs, 0),
+          value: countDuplicatedBlobs(totalBlobs, uniqueBlobs),
           color: GLOBAL_SECONDARY_SERIES_COLOR,
         },
       ]}
@@ -81,7 +94,7 @@ function buildTotalBlobsCard({
       ...(isFiltered ? [TOTAL_BLOBS_FILTER_DESCRIPTION] : []),
     ].join(" "),
     metric: { primary: { value: metrics?.totalBlobs } },
-    footer: <BlobsDistribution metrics={metrics} />,
+    footer: <BlobDuplicationDistribution metrics={metrics} />,
   };
 }
 
@@ -158,7 +171,7 @@ function getBlobsCards(
  * The cards of the Duplicated Blobs page. The overview shows the cards of
  * all the views, and the Blobs view has the Total Blobs card there.
  */
-function getDuplicatedBlobsCards(
+function getDuplicatedBlobsPageCards(
   props: StatsSectionProps
 ): MetricsSectionCard[] {
   return props.variant === "detail" ? [buildTotalBlobsCard(props)] : [];
@@ -188,7 +201,7 @@ export const BlobsTab: FC<StatsSectionProps> = function (props) {
         },
         {
           page: "total-duplicated-blobs",
-          cards: getDuplicatedBlobsCards(props),
+          cards: getDuplicatedBlobsPageCards(props),
           chart: (
             <TotalDuplicatedBlobsChart
               {...buildChartProps(

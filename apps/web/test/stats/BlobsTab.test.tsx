@@ -111,7 +111,7 @@ function totalBlobsCard(props: Partial<StatsSectionProps> = {}) {
   return renderCards(props).find((c) => c.name === "Total Blobs");
 }
 
-function blobsBar(props: Partial<StatsSectionProps> = {}) {
+function blobDuplicationBar(props: Partial<StatsSectionProps> = {}) {
   return shallowRender(totalBlobsCard(props)?.footer as ReactElement);
 }
 
@@ -173,7 +173,7 @@ describe("BlobsTab", () => {
     });
 
     it("should show the unique and the duplicated blobs in a distribution bar", () => {
-      const bar = blobsBar() as ReactElement<MetricDistributionProps>;
+      const bar = blobDuplicationBar() as ReactElement<MetricDistributionProps>;
 
       expect(bar.type).toBe(MetricDistribution);
       expect(bar.props.unit).toBe("blobs");
@@ -199,18 +199,28 @@ describe("BlobsTab", () => {
   });
 
   describe("when the stats have more unique blobs than blobs", () => {
+    const metrics = { totalBlobs: 3, totalUniqueBlobs: 4 };
+
     it("should show zero duplicated blobs", () => {
-      const bar = blobsBar({
-        metrics: { totalBlobs: 3, totalUniqueBlobs: 4 },
+      const bar = blobDuplicationBar({
+        metrics,
       }) as ReactElement<MetricDistributionProps>;
 
       expect(bar.props.parts[1]?.value).toBe(0);
+    });
+
+    it("should not show more unique blobs than blobs", () => {
+      const bar = blobDuplicationBar({
+        metrics,
+      }) as ReactElement<MetricDistributionProps>;
+
+      expect(bar.props.parts[0]?.value).toBe(3);
     });
   });
 
   describe("when the stats load", () => {
     it("should load the bar of the total blobs", () => {
-      expect(blobsBar({ metrics: undefined })?.type).toBe(
+      expect(blobDuplicationBar({ metrics: undefined })?.type).toBe(
         MetricDistributionSkeleton
       );
     });
@@ -218,14 +228,14 @@ describe("BlobsTab", () => {
 
   describe("when the stats have no unique blobs", () => {
     it("should show no bar", () => {
-      expect(blobsBar({ metrics: { totalBlobs: 30 } })).toBeNull();
+      expect(blobDuplicationBar({ metrics: { totalBlobs: 30 } })).toBeNull();
     });
   });
 
   describe("when the stats have no blobs", () => {
     it("should show no bar", () => {
       expect(
-        blobsBar({ metrics: { totalBlobs: 0, totalUniqueBlobs: 0 } })
+        blobDuplicationBar({ metrics: { totalBlobs: 0, totalUniqueBlobs: 0 } })
       ).toBeNull();
     });
   });
@@ -236,6 +246,12 @@ describe("BlobsTab", () => {
         renderCards().filter((c) => c.name === "Total Blobs")
       ).toHaveLength(1);
     });
+
+    it("should not show the average blobs", () => {
+      expect(
+        renderCards(QUERIES).find((c) => c.name === "Avg. Blobs")
+      ).toBeUndefined();
+    });
   });
 
   describe("when the tab is on the page of the duplicated blobs", () => {
@@ -243,14 +259,6 @@ describe("BlobsTab", () => {
       expect(duplicatedBlobsPageCards().map((c) => c.name)).toEqual([
         "Total Blobs",
       ]);
-    });
-  });
-
-  describe("when the tab is on the overview", () => {
-    it("should not show the average blobs", () => {
-      expect(
-        renderCards(QUERIES).find((c) => c.name === "Avg. Blobs")
-      ).toBeUndefined();
     });
   });
 

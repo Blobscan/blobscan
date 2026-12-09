@@ -75,7 +75,8 @@ export type BlobsChartProps = TimeseriesChartProps & {
 };
 
 /**
- * The blobs of each period by rollup, as a count or a size. The header has a selector before the other header controls.
+ * The blobs of each period by rollup, as a count or a size. The header has a
+ * selector before the other header controls.
  */
 export function BlobsChart({
   metric,

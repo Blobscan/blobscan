@@ -28,6 +28,21 @@ The domain terms of Blobscan. For the decisions, see `docs/adr/`.
   Gnosis has overrides: a 1 gwei minimum blob base fee, an update fraction of
   1,112,826, and 1 target and 2 maximum blobs per block.
 
+## Blobs
+
+The metrics identify a blob by its versioned hash.
+
+- **Unique blob**: a blob whose versioned hash first appears in the period.
+  Each versioned hash counts one time, in its first period. The metrics
+  tables store the number of these blobs as `totalUniqueBlobs`. A blob that
+  first appears in transactions of two categories or rollups is a unique blob
+  in each of them, so the sum of their rows can be larger than the value of
+  the network.
+- **Duplicated blob**: a blob whose versioned hash appeared before, in the
+  same period or in an earlier one. The duplicated blobs of a period are its
+  total blobs minus its unique blobs. The API does not return this value: the
+  web app calculates it (`totalDuplicatedBlobs`).
+
 ## Fees
 
 All the fee metrics include only blob transactions (type 3), because Blobscan
@@ -86,8 +101,8 @@ forked block is not counted.
 - **Unique active addresses**: the addresses that are active in at least one
   period of a time frame. Each address counts one time for the full time
   frame, so the value is not the sum of the active addresses of the periods.
-  Use "unique" only in this term (`uniqueActive` in the API), and in the
-  legacy `total_unique_*` names. It also applies to one role.
+  For addresses, use "unique" only in this term (`uniqueActive` in the API),
+  and in the legacy `total_unique_*` names. It also applies to one role.
 - **First seen**: the time of the first blob transaction of an address, as
   sender or receiver.
 - **New address**: an active address whose first seen is in the period.
