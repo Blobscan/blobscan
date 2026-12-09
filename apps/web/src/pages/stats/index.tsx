@@ -83,6 +83,7 @@ const Stats: NextPage = function () {
           global={{ datasets: globalDatasets, isLoading: isGlobalLoading }}
           hasEthPrice={hasEthPrice}
           gasPerBlob={gasPerBlob}
+          forks={chain?.forks}
           markers={markers}
           isFiltered={false}
         />

@@ -6,7 +6,7 @@ import { createTimeseriesChart } from "./factories";
 
 const BLOCKS_STACK = "total";
 
-export const TotalBlocksChart = createTimeseriesChart({
+export const BlocksChart = createTimeseriesChart({
   baseProps: {
     description:
       "The blocks of each period: the blocks that contain blob transactions and the blocks with no blobs. A missed slot has no block.",
@@ -40,8 +40,14 @@ export const TotalBlocksChart = createTimeseriesChart({
         itemCount: 2,
       },
     },
-    tooltipOpts: { displayTotal: true, totalLabel: "Total Blocks" },
+    // The total is the number of all the blocks, not the sum of the bars. A
+    // period with no number of all the blocks then shows no total.
+    tooltipOpts: {
+      displayTotal: true,
+      totalColumn: "totalChainBlocks",
+      totalLabel: "Total Blocks",
+    },
   },
   requiredMetrics: ["totalBlocks", "totalChainBlocks"],
-  componentName: "TotalBlocksChart",
+  componentName: "BlocksChart",
 });

@@ -279,21 +279,28 @@ export const DERIVED_METRICS = {
 
 export type DerivedMetric = keyof typeof DERIVED_METRICS;
 
+/** The values that a formula needs and that are not in the dataset. */
+export type FormulaParams = {
+  /** The blob gas of one blob, from the blob parameters of the chain. */
+  gasPerBlob?: bigint;
+};
+
 type Formula = {
   columns: readonly TimeseriesMetric[];
   /** Gives the value from the values of the columns, in the same order. */
-  compute: (values: number[]) => number | null;
+  compute: (values: number[], params: FormulaParams) => number | null;
 };
 
 export const BYTES_PER_KIB = 1024;
 
-// The blob gas of one blob. It is the same in all the forks.
-const BLOB_GAS_PER_BLOB = 131_072;
-
 // The blob gas target of a block, in blobs: the blob gas target of all the
-// blocks of the period divided by the number of blocks.
-function targetBlobsPerBlock([target = 0, blocks = 0]: number[]) {
-  return blocks ? target / blocks / BLOB_GAS_PER_BLOB : null;
+// blocks of the period divided by the number of blocks. It is not known
+// without the blob gas of one blob.
+function targetBlobsPerBlock(
+  [target = 0, blocks = 0]: number[],
+  { gasPerBlob }: FormulaParams
+) {
+  return blocks && gasPerBlob ? target / blocks / Number(gasPerBlob) : null;
 }
 
 function wastedBlobFee([fee = 0, size = 0, usage = 0]: number[]) {
@@ -464,10 +471,26 @@ export function isComputedMetric(
   );
 }
 
-type Source = Record<string, unknown[] | undefined>;
+/**
+ * The columns of a dataset, by metric name. Each column has one value for
+ * each period.
+ */
+export type DatasetColumns = Record<string, unknown[] | undefined>;
+
+/** The columns of a dataset. A dataset that is not there has no columns. */
+export function getColumns(
+  dataset: TimeseriesDataset | undefined
+): DatasetColumns {
+  return (dataset?.source ?? {}) as unknown as DatasetColumns;
+}
 
 function isMissing(value: unknown): value is null | undefined {
   return value === null || value === undefined;
+}
+
+/** True when a period has a value: the value is not null or undefined. */
+export function isPresent(value: unknown) {
+  return !isMissing(value);
 }
 
 function sum(values: number[]) {
@@ -506,28 +529,37 @@ function getFormula(metric: ComputedMetric): Formula {
   };
 }
 
-function computeColumn(source: Source, { columns, compute }: Formula) {
+function computeColumn(
+  source: DatasetColumns,
+  { columns, compute }: Formula,
+  params: FormulaParams
+) {
   const [first = []] = columns.map((column) => source[column] ?? []);
 
   return first.map((_, i) => {
     const values = columns.map((column) => source[column]?.[i]);
 
-    return values.some(isMissing) ? null : compute(values.map(Number));
+    return values.some(isMissing) ? null : compute(values.map(Number), params);
   });
 }
 
 /**
  * Adds a column to the dataset for each computed metric. A value is null when
  * one of its columns is null. A derived value is also null when the
- * denominator is zero.
+ * denominator is zero. A formula value is null when a parameter that it needs
+ * is not known.
  */
 export function addComputedColumns(
   dataset: TimeseriesDataset,
-  metrics: ComputedMetric[]
+  metrics: ComputedMetric[],
+  params: FormulaParams = {}
 ) {
-  const source = dataset.source as Source;
+  const source = getColumns(dataset);
   const columns = Object.fromEntries(
-    metrics.map((metric) => [metric, computeColumn(source, getFormula(metric))])
+    metrics.map((metric) => [
+      metric,
+      computeColumn(source, getFormula(metric), params),
+    ])
   );
 
   return {
@@ -566,7 +598,7 @@ const COMPLETE_DATA_METRICS: Partial<
  * metric needs for all its transactions (see COMPLETE_DATA_METRICS).
  */
 export function isIncompleteValue(
-  source: Source,
+  source: DatasetColumns,
   metric: string,
   index: number
 ) {
@@ -591,7 +623,7 @@ export function combineDatasets(
 ): TimeseriesDataset {
   const [first] = datasets;
   const timestamps = first?.source.timestamp ?? [];
-  const sources = datasets.map((d) => d.source as Source);
+  const sources = datasets.map(getColumns);
   const combinedColumns = Object.fromEntries(
     [...new Set(columns)].map((column) => [
       column,

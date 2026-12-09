@@ -45,11 +45,15 @@ vi.mock("~/hooks/useIsMainnet", () => ({ useIsMainnet: () => true }));
 vi.mock("~/hooks/useBlobParams", () => ({
   useBlobParams: () => ({ gasPerBlob: BigInt(131072) }),
 }));
+const { FORKS } = vi.hoisted(() => ({
+  FORKS: [
+    { forkName: "bpo1", activationDate: new Date("2025-12-09T00:00:00Z") },
+  ],
+}));
+
 vi.mock("~/hooks/useChain", () => ({
   useChain: () => ({
-    forks: [
-      { forkName: "bpo1", activationDate: new Date("2025-12-09T00:00:00Z") },
-    ],
+    forks: FORKS,
   }),
 }));
 vi.mock("~/components/SeoMetaTags", () => ({ SeoMetaTags: () => null }));
@@ -76,6 +80,14 @@ describe("Stats", () => {
       expect(shown.tabs?.markers).toEqual([
         { label: "BPO1", date: new Date("2025-12-09T00:00:00Z") },
       ]);
+    });
+  });
+
+  describe("when the chain has forks", () => {
+    it("should give the forks to the tabs, for the blob limits", () => {
+      renderMetrics(undefined);
+
+      expect(shown.tabs?.forks).toBe(FORKS);
     });
   });
 

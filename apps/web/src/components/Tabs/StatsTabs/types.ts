@@ -1,3 +1,5 @@
+import type { Fork } from "@blobscan/chains";
+
 import type { AggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
 import type { ChartMarker } from "~/components/TimeseriesCharts/fork-markers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
@@ -39,6 +41,12 @@ export type StatsSectionProps = {
    * chart of the page and its cards. Not used on the overview.
    */
   page?: StatPageName;
+  /**
+   * The forks of the chain, from the oldest to the newest. They give the
+   * blob limit of a block at a point in time. Undefined when the network has
+   * no chain config.
+   */
+  forks?: readonly Fork[];
   /** The fork activations, to mark on the charts of the blob limits. */
   markers?: readonly ChartMarker[];
 };

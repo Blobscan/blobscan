@@ -1,5 +1,8 @@
-import type { FC, ReactNode } from "react";
+import type { FC } from "react";
 import { useMemo } from "react";
+
+import type { Fork } from "@blobscan/chains";
+import dayjs from "@blobscan/dayjs";
 
 import {
   MetricDistribution,
@@ -13,7 +16,7 @@ import { MetricRangeBar } from "~/components/Cards/MetricRangeBar";
 import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
 import { AvgBlobTxsPerBlockChart } from "~/components/TimeseriesCharts/AvgBlobTxsPerBlockChart";
 import { AvgBlobsPerBlockChart } from "~/components/TimeseriesCharts/AvgBlobsPerBlockChart";
-import { TotalBlocksChart } from "~/components/TimeseriesCharts/TotalBlocksChart";
+import { BlocksChart } from "~/components/TimeseriesCharts/BlocksChart";
 import {
   GLOBAL_MAIN_SERIES_COLOR,
   GLOBAL_SECONDARY_SERIES_COLOR,
@@ -21,6 +24,8 @@ import {
 import type { TimeseriesChartComponent } from "~/components/TimeseriesCharts/factories";
 import {
   addComputedColumns,
+  getColumns,
+  isPresent,
   toSingleDataset,
 } from "~/components/TimeseriesCharts/helpers";
 import type {
@@ -41,13 +46,14 @@ import type { StatsSectionProps } from "./types";
 
 const AVERAGE_FORMAT = { maximumFractionDigits: 2 };
 
-type Total = "totalBlobs" | "totalTransactions";
+/** A total that a per-block average divides by a number of blocks. */
+type TotalMetric = "totalBlobs" | "totalTransactions";
 
 /**
  * The blocks that divide a total. "totalChainBlocks" counts all the blocks,
  * with or without blobs. "totalBlocks" counts only the blocks with blobs.
  */
-type Divisor = "totalChainBlocks" | "totalBlocks";
+type BlockCountMetric = "totalChainBlocks" | "totalBlocks";
 
 type PerBlockValues = {
   average?: number;
@@ -55,21 +61,23 @@ type PerBlockValues = {
   extremes?: PeriodValueExtremes;
 };
 
-type BarOptions = PerBlockValues & {
-  isLoading: boolean;
-  /** The maximum number of blobs that a block allows. */
-  maxBlobsPerBlock?: number;
-};
-
-type PerBlockAverage = {
-  page: StatPageName;
-  name: string;
+/** The text and the lowest number of the bar of a per-block card. */
+type LimitRange = {
   /** What the average counts, for example "blobs". */
   noun: string;
+  /** The lowest number that a block can have, and why. */
+  min: { value: number; detail: string };
+  /** Why the maximum number of blobs of a block is the highest number. */
+  maxDetail: string;
+};
+
+type PerBlockAverage = LimitRange & {
+  page: StatPageName;
+  name: string;
   /** The text of the card: what the average is. */
   text: string;
-  total: Total;
-  divisor: Divisor;
+  total: TotalMetric;
+  blockCount: BlockCountMetric;
   /** The average of one period of the chart. */
   periodMetric: DerivedMetric;
   Chart: TimeseriesChartComponent;
@@ -78,18 +86,14 @@ type PerBlockAverage = {
    * the fork activations of its periods.
    */
   hasForkMarkers?: boolean;
-  /** Gives the bar of the card. */
-  renderBar: (options: BarOptions) => ReactNode;
 };
 
-type LimitRangeBarProps = BarOptions & {
-  /** What the average counts, for example "blobs". */
-  noun: string;
-  /** The lowest number that a block can have, and why. */
-  min: { value: number; detail: string };
-  /** Why the maximum number of blobs of a block is the highest number. */
-  maxDetail: string;
-};
+type LimitRangeBarProps = LimitRange &
+  PerBlockValues & {
+    isLoading: boolean;
+    /** The maximum number of blobs that a block allows. */
+    maxBlobsPerBlock?: number;
+  };
 
 /**
  * A bar from the lowest to the highest number that a block allows, with a
@@ -227,19 +231,13 @@ const PER_BLOCK_AVERAGES: PerBlockAverage[] = [
     noun: "blobs",
     text: "All the blocks count, with or without blobs. A missed slot has no block. The bar goes from no blobs to the maximum number that a block allows.",
     total: "totalBlobs",
-    divisor: "totalChainBlocks",
+    blockCount: "totalChainBlocks",
     periodMetric: "blobsPerBlock",
     Chart: AvgBlobsPerBlockChart,
     // A fork changes the number of blobs that a block allows.
     hasForkMarkers: true,
-    renderBar: (options) => (
-      <LimitRangeBar
-        {...options}
-        noun="blobs"
-        min={{ value: 0, detail: "A block can have no blobs." }}
-        maxDetail="The blob gas limit of a block, in blobs."
-      />
-    ),
+    min: { value: 0, detail: "A block can have no blobs." },
+    maxDetail: "The blob gas limit of a block, in blobs.",
   },
   {
     page: "avg-blob-txs-per-block",
@@ -247,29 +245,19 @@ const PER_BLOCK_AVERAGES: PerBlockAverage[] = [
     noun: "blob transactions",
     text: "Only the blocks that contain blobs count. The bar goes from one blob transaction to the maximum number that a block allows.",
     total: "totalTransactions",
-    divisor: "totalBlocks",
+    blockCount: "totalBlocks",
     periodMetric: "blobTxsPerBlock",
     Chart: AvgBlobTxsPerBlockChart,
-    renderBar: (options) => (
-      <LimitRangeBar
-        {...options}
-        noun="blob transactions"
-        min={{
-          value: 1,
-          detail: "A block with blobs has one blob transaction or more.",
-        }}
-        maxDetail="Each blob transaction has one blob or more."
-      />
-    ),
+    min: {
+      value: 1,
+      detail: "A block with blobs has one blob transaction or more.",
+    },
+    maxDetail: "Each blob transaction has one blob or more.",
   },
 ];
 
-type Source = Record<string, unknown[] | undefined>;
-
-function isPresent(value: unknown) {
-  return value !== null && value !== undefined;
-}
-
+// Not the same as the "divide" of the fee cards: this one has no null value,
+// because the range bar and the card use undefined for "not known".
 function divide(total?: number, blocks?: number) {
   return total !== undefined && blocks ? total / blocks : undefined;
 }
@@ -282,15 +270,15 @@ function divide(total?: number, blocks?: number) {
  */
 function getTimeFrameAverage(
   dataset: TimeseriesDataset | undefined,
-  total: Total,
-  divisor: Divisor
+  total: TotalMetric,
+  blockCount: BlockCountMetric
 ) {
-  const source = dataset?.source as unknown as Source | undefined;
-  const totals = source?.[total] ?? [];
+  const columns = getColumns(dataset);
+  const totals = columns[total] ?? [];
   let sum = 0;
   let blocks = 0;
 
-  (source?.[divisor] ?? []).forEach((periodBlocks, i) => {
+  (columns[blockCount] ?? []).forEach((periodBlocks, i) => {
     if (isPresent(periodBlocks) && isPresent(totals[i])) {
       sum += Number(totals[i]);
       blocks += Number(periodBlocks);
@@ -300,73 +288,117 @@ function getTimeFrameAverage(
   return divide(sum, blocks);
 }
 
-/**
- * The maximum number of blobs that a block allows in the periods of a
- * dataset: the blob gas limit of a block divided by the blob gas of a blob.
- * When a fork changes the limit in the periods, the highest limit is used.
- */
-function getMaxBlobsPerBlock(
-  dataset: TimeseriesDataset | undefined,
-  gasPerBlob: bigint | undefined
-) {
-  const source = dataset?.source as unknown as Source | undefined;
-  const limits = source?.totalBlobGasLimit ?? [];
-  let max: number | undefined;
+type TimeRange = { from?: number; to: number };
 
-  if (!gasPerBlob) {
+/**
+ * The time of the periods of a dataset: from the start of its first period
+ * to the end of its last period, but not after the current time. Undefined
+ * when the dataset has no periods.
+ */
+function getPeriodsRange(
+  dataset: TimeseriesDataset | undefined
+): TimeRange | undefined {
+  const timestamps = getColumns(dataset).timestamp ?? [];
+  const first = timestamps[0];
+  const last = timestamps[timestamps.length - 1];
+
+  if (!dataset?.granularity || !isPresent(first) || !isPresent(last)) {
     return undefined;
   }
 
-  (source?.totalChainBlocks ?? []).forEach((blocks, i) => {
-    if (!isPresent(limits[i]) || !Number(blocks)) {
-      return;
-    }
+  const toDate = (timestamp: unknown) =>
+    dayjs(timestamp as string | number | Date);
 
-    const blobs = Math.round(
-      Number(limits[i]) / Number(blocks) / Number(gasPerBlob)
-    );
-
-    max = max === undefined ? blobs : Math.max(max, blobs);
-  });
-
-  return max;
+  return {
+    from: toDate(first).valueOf(),
+    to: Math.min(
+      toDate(last).add(1, dataset.granularity).valueOf(),
+      Date.now()
+    ),
+  };
 }
 
 /**
- * The values of the per-block cards. The overview shows the all-time
+ * The maximum number of blobs that a block allows in a time range: the
+ * highest blob limit of the forks that are active in the range. A fork is
+ * active from its activation to the activation of the next fork. Thus the
+ * value is always the limit of a fork, also when a fork activates in the
+ * middle of a period. A range with no start includes all the forks before
+ * its end.
+ */
+function getMaxBlobsPerBlock(
+  forks: readonly Fork[] | undefined,
+  range: TimeRange | undefined
+) {
+  if (!forks || !range) {
+    return undefined;
+  }
+
+  const { from, to } = range;
+  const limits = forks
+    .filter(({ activationDate }, i) => {
+      const next = forks[i + 1]?.activationDate.getTime();
+
+      return (
+        activationDate.getTime() <= to &&
+        (from === undefined || next === undefined || next > from)
+      );
+    })
+    .map(({ blobParams }) => blobParams.maxBlobsPerBlock);
+
+  return limits.length ? Math.max(...limits) : undefined;
+}
+
+type PerBlockAverageWithValues = PerBlockAverage & { values: PerBlockValues };
+
+/**
+ * The per-block cards with their values. The overview shows the all-time
  * averages. A detail page shows the averages of the time frame, and the
  * lowest and the highest averages of one period.
  */
-function usePerBlockValues({
+function usePerBlockAverages({
   variant,
   metrics,
   global,
-}: StatsSectionProps): PerBlockValues[] {
+}: StatsSectionProps): PerBlockAverageWithValues[] {
   const dataset =
     variant === "detail" ? toSingleDataset(global.datasets) : undefined;
 
   return useMemo(
     () =>
-      PER_BLOCK_AVERAGES.map(({ total, divisor, periodMetric }) =>
-        variant === "detail"
-          ? {
-              average: getTimeFrameAverage(dataset, total, divisor),
-              extremes:
-                dataset &&
-                getPeriodValueExtremes(
-                  addComputedColumns(dataset, [periodMetric]),
-                  periodMetric
-                ),
-            }
-          : { average: divide(metrics?.[total], metrics?.[divisor]) }
-      ),
+      PER_BLOCK_AVERAGES.map((perBlockAverage) => {
+        const { total, blockCount, periodMetric } = perBlockAverage;
+
+        return {
+          ...perBlockAverage,
+          values:
+            variant === "detail"
+              ? {
+                  average: getTimeFrameAverage(dataset, total, blockCount),
+                  extremes:
+                    dataset &&
+                    getPeriodValueExtremes(
+                      addComputedColumns(dataset, [periodMetric]),
+                      periodMetric
+                    ),
+                }
+              : { average: divide(metrics?.[total], metrics?.[blockCount]) },
+        };
+      }),
     [variant, metrics, dataset]
   );
 }
 
 function getBlocksViews(
-  { variant, metrics, global, isFiltered, markers }: StatsSectionProps,
-  perBlockValues: PerBlockValues[],
+  {
+    variant,
+    metrics,
+    global,
+    gasPerBlob,
+    isFiltered,
+    markers,
+  }: StatsSectionProps,
+  perBlockAverages: PerBlockAverageWithValues[],
   maxBlobsPerBlock: number | undefined
 ): StatsChartView[] {
   const isDetail = variant === "detail";
@@ -376,71 +408,92 @@ function getBlocksViews(
       page: "total-blocks",
       cards: [markNetworkWide(buildBlocksCard(metrics), isFiltered)],
       chart: (
-        <TotalBlocksChart
-          {...buildChartProps(variant, global, "total-blocks")}
-        />
+        <BlocksChart {...buildChartProps(variant, global, "total-blocks")} />
       ),
     },
-    ...PER_BLOCK_AVERAGES.map(
-      ({ page, name, noun, text, Chart, hasForkMarkers, renderBar }, i) => {
-        const footer = renderBar({
-          ...perBlockValues[i],
-          // The blob limit and the periods come from the data of the chart.
-          isLoading: global.isLoading,
-          maxBlobsPerBlock,
-        });
-
-        return {
-          page,
-          cards: [
-            markNetworkWide(
-              {
-                name,
-                description: isDetail
-                  ? `The average number of ${noun} in a block of the time frame. ${text} ${MARKERS_TEXT}`
-                  : `The average number of ${noun} in a block, for all time. ${text}`,
-                metric: {
-                  primary: {
-                    value: perBlockValues[i]?.average,
-                    numberFormatOpts: AVERAGE_FORMAT,
-                  },
+    ...perBlockAverages.map(
+      ({
+        page,
+        name,
+        noun,
+        text,
+        min,
+        maxDetail,
+        Chart,
+        hasForkMarkers,
+        values,
+      }) => ({
+        page,
+        cards: [
+          markNetworkWide(
+            {
+              name,
+              description: isDetail
+                ? `The average number of ${noun} in a block of the time frame. ${text} ${MARKERS_TEXT}`
+                : `The average number of ${noun} in a block, for all time. ${text}`,
+              metric: {
+                primary: {
+                  value: values.average,
+                  numberFormatOpts: AVERAGE_FORMAT,
                 },
-                footer,
-                // The card stays with the bar cards when its bar has no data.
-                hasBar: true,
               },
-              isFiltered
-            ),
-          ],
-          chart: (
-            <Chart
-              {...buildChartProps(variant, global, page)}
-              markers={hasForkMarkers ? markers : undefined}
-            />
+              footer: (
+                <LimitRangeBar
+                  {...values}
+                  noun={noun}
+                  min={min}
+                  maxDetail={maxDetail}
+                  // A detail page takes the average and the time range of
+                  // the blob limit from the data of the chart. The overview
+                  // takes the average from the stats.
+                  isLoading={isDetail ? global.isLoading : !metrics}
+                  maxBlobsPerBlock={maxBlobsPerBlock}
+                />
+              ),
+              // The card stays with the bar cards when its bar has no data.
+              hasBar: true,
+            },
+            isFiltered
           ),
-        };
-      }
+        ],
+        chart: (
+          <Chart
+            {...buildChartProps(variant, global, page)}
+            markers={hasForkMarkers ? markers : undefined}
+            // The target line changes the blob gas target to blobs.
+            gasPerBlob={gasPerBlob}
+          />
+        ),
+      })
     ),
   ];
 }
 
 /**
- * The blocks that contain blob transactions, and the average number of blobs
+ * All the blocks, with and without blobs, and the average number of blobs
  * and of blob transactions in a block. The numbers are the same for all the
  * network, so a filter does not change them.
  */
 export const BlocksTab: FC<StatsSectionProps> = function (props) {
-  const { global, gasPerBlob } = props;
-  const perBlockValues = usePerBlockValues(props);
+  const { variant, global, forks } = props;
+  const perBlockAverages = usePerBlockAverages(props);
+  // The overview shows the all-time averages, so all the forks until now
+  // count. A detail page uses the forks of its time frame.
   const maxBlobsPerBlock = useMemo(
-    () => getMaxBlobsPerBlock(toSingleDataset(global.datasets), gasPerBlob),
-    [global.datasets, gasPerBlob]
+    () =>
+      getMaxBlobsPerBlock(
+        forks,
+        variant === "detail"
+          ? getPeriodsRange(toSingleDataset(global.datasets))
+          : { to: Date.now() }
+      ),
+    [variant, global.datasets, forks]
   );
 
   return (
     <StatsViewsLayout
       section={props}
-      views={getBlocksViews(props, perBlockValues, maxBlobsPerBlock)}
+      views={getBlocksViews(props, perBlockAverages, maxBlobsPerBlock)}
     />
   );
 };

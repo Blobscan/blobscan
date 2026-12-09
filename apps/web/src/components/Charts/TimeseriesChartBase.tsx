@@ -90,6 +90,12 @@ export type TimeseriesChartProps = Prettify<
      * it, the chart shows its own unit selector in the header.
      */
     displayUnit?: EtherUnit;
+    /**
+     * The blob gas of one blob. A chart with a metric in blobs that comes
+     * from a blob gas metric needs it, for example the target of the blobs
+     * in a block. Without it, the values of that metric are null.
+     */
+    gasPerBlob?: bigint;
   }
 >;
 
@@ -100,7 +106,7 @@ export type TimeseriesChartBaseProps = Prettify<
     yAxis: Axis;
     /** A second y-axis on the right, for the series with `yAxisIndex` 1. */
     y2Axis?: Axis;
-  } & Pick<TimeseriesChartProps, "markers" | "displayUnit">
+  } & Pick<TimeseriesChartProps, "markers" | "displayUnit" | "gasPerBlob">
 >;
 
 /** True for an axis of amounts in wei: the chart can show them in any Ether unit. */
@@ -216,6 +222,7 @@ export const TimeseriesChartBase: FC<TimeseriesChartBaseProps> = ({
   timeseries,
   markers,
   displayUnit: displayUnitProp,
+  gasPerBlob,
   headerControls,
   hideTitleUnit,
   ...restProps
@@ -262,12 +269,12 @@ export const TimeseriesChartBase: FC<TimeseriesChartBaseProps> = ({
     }
 
     const transform = (d: TimeseriesDataset) =>
-      addComputedColumns(d, derivedMetrics);
+      addComputedColumns(d, derivedMetrics, { gasPerBlob });
 
     return Array.isArray(datasets)
       ? datasets.map(transform)
       : transform(datasets);
-  }, [datasetProp, timeseries, hasCombinedDataset, totalColumn]);
+  }, [datasetProp, timeseries, hasCombinedDataset, totalColumn, gasPerBlob]);
   // All the datasets of a chart have the same granularity.
   const granularity = Array.isArray(datasetProp)
     ? datasetProp[0]?.granularity

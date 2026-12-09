@@ -1,4 +1,7 @@
-import { combineDatasets } from "~/components/TimeseriesCharts/helpers";
+import {
+  combineDatasets,
+  getColumns,
+} from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesGranularity, TimeseriesMetric } from "~/types";
 
@@ -22,8 +25,6 @@ export type PeriodUsageExtremes = {
   /** The length of the periods. */
   granularity?: TimeseriesGranularity;
 };
-
-type Source = Record<string, unknown[] | undefined>;
 
 function toArray(datasets?: TimeseriesDataset | TimeseriesDataset[]) {
   if (!datasets) {
@@ -50,7 +51,7 @@ export function getPeriodUsageExtremes(
   }
 
   const combined = combineDatasets(selection, [...PERIOD_USAGE_METRICS]);
-  const source = combined.source as unknown as Source;
+  const source = getColumns(combined);
   const timestamps = source.timestamp ?? [];
   const currentPeriodTime = combined.currentPeriod?.timestamp
     ? new Date(combined.currentPeriod.timestamp).getTime()

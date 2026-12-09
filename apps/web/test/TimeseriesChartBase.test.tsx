@@ -119,4 +119,36 @@ describe("TimeseriesChartBase", () => {
       expect(chartBase.props?.hideTitleUnit).toBeFalsy();
     });
   });
+
+  describe("when the chart shows the target of the blobs in a block", () => {
+    const TARGET_PROPS: Partial<TimeseriesChartBaseProps> = {
+      yAxis: { type: "average" },
+      timeseries: [{ type: "line", metric: "targetBlobsPerBlock" }],
+      // 10 blocks with a target of 6 blobs, with 100 blob gas for each blob.
+      dataset: dataset("global", {
+        totalBlobGasTarget: [6000, null],
+        totalChainBlocks: [10, 10],
+      }),
+    };
+
+    function targetColumn() {
+      const drawn = chartBase.props?.dataset as unknown as {
+        source: Record<string, unknown[]>;
+      };
+
+      return drawn.source.targetBlobsPerBlock;
+    }
+
+    it("should change the blob gas target to blobs with the blob gas of the chain", () => {
+      renderChart({ ...TARGET_PROPS, gasPerBlob: BigInt(100) });
+
+      expect(targetColumn()).toEqual([6, null]);
+    });
+
+    it("should show no target when the blob gas of a blob is not known", () => {
+      renderChart(TARGET_PROPS);
+
+      expect(targetColumn()).toEqual([null, null]);
+    });
+  });
 });

@@ -84,13 +84,13 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
   },
   "avg-blobs-per-block": {
     section: "blocks",
-    label: "Blobs per Block",
+    label: "Avg. Blobs per Block",
     description:
       "The average number of blobs in a block, in each period, compared with the target of the protocol. All the blocks of the period count, with or without blobs.",
   },
   "avg-blob-txs-per-block": {
     section: "blocks",
-    label: "Blob Txs per Block",
+    label: "Avg. Blob Txs per Block",
     description:
       "The average number of blob transactions in a block that contains blobs, in each period.",
   },

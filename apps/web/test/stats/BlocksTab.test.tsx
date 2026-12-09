@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import { act } from "react-dom/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Fork } from "@blobscan/chains";
+
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import type { MetricDistributionProps } from "~/components/Cards/MetricDistribution";
 import type { MetricRangeBarProps } from "~/components/Cards/MetricRangeBar";
@@ -11,7 +13,8 @@ import { BlocksTab } from "~/components/Tabs/StatsTabs/BlocksTab";
 import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 
-type ChartProps = TimeseriesChartBaseProps & Pick<StatsSectionProps, "markers">;
+type ChartProps = TimeseriesChartBaseProps &
+  Pick<StatsSectionProps, "markers" | "gasPerBlob">;
 
 const { shown } = vi.hoisted(() => ({
   shown: {
@@ -56,6 +59,21 @@ vi.mock("~/components/Charts/TimeseriesChartBase", () => ({
 
 const GAS_PER_BLOB = 131_072;
 
+function fork(activationDate: string, maxBlobsPerBlock: number) {
+  return {
+    activationDate: new Date(activationDate),
+    blobParams: { maxBlobsPerBlock },
+  } as unknown as Fork;
+}
+
+// A fork changes the blob limit from 9 to 15 blobs on the third day of
+// DATASET. The last fork is not active yet.
+const FORKS = [
+  fork("2025-05-07T00:00:00.000Z", 9),
+  fork("2026-12-03T00:00:00.000Z", 15),
+  fork("2999-01-01T00:00:00.000Z", 21),
+];
+
 const PROPS: StatsSectionProps = {
   variant: "overview",
   metrics: {
@@ -67,11 +85,12 @@ const PROPS: StatsSectionProps = {
   categorized: { isLoading: false },
   global: { isLoading: false },
   gasPerBlob: BigInt(GAS_PER_BLOB),
+  forks: FORKS,
   isFiltered: false,
 };
 
 // Three closed days and the current day. The second day has no number of
-// blocks. A fork changes the blob limit from 9 to 15 blobs on the third day.
+// blocks.
 const DATASET = {
   id: "global",
   granularity: "day",
@@ -87,12 +106,6 @@ const DATASET = {
     totalBlocks: [5, null, 5, 10],
     totalBlobs: [20, 500, 60, 10],
     totalTransactions: [10, 500, 5, 30],
-    totalBlobGasLimit: [
-      10 * 9 * GAS_PER_BLOB,
-      null,
-      10 * 15 * GAS_PER_BLOB,
-      10 * 15 * GAS_PER_BLOB,
-    ],
   },
 } as unknown as TimeseriesDataset;
 
@@ -184,12 +197,27 @@ describe("BlocksTab", () => {
     });
   });
 
+  describe("when the tab shows the blocks chart", () => {
+    it("should take the total of the tooltip from the number of all the blocks", () => {
+      expect(renderChart("Blocks")?.tooltipOpts).toMatchObject({
+        displayTotal: true,
+        totalColumn: "totalChainBlocks",
+      });
+    });
+  });
+
   describe("when the tab shows the blobs per block chart", () => {
     it("should show the average and the target of the protocol", () => {
       expect(renderChart(BLOBS)?.timeseries?.map((s) => s.metric)).toEqual([
         "blobsPerBlock",
         "targetBlobsPerBlock",
       ]);
+    });
+  });
+
+  describe("when the tab has the blob gas of one blob", () => {
+    it("should give it to the blobs per block chart, for the target", () => {
+      expect(renderChart(BLOBS)?.gasPerBlob).toBe(BigInt(GAS_PER_BLOB));
     });
   });
 
@@ -246,9 +274,9 @@ describe("BlocksTab", () => {
     });
   });
 
-  describe("when the overview has the blob limit of the blocks", () => {
+  describe("when the overview has the forks of the chain", () => {
     it("should show the blobs from 0 to the highest limit, with no markers", () => {
-      const [bar] = render({ global: GLOBAL }).bars;
+      const [bar] = render().bars;
 
       expect(bar?.value).toBe(2.5);
       expect(bar?.range.min.value).toBe(0);
@@ -257,7 +285,7 @@ describe("BlocksTab", () => {
     });
 
     it("should show the blob transactions from 1 to the highest limit, with no markers", () => {
-      const [, bar] = render({ global: GLOBAL }).bars;
+      const [, bar] = render().bars;
 
       expect(bar?.value).toBe(2);
       expect(bar?.range.min.value).toBe(1);
@@ -266,13 +294,45 @@ describe("BlocksTab", () => {
     });
   });
 
-  describe("when the overview has no blob limit of the blocks", () => {
+  describe("when the network has no chain config", () => {
     it("should show no range bars", () => {
-      expect(render().bars).toEqual([]);
+      expect(render({ forks: undefined }).bars).toEqual([]);
     });
   });
 
-  describe("when the overview has no number of blocks", () => {
+  describe("when the chart of the overview loads", () => {
+    it("should show the range bars of the all-time averages", () => {
+      const { bars } = render({ global: { isLoading: true } });
+
+      expect(bars.map((bar) => bar.value)).toEqual([2.5, 2]);
+    });
+  });
+
+  describe("when a fork activates in the middle of the last period", () => {
+    it("should end the bar at the blob limit of that fork", () => {
+      const forks = [
+        ...FORKS.slice(0, 2),
+        fork("2026-12-04T12:00:00.000Z", 21),
+      ];
+      const [bar] = render({ ...BLOBS_PAGE, forks }).bars;
+
+      expect(bar?.range.max.value).toBe(21);
+    });
+  });
+
+  describe("when a fork ends before the time frame of a detail page", () => {
+    it("should not use the blob limit of that fork", () => {
+      const forks = [
+        fork("2025-05-07T00:00:00.000Z", 30),
+        fork("2026-11-01T00:00:00.000Z", 15),
+      ];
+      const [bar] = render({ ...BLOBS_PAGE, forks }).bars;
+
+      expect(bar?.range.max.value).toBe(15);
+    });
+  });
+
+  describe("when the overview has no number of blocks for the averages", () => {
     it("should show the averages as not available", () => {
       const cards = renderCards({ metrics: { totalBlobs: 100 } });
 
@@ -286,9 +346,7 @@ describe("BlocksTab", () => {
 
   describe("when a detail page shows the blobs per block", () => {
     it("should show only the card of the page", () => {
-      expect(renderCards(BLOBS_PAGE).map((c) => c.name)).toEqual([
-        "Avg. Blobs per Block",
-      ]);
+      expect(renderCards(BLOBS_PAGE).map((c) => c.name)).toEqual([BLOBS]);
     });
 
     it("should not use a period that has no number of blocks", () => {
@@ -316,9 +374,7 @@ describe("BlocksTab", () => {
 
   describe("when a detail page shows the blob transactions per block", () => {
     it("should show only the card of the page", () => {
-      expect(renderCards(BLOB_TXS_PAGE).map((c) => c.name)).toEqual([
-        "Avg. Blob Txs per Block",
-      ]);
+      expect(renderCards(BLOB_TXS_PAGE).map((c) => c.name)).toEqual([BLOB_TXS]);
     });
 
     it("should show the average of the blocks with blobs", () => {
@@ -358,7 +414,7 @@ describe("BlocksTab", () => {
     });
   });
 
-  describe("when the stats have no number of blocks", () => {
+  describe("when the stats have no number of blocks with blobs", () => {
     it("should show the blocks with blobs as not available", () => {
       expect(
         renderCard(BLOB_BLOCKS, { metrics: {} })?.metric?.primary.value

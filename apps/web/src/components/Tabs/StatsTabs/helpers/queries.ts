@@ -4,9 +4,9 @@ import { ActiveSendersChart } from "~/components/TimeseriesCharts/ActiveSendersC
 import { AddressFlowChart } from "~/components/TimeseriesCharts/AddressFlowChart";
 import { AvgBlobTxsPerBlockChart } from "~/components/TimeseriesCharts/AvgBlobTxsPerBlockChart";
 import { AvgBlobsPerBlockChart } from "~/components/TimeseriesCharts/AvgBlobsPerBlockChart";
+import { BlocksChart } from "~/components/TimeseriesCharts/BlocksChart";
 import { TotalAddressesChart } from "~/components/TimeseriesCharts/TotalAddressesChart";
 import { TotalBlobGasUsedChart } from "~/components/TimeseriesCharts/TotalBlobGasUsedChart";
-import { TotalBlocksChart } from "~/components/TimeseriesCharts/TotalBlocksChart";
 import { TotalUniqueAddressesChart } from "~/components/TimeseriesCharts/TotalUniqueAddressesChart";
 import { BLOB_SPACE_CAPACITY_METRICS } from "~/components/TimeseriesCharts/blob-space-capacity";
 import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
@@ -63,7 +63,7 @@ export function getGlobalMetrics(
     "maxBlobGasPrice",
     "avgBlobGasPrice",
     "minBlobGasPrice",
-    ...TotalBlocksChart.requiredMetrics,
+    ...BlocksChart.requiredMetrics,
     ...AvgBlobsPerBlockChart.requiredMetrics,
     ...AvgBlobTxsPerBlockChart.requiredMetrics,
     // The address metrics. Only the active senders have values by category
