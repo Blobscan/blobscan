@@ -1,5 +1,11 @@
 # @blobscan/api
 
+## 0.50.0
+
+### Minor Changes
+
+- [#1235](https://github.com/Blobscan/blobscan/pull/1235) [`3eb55b0`](https://github.com/Blobscan/blobscan/commit/3eb55b03970283281f4adf287cf1e9cd6c405ed9) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the `granularity` parameter to the address timeseries endpoint (`/addresses/{address}/stats/timeseries`). Each time frame allows the same granularities as `/stats/timeseries` without `categories` and `rollups`. Without the parameter, the periods are hours for `1d` and `7d`, and days for the other time frames, as before.
+
 ## 0.49.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @blobscan/dagster
 
+## 0.12.1
+
+### Patch Changes
+
+- [#1233](https://github.com/Blobscan/blobscan/pull/1233) [`35f6ae4`](https://github.com/Blobscan/blobscan/commit/35f6ae4132ba9f18c8a4105d151324edefba8efc) Thanks [@PJColombo](https://github.com/PJColombo)! - Changed the interval of the live metrics updates from 10 minutes to 5 minutes. `live_hourly_schedule` now runs every 5 minutes, and `all_time_metrics_schedule` runs every 5 minutes at :03, :08, and so on
+
 ## 0.12.0
 
 ### Minor Changes

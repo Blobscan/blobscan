@@ -1,5 +1,12 @@
 # @blobscan/rest-api-server
 
+## 0.20.3
+
+### Patch Changes
+
+- Updated dependencies [[`3eb55b0`](https://github.com/Blobscan/blobscan/commit/3eb55b03970283281f4adf287cf1e9cd6c405ed9)]:
+  - @blobscan/api@0.50.0
+
 ## 0.20.2
 
 ### Patch Changes

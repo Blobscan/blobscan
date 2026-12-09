@@ -238,7 +238,7 @@ importers:
   apps/rest-api-server:
     dependencies:
       '@blobscan/api':
-        specifier: workspace:^0.49.0
+        specifier: workspace:^0.50.0
         version: link:../../packages/api
       '@blobscan/blob-propagator':
         specifier: workspace:^0.11.10
@@ -329,7 +329,7 @@ importers:
   apps/web:
     dependencies:
       '@blobscan/api':
-        specifier: workspace:^0.49.0
+        specifier: workspace:^0.50.0
         version: link:../../packages/api
       '@blobscan/blob-decoder':
         specifier: workspace:^0.2.4
