@@ -7,7 +7,7 @@ Thus each network level runs after the address level of the same period: `hourly
 ## Considered options
 
 - **A separate `address_activity_metrics` table**, filled by its own assets. The pipelines stay independent, but the stats API must read and merge a second table for each request.
-- **Live queries in the API** on the address tables. No storage, but each timeseries request does a heavier read, and the values are not in the metrics tables for other clients. One value is an exception: the distinct active addresses of a time frame in `stats.getAddressActivity`. A sum of the periods counts an address one time for each period, so the stored columns cannot give it, and the API counts the address rows of the time frame for each request.
+- **Live queries in the API** on the address tables. No storage, but each timeseries request does a heavier read, and the values are not in the metrics tables for other clients. The values of a time frame in `stats.getAddressActivity` are an exception: the distinct active addresses, and the lowest and the highest number of active days of one address. A sum of the periods counts an address one time for each period, and the stored columns have no value for one address, so the stored columns cannot give these values. The API reads the address rows of the time frame for each request.
 
 We chose the columns because the stats API and its clients read them as all the other metrics, with no merge step.
 

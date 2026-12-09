@@ -13,7 +13,7 @@ The decision to calculate the network metrics from the address metrics is in `do
 
 ## Terms
 
-The terms are in the Addresses section of `GLOSSARY.md`: sender, receiver, self-send, self-sender, active sender, active receiver, active address, first seen, new address, new sender, new receiver, active days, returning, churned and total. All of them count canonical transactions only.
+The terms are in the Addresses section of `GLOSSARY.md`: sender, receiver, self-send, self-sender, active sender, active receiver, active address, first seen, new address, new sender, new receiver, active days, returning, churned, net growth, address flow and total. All of them count canonical transactions only.
 
 A summary of the rules that the SQL must follow:
 
