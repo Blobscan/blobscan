@@ -2,13 +2,14 @@
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { act } from "react-dom/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { BlobsTab } from "~/components/Tabs/StatsTabs/BlobsTab";
 import type { PeriodRangeBarProps } from "~/components/Tabs/StatsTabs/helpers/cards";
 import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
+import { renderInDocument } from "../helpers/render";
 
 const { shown } = vi.hoisted(() => ({
   shown: { cards: [] as MetricCardProps[] },
@@ -90,8 +91,36 @@ function uniqueBlobsBar(props: Partial<StatsSectionProps> = {}) {
   ).props;
 }
 
+let unmount: (() => void) | undefined;
+
+/** Shows the bar of the card and gives the tooltip of one of its ends. */
+async function barEndTooltip(
+  name: string,
+  props: Partial<StatsSectionProps> = {}
+) {
+  const footer = uniqueBlobsCard({ variant: "detail", page: "blobs", ...props })
+    ?.footer as ReactElement;
+  const rendered = renderInDocument(footer);
+
+  unmount = rendered.unmount;
+
+  await act(async () =>
+    rendered.container
+      .querySelector<HTMLElement>(`button[aria-label="${name}"]`)
+      ?.focus()
+  );
+
+  return document.querySelector('[role="tooltip"]')?.textContent;
+}
+
 beforeEach(() => {
   shown.cards = [];
+});
+
+afterEach(() => {
+  unmount?.();
+  unmount = undefined;
+  vi.unstubAllGlobals();
 });
 
 describe("BlobsTab", () => {
@@ -136,6 +165,16 @@ describe("BlobsTab", () => {
 
       expect(extremes?.min).toEqual({ value: 6, at: TIMESTAMPS[0] });
       expect(average).toBe(9.5);
+    });
+
+    it("should show the periods of the ends in their tooltips", async () => {
+      expect(await barEndTooltip("Lowest day", QUERIES)).toContain(
+        "on Dec 3, 2026"
+      );
+      unmount?.();
+      expect(await barEndTooltip("Highest day", QUERIES)).toContain(
+        "on Dec 2, 2026"
+      );
     });
 
     it("should describe the bar", () => {

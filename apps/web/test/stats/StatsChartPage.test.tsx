@@ -295,6 +295,20 @@ describe("StatsChartPage", () => {
   });
 });
 
+describe("StatsChartPage description", () => {
+  describe("when the page shows the Blobs chart", () => {
+    it("should name the unique blobs", () => {
+      const rendered = renderInDocument(<StatsChartPage page="blobs" />);
+
+      unmount = rendered.unmount;
+
+      expect(rendered.container.textContent).toContain(
+        "the number of unique blobs"
+      );
+    });
+  });
+});
+
 describe("StatsChartPage breadcrumb", () => {
   describe("when the page shows a chart of a section", () => {
     it("should show the name of the chart", () => {
