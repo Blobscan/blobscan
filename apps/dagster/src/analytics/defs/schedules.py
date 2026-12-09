@@ -46,7 +46,7 @@ def _build_live_schedule(
 
 live_hourly_schedule = _build_live_schedule(
     name="live_hourly_schedule",
-    cron_schedule="*/10 * * * *",  # every 10 minutes
+    cron_schedule="*/5 * * * *",  # every 5 minutes
     job=hourly_metrics_job,
     partitions_def=hourly_partitions,
 )
@@ -56,7 +56,7 @@ live_hourly_schedule = _build_live_schedule(
 # each hourly update (see rollup_condition in assets.py).
 
 # all_time_metrics is a full refresh, so it runs on a schedule and not after
-# each update in the cascade. The 5-minute offset gives the cascade that the
+# each update in the cascade. The 3-minute offset gives the cascade that the
 # live hourly schedule starts time to complete.
 #
 # Before, an automation condition updated all_time_metrics, which needs no
@@ -65,7 +65,7 @@ live_hourly_schedule = _build_live_schedule(
 # only reads the metrics tables.
 all_time_metrics_schedule = dg.ScheduleDefinition(
     name="all_time_metrics_schedule",
-    cron_schedule="5-59/10 * * * *",  # every 10 minutes, at :05, :15, ...
+    cron_schedule="3-59/5 * * * *",  # every 5 minutes, at :03, :08, ...
     job=all_time_metrics_job,
     default_status=dg.DefaultScheduleStatus.RUNNING,
     tags=LIVE_RUN_TAGS,

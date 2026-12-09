@@ -635,7 +635,7 @@ _DEFS = dg.Definitions(
 )
 def test_scheduled_jobs_do_not_run_the_checks(job):
     # Without without_checks(), the live schedule would run every check of
-    # hourly_metrics every 10 minutes.
+    # hourly_metrics every 5 minutes.
     nodes = {node.name for node in _DEFS.resolve_job_def(job.name).graph.nodes}
     asset = job.name.removesuffix("_job")
     # hourly_metrics reads address_hourly_metrics, so its job runs both.
