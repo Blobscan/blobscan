@@ -5,6 +5,11 @@ import { act } from "react-dom/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
+import {
+  MetricProgressBar,
+  MetricProgressBarSkeleton,
+} from "~/components/Cards/MetricProgressBar";
+import type { MetricProgressBarProps } from "~/components/Cards/MetricProgressBar";
 import { BlobsTab } from "~/components/Tabs/StatsTabs/BlobsTab";
 import type { PeriodRangeBarProps } from "~/components/Tabs/StatsTabs/helpers/cards";
 import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
@@ -44,18 +49,26 @@ const TIMESTAMPS = [
   new Date("2026-12-03T00:00:00Z"),
 ];
 
-// Two rollups with the unique blobs of three days. The totals of the days
-// are 6, 14 and 4.
+// Two rollups with the blobs and the unique blobs of three days. The totals
+// of the days are 8, 20 and 5 blobs, and 6, 14 and 4 unique blobs.
 const DATASETS = [
   {
     id: "rollup-base",
     granularity: "day",
-    source: { timestamp: TIMESTAMPS, totalUniqueBlobs: [2, 10, 1] },
+    source: {
+      timestamp: TIMESTAMPS,
+      totalBlobs: [3, 14, 1],
+      totalUniqueBlobs: [2, 10, 1],
+    },
   },
   {
     id: "rollup-optimism",
     granularity: "day",
-    source: { timestamp: TIMESTAMPS, totalUniqueBlobs: [4, 4, 3] },
+    source: {
+      timestamp: TIMESTAMPS,
+      totalBlobs: [5, 6, 4],
+      totalUniqueBlobs: [4, 4, 3],
+    },
   },
 ] as unknown as TimeseriesDataset[];
 
@@ -64,13 +77,24 @@ const DATASETS = [
 const GLOBAL = {
   id: "global",
   granularity: "day",
-  source: { timestamp: TIMESTAMPS, totalUniqueBlobs: [6, 13, 4] },
+  source: {
+    timestamp: TIMESTAMPS,
+    totalBlobs: [8, 20, 5],
+    totalUniqueBlobs: [6, 13, 4],
+  },
 } as unknown as TimeseriesDataset;
 
 const QUERIES = {
   categorized: { datasets: DATASETS, isLoading: false },
   global: { datasets: GLOBAL, isLoading: false },
 };
+
+/** Gives what a function component with no hooks shows. */
+function shallowRender(element: ReactElement) {
+  return (element.type as (props: unknown) => ReactElement | null)(
+    element.props
+  );
+}
 
 function renderCards(props: Partial<StatsSectionProps> = {}) {
   const root = createRoot(document.createElement("div"));
@@ -85,10 +109,18 @@ function uniqueBlobsCard(props: Partial<StatsSectionProps> = {}) {
 }
 
 function uniqueBlobsBar(props: Partial<StatsSectionProps> = {}) {
-  return (
-    uniqueBlobsCard({ variant: "detail", page: "blobs", ...props })
-      ?.footer as ReactElement<PeriodRangeBarProps>
-  ).props;
+  return shallowRender(uniqueBlobsCard(props)?.footer as ReactElement);
+}
+
+function avgBlobsCard(props: Partial<StatsSectionProps> = {}) {
+  return renderCards({ variant: "detail", page: "blobs", ...props }).find(
+    (c) => c.name === "Avg. Blobs"
+  );
+}
+
+function avgBlobsBar(props: Partial<StatsSectionProps> = {}) {
+  return (avgBlobsCard(props)?.footer as ReactElement<PeriodRangeBarProps>)
+    .props;
 }
 
 let unmount: (() => void) | undefined;
@@ -98,9 +130,9 @@ async function barEndTooltip(
   name: string,
   props: Partial<StatsSectionProps> = {}
 ) {
-  const footer = uniqueBlobsCard({ variant: "detail", page: "blobs", ...props })
-    ?.footer as ReactElement;
-  const rendered = renderInDocument(footer);
+  const rendered = renderInDocument(
+    avgBlobsCard(props)?.footer as ReactElement
+  );
 
   unmount = rendered.unmount;
 
@@ -128,29 +160,65 @@ describe("BlobsTab", () => {
     it("should show the total unique blobs", () => {
       expect(uniqueBlobsCard()?.metric?.primary.value).toBe(24);
     });
+
+    it("should show the unique blobs out of the total blobs in a progress bar", () => {
+      const bar = uniqueBlobsBar() as ReactElement<MetricProgressBarProps>;
+
+      expect(bar.type).toBe(MetricProgressBar);
+      expect(bar.props.value).toBe(24);
+      expect(bar.props.total).toBe(30);
+      expect(bar.props.unit).toBe("blobs");
+    });
+
+    it("should describe the bar", () => {
+      expect(uniqueBlobsCard()?.description).toContain(
+        "The bar compares it with the total number of blobs."
+      );
+    });
+  });
+
+  describe("when the stats load", () => {
+    it("should load the bar of the unique blobs", () => {
+      expect(uniqueBlobsBar({ metrics: undefined })?.type).toBe(
+        MetricProgressBarSkeleton
+      );
+    });
+  });
+
+  describe("when the stats have no unique blobs", () => {
+    it("should show no bar", () => {
+      expect(uniqueBlobsBar({ metrics: { totalBlobs: 30 } })).toBeNull();
+    });
+  });
+
+  describe("when the stats have no blobs", () => {
+    it("should show no bar", () => {
+      expect(
+        uniqueBlobsBar({ metrics: { totalBlobs: 0, totalUniqueBlobs: 0 } })
+      ).toBeNull();
+    });
   });
 
   describe("when the tab is on the overview", () => {
-    it("should show the total unique blobs with no bar", () => {
-      expect(uniqueBlobsCard(QUERIES)?.footer).toBeUndefined();
-    });
-
-    it("should describe only the unique blobs", () => {
-      expect(uniqueBlobsCard(QUERIES)?.description).not.toContain("bar");
+    it("should not show the average blobs", () => {
+      expect(
+        renderCards(QUERIES).find((c) => c.name === "Avg. Blobs")
+      ).toBeUndefined();
     });
   });
 
   describe("when a detail page has no filter", () => {
-    it("should give the periods of the network to the bar", () => {
-      const { extremes } = uniqueBlobsBar(QUERIES);
-
-      expect(extremes?.min).toEqual({ value: 4, at: TIMESTAMPS[2] });
-      expect(extremes?.max).toEqual({ value: 13, at: TIMESTAMPS[1] });
-      expect(extremes?.granularity).toBe("day");
+    it("should show the average blobs of one period", () => {
+      expect(avgBlobsCard(QUERIES)?.metric?.primary.value).toBe(11);
     });
 
-    it("should give the average unique blobs of one period to the bar", () => {
-      expect(uniqueBlobsBar(QUERIES).average).toBeCloseTo(23 / 3);
+    it("should give the periods with the lowest and the highest blobs to the bar", () => {
+      const { average, extremes } = avgBlobsBar(QUERIES);
+
+      expect(average).toBe(11);
+      expect(extremes?.min).toEqual({ value: 5, at: TIMESTAMPS[2] });
+      expect(extremes?.max).toEqual({ value: 20, at: TIMESTAMPS[1] });
+      expect(extremes?.granularity).toBe("day");
     });
 
     it("should not use the current period", () => {
@@ -158,13 +226,13 @@ describe("BlobsTab", () => {
         ...GLOBAL,
         currentPeriod: { timestamp: TIMESTAMPS[2] },
       } as unknown as TimeseriesDataset;
-      const { average, extremes } = uniqueBlobsBar({
+      const { average, extremes } = avgBlobsBar({
         ...QUERIES,
         global: { datasets: global, isLoading: false },
       });
 
-      expect(extremes?.min).toEqual({ value: 6, at: TIMESTAMPS[0] });
-      expect(average).toBe(9.5);
+      expect(extremes?.min).toEqual({ value: 8, at: TIMESTAMPS[0] });
+      expect(average).toBe(14);
     });
 
     it("should show the periods of the ends in their tooltips", async () => {
@@ -177,10 +245,9 @@ describe("BlobsTab", () => {
       );
     });
 
-    it("should describe the bar", () => {
+    it("should not tell that a blob can be in two selected rows", () => {
       const card = uniqueBlobsCard({ variant: "detail", ...QUERIES });
 
-      expect(card?.description).toContain("The bar shows the periods");
       expect(card?.description).not.toContain("counted in each of them");
     });
   });
@@ -188,12 +255,12 @@ describe("BlobsTab", () => {
   describe("when a detail page has a filter", () => {
     const filtered = { ...QUERIES, isFiltered: true };
 
-    it("should add the unique blobs of the selected rows in each period", () => {
-      const { average, extremes } = uniqueBlobsBar(filtered);
+    it("should add the blobs of the selected rows in each period", () => {
+      const { average, extremes } = avgBlobsBar(filtered);
 
-      expect(extremes?.min).toEqual({ value: 4, at: TIMESTAMPS[2] });
-      expect(extremes?.max).toEqual({ value: 14, at: TIMESTAMPS[1] });
-      expect(average).toBe(8);
+      expect(extremes?.min).toEqual({ value: 5, at: TIMESTAMPS[2] });
+      expect(extremes?.max).toEqual({ value: 20, at: TIMESTAMPS[1] });
+      expect(average).toBe(11);
     });
 
     it("should tell that a blob can be in two selected rows", () => {
@@ -212,7 +279,7 @@ describe("BlobsTab", () => {
         granularity: "day",
         source: {
           timestamp: [TIMESTAMPS[0], TIMESTAMPS[2]],
-          totalUniqueBlobs: [2, 4],
+          totalBlobs: [2, 4],
         },
       },
     ] as unknown as TimeseriesDataset[];
@@ -222,36 +289,50 @@ describe("BlobsTab", () => {
       isFiltered: true,
     };
 
-    it("should give zero unique blobs for that period", () => {
-      const { extremes } = uniqueBlobsBar(filtered);
+    it("should give zero blobs for that period", () => {
+      const { extremes } = avgBlobsBar(filtered);
 
       expect(extremes?.min).toEqual({ value: 0, at: TIMESTAMPS[1] });
       expect(extremes?.max).toEqual({ value: 4, at: TIMESTAMPS[2] });
     });
 
     it("should divide the average by all the periods of the time frame", () => {
-      expect(uniqueBlobsBar(filtered).average).toBe(2);
+      expect(avgBlobsBar(filtered).average).toBe(2);
     });
   });
 
   describe("when the periods of a detail page are not loaded", () => {
+    // A detail page has no metrics while a query of its periods loads.
+    it("should load the average blobs while the network loads", () => {
+      const card = avgBlobsCard({
+        ...QUERIES,
+        metrics: undefined,
+        global: { isLoading: true },
+      });
+
+      expect(card?.metric?.primary.value).toBeUndefined();
+    });
+
     it("should load the bar while the selection loads", () => {
       expect(
-        uniqueBlobsBar({ ...QUERIES, categorized: { isLoading: true } })
-          .isLoading
+        avgBlobsBar({ ...QUERIES, categorized: { isLoading: true } }).isLoading
       ).toBe(true);
     });
 
     it("should load the bar while the network loads", () => {
       expect(
-        uniqueBlobsBar({ ...QUERIES, global: { isLoading: true } }).isLoading
+        avgBlobsBar({ ...QUERIES, global: { isLoading: true } }).isLoading
       ).toBe(true);
     });
   });
 
   describe("when a detail page has no periods", () => {
+    it("should show that the average blobs are not available", () => {
+      expect(avgBlobsCard()?.metric?.primary.value).toBeNull();
+    });
+
     it("should give no values to the bar", () => {
-      const { average, extremes } = uniqueBlobsBar();
+      const { average, extremes } = avgBlobsBar();
 
       expect(average).toBeUndefined();
       expect(extremes).toBeUndefined();
