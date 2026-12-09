@@ -53,8 +53,6 @@ const series = () => [];
 const FEE_CHART = {
   title: "Blob Fees",
   description: "",
-  yAxis: { type: "count" },
-  series,
   byFeeUnit: (unit: string) => ({
     yAxis:
       unit === "usd"

@@ -1,5 +1,3 @@
-import { TRPCError } from "@trpc/server";
-
 import dayjs from "@blobscan/dayjs";
 import { Prisma } from "@blobscan/db";
 import { metricsGranularitySchema, z } from "@blobscan/zod";
@@ -7,8 +5,8 @@ import { metricsGranularitySchema, z } from "@blobscan/zod";
 import type { TRPCContext } from "../../context";
 import { publicProcedure } from "../../procedures";
 import {
+  assertTimeFrameGranularity,
   getPeriodStart,
-  getTimeFrameGranularities,
   getTimeFrameStart,
 } from "../../time-frames";
 import { cacheTRPCQuery, normalize } from "../../utils";
@@ -62,18 +60,7 @@ function resolveGranularity({
     return getAddressGranularity(timeFrame);
   }
 
-  const { options } = getTimeFrameGranularities(timeFrame, {
-    isCategorized: false,
-  });
-
-  if (!options.includes(granularity)) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: `Granularity "${granularity}" is not allowed for time frame "${timeFrame}". Allowed granularities: ${options.join(
-        ", "
-      )}`,
-    });
-  }
+  assertTimeFrameGranularity(granularity, timeFrame, { isCategorized: false });
 
   return granularity;
 }

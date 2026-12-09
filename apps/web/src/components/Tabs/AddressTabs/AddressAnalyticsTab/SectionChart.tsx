@@ -4,8 +4,12 @@ import { useTheme } from "next-themes";
 
 import { Card } from "~/components/Cards/Card";
 import { ChartBase } from "~/components/Charts/ChartBase";
-import { ChartMetricSelect, ETHER_UNIT_OPTIONS } from "~/components/Selects";
-import { FEE_CHART_UNIT_OPTIONS } from "~/components/TimeseriesCharts/FeeUnitChart";
+import { ETHER_UNIT_OPTIONS } from "~/components/Selects";
+import { CHART_PROPS } from "~/components/Tabs/StatsTabs/helpers/charts";
+import {
+  FEE_CHART_UNIT_OPTIONS,
+  FeeUnitSelect,
+} from "~/components/TimeseriesCharts/FeeUnitChart";
 import type { FeeChartUnit } from "~/components/TimeseriesCharts/FeeUnitChart";
 import type { ThemeMode } from "~/types";
 import type { ChartSpec, buildDataset } from "./helpers/charts";
@@ -35,16 +39,7 @@ export type SectionChartProps = {
  * when the network has an ETH price, then the Ether units.
  */
 export const SectionChart: FC<SectionChartProps> = function ({
-  chart: {
-    title,
-    description,
-    y2Axis,
-    byFeeUnit,
-    tooltipOpts,
-    sortSeries,
-    mainRoleOnly,
-    ...chart
-  },
+  chart,
   data,
   dataset,
   roles,
@@ -65,7 +60,10 @@ export const SectionChart: FC<SectionChartProps> = function ({
       : showUsd
       ? "usd"
       : "Gwei";
-  const { yAxis, series } = byFeeUnit ? byFeeUnit(unit) : chart;
+  const { title, description, y2Axis, tooltipOpts, sortSeries, mainRoleOnly } =
+    chart;
+  const isFeeChart = "byFeeUnit" in chart;
+  const { yAxis, series } = isFeeChart ? chart.byFeeUnit(unit) : chart;
   const chartSeries = series(
     mainRoleOnly ? [mainRole] : roles,
     theme,
@@ -88,22 +86,20 @@ export const SectionChart: FC<SectionChartProps> = function ({
           y2: y2Axis,
         }}
         // The dropdown shows the unit, so the title does not.
-        hideTitleUnit={!!byFeeUnit}
+        hideTitleUnit={isFeeChart}
         headerControls={
-          byFeeUnit && (
-            <ChartMetricSelect
+          isFeeChart && (
+            <FeeUnitSelect
               options={unitOptions}
               value={unit}
               onChange={setSelectedUnit}
-              aria-label="Select the fee unit"
             />
           )
         }
         tooltipOpts={tooltipOpts}
         sortSeries={sortSeries}
         legendPosition="bottom"
-        // The size of the charts of the stats detail pages.
-        size="2xl"
+        {...CHART_PROPS.detail}
         skeletonOpts={{
           chart: { variant: "bar", itemCount: 90 },
           legend: {

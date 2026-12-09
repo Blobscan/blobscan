@@ -1,7 +1,6 @@
 import type { FC } from "react";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
-import type { FeeChartUnit } from "~/components/TimeseriesCharts/FeeUnitChart";
 import { SectionLayout } from "./SectionLayout";
 import type { CardInfo } from "./helpers/cards";
 import { feeMetric, skeletonCards } from "./helpers/cards";
@@ -76,45 +75,28 @@ function buildCards({
   ];
 }
 
-/**
- * Returns a fee chart. Its header has a unit dropdown, and `byFeeUnit` gives
- * the y-axis and the series in the selected unit.
- */
-function feeChart(
-  info: Pick<ChartSpec, "title" | "description" | "tooltipOpts">,
-  byFeeUnit: NonNullable<ChartSpec["byFeeUnit"]>
-): ChartSpec {
-  return { ...info, ...byFeeUnit("Gwei"), byFeeUnit };
-}
-
-function isUsd(unit: FeeChartUnit) {
-  return unit === "usd";
-}
-
+// Each fee chart has a unit dropdown in its header. `byFeeUnit` gives the
+// y-axis and the series in the selected unit.
 const CHARTS: ChartSpec[] = [
-  feeChart(
-    {
-      title: "Blob Fees",
-      description:
-        "Blob base fees of the transactions in each period, by role. The blob base fee is the blob gas used multiplied by the blob gas price of the block.",
-      tooltipOpts: { displayTotal: true, totalLabel: "Total Blob Fees" },
-    },
-    (unit) => ({
+  {
+    title: "Blob Fees",
+    description:
+      "Blob base fees of the transactions in each period, by role. The blob base fee is the blob gas used multiplied by the blob gas price of the block.",
+    tooltipOpts: { displayTotal: true, totalLabel: "Total Blob Fees" },
+    byFeeUnit: (unit) => ({
       yAxis: getFeeAxes(unit).total,
-      series: roleBars(isUsd(unit) ? "FeeUsd" : "Fee"),
-    })
-  ),
-  feeChart(
-    {
-      title: "Cost per KiB of Blob Data",
-      description:
-        "Blob fees divided by the size of the blob data in each period, by role. Unused blob space makes this cost higher.",
-    },
-    (unit) => ({
+      series: roleBars(unit === "usd" ? "FeeUsd" : "Fee"),
+    }),
+  },
+  {
+    title: "Cost per KiB of Blob Data",
+    description:
+      "Blob fees divided by the size of the blob data in each period, by role. Unused blob space makes this cost higher.",
+    byFeeUnit: (unit) => ({
       yAxis: getFeeAxes(unit).average,
-      series: roleLines(isUsd(unit) ? "CostPerKbUsd" : "CostPerKb"),
-    })
-  ),
+      series: roleLines(unit === "usd" ? "CostPerKbUsd" : "CostPerKb"),
+    }),
+  },
 ];
 
 export const FeesTab: FC<AnalyticsSectionProps> = function (props) {
@@ -123,7 +105,7 @@ export const FeesTab: FC<AnalyticsSectionProps> = function (props) {
       {...props}
       cards={buildCards(props)}
       charts={CHARTS}
-      controls={props.timeFrameControl}
+      controls={props.timeControls}
     />
   );
 };

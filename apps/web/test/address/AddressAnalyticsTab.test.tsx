@@ -75,8 +75,8 @@ vi.mock("~/components/Tabs/SectionTabs", () => ({
   SectionTabs: ({
     sectionProps,
   }: {
-    sectionProps: { timeFrameControl: ReactNode };
-  }) => <div>{sectionProps.timeFrameControl}</div>,
+    sectionProps: { timeControls: ReactNode };
+  }) => <div>{sectionProps.timeControls}</div>,
 }));
 
 function render(query: Record<string, string> = {}) {
@@ -195,6 +195,15 @@ describe("AddressAnalyticsTab", () => {
         timeFrame: "All",
         granularity: "month",
       });
+    });
+
+    it("should use the default granularity of the new time frame when the URL has no granularity", () => {
+      render();
+
+      act(() => shown.timeFrame?.onChange({ value: "30d" }));
+
+      expect(lastUrlQuery().timeFrame).toBe("30d");
+      expect(lastUrlQuery()).not.toHaveProperty("granularity");
     });
 
     it("should remove the granularity that the new time frame does not allow", () => {

@@ -1,3 +1,5 @@
+import { TRPCError } from "@trpc/server";
+
 import dayjs from "@blobscan/dayjs";
 import type { MetricsGranularity, TimeFrame } from "@blobscan/zod";
 
@@ -144,4 +146,27 @@ export function isTimeFrameGranularity(
   return getTimeFrameGranularities(timeFrame, options).options.includes(
     granularity
   );
+}
+
+/**
+ * Throws a `BAD_REQUEST` error when the time frame does not allow the
+ * granularity.
+ */
+export function assertTimeFrameGranularity(
+  granularity: MetricsGranularity,
+  timeFrame: TimeFrame | undefined,
+  options: { isCategorized: boolean }
+) {
+  if (isTimeFrameGranularity(granularity, timeFrame, options)) {
+    return;
+  }
+
+  const allowed = getTimeFrameGranularities(timeFrame, options).options;
+
+  throw new TRPCError({
+    code: "BAD_REQUEST",
+    message: `Granularity "${granularity}" is not allowed for time frame "${
+      timeFrame ?? "All"
+    }". Allowed granularities: ${allowed.join(", ")}`,
+  });
 }

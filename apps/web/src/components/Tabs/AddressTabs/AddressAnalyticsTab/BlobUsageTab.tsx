@@ -43,8 +43,8 @@ const UNUSED_COLOR = "bg-primary-200 dark:bg-primary-800";
 
 /**
  * Returns the card with the share of the blob space that has data, and a bar
- * that divides the space into the used and the unused part. It is a card
- * with a bar, thus it has two card spaces.
+ * that divides the space into the used and the unused part. A card with a
+ * bar has two card spaces.
  */
 function blobSpaceCard(totals?: RoleTotals): MetricsSectionCard {
   const hasBar = true;
@@ -114,7 +114,7 @@ function blobSpaceCard(totals?: RoleTotals): MetricsSectionCard {
 // section show the main role only.
 function buildCards({
   overall,
-  timeseries,
+  cardTimeseries,
   mainRole = "sent",
 }: AnalyticsSectionProps): MetricsSectionCard[] {
   if (!overall) {
@@ -139,11 +139,11 @@ function buildCards({
         },
       },
     },
-    dailyMeanCard(CARDS.avgDaily, timeseries, "totalBlobUsageSize", {
+    dailyMeanCard(CARDS.avgDaily, cardTimeseries, "totalBlobUsageSize", {
       type: "bytes",
       role: mainRole,
     }),
-    peakDayCard(CARDS.maxDaily, timeseries, "totalBlobUsageSize", {
+    peakDayCard(CARDS.maxDaily, cardTimeseries, "totalBlobUsageSize", {
       type: "bytes",
       role: mainRole,
     }),
@@ -199,7 +199,7 @@ export const BlobUsageTab: FC<AnalyticsSectionProps> = function (props) {
       {...props}
       cards={buildCards(props)}
       charts={CHARTS}
-      controls={props.timeFrameControl}
+      controls={props.timeControls}
     />
   );
 };

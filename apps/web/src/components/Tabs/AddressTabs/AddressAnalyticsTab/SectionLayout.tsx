@@ -3,6 +3,7 @@ import { useMemo } from "react";
 
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
+import { CHART_COLUMNS } from "~/components/Tabs/StatsTabs/helpers/charts";
 import { SectionChart } from "./SectionChart";
 import type { ChartSpec } from "./helpers/charts";
 import { buildDataset } from "./helpers/charts";
@@ -43,7 +44,11 @@ export const SectionLayout: FC<SectionLayoutProps> = function ({
   );
 
   return (
-    <MetricsSectionLayout cards={cards} controls={controls} chartColumns={1}>
+    <MetricsSectionLayout
+      cards={cards}
+      controls={controls}
+      chartColumns={CHART_COLUMNS.detail}
+    >
       {charts.map((chart) => (
         <SectionChart
           key={chart.title}

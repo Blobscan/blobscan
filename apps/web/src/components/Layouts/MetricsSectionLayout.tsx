@@ -78,8 +78,9 @@ function LineBreak({ isBelowXlOnly = false }: { isBelowXlOnly?: boolean }) {
 export type MetricsSectionLayoutProps = {
   cards: MetricsSectionCard[];
   /**
-   * The maximum number of cards with a bar on one line. The default is the maximum number of cards on a line. Use a smaller
-   * number to give more width to the bars.
+   * The maximum number of cards with a bar on one line. The default is the
+   * maximum number of cards on a line. Use a smaller number to give more
+   * width to the bars.
    */
   maxBarCardsPerLine?: 1 | 2 | 3 | 4;
   /** The controls of the charts, for example the time frame. */
@@ -97,8 +98,7 @@ export type MetricsSectionLayoutProps = {
  * The layout of a section of metrics: the metric cards, the controls of the
  * charts, then the charts, two on each line on large screens. The cards with
  * a bar are first, then the other cards, with a maximum of four cards on
- * each line. The address
- * and the stats pages use it.
+ * each line. The address and the stats pages use it.
  */
 export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
   cards,

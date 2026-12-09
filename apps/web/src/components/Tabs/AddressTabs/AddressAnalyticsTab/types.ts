@@ -20,7 +20,7 @@ export type AnalyticsSectionProps = {
    * The timeseries of the cards: hours for `1d` and `7d`, and days for the
    * other time frames. The daily cards need it.
    */
-  timeseries?: AddressTimeseries;
+  cardTimeseries?: AddressTimeseries;
   /** The timeseries of the charts, with the selected granularity. */
   chartTimeseries?: AddressTimeseries;
   isChartTimeseriesLoading: boolean;
@@ -31,10 +31,10 @@ export type AnalyticsSectionProps = {
   /** True when the network has an ETH price. */
   showUsd: boolean;
   /**
-   * The time frame and the granularity controls. A section can add its own
-   * controls after them.
+   * The time frame selector and the granularity selector. A section can add
+   * its own controls after them.
    */
-  timeFrameControl: ReactNode;
+  timeControls: ReactNode;
   /** True when the queries can run. */
   enabled: boolean;
 };

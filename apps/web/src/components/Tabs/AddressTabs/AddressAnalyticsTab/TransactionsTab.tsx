@@ -34,7 +34,7 @@ const CARDS = {
 
 function buildCards({
   overall,
-  timeseries,
+  cardTimeseries,
   roles,
 }: AnalyticsSectionProps): MetricCardProps[] {
   if (!overall) {
@@ -43,8 +43,8 @@ function buildCards({
 
   return [
     ...roleTotalCards(overall, roles, CARDS.total, "totalTransactions"),
-    dailyMeanCard(CARDS.avgDaily, timeseries, "totalTransactions"),
-    peakDayCard(CARDS.maxDaily, timeseries, "totalTransactions"),
+    dailyMeanCard(CARDS.avgDaily, cardTimeseries, "totalTransactions"),
+    peakDayCard(CARDS.maxDaily, cardTimeseries, "totalTransactions"),
   ];
 }
 
@@ -73,7 +73,7 @@ export const TransactionsTab: FC<AnalyticsSectionProps> = function (props) {
       {...props}
       cards={buildCards(props)}
       charts={CHARTS}
-      controls={props.timeFrameControl}
+      controls={props.timeControls}
     />
   );
 };

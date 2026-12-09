@@ -77,15 +77,10 @@ const SECTIONS: Record<AddressSection, SectionConfig<AnalyticsSectionProps>> = {
   network: { label: "Network", icon: GlobeAltIcon, Component: NetworkTab },
 };
 
-/**
- * Returns the granularities that the time frame allows and its default
- * granularity. The charts show stacked bars, thus they use the rules of the
- * stats charts by category and rollup: for example, `All` allows weeks,
- * months and years.
- */
-function getGranularities(timeFrame: TimeFrame) {
-  return getTimeFrameGranularities(timeFrame, { isCategorized: true });
-}
+// The charts show stacked bars. They use the granularity rules of the stats
+// charts by category and rollup: for example, `All` allows weeks, months and
+// years.
+const GRANULARITY_RULES = { isCategorized: true } as const;
 
 /**
  * Returns the granularity of the cards: hours for `1d` and `7d`, and days
@@ -111,7 +106,7 @@ export const AddressAnalyticsTab: FC<AddressAnalyticsTabProps> = function ({
   const showUsd = isMainnet === true;
   const timeFrame = state?.timeFrame ?? DEFAULT_TIME_FRAME;
   const { options: granularities, default: defaultGranularity } =
-    getGranularities(timeFrame);
+    getTimeFrameGranularities(timeFrame, GRANULARITY_RULES);
   // The URL can have a granularity that the time frame does not allow. Then
   // the charts use the default granularity of the time frame.
   const granularity =
@@ -130,7 +125,7 @@ export const AddressAnalyticsTab: FC<AddressAnalyticsTabProps> = function ({
     { address, timeFrame },
     queryOpts
   );
-  const timeseries = api.address.getTimeseries.useQuery(
+  const cardTimeseries = api.address.getTimeseries.useQuery(
     {
       address,
       timeFrame,
@@ -169,28 +164,32 @@ export const AddressAnalyticsTab: FC<AddressAnalyticsTabProps> = function ({
     address,
     overall: data,
     allTimeOverall: allTimeOverall.data?.data,
-    timeseries: timeseries.data?.data,
+    cardTimeseries: cardTimeseries.data?.data,
     chartTimeseries: chartTimeseries.data?.data,
     isChartTimeseriesLoading: chartTimeseries.isLoading,
     roles,
     mainRole: data ? getMainRole(roles, data).main : undefined,
     showUsd,
-    timeFrameControl: (
+    timeControls: (
       <div className="flex flex-row gap-2">
         <div className="w-20 shrink-0 sm:w-24">
           <TimeFrameSelector
             selected={getTimeFrameOption(timeFrame)}
             onChange={({ value }) => {
-              const next = getGranularities(value);
+              const next = getTimeFrameGranularities(value, GRANULARITY_RULES);
+              const selected = state?.granularity;
 
-              // Keep the selected granularity when the new time frame allows
-              // it. The URL does not keep a default granularity.
+              // Keep the granularity of the URL when the new time frame
+              // allows it. Without a granularity in the URL, the new time
+              // frame uses its default granularity. The URL does not keep a
+              // default granularity.
               updateState({
                 timeFrame: value,
                 granularity:
-                  next.options.includes(granularity) &&
-                  granularity !== next.default
-                    ? granularity
+                  selected &&
+                  next.options.includes(selected) &&
+                  selected !== next.default
+                    ? selected
                     : undefined,
               });
             }}

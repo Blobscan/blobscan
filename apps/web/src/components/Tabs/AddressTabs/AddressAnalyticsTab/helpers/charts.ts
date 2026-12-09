@@ -2,6 +2,7 @@ import type { LineSeriesOption, SeriesOption } from "echarts";
 
 import type { Axis, ChartBaseProps } from "~/components/Charts/ChartBase";
 import type { ChartDataset } from "~/components/Charts/ChartBase/helpers";
+import { getGranularityOption } from "~/components/Selectors";
 import type { FeeChartUnit } from "~/components/TimeseriesCharts/FeeUnitChart";
 import type { ThemeMode } from "~/types";
 import type { AddressRole, AddressTimeseries } from "../types";
@@ -147,24 +148,31 @@ export function buildDataset(
   } as ChartDataset;
 }
 
-export type ChartSpec = {
-  title: string;
-  /** The help text of the chart. An icon after the title shows it. */
-  description: string;
+/** The y-axis and the series of a chart. */
+export type ChartAxisSeries = {
   yAxis: Axis;
-  /** A second y-axis on the right, for the series with `yAxisIndex` 1. */
-  y2Axis?: Axis;
   series: (
     roles: AddressRole[],
     theme: ThemeMode,
     granularity: AddressTimeseries["granularity"]
   ) => SeriesOption[];
-  /**
-   * For a fee chart: the y-axis and the series in the selected unit. The
-   * chart header then has a unit dropdown, the same as the fee charts of the
-   * stats, and these values replace `yAxis` and `series`.
-   */
-  byFeeUnit?: (unit: FeeChartUnit) => Pick<ChartSpec, "yAxis" | "series">;
+};
+
+/**
+ * A fee chart: the y-axis and the series in the selected unit. The chart
+ * header has a unit dropdown, the same as the fee charts of the stats.
+ */
+export type FeeChartAxisSeries = {
+  byFeeUnit: (unit: FeeChartUnit) => ChartAxisSeries;
+};
+
+/** A chart of a section. It has fixed axes, or it is a fee chart. */
+export type ChartSpec = (ChartAxisSeries | FeeChartAxisSeries) & {
+  title: string;
+  /** The help text of the chart. An icon after the title shows it. */
+  description: string;
+  /** A second y-axis on the right, for the series with `yAxisIndex` 1. */
+  y2Axis?: Axis;
   tooltipOpts?: ChartBaseProps["tooltipOpts"];
   sortSeries?: boolean;
   /**
@@ -220,14 +228,6 @@ export function roleLines(column: string) {
     );
 }
 
-const PERIOD_LABELS: Record<AddressTimeseries["granularity"], string> = {
-  hour: "Hourly",
-  day: "Daily",
-  week: "Weekly",
-  month: "Monthly",
-  year: "Yearly",
-};
-
 /**
  * Returns one bar for each period, which stacks the sent and the received
  * values, for example "Blobs Sent", and a dashed line with the average of the
@@ -244,7 +244,7 @@ export function stackedRoleBars(
     granularity: AddressTimeseries["granularity"]
   ): SeriesOption[] => {
     const color = AVG_LINE_COLOR[theme];
-    const avgName = `Avg. ${PERIOD_LABELS[granularity]} ${noun}`;
+    const avgName = `Avg. ${getGranularityOption(granularity).label} ${noun}`;
 
     // The legend and the tooltip show the series in reverse order: the
     // average, then sent and received. Thus the bars are next to the total
