@@ -30,6 +30,17 @@ Thus the indexer sends the boundary at the end of an hour only after it processe
 
 A boundary that is sent again replaces the old one. After a reorg, the indexer must send the boundaries again when it processes the new blocks. `PUT /indexer/reorged-blocks` does not delete boundaries.
 
+#### Boundaries for blocks indexed before the indexer sent them
+
+Without the boundaries of an hour, its blob space metrics stay `NULL`. To add them for the history of a network, run the backfill command with an execution node's RPC URL:
+
+```bash
+pnpm --filter @blobscan/db backfill:block-time-boundaries --network gnosis --rpc-url <url> --dry-run
+pnpm --filter @blobscan/db backfill:block-time-boundaries --network gnosis --rpc-url <url>
+```
+
+It needs `DATABASE_URL`. It creates a boundary for each full UTC hour, from the hour of the oldest stored block to the last hour that ended at least 1 hour ago, and for each fork activation time of the network. It finds the last block before each time with a few `eth_getBlockByNumber` requests (about 5 for each hour, which are fewer than 125,000 for three years of a 5 second chain). It does not change the boundaries that are already stored, and it is safe to run again. Aggregate the metrics again afterwards: the late data sensor does it, or backfill the metrics assets in Dagster.
+
 ## How to run locally?
 
 1. Install dependencies

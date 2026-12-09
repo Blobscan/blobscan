@@ -17,6 +17,7 @@
     "type-check": "tsc --noEmit",
     "test:backfill": "node --import tsx --test scripts/*.test.ts",
     "backfill:transactions": "pnpm with-env node --import tsx scripts/backfill-transactions.ts",
+    "backfill:block-time-boundaries": "pnpm with-env node --import tsx scripts/backfill-block-time-boundaries.ts",
     "db:generate": "pnpm with-env prisma generate",
     "db:migrate": "pnpm with-env prisma migrate dev",
     "db:seed": "pnpm with-env prisma db seed",
