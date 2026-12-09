@@ -125,11 +125,15 @@ describe("getAddressActivity", () => {
         timeFrame: "7d",
       });
 
-      expect(data.senders).toMatchObject({
+      const noActiveAddress = {
         uniqueActive: 0,
         minActiveDays: null,
         maxActiveDays: null,
-      });
+      };
+
+      expect(data.senders).toMatchObject(noActiveAddress);
+      expect(data.receivers).toMatchObject(noActiveAddress);
+      expect(data.addresses).toMatchObject(noActiveAddress);
     });
 
     it("should add up the active values of the daily rows of the network metrics", async () => {
@@ -273,7 +277,10 @@ describe("getAddressActivity", () => {
         INSERT INTO address_hourly_metrics
           (address, period_start, sent_total_transactions)
         VALUES
-          ('address2', ${getTimeFrameStart("1d", "hour")}::TIMESTAMP + INTERVAL '1 day', 1)
+          ('address2', ${getTimeFrameStart(
+            "1d",
+            "hour"
+          )}::TIMESTAMP + INTERVAL '1 day', 1)
       `;
 
       const { data } = await uncachedCaller.getAddressActivity({
@@ -340,10 +347,11 @@ describe("getAddressActivity", () => {
         timeFrame: "All",
       });
 
-      expect(data.addresses).toMatchObject({
-        minActiveDays: null,
-        maxActiveDays: null,
-      });
+      const noActiveDaysRange = { minActiveDays: null, maxActiveDays: null };
+
+      expect(data.senders).toMatchObject(noActiveDaysRange);
+      expect(data.receivers).toMatchObject(noActiveDaysRange);
+      expect(data.addresses).toMatchObject(noActiveDaysRange);
     });
 
     it("should read the all-time row of the network metrics", async () => {
