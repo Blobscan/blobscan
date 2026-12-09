@@ -120,8 +120,8 @@ class TestAllTimeMetricsSchedule:
     def test_runs_before_backfills(self):
         assert all_time_metrics_schedule.tags == LIVE_RUN_TAGS
 
-    def test_runs_every_10_minutes_after_the_cascade(self):
-        assert all_time_metrics_schedule.cron_schedule == "5-59/10 * * * *"
+    def test_runs_every_5_minutes_after_the_cascade(self):
+        assert all_time_metrics_schedule.cron_schedule == "3-59/5 * * * *"
 
     def test_is_running_by_default(self):
         # all_time_metrics had no schedule to enable before, so it must not

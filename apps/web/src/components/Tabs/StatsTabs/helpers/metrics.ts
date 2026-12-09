@@ -90,6 +90,7 @@ export const TIME_FRAME_CATEGORIZED_METRICS = [
 export const TIME_FRAME_GLOBAL_METRICS = [
   ...GLOBAL_NUMBER_TOTALS,
   ...GLOBAL_BIGINT_TOTALS,
+  "totalUniqueBlobs",
   "maxBlobGasPrice",
   "maxBlobGasPriceAt",
   "avgBlobGasPrice",
@@ -280,7 +281,8 @@ function addDerivedMetrics(metrics: AggregatedMetrics) {
  */
 export function aggregateTimeFrame(
   categorized: TimeseriesDataset[] | undefined,
-  global: TimeseriesDataset | undefined
+  global: TimeseriesDataset | undefined,
+  { isFiltered }: { isFiltered: boolean }
 ): AggregatedMetrics | undefined {
   if (!categorized || !global) {
     return;
@@ -294,6 +296,15 @@ export function aggregateTimeFrame(
 
   for (const name of BIGINT_TOTALS) {
     setMetric(metrics, name, sumBigInts(columnValues(categorized, name)));
+  }
+
+  // A blob that first appears in transactions of two categories or rollups
+  // is in the unique blobs of each of them, so the sum of the rows can count
+  // it two times. Without a filter, the global row has the correct number.
+  if (!isFiltered) {
+    metrics.totalUniqueBlobs = sumNumbers(
+      columnValues([global], "totalUniqueBlobs")
+    );
   }
 
   for (const name of EXECUTION_FEE_NUMBER_TOTALS) {
@@ -417,7 +428,9 @@ export function aggregateTimeFrameByDimension(
   }
 
   return categorized.flatMap((dataset) => {
-    const metrics = aggregateTimeFrame([dataset], global);
+    // The metrics of one row are the same as the metrics of a filter with
+    // only that row: its unique blobs are its own.
+    const metrics = aggregateTimeFrame([dataset], global, { isFiltered: true });
 
     return metrics ? [{ id: dataset.id, metrics }] : [];
   });

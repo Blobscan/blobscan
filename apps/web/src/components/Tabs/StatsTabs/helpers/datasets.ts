@@ -34,16 +34,53 @@ function toTime(timestamp: unknown) {
 
 /**
  * Adds the datasets of the selected categories and rollups into one dataset,
- * with the blob counts and the blob gas used of each period.
+ * with the sum of each metric in each period. The default metrics are the
+ * blob counts and the blob gas used.
  */
 export function combineSelection(
-  datasets?: TimeseriesDataset | TimeseriesDataset[]
+  datasets?: TimeseriesDataset | TimeseriesDataset[],
+  metrics: readonly TimeseriesMetric[] = SELECTION_BLOB_SPACE_METRICS
 ): TimeseriesDataset | undefined {
   const selection = toArray(datasets);
 
-  return selection
-    ? combineDatasets(selection, [...SELECTION_BLOB_SPACE_METRICS])
-    : undefined;
+  return selection ? combineDatasets(selection, [...metrics]) : undefined;
+}
+
+/**
+ * Puts the counts of a selection on the periods of the network. The query
+ * of a selection has only the periods where the selection has a row, so a
+ * period with no row is not in its dataset. The result has all the periods
+ * of the global dataset, and a period with no value has zero. Use it only
+ * for a count, where no row means zero.
+ */
+export function fillEmptyPeriods(
+  selection: TimeseriesDataset,
+  global: TimeseriesDataset,
+  metrics: readonly TimeseriesMetric[]
+): TimeseriesDataset {
+  const source = getColumns(selection);
+  const indexes = new Map(
+    (source.timestamp ?? []).map((t, i) => [toTime(t), i])
+  );
+  const timestamps = getColumns(global).timestamp ?? [];
+  const columns = Object.fromEntries(
+    metrics.map((metric) => [
+      metric,
+      timestamps.map((t) => {
+        const i = indexes.get(toTime(t));
+        const value = i === undefined ? undefined : source[metric]?.[i];
+
+        return value === null || value === undefined ? 0 : Number(value);
+      }),
+    ])
+  );
+
+  return {
+    ...selection,
+    granularity: global.granularity,
+    currentPeriod: global.currentPeriod,
+    source: { timestamp: timestamps, ...columns },
+  } as TimeseriesDataset;
 }
 
 /**

@@ -33,7 +33,7 @@ export function useTimeseriesQuery(params: {
     },
     {
       enabled,
-      // The current period changes about every 10 minutes. The refetch stops
+      // The current period changes about every 5 minutes. The refetch stops
       // while the tab is not visible.
       refetchInterval: CURRENT_PERIOD_REFETCH_INTERVAL_MS,
       refetchOnWindowFocus: false,

@@ -106,10 +106,12 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
     const global = toSingleDataset(globalDatasets);
 
     return {
-      metrics: aggregateTimeFrame(categorized, global),
+      metrics: aggregateTimeFrame(categorized, global, {
+        isFiltered: isCategorized && isFiltered,
+      }),
       dimensionMetrics: aggregateTimeFrameByDimension(categorized, global),
     };
-  }, [isCategorized, categorizedDatasets, globalDatasets]);
+  }, [isCategorized, isFiltered, categorizedDatasets, globalDatasets]);
 
   const error = categorizedError || globalError;
 

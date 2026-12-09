@@ -110,7 +110,7 @@ type MetricsRow = Record<string, unknown> & {
 };
 
 // The current period cache is short because Dagster updates the current
-// period every 10 minutes.
+// period every 5 minutes.
 const CURRENT_PERIOD_CACHE_TTL_SECONDS = 60;
 
 function createTimeseries(
