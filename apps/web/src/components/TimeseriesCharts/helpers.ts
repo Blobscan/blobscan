@@ -364,6 +364,17 @@ function countNetAddressGrowth([newAddresses = 0, churned = 0]: number[]) {
 }
 
 /**
+ * The duplicated blobs: all the blobs minus the unique blobs. The value is
+ * not less than zero.
+ */
+export function countDuplicatedBlobs(
+  totalBlobs: number,
+  totalUniqueBlobs: number
+) {
+  return Math.max(totalBlobs - totalUniqueBlobs, 0);
+}
+
+/**
  * Metrics that the API does not return, and that are not a sum or a
  * quotient of two metrics. A chart calculates each one from the columns of
  * its dataset. A value is null when one of the columns is null.
@@ -381,6 +392,13 @@ export const FORMULA_METRICS = {
     columns: ["totalChainBlocks", "totalBlocks"],
     compute: ([chainBlocks = 0, blobBlocks = 0]) =>
       Math.max(chainBlocks - blobBlocks, 0),
+  },
+  // The blobs that appeared before: all the blobs of the period minus the
+  // blobs that first appear in it.
+  totalDuplicatedBlobs: {
+    columns: ["totalBlobs", "totalUniqueBlobs"],
+    compute: ([blobs = 0, uniqueBlobs = 0]) =>
+      countDuplicatedBlobs(blobs, uniqueBlobs),
   },
   // The cost of the blob data as calldata, minus the blob fee.
   totalTxFeesSaved: {

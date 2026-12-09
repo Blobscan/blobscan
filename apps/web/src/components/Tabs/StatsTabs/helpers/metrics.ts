@@ -150,6 +150,24 @@ function sumNumbers(values: unknown[]) {
     : undefined;
 }
 
+/**
+ * True when a period with blobs has no value for one of the metrics. A sum
+ * without that period is too small, so the total of the metric is not known.
+ */
+function hasBlobPeriodWithout(
+  datasets: TimeseriesDataset[],
+  names: readonly string[]
+) {
+  return datasets.some((d) => {
+    const source = getColumns(d);
+
+    return (source.totalBlobs ?? []).some(
+      (blobs, i) =>
+        isPresent(blobs) && names.some((name) => !isPresent(source[name]?.[i]))
+    );
+  });
+}
+
 function sumBigInts(values: unknown[]) {
   const present = values.filter(isPresent);
 
@@ -307,6 +325,17 @@ export function aggregateTimeFrame(
     );
   }
 
+  // A period with blobs but no unique blobs is a period that has no count
+  // yet. The total blobs include that period, so a sum without it shows its
+  // blobs as duplicated blobs. The chart also shows no value for it.
+  if (
+    hasBlobPeriodWithout(isFiltered ? categorized : [global], [
+      "totalUniqueBlobs",
+    ])
+  ) {
+    metrics.totalUniqueBlobs = undefined;
+  }
+
   for (const name of EXECUTION_FEE_NUMBER_TOTALS) {
     setMetric(
       metrics,
@@ -329,17 +358,7 @@ export function aggregateTimeFrame(
 
   // A period with blobs but no range counts is a period that Dagster did not
   // count yet. A sum without it is too small, so the ranges are unknown.
-  const hasIncompleteRanges = categorized.some((d) => {
-    const source = getColumns(d);
-
-    return (source.totalBlobs ?? []).some(
-      (blobs, i) =>
-        isPresent(blobs) &&
-        BLOB_USAGE_TOTAL_METRICS.some((name) => !isPresent(source[name]?.[i]))
-    );
-  });
-
-  if (hasIncompleteRanges) {
+  if (hasBlobPeriodWithout(categorized, BLOB_USAGE_TOTAL_METRICS)) {
     for (const name of BLOB_USAGE_TOTAL_METRICS) {
       metrics[name] = undefined;
     }

@@ -11,6 +11,7 @@ import type { BlobPosition } from "./types";
  */
 export const STAT_PAGE_NAMES = [
   "blobs",
+  "total-duplicated-blobs",
   "total-blob-usage-size",
   "blob-usage-size-distribution",
   "blob-space-utilization",

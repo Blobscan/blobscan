@@ -30,11 +30,6 @@ vi.mock("~/components/TimeseriesCharts/TotalBlobsChart", async () => {
 
   return { TotalBlobsChart: fakeChart("blobs") };
 });
-vi.mock("~/components/TimeseriesCharts/TotalUniqueBlobsChart", async () => {
-  const { fakeChart } = await import("../helpers/fake-chart");
-
-  return { TotalUniqueBlobsChart: fakeChart("unique-blobs") };
-});
 vi.mock("~/components/TimeseriesCharts/TotalBlobSizeChart", async () => {
   const { fakeChart } = await import("../helpers/fake-chart");
 
@@ -102,12 +97,11 @@ afterEach(() => {
 
 describe("BlobsChart", () => {
   describe("when the user opens the metric selector", () => {
-    it("should show the unique blobs between the blobs and the size", async () => {
+    it("should show the blobs and the size", async () => {
       await openOptions(selector(renderSection("detail")));
 
       expect(getOptions().map((o) => o.textContent)).toEqual([
         "BlobsNumber of blobs",
-        "Unique blobsBlobs that first appear",
         "SizeBytes, with padding",
       ]);
     });
@@ -122,14 +116,23 @@ describe("BlobsChart", () => {
     });
   });
 
-  describe("when the URL of a detail page has the unique metric", () => {
-    it("should show the unique blobs", () => {
-      url.query = { metric: "unique" };
+  describe("when the URL of a detail page has the size metric", () => {
+    it("should show the size", () => {
+      url.query = { metric: "size" };
 
       const container = renderSection("detail");
 
-      expect(shownChart(container)).toBe("unique-blobs");
-      expect(selector(container)?.textContent).toBe("Unique blobs");
+      expect(shownChart(container)).toBe("size");
+      expect(selector(container)?.textContent).toBe("Size");
+    });
+  });
+
+  // An old link can have the metric of the unique blobs.
+  describe("when the URL of a detail page has the removed unique metric", () => {
+    it("should show the blobs", () => {
+      url.query = { metric: "unique" };
+
+      expect(shownChart(renderSection("detail"))).toBe("blobs");
     });
   });
 
@@ -141,17 +144,17 @@ describe("BlobsChart", () => {
     });
   });
 
-  describe("when the user selects the unique blobs on a detail page", () => {
-    it("should put the unique metric in the URL", async () => {
-      await selectMetric(renderSection("detail"), "Unique blobs");
+  describe("when the user selects the size on a detail page", () => {
+    it("should put the size metric in the URL", async () => {
+      await selectMetric(renderSection("detail"), "Size");
 
-      expect(url.updateState).toHaveBeenCalledWith({ metric: "unique" });
+      expect(url.updateState).toHaveBeenCalledWith({ metric: "size" });
     });
   });
 
   describe("when the user selects the blobs on a detail page", () => {
     it("should remove the metric from the URL", async () => {
-      url.query = { metric: "unique" };
+      url.query = { metric: "size" };
 
       await selectMetric(renderSection("detail"), "Blobs");
 
@@ -159,20 +162,20 @@ describe("BlobsChart", () => {
     });
   });
 
-  describe("when the user selects the unique blobs on the overview", () => {
-    it("should show the unique blobs and not change the URL", async () => {
+  describe("when the user selects the size on the overview", () => {
+    it("should show the size and not change the URL", async () => {
       const container = renderSection("overview");
 
-      await selectMetric(container, "Unique blobs");
+      await selectMetric(container, "Size");
 
-      expect(shownChart(container)).toBe("unique-blobs");
+      expect(shownChart(container)).toBe("size");
       expect(url.updateState).not.toHaveBeenCalled();
     });
   });
 
   describe("when the overview links to the detail page", () => {
-    it("should give the unique metric to the link", () => {
-      expect(getBlobMetricQuery("unique")).toEqual({ metric: "unique" });
+    it("should give the size metric to the link", () => {
+      expect(getBlobMetricQuery("size")).toEqual({ metric: "size" });
     });
 
     it("should give no metric to the link for the blobs", () => {

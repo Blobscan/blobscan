@@ -7,6 +7,7 @@ import { AvgBlobsPerBlockChart } from "~/components/TimeseriesCharts/AvgBlobsPer
 import { BlocksChart } from "~/components/TimeseriesCharts/BlocksChart";
 import { TotalAddressesChart } from "~/components/TimeseriesCharts/TotalAddressesChart";
 import { TotalBlobGasUsedChart } from "~/components/TimeseriesCharts/TotalBlobGasUsedChart";
+import { TotalDuplicatedBlobsChart } from "~/components/TimeseriesCharts/TotalDuplicatedBlobsChart";
 import { TotalUniqueAddressesChart } from "~/components/TimeseriesCharts/TotalUniqueAddressesChart";
 import { BLOB_SPACE_CAPACITY_METRICS } from "~/components/TimeseriesCharts/blob-space-capacity";
 import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
@@ -36,6 +37,7 @@ export function getCategorizedMetrics(
 ): Metrics {
   return unique([
     ...BLOB_CHART_METRICS,
+    ...TotalDuplicatedBlobsChart.requiredMetrics,
     ...TotalBlobGasUsedChart.requiredMetrics,
     "totalBlobUsageSize",
     "totalBlobBaseFee",

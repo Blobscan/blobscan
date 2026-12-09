@@ -253,6 +253,41 @@ describe("StatsChartPage", () => {
     });
   });
 
+  // The total blobs include the period with no count, so a sum of the other
+  // periods shows the blobs of that period as duplicated blobs.
+  describe("when a period has blobs but no unique blobs", () => {
+    const base = dataset("rollup-base", {
+      totalBlobs: [4, 4],
+      totalUniqueBlobs: [3, null],
+    });
+    const global = dataset("global", {
+      totalBlobs: [4, 4],
+      totalUniqueBlobs: [3, null],
+    });
+
+    it("should not give the unique blobs without a filter", () => {
+      const metrics = renderMetrics("blobs", [base], global);
+
+      expect(metrics?.totalUniqueBlobs).toBeUndefined();
+    });
+
+    it("should not give the unique blobs with a filter", () => {
+      selection.isFiltered = true;
+
+      const complete = dataset("global", {
+        totalBlobs: [4, 4],
+        totalUniqueBlobs: [3, 2],
+      });
+      const metrics = renderMetrics("blobs", [base], complete);
+
+      expect(metrics?.totalUniqueBlobs).toBeUndefined();
+    });
+
+    it("should give the total blobs", () => {
+      expect(renderMetrics("blobs", [base], global)?.totalBlobs).toBe(8);
+    });
+  });
+
   describe("when the global dataset has the network metrics", () => {
     it("should add the network totals", () => {
       expect(renderMetrics("blobs", [BASE])?.totalBlocks).toBe(40);
@@ -358,10 +393,10 @@ describe("StatsChartPage", () => {
 
 describe("StatsChartPage description", () => {
   describe("when the page shows the Blobs chart", () => {
-    it("should name the unique blobs in the meta description", () => {
+    it("should name the number and the size in the meta description", () => {
       renderMetrics("blobs", [BASE]);
 
-      expect(shown.description).toContain("the number of unique blobs");
+      expect(shown.description).toContain("their number and their size");
     });
   });
 });
@@ -411,7 +446,9 @@ describe("StatsChartPage breadcrumb", () => {
 
   describe("when the section has one chart", () => {
     it("should not show the chart menu", () => {
-      expect(renderBreadcrumb("blobs")?.querySelector("button")).toBeNull();
+      expect(
+        renderBreadcrumb("total-transactions")?.querySelector("button")
+      ).toBeNull();
     });
   });
 

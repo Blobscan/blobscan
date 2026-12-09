@@ -6,10 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import {
-  MetricProgressBar,
-  MetricProgressBarSkeleton,
-} from "~/components/Cards/MetricProgressBar";
-import type { MetricProgressBarProps } from "~/components/Cards/MetricProgressBar";
+  MetricDistribution,
+  MetricDistributionSkeleton,
+} from "~/components/Cards/MetricDistribution";
+import type { MetricDistributionProps } from "~/components/Cards/MetricDistribution";
 import { BlobsTab } from "~/components/Tabs/StatsTabs/BlobsTab";
 import type { PeriodRangeBarProps } from "~/components/Tabs/StatsTabs/helpers/cards";
 import type { StatsSectionProps } from "~/components/Tabs/StatsTabs/types";
@@ -28,6 +28,9 @@ vi.mock("~/components/Cards/MetricCard", () => ({
 
     return null;
   },
+}));
+vi.mock("~/components/TimeseriesCharts/TotalDuplicatedBlobsChart", () => ({
+  TotalDuplicatedBlobsChart: () => null,
 }));
 vi.mock("~/components/Tabs/StatsTabs/BlobsChart", () => ({
   BlobsChart: () => null,
@@ -104,12 +107,20 @@ function renderCards(props: Partial<StatsSectionProps> = {}) {
   return shown.cards;
 }
 
-function uniqueBlobsCard(props: Partial<StatsSectionProps> = {}) {
-  return renderCards(props).find((c) => c.name === "Total Unique Blobs");
+function totalBlobsCard(props: Partial<StatsSectionProps> = {}) {
+  return renderCards(props).find((c) => c.name === "Total Blobs");
 }
 
-function uniqueBlobsBar(props: Partial<StatsSectionProps> = {}) {
-  return shallowRender(uniqueBlobsCard(props)?.footer as ReactElement);
+function blobDuplicationBar(props: Partial<StatsSectionProps> = {}) {
+  return shallowRender(totalBlobsCard(props)?.footer as ReactElement);
+}
+
+function duplicatedBlobsPageCards(props: Partial<StatsSectionProps> = {}) {
+  return renderCards({
+    variant: "detail",
+    page: "total-duplicated-blobs",
+    ...props,
+  });
 }
 
 function avgBlobsCard(props: Partial<StatsSectionProps> = {}) {
@@ -157,53 +168,97 @@ afterEach(() => {
 
 describe("BlobsTab", () => {
   describe("when the stats have the blob totals", () => {
-    it("should show the total unique blobs", () => {
-      expect(uniqueBlobsCard()?.metric?.primary.value).toBe(24);
+    it("should show the total blobs", () => {
+      expect(totalBlobsCard()?.metric?.primary.value).toBe(30);
     });
 
-    it("should show the unique blobs out of the total blobs in a progress bar", () => {
-      const bar = uniqueBlobsBar() as ReactElement<MetricProgressBarProps>;
+    it("should show the unique and the duplicated blobs in a distribution bar", () => {
+      const bar = blobDuplicationBar() as ReactElement<MetricDistributionProps>;
 
-      expect(bar.type).toBe(MetricProgressBar);
-      expect(bar.props.value).toBe(24);
-      expect(bar.props.total).toBe(30);
+      expect(bar.type).toBe(MetricDistribution);
       expect(bar.props.unit).toBe("blobs");
+      expect(bar.props.parts.map(({ label, value }) => [label, value])).toEqual(
+        [
+          ["Unique", 24],
+          ["Duplicated", 6],
+        ]
+      );
     });
 
     it("should describe the bar", () => {
-      expect(uniqueBlobsCard()?.description).toContain(
-        "The bar compares it with the total number of blobs."
+      expect(totalBlobsCard()?.description).toContain(
+        "The bar shows the unique blobs"
       );
+    });
+
+    it("should not show a card for the unique blobs", () => {
+      expect(
+        renderCards().find((c) => c.name === "Total Unique Blobs")
+      ).toBeUndefined();
+    });
+  });
+
+  describe("when the stats have more unique blobs than blobs", () => {
+    const metrics = { totalBlobs: 3, totalUniqueBlobs: 4 };
+
+    it("should show zero duplicated blobs", () => {
+      const bar = blobDuplicationBar({
+        metrics,
+      }) as ReactElement<MetricDistributionProps>;
+
+      expect(bar.props.parts[1]?.value).toBe(0);
+    });
+
+    it("should not show more unique blobs than blobs", () => {
+      const bar = blobDuplicationBar({
+        metrics,
+      }) as ReactElement<MetricDistributionProps>;
+
+      expect(bar.props.parts[0]?.value).toBe(3);
     });
   });
 
   describe("when the stats load", () => {
-    it("should load the bar of the unique blobs", () => {
-      expect(uniqueBlobsBar({ metrics: undefined })?.type).toBe(
-        MetricProgressBarSkeleton
+    it("should load the bar of the total blobs", () => {
+      expect(blobDuplicationBar({ metrics: undefined })?.type).toBe(
+        MetricDistributionSkeleton
       );
     });
   });
 
   describe("when the stats have no unique blobs", () => {
     it("should show no bar", () => {
-      expect(uniqueBlobsBar({ metrics: { totalBlobs: 30 } })).toBeNull();
+      expect(blobDuplicationBar({ metrics: { totalBlobs: 30 } })).toBeNull();
     });
   });
 
   describe("when the stats have no blobs", () => {
     it("should show no bar", () => {
       expect(
-        uniqueBlobsBar({ metrics: { totalBlobs: 0, totalUniqueBlobs: 0 } })
+        blobDuplicationBar({ metrics: { totalBlobs: 0, totalUniqueBlobs: 0 } })
       ).toBeNull();
     });
   });
 
   describe("when the tab is on the overview", () => {
+    it("should show the total blobs one time", () => {
+      expect(
+        renderCards().filter((c) => c.name === "Total Blobs")
+      ).toHaveLength(1);
+    });
+
     it("should not show the average blobs", () => {
       expect(
         renderCards(QUERIES).find((c) => c.name === "Avg. Blobs")
       ).toBeUndefined();
+    });
+  });
+
+  describe("when the tab is on the page of the duplicated blobs", () => {
+    it("should show only the total blobs", () => {
+      expect(duplicatedBlobsPageCards().map((c) => c.name)).toEqual([
+        "Total Blobs",
+      ]);
     });
   });
 
@@ -246,9 +301,9 @@ describe("BlobsTab", () => {
     });
 
     it("should not tell that a blob can be in two selected rows", () => {
-      const card = uniqueBlobsCard({ variant: "detail", ...QUERIES });
+      const card = totalBlobsCard({ variant: "detail", ...QUERIES });
 
-      expect(card?.description).not.toContain("counted in each of them");
+      expect(card?.description).not.toContain("a unique blob in each of them");
     });
   });
 
@@ -264,9 +319,9 @@ describe("BlobsTab", () => {
     });
 
     it("should tell that a blob can be in two selected rows", () => {
-      const card = uniqueBlobsCard({ variant: "detail", ...filtered });
+      const card = totalBlobsCard({ variant: "detail", ...filtered });
 
-      expect(card?.description).toContain("counted in each of them");
+      expect(card?.description).toContain("a unique blob in each of them");
     });
   });
 
