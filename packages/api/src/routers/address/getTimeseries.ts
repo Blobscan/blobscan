@@ -1,10 +1,14 @@
 import dayjs from "@blobscan/dayjs";
 import { Prisma } from "@blobscan/db";
-import { z } from "@blobscan/zod";
+import { metricsGranularitySchema, z } from "@blobscan/zod";
 
 import type { TRPCContext } from "../../context";
 import { publicProcedure } from "../../procedures";
-import { getTimeFrameStart } from "../../time-frames";
+import {
+  assertTimeFrameGranularity,
+  getPeriodStart,
+  getTimeFrameStart,
+} from "../../time-frames";
 import { cacheTRPCQuery, normalize } from "../../utils";
 import { includeCurrentPeriodSchema } from "../../zod-schemas";
 import type { AddressGranularity, Role } from "./helpers";
@@ -27,14 +31,61 @@ const CACHE_TTL_SECONDS = 60;
 
 const inputSchema = addressInputSchema.extend({
   timeFrame: addressInputSchema.shape.timeFrame.describe(
-    "The time frame of the metrics. The periods are hours for `1d` and `7d`, and days for the other time frames."
+    "The time frame of the metrics. Without `granularity`, the periods are hours for `1d` and `7d`, and days for the other time frames."
   ),
+  granularity: metricsGranularitySchema
+    .optional()
+    .describe(
+      "The length of each period. Each time frame allows only some granularities, the same as `/stats/timeseries` without `categories` and `rollups`: `hour` for `1d`; `hour` and `day` for `7d` and `15d`; `hour`, `day` and `week` for `30d`; `day` and `week` for `90d` and `180d`; `day`, `week` and `month` for `365d`; and `day`, `week`, `month` and `year` for `All`. The default is hours for `1d` and `7d`, and days for the other time frames."
+    ),
   includeCurrentPeriod: includeCurrentPeriodSchema.describe(
     "Include the current period, which is not complete yet. Its values are partial, it is the last timestamp, and the response gives its timestamp in `currentPeriod`."
   ),
 });
 
 type Input = z.output<typeof inputSchema>;
+
+/** The input with the granularity that the timeseries uses. */
+type ResolvedInput = Input & { granularity: AddressGranularity };
+
+/**
+ * Returns the granularity of the input, or the default granularity of the
+ * time frame. Throws when the time frame does not allow the granularity.
+ */
+function resolveGranularity({
+  timeFrame,
+  granularity,
+}: Input): AddressGranularity {
+  if (!granularity) {
+    return getAddressGranularity(timeFrame);
+  }
+
+  assertTimeFrameGranularity(granularity, timeFrame, { isCategorized: false });
+
+  return granularity;
+}
+
+/**
+ * Returns the start of the first period of the time frame. A week, a month
+ * or a year can start before the time frame. Then the first period is the
+ * next one, the same as in stats.getTimeseries. Returns undefined for `All`.
+ */
+function getFirstPeriodStart(
+  timeFrame: Input["timeFrame"],
+  granularity: AddressGranularity
+) {
+  const start = getTimeFrameStart(timeFrame, granularity);
+
+  if (!start) {
+    return undefined;
+  }
+
+  const periodStart = getPeriodStart(start, granularity);
+
+  return (
+    periodStart.isBefore(start) ? periodStart.add(1, granularity) : periodStart
+  ).toDate();
+}
 
 const roleSeriesSchema = z.object({
   totalTransactions: z.number().int().array(),
@@ -52,7 +103,9 @@ type RoleSeries = z.input<typeof roleSeriesSchema>;
 const outputSchema = z
   .object({
     data: z.object({
-      granularity: z.enum(["hour", "day"]),
+      granularity: metricsGranularitySchema.describe(
+        "The length of each period. Each timestamp is the start of a period."
+      ),
       timestamps: z
         .date()
         .array()
@@ -166,10 +219,10 @@ const getAddressTimeseries = cacheTRPCQuery(
     input,
   }: {
     ctx: TRPCContext;
-    input: Input;
+    input: ResolvedInput;
   }): Promise<Output> => {
-    const { address, timeFrame, includeCurrentPeriod } = input;
-    const granularity = getAddressGranularity(timeFrame);
+    const { address, timeFrame, granularity, includeCurrentPeriod } = input;
+    const timeFrameStart = getFirstPeriodStart(timeFrame, granularity);
     const currentPeriodStart = getCurrentPeriodStart(granularity);
     // Without the current period, the timeseries stops at the last closed
     // period.
@@ -177,17 +230,14 @@ const getAddressTimeseries = cacheTRPCQuery(
       ? currentPeriodStart
       : dayjs(currentPeriodStart).utc().subtract(1, granularity).toDate();
     const rows = await findAddressRows(prisma, address, granularity, {
-      gte: getTimeFrameStart(timeFrame, granularity),
+      gte: timeFrameStart,
       lte: end,
     });
 
     // For `All`, the timeseries starts at the first period of the address,
     // not at the first period of the chain. With no rows, the start is after
     // the end, thus the timeseries is empty.
-    const start =
-      getTimeFrameStart(timeFrame, granularity) ??
-      rows[0]?.periodStart ??
-      currentPeriodStart;
+    const start = timeFrameStart ?? rows[0]?.periodStart ?? currentPeriodStart;
     const timestamps = buildTimestamps(start, end, granularity);
     const networkRows = await findNetworkRows(prisma, granularity, {
       gte: start,
@@ -290,4 +340,11 @@ export const getTimeseries = publicProcedure
   })
   .input(inputSchema)
   .output(outputSchema)
-  .query(({ ctx, input }) => getAddressTimeseries({ ctx, input }));
+  .query(({ ctx, input }) =>
+    getAddressTimeseries({
+      ctx,
+      // The granularity is in the cache key, so the granularities do not
+      // share cache entries.
+      input: { ...input, granularity: resolveGranularity(input) },
+    })
+  );

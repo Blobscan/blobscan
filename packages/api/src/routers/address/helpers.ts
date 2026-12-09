@@ -1,7 +1,7 @@
 import dayjs from "@blobscan/dayjs";
 import type { BlobscanPrismaClient } from "@blobscan/db";
 import { AddressSchema, Prisma } from "@blobscan/db";
-import type { TimeFrame } from "@blobscan/zod";
+import type { MetricsGranularity, TimeFrame } from "@blobscan/zod";
 import { timeFrameSchema, z } from "@blobscan/zod";
 
 import { getPeriodStart } from "../../time-frames";
@@ -21,7 +21,7 @@ export const addressInputSchema = z.object({
 
 export type AddressInput = z.output<typeof addressInputSchema>;
 
-export type AddressGranularity = "hour" | "day";
+export type AddressGranularity = MetricsGranularity;
 
 export const ROLES = ["sent", "received"] as const;
 
@@ -72,9 +72,14 @@ export const roleTotalsSchema = z.object({
   lastBlockTimestamp: z.date().nullable(),
 });
 
+/**
+ * Returns the granularity of the totals of a time frame, which is also the
+ * default granularity of its timeseries: hours for `1d` and `7d`, and days
+ * for the other time frames.
+ */
 export function getAddressGranularity(
   timeFrame: TimeFrame
-): AddressGranularity {
+): Extract<AddressGranularity, "hour" | "day"> {
   return timeFrame === "1d" || timeFrame === "7d" ? "hour" : "day";
 }
 
@@ -111,32 +116,42 @@ export function buildAddressAggregateSelection() {
 
 /**
  * Returns the Prisma model of the address metrics with the granularity. The
- * hourly and the daily models have the same fields, thus the code uses one
- * type for the two.
+ * models have the same fields, thus the code uses one type for all of them.
  */
 export function getAddressMetricsModel(
   prisma: BlobscanPrismaClient,
   granularity: AddressGranularity
 ) {
-  return (
-    granularity === "hour"
-      ? prisma.addressHourlyMetrics
-      : prisma.addressDailyMetrics
-  ) as BlobscanPrismaClient["addressDailyMetrics"];
+  const models = {
+    hour: prisma.addressHourlyMetrics,
+    day: prisma.addressDailyMetrics,
+    week: prisma.addressWeeklyMetrics,
+    month: prisma.addressMonthlyMetrics,
+    year: prisma.addressYearlyMetrics,
+  } satisfies Record<AddressGranularity, unknown>;
+
+  return models[
+    granularity
+  ] as unknown as BlobscanPrismaClient["addressDailyMetrics"];
 }
 
 /**
  * Returns the Prisma model of the network metrics with the granularity. The
- * hourly and the daily models have the same fields, thus the code uses one
- * type for the two.
+ * models have the same fields, thus the code uses one type for all of them.
  */
 export function getNetworkMetricsModel(
   prisma: BlobscanPrismaClient,
   granularity: AddressGranularity
 ) {
-  return (
-    granularity === "hour" ? prisma.hourlyMetrics : prisma.dailyMetrics
-  ) as BlobscanPrismaClient["dailyMetrics"];
+  const models = {
+    hour: prisma.hourlyMetrics,
+    day: prisma.dailyMetrics,
+    week: prisma.weeklyMetrics,
+    month: prisma.monthlyMetrics,
+    year: prisma.yearlyMetrics,
+  } satisfies Record<AddressGranularity, unknown>;
+
+  return models[granularity] as unknown as BlobscanPrismaClient["dailyMetrics"];
 }
 
 /**

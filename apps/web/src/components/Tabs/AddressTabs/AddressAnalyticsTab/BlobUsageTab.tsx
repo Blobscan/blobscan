@@ -1,6 +1,6 @@
 import type { FC } from "react";
 
-import type { MetricCardProps } from "~/components/Cards/MetricCard";
+import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
 import { LINE_ACCENT_COLOR } from "~/components/TimeseriesCharts/colors";
 import { formatBytes, formatNumber } from "~/utils";
 import { SectionLayout } from "./SectionLayout";
@@ -43,17 +43,17 @@ const UNUSED_COLOR = "bg-primary-200 dark:bg-primary-800";
 
 /**
  * Returns the card with the share of the blob space that has data, and a bar
- * that divides the space into the used and the unused part. It uses the full
- * width of the grid.
+ * that divides the space into the used and the unused part. A card with a
+ * bar has two card spaces.
  */
-function blobSpaceCard(totals?: RoleTotals): MetricCardProps {
-  const className = "col-span-full";
+function blobSpaceCard(totals?: RoleTotals): MetricsSectionCard {
+  const hasBar = true;
 
   if (!totals) {
     // Without a value, the card shows the skeletons of the value and the bar.
     return {
       ...CARDS.blobSpace,
-      className,
+      hasBar,
       metric: { primary: {} },
       isSecondaryValueLoading: true,
       skeletonOpts: { primaryWidth: 80, secondaryWidth: "min(240px, 100%)" },
@@ -71,7 +71,7 @@ function blobSpaceCard(totals?: RoleTotals): MetricCardProps {
 
   return {
     ...CARDS.blobSpace,
-    className,
+    hasBar,
     metric: {
       primary: {
         value: usedPercentage,
@@ -114,9 +114,9 @@ function blobSpaceCard(totals?: RoleTotals): MetricCardProps {
 // section show the main role only.
 function buildCards({
   overall,
-  timeseries,
+  cardTimeseries,
   mainRole = "sent",
-}: AnalyticsSectionProps): MetricCardProps[] {
+}: AnalyticsSectionProps): MetricsSectionCard[] {
   if (!overall) {
     // The skeleton of the Blob Space card also has its bar.
     const { blobSpace: _, ...others } = CARDS;
@@ -139,11 +139,11 @@ function buildCards({
         },
       },
     },
-    dailyMeanCard(CARDS.avgDaily, timeseries, "totalBlobUsageSize", {
+    dailyMeanCard(CARDS.avgDaily, cardTimeseries, "totalBlobUsageSize", {
       type: "bytes",
       role: mainRole,
     }),
-    peakDayCard(CARDS.maxDaily, timeseries, "totalBlobUsageSize", {
+    peakDayCard(CARDS.maxDaily, cardTimeseries, "totalBlobUsageSize", {
       type: "bytes",
       role: mainRole,
     }),
@@ -199,7 +199,7 @@ export const BlobUsageTab: FC<AnalyticsSectionProps> = function (props) {
       {...props}
       cards={buildCards(props)}
       charts={CHARTS}
-      controls={props.timeFrameControl}
+      controls={props.timeControls}
     />
   );
 };

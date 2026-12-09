@@ -10,7 +10,7 @@ import type { StatsQuery, StatsVariant } from "../types";
  * The style of the charts of each variant. A compact chart has no legend, no
  * data zoom and no toolbox.
  */
-const CHART_PROPS = {
+export const CHART_PROPS = {
   overview: { compact: true, skeletonOpts: { chart: { itemCount: 15 } } },
   detail: { size: "2xl" },
 } satisfies Record<StatsVariant, Partial<TimeseriesChartProps>>;

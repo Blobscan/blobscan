@@ -231,7 +231,7 @@ export const NetworkTab: FC<AnalyticsSectionProps> = function (props) {
       {...props}
       cards={buildCards(props.allTimeOverall)}
       charts={CHARTS}
-      controls={props.timeFrameControl}
+      controls={props.timeControls}
     />
   );
 };

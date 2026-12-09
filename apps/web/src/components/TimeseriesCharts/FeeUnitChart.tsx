@@ -33,6 +33,29 @@ export const FEE_CHART_UNIT_OPTIONS: readonly ChartMetricOption<FeeChartUnit>[] 
     ...ETHER_UNIT_OPTIONS,
   ];
 
+type FeeUnitSelectProps = {
+  /** The default is USD, then the Ether units. */
+  options?: readonly ChartMetricOption<FeeChartUnit>[];
+  value: FeeChartUnit;
+  onChange: (unit: FeeChartUnit) => void;
+};
+
+/** The unit dropdown of the header of a fee chart. */
+export function FeeUnitSelect({
+  options = FEE_CHART_UNIT_OPTIONS,
+  value,
+  onChange,
+}: FeeUnitSelectProps) {
+  return (
+    <ChartMetricSelect
+      options={options}
+      value={value}
+      onChange={onChange}
+      aria-label="Select the fee unit"
+    />
+  );
+}
+
 /**
  * Shows a fee chart in USD or in an Ether unit. The chart header has a unit
  * dropdown before the other header controls. Without a USD chart, it shows
@@ -62,12 +85,7 @@ export function FeeUnitChart({
 
   const controls = (
     <div className="flex items-center gap-3">
-      <ChartMetricSelect
-        options={FEE_CHART_UNIT_OPTIONS}
-        value={unit}
-        onChange={setUnit}
-        aria-label="Select the fee unit"
-      />
+      <FeeUnitSelect value={unit} onChange={setUnit} />
       {headerControls?.(unit === "usd" ? "usd" : "eth")}
     </div>
   );

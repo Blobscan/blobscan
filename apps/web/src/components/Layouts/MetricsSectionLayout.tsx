@@ -9,20 +9,12 @@ import type { MetricCardProps } from "~/components/Cards/MetricCard";
 /** A card of the section. */
 export type MetricsSectionCard = MetricCardProps & {
   /**
-   * True for a card with a bar under its value. The "fit" layout puts these
-   * cards first. By default, a card with a footer is a card with a bar. Set
+   * True for a card with a bar under its value. The layout puts these cards
+   * first. By default, a card with a footer is a card with a bar. Set
    * it to keep a card with the bar cards when its bar has no data.
    */
   hasBar?: boolean;
 };
-
-/**
- * How the cards are placed. "fit" (the default) puts the cards with a bar
- * first, then the other cards, with a maximum of four cards on each line.
- * "grid" places the cards in columns of the same width, with compact
- * values; a card can use `className` to span columns.
- */
-export type MetricsSectionCardLayout = "fit" | "grid";
 
 /** The maximum number of cards on one line. */
 export const MAX_ROW_CARDS = 4;
@@ -30,7 +22,7 @@ export const MAX_ROW_CARDS = 4;
 /** The maximum number of card spaces of a card with a bar. */
 const BAR_CARD_SPACES = 2;
 
-// The widths of the "fit" layout. One card space is a column of the line:
+// The widths of the cards. One card space is a column of the line:
 // one column on small screens, then two, three and four columns. The gap
 // between two columns is 1.5rem (gap-x-6).
 
@@ -68,7 +60,7 @@ function SectionMetricCard({ hasBar: _, ...card }: MetricsSectionCard) {
 }
 
 /**
- * Ends a line of cards of the "fit" layout. It adds no height. With
+ * Ends a line of cards. It adds no height. With
  * `isBelowXlOnly`, it ends the line only on screens smaller than `xl`.
  */
 function LineBreak({ isBelowXlOnly = false }: { isBelowXlOnly?: boolean }) {
@@ -85,11 +77,10 @@ function LineBreak({ isBelowXlOnly = false }: { isBelowXlOnly?: boolean }) {
 
 export type MetricsSectionLayoutProps = {
   cards: MetricsSectionCard[];
-  cardLayout?: MetricsSectionCardLayout;
   /**
-   * The maximum number of cards with a bar on one line, in the "fit" layout.
-   * The default is the maximum number of cards on a line. Use a smaller
-   * number to give more width to the bars.
+   * The maximum number of cards with a bar on one line. The default is the
+   * maximum number of cards on a line. Use a smaller number to give more
+   * width to the bars.
    */
   maxBarCardsPerLine?: 1 | 2 | 3 | 4;
   /** The controls of the charts, for example the time frame. */
@@ -105,12 +96,12 @@ export type MetricsSectionLayoutProps = {
 
 /**
  * The layout of a section of metrics: the metric cards, the controls of the
- * charts, then the charts, two on each line on large screens. The address
- * and the stats pages use it.
+ * charts, then the charts, two on each line on large screens. The cards with
+ * a bar are first, then the other cards, with a maximum of four cards on
+ * each line. The address and the stats pages use it.
  */
 export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
   cards,
-  cardLayout = "fit",
   maxBarCardsPerLine = MAX_ROW_CARDS,
   controls,
   chartColumns = 2,
@@ -135,49 +126,41 @@ export const MetricsSectionLayout: FC<MetricsSectionLayoutProps> = function ({
 
   return (
     <div className="flex flex-col gap-8">
-      {cardLayout === "grid" ? (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {cards.map((card) => (
-            <SectionMetricCard key={card.name} {...card} />
-          ))}
-        </div>
-      ) : (
-        // The lines have a bottom margin, not a row gap, so that the line
-        // break adds no height.
-        <div className="-mb-6 flex flex-wrap gap-x-6">
-          {barCards.map((card, i) => {
-            const lineStart = i - (i % barLineSize);
-            const lineSize = Math.min(barLineSize, barCards.length - lineStart);
-            const isLineEnd = i === lineStart + lineSize - 1;
-            const isLastBarCard = i === barCards.length - 1;
+      {/* The lines have a bottom margin, not a row gap, so that the line
+          break adds no height. */}
+      <div className="-mb-6 flex flex-wrap gap-x-6">
+        {barCards.map((card, i) => {
+          const lineStart = i - (i % barLineSize);
+          const lineSize = Math.min(barLineSize, barCards.length - lineStart);
+          const isLineEnd = i === lineStart + lineSize - 1;
+          const isLastBarCard = i === barCards.length - 1;
 
-            return (
-              <Fragment key={card.name}>
-                <div
-                  data-bar-card
-                  data-line-size={lineSize}
-                  className={cn("mb-6 flex", BAR_CARD_CLASSES[lineSize])}
-                >
-                  <SectionMetricCard {...card} />
-                </div>
-                {/* The width of a card does not always end its line: a
+          return (
+            <Fragment key={card.name}>
+              <div
+                data-bar-card
+                data-line-size={lineSize}
+                className={cn("mb-6 flex", BAR_CARD_CLASSES[lineSize])}
+              >
+                <SectionMetricCard {...card} />
+              </div>
+              {/* The width of a card does not always end its line: a
                     card of a line of one has half of the line. */}
-                {isLineEnd && !isLastBarCard && <LineBreak />}
-              </Fragment>
-            );
-          })}
-          {barCards.length > 0 &&
-            valueCards.length > 0 &&
-            (!isOneLine || !isOneLineOnLg) && (
-              <LineBreak isBelowXlOnly={isOneLine} />
-            )}
-          {valueCards.map((card) => (
-            <div key={card.name} className={cn("mb-6 flex", VALUE_CARD_CLASS)}>
-              <SectionMetricCard {...card} />
-            </div>
-          ))}
-        </div>
-      )}
+              {isLineEnd && !isLastBarCard && <LineBreak />}
+            </Fragment>
+          );
+        })}
+        {barCards.length > 0 &&
+          valueCards.length > 0 &&
+          (!isOneLine || !isOneLineOnLg) && (
+            <LineBreak isBelowXlOnly={isOneLine} />
+          )}
+        {valueCards.map((card) => (
+          <div key={card.name} className={cn("mb-6 flex", VALUE_CARD_CLASS)}>
+            <SectionMetricCard {...card} />
+          </div>
+        ))}
+      </div>
       {controls && (
         <Card compact>
           <div className="flex flex-wrap items-center gap-4">{controls}</div>

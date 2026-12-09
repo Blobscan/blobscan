@@ -1,5 +1,3 @@
-import { TRPCError } from "@trpc/server";
-
 import type { Chain } from "@blobscan/chains";
 import dayjs from "@blobscan/dayjs";
 import type { Prisma } from "@blobscan/db";
@@ -8,11 +6,10 @@ import type { MetricsGranularity, TimeFrame } from "@blobscan/zod";
 import { metricsGranularitySchema, timeFrameSchema, z } from "@blobscan/zod";
 
 import {
+  assertTimeFrameGranularity,
   getPeriodStart,
   getTimeFrameDays,
-  getTimeFrameGranularities,
   getTimeFrameGranularity,
-  isTimeFrameGranularity,
 } from "../time-frames";
 import { t } from "../trpc-client";
 import {
@@ -144,21 +141,9 @@ export const withStatFilters = t.middleware(
     const { categories, rollups, metrics, timeFrame } = input;
     const isCategorized = Boolean(categories || rollups);
 
-    if (
-      input.granularity &&
-      !isTimeFrameGranularity(input.granularity, timeFrame, { isCategorized })
-    ) {
-      const { options } = getTimeFrameGranularities(timeFrame, {
+    if (input.granularity) {
+      assertTimeFrameGranularity(input.granularity, timeFrame, {
         isCategorized,
-      });
-
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: `Granularity "${
-          input.granularity
-        }" is not allowed for time frame "${
-          timeFrame ?? "All"
-        }". Allowed granularities: ${options.join(", ")}`,
       });
     }
 

@@ -7,7 +7,6 @@ import type { MetricCardProps } from "~/components/Cards/MetricCard";
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
 import type {
   MetricsSectionCard,
-  MetricsSectionCardLayout,
   MetricsSectionLayoutProps,
 } from "~/components/Layouts/MetricsSectionLayout";
 
@@ -28,7 +27,6 @@ let container: HTMLDivElement;
 
 function render(
   cards: MetricsSectionCard[],
-  cardLayout?: MetricsSectionCardLayout,
   maxBarCardsPerLine?: MetricsSectionLayoutProps["maxBarCardsPerLine"]
 ) {
   container = document.createElement("div");
@@ -38,7 +36,6 @@ function render(
     root.render(
       <MetricsSectionLayout
         cards={cards}
-        cardLayout={cardLayout}
         maxBarCardsPerLine={maxBarCardsPerLine}
       >
         {null}
@@ -104,7 +101,7 @@ describe("MetricsSectionLayout", () => {
 
   describe("when a line has a maximum of two cards with a bar", () => {
     it("should put four cards on two lines", () => {
-      render([bar("A"), bar("B"), bar("C"), bar("D")], "fit", 2);
+      render([bar("A"), bar("B"), bar("C"), bar("D")], 2);
 
       expect(groups()).toEqual([
         ["A", "B"],
@@ -114,7 +111,7 @@ describe("MetricsSectionLayout", () => {
     });
 
     it("should start a new line for a card without a bar", () => {
-      render([bar("A"), bar("B"), bar("C"), { name: "Value" }], "fit", 2);
+      render([bar("A"), bar("B"), bar("C"), { name: "Value" }], 2);
 
       expect(groups()).toEqual([["A", "B"], ["C"], ["Value"]]);
     });
@@ -122,7 +119,7 @@ describe("MetricsSectionLayout", () => {
 
   describe("when a line has a maximum of one card with a bar", () => {
     it("should put each card with a bar on its own line", () => {
-      render([bar("A"), bar("B"), bar("C")], "fit", 1);
+      render([bar("A"), bar("B"), bar("C")], 1);
 
       expect(groups()).toEqual([["A"], ["B"], ["C"]]);
       expect(["A", "B", "C"].map(lineSize)).toEqual(["1", "1", "1"]);
@@ -209,14 +206,6 @@ describe("MetricsSectionLayout", () => {
       render([{ name: "No data", hasBar: true }]);
 
       expect(shown.cards[0]).not.toHaveProperty("hasBar");
-    });
-  });
-
-  describe("when the cards are in a grid", () => {
-    it("should keep the order of the cards", () => {
-      render([{ name: "A" }, bar("B")], "grid");
-
-      expect(shown.cards.map((card) => card.name)).toEqual(["A", "B"]);
     });
   });
 });
