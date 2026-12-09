@@ -1,0 +1,8 @@
+# The CI runs the tests in 4 shards and each one uploads its own report.
+# Wait for all of them, so Codecov does not report the coverage of one shard.
+codecov:
+  notify:
+    after_n_builds: 4
+
+comment:
+  after_n_builds: 4

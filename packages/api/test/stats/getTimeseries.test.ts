@@ -429,6 +429,8 @@ describe("getTimeseriesStats", () => {
       ["1d", "day", undefined],
       ["90d", "hour", undefined],
       ["90d", "month", undefined],
+      ["180d", "month", undefined],
+      ["180d", "month", "all"],
       ["365d", "year", undefined],
       ["365d", "year", "all"],
       ["30d", "hour", "all"],

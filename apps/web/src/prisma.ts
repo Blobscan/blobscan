@@ -22,6 +22,9 @@ export const prisma = getPrisma({
       ipfs: {
         gatewayUrl: env.IPFS_STORAGE_GATEWAY_URL,
       },
+      swarm: {
+        gatewayUrl: env.SWARM_STORAGE_GATEWAY_URL,
+      },
     },
   },
 });

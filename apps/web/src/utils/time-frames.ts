@@ -40,7 +40,7 @@ const GLOBAL_GRANULARITIES = {
   "15d": { default: "day", options: ["hour", "day"] },
   "30d": { default: "day", options: ["hour", "day", "week"] },
   "90d": { default: "day", options: ["day", "week"] },
-  "180d": { default: "day", options: ["day", "week", "month"] },
+  "180d": { default: "day", options: ["day", "week"] },
   "365d": { default: "day", options: ["day", "week", "month"] },
   All: { default: "week", options: ["day", "week", "month", "year"] },
 } satisfies Record<TimeFrame, TimeFrameGranularities>;
@@ -51,7 +51,7 @@ const CATEGORIZED_GRANULARITIES = {
   "15d": { default: "day", options: ["day"] },
   "30d": { default: "day", options: ["day", "week"] },
   "90d": { default: "week", options: ["day", "week"] },
-  "180d": { default: "week", options: ["day", "week", "month"] },
+  "180d": { default: "week", options: ["day", "week"] },
   "365d": { default: "week", options: ["week", "month"] },
   All: { default: "week", options: ["week", "month", "year"] },
 } satisfies Record<TimeFrame, TimeFrameGranularities>;

@@ -5,12 +5,15 @@ import cn from "classnames";
 import "react-loading-skeleton/dist/skeleton.css";
 import Skeleton from "react-loading-skeleton";
 
-import { prettyFormatWei } from "@blobscan/eth-format";
+import { formatWei } from "@blobscan/eth-format";
 
 import { ContentReveal } from "~/components/ContentReveal";
 import { HelpIcon } from "~/components/HelpIcon";
+import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
 import {
+  findBestBytesUnit,
   formatBytes,
+  formatDisplayWei,
   formatDayCount,
   formatNumber,
   parseDecimalNumber,
@@ -103,12 +106,6 @@ export type MetricCardProps = Partial<{
    * when it has no value.
    */
   footer: ReactNode;
-  /**
-   * True to show the full value of a large number, with no compact notation
-   * such as "1.2B". The layout of the card must give it the width of the
-   * value.
-   */
-  isValueFull: boolean;
   /** Classes of the card, for example its place in a grid. */
   className: string;
   /** A small mark after the name, for example the scope of the value. */
@@ -128,19 +125,29 @@ function createPlaceholder(input: string): string {
   return replacedString;
 }
 
+/** The full text of a number, with no compact notation. */
+function formatFullNumber(
+  value: number | bigint,
+  opts?: Intl.NumberFormatOptions
+) {
+  return Intl.NumberFormat("en-US", {
+    notation: "standard",
+    maximumFractionDigits: 3,
+    ...opts,
+  }).format(value);
+}
+
 function parseMetricValue(
   value: number | bigint,
   {
     type,
     compact,
-    isValueFull,
     numberFormatOpts,
     unit: defaultUnit,
     byteUnit,
   }: {
     type: MetricType;
     compact?: boolean;
-    isValueFull?: boolean;
     numberFormatOpts?: Intl.NumberFormatOptions;
     unit?: string;
     byteUnit?: ByteUnit;
@@ -149,28 +156,50 @@ function parseMetricValue(
     compact: false,
   }
 ) {
-  // A large number has a compact notation, unless the full value is asked.
-  const isHugeNumber = !isValueFull && value > 1e9;
-  const inputMode = compact ? "compact" : "standard";
-  const mode = isHugeNumber ? "compact" : inputMode;
+  // A large number, positive or negative, has a compact notation, for
+  // example "3.04B".
+  const isHugeNumber = value > 1e9 || value < -1e9;
+  const isCompact = compact || isHugeNumber;
+  const mode = isCompact ? "compact" : "standard";
   let formattedValue: string;
+  // The full value, for the tooltip of a card that shows a shorter form of
+  // it: a compact number, a rounded amount or a size in a large byte unit.
+  let fullValue: string | undefined;
+  let isSmallAmount = false;
 
   switch (type) {
     case "bytes":
       formattedValue = formatBytes(value, { unit: byteUnit });
+      // A size in bytes is already the full value.
+      fullValue =
+        (byteUnit ?? findBestBytesUnit(value)) === "B"
+          ? undefined
+          : `${formatFullNumber(value)} bytes`;
       break;
-    case "ethereum":
-      formattedValue = prettyFormatWei(value, {
-        numberFormatOpts: { notation: "standard", ...numberFormatOpts },
+    case "ethereum": {
+      const amount = formatDisplayWei(value, {
+        notation: "standard",
+        ...numberFormatOpts,
       });
+
+      formattedValue = amount.text;
+      isSmallAmount = amount.isSmallAmount;
+      fullValue = formatWei(value);
       break;
-    case "fiat":
-      formattedValue = `${formatNumber(value, mode, {
+    }
+    case "fiat": {
+      const fiatFormatOpts = {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
         ...numberFormatOpts,
-      })} USD`;
+      };
+
+      formattedValue = `${formatNumber(value, mode, fiatFormatOpts)} USD`;
+      fullValue = isCompact
+        ? `${formatFullNumber(value, fiatFormatOpts)} USD`
+        : undefined;
       break;
+    }
     case "percentage":
       formattedValue = `${formatNumber(value, mode, {
         maximumFractionDigits: 2,
@@ -187,6 +216,11 @@ function parseMetricValue(
         maximumSignificantDigits: compact ? 2 : undefined,
         ...numberFormatOpts,
       });
+      fullValue = isCompact
+        ? [formatFullNumber(value, numberFormatOpts), defaultUnit]
+            .filter(Boolean)
+            .join(" ")
+        : undefined;
       break;
   }
 
@@ -203,6 +237,9 @@ function parseMetricValue(
     decimalPart,
     suffix,
     unit,
+    isSmallAmount,
+    // No tooltip when the short form is the same as the full value.
+    fullValue: fullValue === formattedValue ? undefined : fullValue,
   };
 }
 
@@ -233,15 +270,38 @@ function MetricLayout({
   );
 }
 
+/**
+ * Shows the full value in a tooltip when the card shows a shorter form of
+ * it, for example "3.04B".
+ */
+function FullValueTooltip({
+  fullValue,
+  children,
+}: {
+  fullValue?: string;
+  children: ReactNode;
+}) {
+  if (!fullValue) {
+    return <>{children}</>;
+  }
+
+  return (
+    <Tooltip>
+      <TooltipTrigger className="cursor-default text-left">
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>{fullValue}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 function Metric({
   primary,
   secondary,
   compact,
-  isValueFull,
   skeletonWidth = "60%",
 }: MetricProp & {
   compact?: boolean;
-  isValueFull?: boolean;
   skeletonWidth?: number | string;
 }) {
   const hasSecondary = secondary !== undefined;
@@ -255,7 +315,6 @@ function Metric({
   const parsedMetric = parseMetricValue(value ?? 0, {
     type,
     compact,
-    isValueFull,
     numberFormatOpts,
     unit,
     byteUnit,
@@ -267,9 +326,14 @@ function Metric({
   const formatDisplayedValue = (v: number) =>
     type === "days"
       ? formatDayCount(Math.round(v))
-      : `${formatNumber(v.toFixed(parsedMetric.decimalPart?.length ?? 0))}${
-          parsedMetric.suffix ?? ""
-        }`;
+      : `${formatNumber(
+          v.toFixed(parsedMetric.decimalPart?.length ?? 0),
+          "standard",
+          // A small amount shows all its significant digits.
+          parsedMetric.isSmallAmount
+            ? { maximumFractionDigits: parsedMetric.decimalPart?.length }
+            : undefined
+        )}${parsedMetric.suffix ?? ""}`;
   const valueProps = useSpring({
     value: parsedMetric.numericPart,
     from: { value: 0 },
@@ -284,24 +348,29 @@ function Metric({
         <div className="flex items-baseline gap-1 whitespace-nowrap dark:text-warmGray-50">
           <MetricLayout compact={compact}>
             {value === null ? (
-              "N/A"
+              // The value is not known.
+              <span className="text-contentTertiary-light dark:text-contentTertiary-dark">
+                N/A
+              </span>
             ) : (
-              // The invisible placeholder has the largest width of the value
-              // while it animates, so that the unit does not move. The
-              // animated value is on the placeholder.
-              <div className="grid">
-                <span
-                  aria-hidden="true"
-                  className="invisible col-start-1 row-start-1"
-                >
-                  {createPlaceholder(
-                    formatDisplayedValue(parsedMetric.numericPart)
-                  )}
+              <FullValueTooltip fullValue={parsedMetric.fullValue}>
+                {/* The invisible placeholder has the largest width of the
+                    value while it animates, so that the unit does not move.
+                    The animated value is on the placeholder. */}
+                <span className="grid">
+                  <span
+                    aria-hidden="true"
+                    className="invisible col-start-1 row-start-1"
+                  >
+                    {createPlaceholder(
+                      formatDisplayedValue(parsedMetric.numericPart)
+                    )}
+                  </span>
+                  <animated.span className="col-start-1 row-start-1">
+                    {valueProps.value.to(formatDisplayedValue)}
+                  </animated.span>
                 </span>
-                <animated.span className="col-start-1 row-start-1">
-                  {valueProps.value.to(formatDisplayedValue)}
-                </animated.span>
-              </div>
+              </FullValueTooltip>
             )}
           </MetricLayout>
           {value !== null && parsedMetric.unit && (
@@ -342,7 +411,6 @@ export const MetricCard: FC<MetricCardProps> = function ({
   description,
   breakdown,
   footer,
-  isValueFull = false,
   className,
   badge,
 }) {
@@ -391,7 +459,6 @@ export const MetricCard: FC<MetricCardProps> = function ({
           <Metric
             {...metric}
             compact={compact}
-            isValueFull={isValueFull}
             skeletonWidth={skeletonOpts?.primaryWidth}
           />
         )}

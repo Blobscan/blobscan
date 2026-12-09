@@ -39,15 +39,34 @@
         "fork": "dencun",
         "activationSlot": 14237696,
         "activationDate": "2024-03-11T18:30:20Z",
-        "maxBlobsPerBlock": 6,
-        "targetBlobsPerBlock": 3
+        "maxBlobsPerBlock": 2,
+        "targetBlobsPerBlock": 1
       },
       {
         "fork": "pectra",
         "activationSlot": 21405696,
         "activationDate": "2025-04-30T14:03:40Z",
-        "maxBlobsPerBlock": 9,
-        "targetBlobsPerBlock": 6
+        "maxBlobsPerBlock": 2,
+        "targetBlobsPerBlock": 1
+      }
+    ]
+  },
+  "10200": {
+    "name": "chiado",
+    "forks": [
+      {
+        "fork": "dencun",
+        "activationSlot": 8265728,
+        "activationDate": "2024-01-31T18:15:40Z",
+        "maxBlobsPerBlock": 2,
+        "targetBlobsPerBlock": 1
+      },
+      {
+        "fork": "pectra",
+        "activationSlot": 15171584,
+        "activationDate": "2025-03-06T09:43:40Z",
+        "maxBlobsPerBlock": 2,
+        "targetBlobsPerBlock": 1
       }
     ]
   },

@@ -1,6 +1,6 @@
 {
   "name": "@blobscan/auth",
-  "version": "0.0.38",
+  "version": "0.0.40",
   "private": true,
   "main": "./index.ts",
   "types": "./index.ts",
@@ -12,7 +12,7 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@blobscan/db": "workspace:^0.36.0",
+    "@blobscan/db": "workspace:^0.38.0",
     "@next-auth/prisma-adapter": "^1.0.5",
     "next": "~16.5.0",
     "next-auth": "^4.24.15",

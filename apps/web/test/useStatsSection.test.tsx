@@ -90,6 +90,27 @@ describe("useStatsSection", () => {
     });
   });
 
+  describe("when the URL has the old blob space section", () => {
+    it("should select the blocks section", () => {
+      router.query = { tab: "space" };
+
+      expect(renderSection(true).section).toBe("blocks");
+    });
+
+    it("should replace the URL with the blocks tab and keep the other params", () => {
+      router.query = { tab: "space", rollups: "base" };
+
+      renderSection(true);
+
+      expect(router.replace).toHaveBeenCalledTimes(1);
+      expect(router.replace).toHaveBeenCalledWith(
+        { pathname: "/stats", query: { rollups: "base", tab: "blocks" } },
+        undefined,
+        { shallow: true }
+      );
+    });
+  });
+
   describe("when the URL has the ETH price section on a network without it", () => {
     it("should select the blobs section", () => {
       router.query = { tab: "price" };

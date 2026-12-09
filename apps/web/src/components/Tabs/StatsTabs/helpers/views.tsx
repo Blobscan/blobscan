@@ -2,10 +2,14 @@ import type { FC, ReactNode } from "react";
 import { Fragment } from "react";
 
 import { MetricsSectionLayout } from "~/components/Layouts/MetricsSectionLayout";
-import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
+import type {
+  MetricsSectionCard,
+  MetricsSectionLayoutProps,
+} from "~/components/Layouts/MetricsSectionLayout";
 import { STAT_PAGE_NAMES } from "~/routes";
 import type { StatPageName } from "~/routes";
-import type { StatsVariant } from "../types";
+import type { StatsSectionProps, StatsVariant } from "../types";
+import { markUnavailable } from "./cards";
 import { CHART_COLUMNS } from "./charts";
 
 /** One detail page of a section: its chart and the cards about it. */
@@ -39,48 +43,36 @@ export function selectViews(
 }
 
 export type StatsViewsLayoutProps = {
-  variant: StatsVariant;
+  /** The section that shows the views. */
+  section: Pick<StatsSectionProps, "variant" | "metrics" | "page">;
   views: StatsChartView[];
-  /** The detail page that shows the views. Not used on the overview. */
-  page?: StatPageName;
   /**
-   * The names of the cards that the overview shows first, in this order.
-   * Use it to put the cards with a bar in the first row: the overview shows
-   * the cards of all the views, and a card without a bar in the row of a bar
-   * card grows to its height.
+   * True while the values of the cards load. After that, a card with no
+   * value shows N/A. By default, the cards load while the section has no
+   * metrics.
    */
-  overviewFirstCards?: string[];
+  isLoading?: boolean;
+  /** The maximum number of cards with a bar on one line. */
+  maxBarCardsPerLine?: MetricsSectionLayoutProps["maxBarCardsPerLine"];
 };
-
-function orderCards(
-  cards: MetricsSectionCard[],
-  firstNames: string[] = []
-): MetricsSectionCard[] {
-  const first = firstNames.flatMap((name) =>
-    cards.filter((card) => card.name === name)
-  );
-
-  return [...first, ...cards.filter((card) => !first.includes(card))];
-}
 
 /**
  * The cards and the charts of a section. The overview shows all of them. A
  * detail page shows only the charts and the cards of its view.
  */
 export const StatsViewsLayout: FC<StatsViewsLayoutProps> = function ({
-  variant,
+  section: { variant, metrics, page },
   views,
-  page,
-  overviewFirstCards,
+  isLoading = !metrics,
+  maxBarCardsPerLine,
 }) {
   const shown = selectViews(variant, views, page);
   const cards = shown.flatMap((view) => view.cards);
 
   return (
     <MetricsSectionLayout
-      cards={
-        variant === "overview" ? orderCards(cards, overviewFirstCards) : cards
-      }
+      cards={markUnavailable(cards, isLoading)}
+      maxBarCardsPerLine={maxBarCardsPerLine}
       chartColumns={CHART_COLUMNS[variant]}
     >
       {shown.map((view) => (

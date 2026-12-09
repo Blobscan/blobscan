@@ -226,6 +226,9 @@ export const env = createEnv({
         .url()
         .optional()
         .superRefine(requireIfEnvEnabled("SWARM_STORAGE_ENABLED")),
+      // Gateway the blob data URLs of Swarm references point at. Unset, no
+      // URL is returned for them.
+      SWARM_STORAGE_GATEWAY_URL: z.string().url().optional(),
       SWARM_CHUNKSTORM_ENABLED: booleanSchema.default(false),
       SWARM_CHUNKSTORM_URL: z
         .string()

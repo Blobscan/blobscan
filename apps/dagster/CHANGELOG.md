@@ -1,5 +1,45 @@
 # @blobscan/dagster
 
+## 0.11.2
+
+### Patch Changes
+
+- [#1216](https://github.com/Blobscan/blobscan/pull/1216) [`5e10d5d`](https://github.com/Blobscan/blobscan/commit/5e10d5dd013666f82b5b2cd5d5c5c4a71f763dd2) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - Add Chiado, Gnosis's testnet (chain id 10200), with Gnosis's blob parameters. `NETWORK_NAME=chiado` was accepted by the environment validation, but the chain was not defined, so the API and the web app could not start with it. The web app links Chiado's Blockscout and beacon explorers
+
+## 0.11.1
+
+### Patch Changes
+
+- [#1213](https://github.com/Blobscan/blobscan/pull/1213) [`6e4f17c`](https://github.com/Blobscan/blobscan/commit/6e4f17cf830499745ab0cd66601240131418f17a) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - Gnosis uses its own blob parameters: a 1 gwei minimum blob base fee, an update fraction of 1,112,826, and 1 target and 2 max blobs per block. Gnosis blob gas prices were computed with Ethereum mainnet's (1 wei minimum, 3 and 6 blobs, later 6 and 9), so blob fees were understated, and the blob space metrics used the wrong target and limit. Chains can now override the blob parameters of a fork. Gnosis blocks indexed before this release keep their stored blob gas price until it is recomputed
+
+## 0.11.0
+
+### Minor Changes
+
+- [#1170](https://github.com/Blobscan/blobscan/pull/1170) [`89b9005`](https://github.com/Blobscan/blobscan/commit/89b90054768a1ac78b68facfc863a812503ec7a8) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the blob space utilization and blob usage range metrics. Dagster counts the blocks of each hour from the block time boundaries. After the deploy, run a backfill of the `hourly_metrics` partitions.
+
+- [#1199](https://github.com/Blobscan/blobscan/pull/1199) [`c49d1fa`](https://github.com/Blobscan/blobscan/commit/c49d1fa86cee54804e10fbe87ae222b922a7a475) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - The runs that keep the metrics current (live and catch-up schedules, `all_time_metrics_schedule`, Declarative Automation and late-data runs) now carry `dagster/priority: 10`, so they start before backfill runs and get freed pool slots first. The backfill run limit in `dagster.yaml` now applies per backfill (2 runs each), so Declarative Automation runs, which Dagster launches as backfills, no longer wait behind a long backfill.
+
+- [#1187](https://github.com/Blobscan/blobscan/pull/1187) [`6d60c3f`](https://github.com/Blobscan/blobscan/commit/6d60c3f3f57060538ebe84abdf1406023c2407e1) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - Added ntfy as an alert destination. When `NTFY_URL` and `NTFY_TOKEN` are set, the Dagster alerts are also published to the `NTFY_TOPIC` topic (default `blobscan-dagster`), with a priority and an emoji tag taken from the alert. `DAGSTER_ALERT_WEBHOOK_URL` keeps working, and a failure of one destination doesn't stop the other. With `DAGSTER_UI_URL`, tapping a notification opens the failed run, backfill or asset in the Dagster UI.
+
+- [#1198](https://github.com/Blobscan/blobscan/pull/1198) [`5e3debf`](https://github.com/Blobscan/blobscan/commit/5e3debf230c8dbd14ca2333b6b1c039366637973) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - Added the `run_queue_backlog_alert` sensor: it alerts when runs that keep the metrics current (schedule, automation or manual runs) wait more than 20 minutes in the queue, usually behind a backfill that holds every slot, and names that backfill. It alerts again when the queue moves.
+
+- [#1181](https://github.com/Blobscan/blobscan/pull/1181) [`fb6d0eb`](https://github.com/Blobscan/blobscan/commit/fb6d0eba084994714aa0dc7f0a657b441d4e3de6) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the execution fees of blob transactions to the metrics tables: `totalExecutionBaseFee`, `totalPriorityFee`, `totalExecutionBaseFeeUsd`, and `totalPriorityFeeUsd`. `GET /stats/timeseries` and `GET /stats/overall` return them.
+
+  The execution fees of a metrics row are `null` when one or more of its transactions have no execution fee data (gas used, effective gas price, or base fee per gas of the block). The rollups and the all-time row follow the same rule. Before you use these metrics, run the transaction backfill (`pnpm --filter @blobscan/db backfill:transactions`), and then backfill all the `hourly_metrics` partitions in Dagster.
+
+- [#1182](https://github.com/Blobscan/blobscan/pull/1182) [`bc2d646`](https://github.com/Blobscan/blobscan/commit/bc2d64635be79097d2b3ce3ffe40f16453c4ac7f) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the time of each maximum and minimum value to the metrics tables: `max_blob_gas_price_at`, `min_blob_gas_price_at`, `max_eth_price_at` and `min_eth_price_at`. A blob gas price gets the timestamp of its block, and an ETH price gets the timestamp of its price row. When many rows have the same value, the time is the earliest one. The Dagster aggregation fills these columns at each level, and `stats.getOverall` and `stats.getTimeseries` return them. The columns stay `NULL` for the old rows until you backfill `hourly_metrics` in Dagster.
+
+- [#1185](https://github.com/Blobscan/blobscan/pull/1185) [`9afe716`](https://github.com/Blobscan/blobscan/commit/9afe716eb484da7b961d4f159787f213bb8fc839) Thanks [@PJColombo](https://github.com/PJColombo)! - Added `totalChainBlocks` to the metrics and the stats endpoints: the number of blocks of the period, with or without blobs. Use it as the divisor of a per-block value, for example `totalBlobGasLimit / totalChainBlocks`. The in-progress hour now has blob space values. Backfill all the `hourly_metrics` partitions to fill the older rows.
+
+- [#1197](https://github.com/Blobscan/blobscan/pull/1197) [`78f7345`](https://github.com/Blobscan/blobscan/commit/78f734597411056e0a7e30570df59ddb60025782) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the address activity metrics to the network metrics. Each network level reads the address metrics of the same level, and `hourly_metrics_job` runs `address_hourly_metrics` before `hourly_metrics`. The values of `total_unique_senders` and `total_unique_receivers` change. The address metrics have the new `received_first_non_self_block_timestamp`. After the deploy, backfill the address metrics and `address_all_time_metrics`, then all the `daily_metrics` partitions, the `hourly_metrics` partitions of the last 30 days, and `all_time_metrics`.
+
+### Patch Changes
+
+- [#1201](https://github.com/Blobscan/blobscan/pull/1201) [`b34c0f2`](https://github.com/Blobscan/blobscan/commit/b34c0f2ed87a57a474669349afdb4e608b39557e) Thanks [@PJColombo](https://github.com/PJColombo)! - `hourly_metrics` aggregates the blobs much faster. The blob query now reads the transactions and the blobs of the window with range scans and hash joins, and not with one lookup by hash for each blob row. On staging, one week went from 85 seconds to 5.6 seconds, and a different week went from 203 seconds to 9.9 seconds. The rows were the same. A backfill that aggregates all the hours again is now many times faster.
+
+- [#1200](https://github.com/Blobscan/blobscan/pull/1200) [`425e785`](https://github.com/Blobscan/blobscan/commit/425e785f35ee62afffd704acab356d999804df56) Thanks [@PabloCastellano](https://github.com/PabloCastellano)! - The operations guide now recommends a concurrency pool limit of 3 per metrics table instead of 1. It has to be above the per-backfill run limit (2), or a backfill can take every slot of a table and the live runs wait for it.
+
 ## 0.10.1
 
 ### Patch Changes

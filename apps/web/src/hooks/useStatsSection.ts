@@ -3,7 +3,7 @@ import { useSectionParam } from "./useSectionParam";
 export const STATS_SECTION_NAMES = [
   "blobs",
   "usage",
-  "space",
+  "blocks",
   "transactions",
   "gas",
   "fees",
@@ -13,6 +13,12 @@ export const STATS_SECTION_NAMES = [
 export type StatsSection = (typeof STATS_SECTION_NAMES)[number];
 
 const DEFAULT_SECTION: StatsSection = "blobs";
+
+// The old names of the sections. The Blocks section replaced the Blob Space
+// section.
+const SECTION_ALIASES: Readonly<Record<string, StatsSection>> = {
+  space: "blocks",
+};
 
 /**
  * The sections that the stats page shows. Only a network with an ETH price
@@ -28,8 +34,8 @@ export function getAvailableStatsSections(hasEthPrice?: boolean) {
  * The selected section of the stats page, from the URL, and the sections
  * that the page shows. Only a network with an ETH price shows the ETH price
  * section. An unknown value, for example a section of the old page, selects
- * the first section. The URL always has the selected tab: with no tab, the
- * URL gets `?tab=blobs`.
+ * the first section. The old `space` value selects the Blocks section. The
+ * URL always has the selected tab: with no tab, the URL gets `?tab=blobs`.
  */
 export function useStatsSection(hasEthPrice?: boolean) {
   const sections = getAvailableStatsSections(hasEthPrice);
@@ -42,6 +48,7 @@ export function useStatsSection(hasEthPrice?: boolean) {
       param: "tab",
       // The URL always shows the tab, also the first one.
       writeDefault: true,
+      aliases: SECTION_ALIASES,
     }),
     sections,
   };
