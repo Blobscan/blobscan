@@ -58,11 +58,11 @@ export function fillEmptyPeriods(
   global: TimeseriesDataset,
   metrics: readonly TimeseriesMetric[]
 ): TimeseriesDataset {
-  const source = selection.source as unknown as Source;
+  const source = getColumns(selection);
   const indexes = new Map(
     (source.timestamp ?? []).map((t, i) => [toTime(t), i])
   );
-  const timestamps = (global.source as unknown as Source).timestamp ?? [];
+  const timestamps = getColumns(global).timestamp ?? [];
   const columns = Object.fromEntries(
     metrics.map((metric) => [
       metric,

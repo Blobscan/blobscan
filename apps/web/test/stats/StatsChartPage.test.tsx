@@ -19,7 +19,10 @@ type QueryParams = {
 const { shown, queries, network, selection } = vi.hoisted(() => ({
   network: { hasEthPrice: true },
   selection: { isFiltered: false },
-  shown: { section: undefined as StatsSectionProps | undefined },
+  shown: {
+    section: undefined as StatsSectionProps | undefined,
+    description: undefined as string | undefined,
+  },
   queries: {
     categorized: undefined as unknown,
     global: undefined as unknown,
@@ -76,7 +79,14 @@ vi.mock("~/hooks/useBlobParams", () => ({
 vi.mock("~/components/ControlBars/TimeseriesControlBar", () => ({
   TimeseriesControlBar: () => null,
 }));
-vi.mock("~/components/SeoMetaTags", () => ({ SeoMetaTags: () => null }));
+// The test reads the description that the page gives to the meta tags.
+vi.mock("~/components/SeoMetaTags", () => ({
+  SeoMetaTags: ({ description }: { description?: string }) => {
+    shown.description = description;
+
+    return null;
+  },
+}));
 
 const DAY_1 = "2026-12-01T00:00:00.000Z";
 const DAY_2 = "2026-12-02T00:00:00.000Z";
@@ -160,6 +170,7 @@ function renderBreadcrumb(page: StatPageName) {
 
 beforeEach(() => {
   shown.section = undefined;
+  shown.description = undefined;
   queries.calls = [];
   network.hasEthPrice = true;
   selection.isFiltered = false;
@@ -323,14 +334,10 @@ describe("StatsChartPage", () => {
 
 describe("StatsChartPage description", () => {
   describe("when the page shows the Blobs chart", () => {
-    it("should name the unique blobs", () => {
-      const rendered = renderInDocument(<StatsChartPage page="blobs" />);
+    it("should name the unique blobs in the meta description", () => {
+      renderMetrics("blobs", [BASE]);
 
-      unmount = rendered.unmount;
-
-      expect(rendered.container.textContent).toContain(
-        "the number of unique blobs"
-      );
+      expect(shown.description).toContain("the number of unique blobs");
     });
   });
 });
