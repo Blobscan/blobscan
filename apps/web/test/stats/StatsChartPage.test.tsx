@@ -16,9 +16,13 @@ type QueryParams = {
   enabled?: boolean;
 };
 
-const { shown, queries, network } = vi.hoisted(() => ({
+const { shown, queries, network, selection } = vi.hoisted(() => ({
   network: { hasEthPrice: true },
-  shown: { section: undefined as StatsSectionProps | undefined },
+  selection: { isFiltered: false },
+  shown: {
+    section: undefined as StatsSectionProps | undefined,
+    description: undefined as string | undefined,
+  },
   queries: {
     categorized: undefined as unknown,
     global: undefined as unknown,
@@ -62,7 +66,7 @@ vi.mock("~/hooks/useUrlState", () => ({
 vi.mock("~/hooks/useStatsFilters", () => ({
   useStatsFilters: () => ({
     filters: { categories: [], rollups: [] },
-    isFiltered: false,
+    isFiltered: selection.isFiltered,
   }),
 }));
 vi.mock("~/hooks/useChain", () => ({ useChain: () => undefined }));
@@ -75,7 +79,14 @@ vi.mock("~/hooks/useBlobParams", () => ({
 vi.mock("~/components/ControlBars/TimeseriesControlBar", () => ({
   TimeseriesControlBar: () => null,
 }));
-vi.mock("~/components/SeoMetaTags", () => ({ SeoMetaTags: () => null }));
+// The test reads the description that the page gives to the meta tags.
+vi.mock("~/components/SeoMetaTags", () => ({
+  SeoMetaTags: ({ description }: { description?: string }) => {
+    shown.description = description;
+
+    return null;
+  },
+}));
 
 const DAY_1 = "2026-12-01T00:00:00.000Z";
 const DAY_2 = "2026-12-02T00:00:00.000Z";
@@ -159,8 +170,10 @@ function renderBreadcrumb(page: StatPageName) {
 
 beforeEach(() => {
   shown.section = undefined;
+  shown.description = undefined;
   queries.calls = [];
   network.hasEthPrice = true;
+  selection.isFiltered = false;
 });
 
 afterEach(() => {
@@ -191,6 +204,28 @@ describe("StatsChartPage", () => {
 
       expect(metrics?.avgBlobBaseFee).toBe(20);
       expect(metrics?.avgBlobUsageSize).toBe(200);
+    });
+  });
+
+  // One blob first appears in transactions of the two rollups on day 1, so
+  // each rollup row counts it. The global row counts it one time.
+  describe("when a blob first appears in two rollups", () => {
+    const base = dataset("rollup-base", { totalUniqueBlobs: [3, 2] });
+    const arbitrum = dataset("rollup-arbitrum", { totalUniqueBlobs: [2, 1] });
+    const global = dataset("global", { totalUniqueBlobs: [4, 3] });
+
+    it("should count the blob one time without a filter", () => {
+      const metrics = renderMetrics("blobs", [base, arbitrum], global);
+
+      expect(metrics?.totalUniqueBlobs).toBe(7);
+    });
+
+    it("should add the unique blobs of the selected rollups with a filter", () => {
+      selection.isFiltered = true;
+
+      const metrics = renderMetrics("blobs", [base, arbitrum], global);
+
+      expect(metrics?.totalUniqueBlobs).toBe(8);
     });
   });
 
@@ -293,6 +328,16 @@ describe("StatsChartPage", () => {
 
     it("should give the metrics of the global dataset", () => {
       expect(renderMetrics("eth-price", undefined)?.minEthPrice).toBe(2900);
+    });
+  });
+});
+
+describe("StatsChartPage description", () => {
+  describe("when the page shows the Blobs chart", () => {
+    it("should name the unique blobs in the meta description", () => {
+      renderMetrics("blobs", [BASE]);
+
+      expect(shown.description).toContain("the number of unique blobs");
     });
   });
 });
