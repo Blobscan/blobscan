@@ -58,7 +58,7 @@ The pipeline aggregates blob and transaction data into `hourly_metrics`, then
 rolls it up into `daily_metrics`, `weekly_metrics`, `monthly_metrics`,
 `yearly_metrics` and `all_time_metrics`.
 
-- **`live_hourly_schedule`** refreshes the in-progress hour every 10 minutes.
+- **`live_hourly_schedule`** refreshes the in-progress hour every 5 minutes.
   `hourly_catch_up_schedule` re-aggregates the last 3 hours at :05 to pick up
   late data and reorgs.
 - **`metrics_late_data_sensor`** re-aggregates the older hours that the
@@ -69,8 +69,8 @@ rolls it up into `daily_metrics`, `weekly_metrics`, `monthly_metrics`,
   includes the in-progress period, so each live update of `hourly_metrics`
   cascades to daily, then weekly and monthly, then yearly, within about a
   minute.
-- **`all_time_metrics_schedule`** fully refreshes `all_time_metrics` every 10
-  minutes (at :05, :15, ...), after the cascade. It does not run from an
+- **`all_time_metrics_schedule`** fully refreshes `all_time_metrics` every 5
+  minutes (at :03, :08, ...), after the cascade. It does not run from an
   automation condition, so a full refresh does not run once for each level.
   It is running by default.
 - The other schedules are created stopped: enable them in the UI after

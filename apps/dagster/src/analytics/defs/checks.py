@@ -55,7 +55,9 @@ if TYPE_CHECKING:
 # The consistency checks run once an hour, after the catch-up runs of :05 and
 # the cascade that follows them.
 CONSISTENCY_CHECKS_CRON = "20 * * * *"
-# Every 10 minutes, a few minutes after each live hourly run.
+# Every 10 minutes, 2 minutes after a live hourly run. The live schedule
+# runs every 5 minutes, but the check fails only after a lag of an hour, so
+# it does not run after each live run.
 FRESHNESS_CHECK_CRON = "7-59/10 * * * *"
 
 # The hours that the source check compares, before the hours that the hourly

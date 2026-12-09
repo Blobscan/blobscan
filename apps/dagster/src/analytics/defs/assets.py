@@ -87,7 +87,7 @@ def _address_dep(
 
 # Materialize every partition, the current (in-progress) one too, when its
 # upstream partitions are updated. The live schedule refreshes the current
-# hourly partition every 10 minutes, so the current partition of each rollup
+# hourly partition every 5 minutes, so the current partition of each rollup
 # level follows in a cascade: hourly -> daily -> weekly/monthly -> yearly.
 #
 # eager() only targets the latest partition, so in_latest_time_window() is

@@ -25,8 +25,8 @@ import {
   serializeSums,
 } from "./helpers";
 
-// Dagster updates the metrics every 10 minutes. The cache keeps a result for
-// the same time.
+// Dagster updates the metrics every 5 minutes. The cache keeps a result for
+// 10 minutes, because a ranking does not have a live period.
 const CACHE_TTL_SECONDS = 10 * 60;
 
 const DEFAULT_PAGE_SIZE = 10;
