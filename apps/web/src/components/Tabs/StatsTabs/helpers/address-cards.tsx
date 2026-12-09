@@ -677,8 +677,9 @@ const DETAIL_CARDS: Partial<
   Record<StatPageName, (context: DetailCardsContext) => MetricsSectionCard[]>
 > = {
   // The chart of this page has no role selector, so its cards are of the
-  // addresses. The bar of the first card has the parts of each role.
-  "active-addresses": ({ role, activity, timeFrame, periods }) => [
+  // addresses, also when the URL has a role. The bar of the first card has
+  // the parts of each role.
+  "active-addresses": ({ activity, timeFrame, periods }) => [
     buildUniqueActiveCard({
       role: DEFAULT_NETWORK_ADDRESS_ROLE,
       activity,
@@ -689,7 +690,7 @@ const DETAIL_CARDS: Partial<
       buildPeriodAverageCards(activeRole, "active", periods)
     ),
     ...buildAvgActiveDaysCards({
-      role,
+      role: DEFAULT_NETWORK_ADDRESS_ROLE,
       activity,
       scope: TIME_FRAME_SCOPE,
       timeFrame,

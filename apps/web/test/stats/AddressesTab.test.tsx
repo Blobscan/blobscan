@@ -609,6 +609,17 @@ describe("AddressesTab", () => {
     });
   });
 
+  describe("when the URL of the active addresses page has a role", () => {
+    it("should show the active days of the addresses", () => {
+      const cards = renderDetail("active-addresses", { role: "senders" });
+
+      expect(card(cards, "Avg. Active Days")?.metric?.primary.value).toBe(4.25);
+      expect(card(cards, "Avg. Active Days")?.description).toContain(
+        "one of the active addresses"
+      );
+    });
+  });
+
   describe("when the time frame is one day", () => {
     it("should not show the Avg. Active Days card", () => {
       const cards = renderDetail("active-addresses", { timeFrame: "1d" });
