@@ -15,6 +15,8 @@ export const STAT_PAGE_NAMES = [
   "blob-usage-size-distribution",
   "blob-space-utilization",
   "total-blocks",
+  "avg-blobs-per-block",
+  "avg-blob-txs-per-block",
   "total-transactions",
   "active-addresses",
   "address-flow",

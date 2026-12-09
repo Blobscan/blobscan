@@ -2,6 +2,9 @@ import { ActiveAddressesChart } from "~/components/TimeseriesCharts/ActiveAddres
 import { ActiveRollupsChart } from "~/components/TimeseriesCharts/ActiveRollupsChart";
 import { ActiveSendersChart } from "~/components/TimeseriesCharts/ActiveSendersChart";
 import { AddressFlowChart } from "~/components/TimeseriesCharts/AddressFlowChart";
+import { AvgBlobTxsPerBlockChart } from "~/components/TimeseriesCharts/AvgBlobTxsPerBlockChart";
+import { AvgBlobsPerBlockChart } from "~/components/TimeseriesCharts/AvgBlobsPerBlockChart";
+import { BlocksChart } from "~/components/TimeseriesCharts/BlocksChart";
 import { TotalAddressesChart } from "~/components/TimeseriesCharts/TotalAddressesChart";
 import { TotalBlobGasUsedChart } from "~/components/TimeseriesCharts/TotalBlobGasUsedChart";
 import { TotalUniqueAddressesChart } from "~/components/TimeseriesCharts/TotalUniqueAddressesChart";
@@ -60,7 +63,9 @@ export function getGlobalMetrics(
     "maxBlobGasPrice",
     "avgBlobGasPrice",
     "minBlobGasPrice",
-    "totalBlocks",
+    ...BlocksChart.requiredMetrics,
+    ...AvgBlobsPerBlockChart.requiredMetrics,
+    ...AvgBlobTxsPerBlockChart.requiredMetrics,
     // The address metrics. Only the active senders have values by category
     // and rollup, so the other address charts are for all the network.
     ...TotalUniqueAddressesChart.requiredMetrics,

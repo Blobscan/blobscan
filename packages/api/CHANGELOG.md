@@ -1,5 +1,21 @@
 # @blobscan/api
 
+## 0.49.0
+
+### Minor Changes
+
+- [#1205](https://github.com/Blobscan/blobscan/pull/1205) [`d7a12bf`](https://github.com/Blobscan/blobscan/commit/d7a12bf184e3c7428a54183e247a707f6b415dde) Thanks [@PJColombo](https://github.com/PJColombo)! - Added `minActiveDays` and `maxActiveDays` to each role of `GET /stats/address-activity`: the lowest and the highest number of active days of one address in the time frame. The values are null for the `All` time frame.
+
+- [#1202](https://github.com/Blobscan/blobscan/pull/1202) [`5d39f33`](https://github.com/Blobscan/blobscan/commit/5d39f33604321c6af3820a26e20b3d37336876de) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the rankings endpoint (`/rankings/{entity}`). It returns the rollups or the sender addresses in the order of a metric (blobs, blob transactions, total fee or blob usage size), for a rolling window of 24 hours, 7 days or 30 days. The `category` parameter gives only the sender addresses with a rollup label or only the ones with no rollup label. Each row has its rank, its rank in the previous window, its share of the network total, and the values of the metric through the window.
+
+- [#1221](https://github.com/Blobscan/blobscan/pull/1221) [`35b145e`](https://github.com/Blobscan/blobscan/commit/35b145ed8e6e5dce9ea52f23f84f3ec00bd4ccfa) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the 6M (`180d`) time frame to the time frame selector of the chart pages and of the address analytics. It allows the `day` and `week` granularities. The `180d` time frame of `/stats/timeseries` does not allow `granularity=month` now.
+
+### Patch Changes
+
+- Updated dependencies [[`5d39f33`](https://github.com/Blobscan/blobscan/commit/5d39f33604321c6af3820a26e20b3d37336876de)]:
+  - @blobscan/db@0.39.0
+  - @blobscan/blob-storage-manager@0.15.9
+
 ## 0.48.4
 
 ### Patch Changes

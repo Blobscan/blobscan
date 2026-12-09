@@ -9,7 +9,7 @@ import { cacheTRPCQuery, normalize } from "../../utils";
 import { buildStatsPath } from "./helpers";
 
 // The current day is included, and Dagster updates the address metrics every
-// 10 minutes. Thus the cache is short, the same as the current period of
+// 5 minutes. Thus the cache is short, the same as the current period of
 // stats.getTimeseries.
 const CACHE_TTL_SECONDS = 60;
 

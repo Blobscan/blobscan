@@ -8,6 +8,7 @@ import {
   ROLLUP_CATEGORY_DATASET_ID,
   toSingleDataset,
 } from "~/components/TimeseriesCharts/helpers";
+import { getColumns } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesMetric } from "~/types";
 import type { StatsQuery, StatsSectionProps } from "../types";
@@ -18,8 +19,6 @@ export const SELECTION_BLOB_SPACE_METRICS = [
   "totalBlobGasUsed",
   ...BLOB_USAGE_TOTAL_METRICS,
 ] as const satisfies readonly TimeseriesMetric[];
-
-type Source = Record<string, unknown[] | undefined>;
 
 function toArray(datasets?: TimeseriesDataset | TimeseriesDataset[]) {
   if (!datasets) {
@@ -94,11 +93,11 @@ export function addSelectionUtilization(
   selection: TimeseriesDataset,
   global: TimeseriesDataset
 ): TimeseriesDataset {
-  const globalSource = global.source as unknown as Source;
+  const globalSource = getColumns(global);
   const globalIndexes = new Map(
     (globalSource.timestamp ?? []).map((t, i) => [toTime(t), i])
   );
-  const source = selection.source as unknown as Source;
+  const source = getColumns(selection);
   const timestamps = source.timestamp ?? [];
   const capacityColumns = Object.fromEntries(
     BLOB_SPACE_CAPACITY_METRICS.map((metric) => [

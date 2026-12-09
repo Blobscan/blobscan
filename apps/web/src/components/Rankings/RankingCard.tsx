@@ -251,7 +251,9 @@ function getSkeletonRows(columnCount: number): TableRow[] {
           className="flex h-12 items-center"
           aria-hidden="true"
         >
-          <Skeleton width="100%" height={16} />
+          {/* The container of the skeleton is a flex item. Without a
+              width, it has the width of its content, which is zero. */}
+          <Skeleton containerClassName="w-full" height={16} />
         </div>
       ),
       // The trend column does not show on a narrow screen.

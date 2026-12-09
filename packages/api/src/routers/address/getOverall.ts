@@ -25,7 +25,7 @@ import {
 } from "./helpers";
 
 // The cache keeps a result for 60 seconds. Dagster updates the address
-// metrics every 10 minutes, thus a cached result is at most 60 seconds older
+// metrics every 5 minutes, thus a cached result is at most 60 seconds older
 // than the database.
 const CACHE_TTL_SECONDS = 60;
 

@@ -57,7 +57,15 @@ export const RankingWindowDates: FC<RankingWindowDatesProps> = function ({
         </span>
       ) : (
         <span role="status" aria-label="Loading the dates of the window">
-          <Skeleton width={150} size="sm" />
+          {/* The container of the skeleton is a flex container, so the
+              skeleton is in the middle of the line. In the default
+              container, the skeleton is on the baseline of the text, and
+              it is then higher than the icon. */}
+          <Skeleton
+            width={150}
+            size="sm"
+            containerClassName="flex items-center"
+          />
         </span>
       )}
     </ContentReveal>

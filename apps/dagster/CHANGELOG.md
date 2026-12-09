@@ -1,5 +1,11 @@
 # @blobscan/dagster
 
+## 0.12.0
+
+### Minor Changes
+
+- [#1202](https://github.com/Blobscan/blobscan/pull/1202) [`5d39f33`](https://github.com/Blobscan/blobscan/commit/5d39f33604321c6af3820a26e20b3d37336876de) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the execution fees to the address metrics tables: `sent_total_execution_base_fee`, `sent_total_priority_fee` and their USD columns, and the same columns with the `received_` prefix. A row has NULL in these columns when one or more of its transactions have no execution fee data. After the migration, backfill the address metrics partitions in Dagster to fill the old rows.
+
 ## 0.11.2
 
 ### Patch Changes

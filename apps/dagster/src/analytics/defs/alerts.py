@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     )
     from dagster._core.storage.dagster_run import RunRecord
 
-# hourly_metrics is refreshed every 10 minutes by the live schedule, so not
+# hourly_metrics is refreshed every 5 minutes by the live schedule, so not
 # being updated for this long means the pipeline is stuck.
 HOURLY_METRICS_STALE_AFTER_SECONDS = 30 * 60
 
@@ -54,7 +54,7 @@ _PLANNED = AssetCheckExecutionRecordStatus.PLANNED
 
 # A run that keeps the metrics current (a live or catch-up schedule run, or a
 # Declarative Automation run) waiting this long in the queue is stuck behind
-# something: the live schedule runs every 10 minutes.
+# something: the live schedule runs every 5 minutes.
 QUEUED_RUN_ALERT_AFTER_SECONDS = 20 * 60
 _QUEUED_RUNS_PER_EVALUATION = 1000
 _AUTOMATION_TAG = "dagster/from_automation_condition"

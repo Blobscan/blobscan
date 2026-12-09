@@ -1,5 +1,12 @@
 # @blobscan/syncers
 
+## 0.8.8
+
+### Patch Changes
+
+- Updated dependencies [[`5d39f33`](https://github.com/Blobscan/blobscan/commit/5d39f33604321c6af3820a26e20b3d37336876de)]:
+  - @blobscan/db@0.39.0
+
 ## 0.8.7
 
 ### Patch Changes

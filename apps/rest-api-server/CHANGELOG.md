@@ -1,5 +1,16 @@
 # @blobscan/rest-api-server
 
+## 0.20.2
+
+### Patch Changes
+
+- Updated dependencies [[`d7a12bf`](https://github.com/Blobscan/blobscan/commit/d7a12bf184e3c7428a54183e247a707f6b415dde), [`5d39f33`](https://github.com/Blobscan/blobscan/commit/5d39f33604321c6af3820a26e20b3d37336876de), [`5d39f33`](https://github.com/Blobscan/blobscan/commit/5d39f33604321c6af3820a26e20b3d37336876de), [`35b145e`](https://github.com/Blobscan/blobscan/commit/35b145ed8e6e5dce9ea52f23f84f3ec00bd4ccfa)]:
+  - @blobscan/api@0.49.0
+  - @blobscan/db@0.39.0
+  - @blobscan/blob-propagator@0.11.10
+  - @blobscan/blob-storage-manager@0.15.9
+  - @blobscan/syncers@0.8.8
+
 ## 0.20.1
 
 ### Patch Changes
