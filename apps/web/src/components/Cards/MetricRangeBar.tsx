@@ -42,6 +42,11 @@ export type MetricRangeBarProps = {
    * and shows its short amount.
    */
   markers?: readonly MetricRangeBarMarker[];
+  /**
+   * True to show no amounts under the bar. Use it when markers show the
+   * amounts of the ends.
+   */
+  hideScale?: boolean;
   /** See MetricProgressBar. */
   type?: MetricProgressBarType;
   /** The unit of a count, for example "blobs". Not used with "bytes". */
@@ -66,7 +71,8 @@ const SCALE_AMOUNT_CLASS_NAME =
  * example the average. The bar has no fill: it is not a part of a total. The
  * amounts of the ends are under the bar, and their tooltips show the full
  * amounts and their details, for example dates. Markers can show other
- * values on the bar.
+ * values on the bar, or the ends of the bar in place of the amounts under
+ * it.
  *
  * When the lowest and the highest values are the same, the bar has no
  * length, so it is not shown.
@@ -76,6 +82,7 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
   valueLabel,
   range: { min, max },
   markers = [],
+  hideScale = false,
   type = "count",
   unit,
   ariaLabel,
@@ -160,10 +167,12 @@ export const MetricRangeBar: FC<MetricRangeBarProps> = function ({
           {amountTooltip(valueLabel, value)}
         </Tooltip>
       </div>
-      <BarScale
-        start={scaleAmount(min, true)}
-        total={scaleAmount(max, false)}
-      />
+      {!hideScale && (
+        <BarScale
+          start={scaleAmount(min, true)}
+          total={scaleAmount(max, false)}
+        />
+      )}
     </div>
   );
 };

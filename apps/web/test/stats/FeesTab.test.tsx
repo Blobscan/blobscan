@@ -325,6 +325,7 @@ describe("FeesTab", () => {
     it("should show the cards of the total fees and of the fee per transaction", () => {
       expect(names(renderCards())).toEqual([
         "Total Fees",
+        "Total Fees by Rollup",
         "Wasted Blob Fees",
         "ETH Burned",
         "Total Tx Fees Saved",
@@ -340,7 +341,10 @@ describe("FeesTab", () => {
   describe("when the tab is on the detail page of a chart", () => {
     it.each([
       { page: "fees", cards: ["Total Fees", "ETH Burned"] },
-      { page: "total-fees", cards: ["Wasted Blob Fees"] },
+      {
+        page: "total-fees",
+        cards: ["Total Fees by Rollup", "Wasted Blob Fees"],
+      },
       { page: "tx-fees-saved", cards: ["Total Tx Fees Saved"] },
       { page: "avg-fees", cards: ["Avg. Fee per Tx", "Avg. Max Blob Gas Fee"] },
       {
@@ -383,7 +387,7 @@ describe("FeesTab", () => {
   });
 
   describe("when the tab is on the overview", () => {
-    it("should show the two cards with a bar on the first line", () => {
+    it("should show the three cards with a bar on the first line", () => {
       renderCards();
 
       const rowBreak = container.querySelector("[data-row-break]");
@@ -395,8 +399,8 @@ describe("FeesTab", () => {
       }
 
       expect(container.querySelectorAll("[data-row-break]")).toHaveLength(1);
-      // Total Fees and Wasted Blob Fees.
-      expect(cardsBefore).toHaveLength(2);
+      // Total Fees, Total Fees by Rollup and Wasted Blob Fees.
+      expect(cardsBefore).toHaveLength(3);
     });
   });
 
@@ -470,6 +474,353 @@ describe("FeesTab", () => {
           "Blob2 Ether66.7% of the total"
         );
       });
+    });
+  });
+
+  describe("when the tab shows the total fees by rollup", () => {
+    function fees(
+      blob: number,
+      usd?: number
+    ): NonNullable<StatsSectionProps["metrics"]> {
+      return {
+        totalBlobBaseFee: BigInt(blob),
+        totalExecutionBaseFee: BigInt(0),
+        totalPriorityFee: BigInt(0),
+        totalBlobBaseFeeUsd: usd,
+      };
+    }
+
+    const DIMENSION_METRICS: StatsSectionProps["dimensionMetrics"] = [
+      { id: "category-other", metrics: fees(3e18, 12000) },
+      { id: "rollup-base", metrics: fees(1e18, 4000) },
+      { id: "rollup-arbitrum", metrics: fees(4e18, 16000) },
+      // A rollup with no blob transactions in the period.
+      { id: "rollup-optimism", metrics: {} },
+    ];
+
+    async function renderRollupBar(
+      props: Partial<StatsSectionProps> = {},
+      hasEthPrice = true
+    ) {
+      const footer = card(
+        renderCards({
+          hasEthPrice,
+          dimensionMetrics: DIMENSION_METRICS,
+          ...props,
+        }),
+        "Total Fees by Rollup"
+      )?.footer;
+
+      await renderFooter(footer);
+    }
+
+    it("should show the total fees of the selection as the value", () => {
+      const cards = renderCards({
+        hasEthPrice: false,
+        metrics: {
+          ...PROPS.metrics,
+          totalExecutionBaseFee: BigInt(60),
+          totalPriorityFee: BigInt(20),
+        },
+      });
+
+      expect(card(cards, "Total Fees by Rollup")?.metric?.primary.value).toBe(
+        BigInt(180)
+      );
+    });
+
+    it("should show the rollups with fees from the largest fee, then the other category", async () => {
+      await renderRollupBar();
+
+      expect(legendItems()).toEqual([
+        "Arbitrum4 Ether",
+        "Base1 Ether",
+        "Other3 Ether",
+      ]);
+    });
+
+    it("should show the USD value and the share in the tooltip", async () => {
+      await renderRollupBar();
+
+      await act(async () =>
+        footerContainer
+          .querySelector<HTMLElement>(
+            '[role="group"] button[aria-label="Arbitrum"]'
+          )
+          ?.focus()
+      );
+
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+        "Arbitrum4 Ether$16,000.0050% of the total"
+      );
+    });
+
+    describe("when the rollup metrics load", () => {
+      it("should show a placeholder and no legend", async () => {
+        await renderRollupBar({ dimensionMetrics: undefined });
+
+        expect(legendItems()).toEqual([]);
+        expect(footerContainer.querySelector('[role="group"]')).toBeNull();
+      });
+    });
+
+    describe("when a rollup has no execution fee data", () => {
+      it("should show that the execution fee data is not available", async () => {
+        await renderRollupBar({
+          dimensionMetrics: [
+            { id: "rollup-base", metrics: { totalBlobBaseFee: BigInt(1e18) } },
+          ],
+        });
+
+        expect(footerContainer.textContent).toBe("No execution fee data");
+      });
+    });
+
+    describe("when there are more rollups than the bar shows", () => {
+      const ROLLUPS = [
+        "arbitrum",
+        "base",
+        "blast",
+        "linea",
+        "mode",
+        "optimism",
+        "scroll",
+        "starknet",
+        "zksync",
+        "zora",
+        "taiko",
+        "mantle",
+      ] as const;
+
+      function manyRollups(
+        count: number
+      ): StatsSectionProps["dimensionMetrics"] {
+        return [
+          { id: "category-other", metrics: fees(1e17, 400) },
+          ...ROLLUPS.slice(0, count).map((rollup, i) => ({
+            id: `rollup-${rollup}` as const,
+            metrics: fees((12 - i) * 1e18, (12 - i) * 4000),
+          })),
+        ];
+      }
+
+      it("should show the 9 largest rollups, the other rollups together, then the other category", async () => {
+        await renderRollupBar({ dimensionMetrics: manyRollups(12) });
+
+        expect(legendItems()).toEqual([
+          "Arbitrum12 Ether",
+          "Base11 Ether",
+          "Blast10 Ether",
+          "Linea9 Ether",
+          "Mode8 Ether",
+          "Optimism7 Ether",
+          "Scroll6 Ether",
+          "Starknet5 Ether",
+          "zkSync4 Ether",
+          "3 more rollups6 Ether",
+          "Other0.1 Ether",
+        ]);
+      });
+
+      it("should show one segment for the other rollups together", async () => {
+        await renderRollupBar({ dimensionMetrics: manyRollups(12) });
+
+        expect(
+          footerContainer.querySelectorAll('[role="group"] button')
+        ).toHaveLength(11);
+      });
+
+      it("should show the sum of the other rollups in the tooltip of their segment", async () => {
+        await renderRollupBar({ dimensionMetrics: manyRollups(12) });
+
+        await act(async () =>
+          footerContainer
+            .querySelector<HTMLElement>(
+              '[role="group"] button[aria-label="3 more rollups"]'
+            )
+            ?.focus()
+        );
+
+        expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+          "3 more rollups6 Ether$24,000.007.7% of the total"
+        );
+      });
+
+      it("should show up to 20 rollups on the detail page", async () => {
+        await renderRollupBar({
+          variant: "detail",
+          page: "total-fees",
+          dimensionMetrics: manyRollups(12),
+        });
+
+        expect(legendItems()).toHaveLength(13);
+        expect(footerContainer.textContent).not.toContain("more rollups");
+      });
+    });
+
+    describe("when some rollups have less than 1% of the total fees", () => {
+      const SMALL_ROLLUPS: StatsSectionProps["dimensionMetrics"] = [
+        { id: "category-other", metrics: fees(10e18) },
+        { id: "rollup-base", metrics: fees(60e18) },
+        { id: "rollup-arbitrum", metrics: fees(29e18) },
+        { id: "rollup-zora", metrics: fees(6e17) },
+        { id: "rollup-mode", metrics: fees(4e17) },
+      ];
+
+      it("should show these rollups together in one segment", async () => {
+        await renderRollupBar({ dimensionMetrics: SMALL_ROLLUPS });
+
+        expect(legendItems()).toEqual([
+          "Base60 Ether",
+          "Arbitrum29 Ether",
+          "2 more rollups1 Ether",
+          "Other10 Ether",
+        ]);
+      });
+
+      it("should keep the segment of a rollup that is the only small one", async () => {
+        await renderRollupBar({
+          dimensionMetrics: SMALL_ROLLUPS?.slice(0, 4),
+        });
+
+        expect(legendItems()).toEqual([
+          "Base60 Ether",
+          "Arbitrum29 Ether",
+          "Zora0.6 Ether",
+          "Other10 Ether",
+        ]);
+      });
+    });
+
+    describe("when a rollup has exactly 1% of the total fees", () => {
+      // The amounts are in ether. A number does not hold these amounts in
+      // wei exactly, so the test makes them from integers.
+      function etherFees(ether: number) {
+        return {
+          ...fees(0),
+          totalBlobBaseFee: BigInt(ether) * BigInt(1e18),
+        };
+      }
+
+      it("should show that rollup with its own segment", async () => {
+        await renderRollupBar({
+          dimensionMetrics: [
+            { id: "category-other", metrics: etherFees(100) },
+            { id: "rollup-base", metrics: etherFees(12000) },
+            { id: "rollup-zora", metrics: etherFees(123) },
+            { id: "rollup-blast", metrics: etherFees(39) },
+            { id: "rollup-mode", metrics: etherFees(38) },
+          ],
+        });
+
+        expect(legendItems()).toEqual([
+          "Base12K Ether",
+          "Zora123 Ether",
+          "2 more rollups77 Ether",
+          "Other100 Ether",
+        ]);
+      });
+    });
+
+    describe("when all the rollups have less than 1% of the total fees", () => {
+      it("should show the rollups together in one segment with their number", async () => {
+        await renderRollupBar({
+          dimensionMetrics: [
+            { id: "category-other", metrics: fees(99e18) },
+            { id: "rollup-base", metrics: fees(6e17) },
+            { id: "rollup-arbitrum", metrics: fees(4e17) },
+          ],
+        });
+
+        expect(legendItems()).toEqual(["2 rollups1 Ether", "Other99 Ether"]);
+      });
+    });
+
+    describe("when only one rollup is more than the bar shows", () => {
+      it("should show that rollup with its own segment", async () => {
+        const dimensionMetrics: StatsSectionProps["dimensionMetrics"] = [
+          "arbitrum",
+          "base",
+          "blast",
+          "linea",
+          "mode",
+          "optimism",
+          "scroll",
+          "starknet",
+          "zksync",
+          "zora",
+        ].map((rollup, i) => ({
+          id: `rollup-${rollup}` as "rollup-base",
+          metrics: fees((12 - i) * 1e18),
+        }));
+
+        await renderRollupBar({ dimensionMetrics });
+
+        expect(legendItems()).toHaveLength(10);
+        expect(footerContainer.textContent).not.toContain("more rollups");
+      });
+    });
+  });
+
+  describe("when the bar of an average fee has periods with different averages", () => {
+    const DATASETS = [
+      {
+        id: "rollup-base",
+        granularity: "day",
+        source: {
+          timestamp: [
+            new Date("2026-12-01T00:00:00Z"),
+            new Date("2026-12-02T00:00:00Z"),
+          ],
+          totalTransactions: [2, 3],
+          totalMaxBlobGasFee: ["40", "90"],
+        },
+      },
+    ] as unknown as TimeseriesDataset[];
+
+    async function renderAvgMaxBar() {
+      const footer = card(
+        renderCards({
+          variant: "detail",
+          page: "avg-fees",
+          metrics: { avgMaxBlobGasFee: 26 },
+          categorized: { datasets: DATASETS, isLoading: false },
+        }),
+        "Avg. Max Blob Gas Fee"
+      )?.footer;
+
+      await renderFooter(footer);
+    }
+
+    function markerLabel(name: string) {
+      return [...footerContainer.querySelectorAll<HTMLElement>("button")].find(
+        (b) => b.textContent?.startsWith(name)
+      );
+    }
+
+    it("should show markers with the lowest and the highest averages", async () => {
+      await renderAvgMaxBar();
+
+      expect(markerLabel("Min avg")?.textContent).toBe("Min avg 20 wei");
+      expect(markerLabel("Max avg")?.textContent).toBe("Max avg 30 wei");
+    });
+
+    it("should show the period of an average in the tooltip of its marker", async () => {
+      await renderAvgMaxBar();
+
+      await act(async () => markerLabel("Max avg")?.focus());
+
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+        "Highest daily average30 wei on Dec 2, 2026"
+      );
+    });
+
+    it("should not show the amounts of the ends under the bar", async () => {
+      await renderAvgMaxBar();
+
+      expect(
+        footerContainer.querySelector('button[aria-label^="Lowest"]')
+      ).toBeNull();
     });
   });
 

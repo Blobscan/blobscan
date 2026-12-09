@@ -118,6 +118,21 @@ describe("MetricRangeBar", () => {
     });
   });
 
+  describe("when the scale is hidden", () => {
+    it("should not show the amounts of the ends under the bar", async () => {
+      await render({ hideScale: true });
+
+      expect(scaleAmount("Min")).toBeNull();
+      expect(scaleAmount("Max")).toBeNull();
+    });
+
+    it("should keep the dot of the value", async () => {
+      await render({ hideScale: true });
+
+      expect(dot()).not.toBeNull();
+    });
+  });
+
   describe("when the value is out of the range", () => {
     it("should keep the dot on the bar", async () => {
       await render({ value: 9000 });

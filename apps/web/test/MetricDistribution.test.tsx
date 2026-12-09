@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act } from "react-dom/test-utils";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { MetricDistribution } from "~/components/Cards/MetricDistribution";
 import { setupReducedMotionRoot } from "./helpers/reduced-motion-root";
@@ -133,6 +133,58 @@ describe("MetricDistribution", () => {
 
       expect(segment("0-25%")).not.toBeNull();
       expect(legendItem("0-25%")).toBeUndefined();
+    });
+  });
+
+  describe("when the legend is one row", () => {
+    function rect(left: number, width: number) {
+      return { left, right: left + width, width } as DOMRect;
+    }
+
+    /** Gives a legend 200 px wide with items of 100 px. */
+    function setLegendLayout() {
+      const legend = legendItem("0-25%")?.parentElement
+        ?.parentElement as HTMLElement;
+      const scrollTo = vi.fn();
+
+      legend.getBoundingClientRect = () => rect(0, 200);
+      legend.scrollTo = scrollTo;
+      PARTS.forEach(({ label }, i) => {
+        const item = legendItem(label) as HTMLElement;
+
+        item.getBoundingClientRect = () => rect(i * 100, 100);
+      });
+
+      return scrollTo;
+    }
+
+    it("should move the legend to the item of the segment below the pointer", async () => {
+      await render({ legendLayout: "row" });
+      const scrollTo = setLegendLayout();
+
+      await act(async () => segment("75-100%")?.focus());
+
+      expect(scrollTo).toHaveBeenCalledWith(
+        expect.objectContaining({ left: 250 })
+      );
+    });
+
+    it("should not move the legend when the item already shows", async () => {
+      await render({ legendLayout: "row" });
+      const scrollTo = setLegendLayout();
+
+      await act(async () => segment("25-50%")?.focus());
+
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it("should not move the legend when the pointer is on a legend item", async () => {
+      await render({ legendLayout: "row" });
+      const scrollTo = setLegendLayout();
+
+      await act(async () => legendItem("75-100%")?.focus());
+
+      expect(scrollTo).not.toHaveBeenCalled();
     });
   });
 

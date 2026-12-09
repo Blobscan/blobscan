@@ -207,6 +207,30 @@ describe("StatsChartPage", () => {
     });
   });
 
+  describe("when the categorized datasets have many rollups", () => {
+    it("should give the time frame totals of each rollup", () => {
+      renderMetrics("blobs", [BASE, ARBITRUM]);
+
+      expect(
+        shown.section?.dimensionMetrics?.map(({ id, metrics }) => [
+          id,
+          metrics.totalBlobBaseFee,
+        ])
+      ).toEqual([
+        ["rollup-base", BigInt(80)],
+        ["rollup-arbitrum", BigInt(20)],
+      ]);
+    });
+  });
+
+  describe("when the datasets load", () => {
+    it("should give no metrics of each rollup", () => {
+      renderMetrics("blobs", undefined);
+
+      expect(shown.section?.dimensionMetrics).toBeUndefined();
+    });
+  });
+
   // One blob first appears in transactions of the two rollups on day 1, so
   // each rollup row counts it. The global row counts it one time.
   describe("when a blob first appears in two rollups", () => {

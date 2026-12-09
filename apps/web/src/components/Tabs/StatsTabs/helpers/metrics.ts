@@ -3,10 +3,14 @@ import {
   getColumns,
   isIncompleteValue,
   isPresent,
+  isRollupDatasetId,
+  OTHER_CATEGORY_DATASET_ID,
+  toDatasetId,
 } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import type { OverallStats } from "~/types";
 import { performDiv } from "~/utils";
+import type { DimensionMetrics } from "../types";
 
 type Metrics = OverallStats["metrics"];
 
@@ -114,6 +118,23 @@ export function getOverallMetrics(
   )?.metrics;
 
   return globalMetrics ? toAggregatedMetrics(globalMetrics) : undefined;
+}
+
+/**
+ * The card metrics of each rollup and of the "other" category on the
+ * overview: their all-time values. The rollup category is not in the list,
+ * because it is the sum of the rollups.
+ */
+export function getOverallDimensionMetrics(
+  overallStats?: OverallStats[]
+): DimensionMetrics[] | undefined {
+  return overallStats?.flatMap(({ dimension, metrics }) => {
+    const id = toDatasetId(dimension);
+
+    return isRollupDatasetId(id) || id === OTHER_CATEGORY_DATASET_ID
+      ? [{ id, metrics: toAggregatedMetrics(metrics) }]
+      : [];
+  });
 }
 
 function columnValues(datasets: TimeseriesDataset[], metric: string) {
@@ -392,4 +413,25 @@ export function aggregateTimeFrame(
   addDerivedMetrics(metrics);
 
   return metrics;
+}
+
+/**
+ * The card metrics of each selected category and rollup on a detail page:
+ * the totals of the time frame for each categorized dataset.
+ */
+export function aggregateTimeFrameByDimension(
+  categorized: TimeseriesDataset[] | undefined,
+  global: TimeseriesDataset | undefined
+): DimensionMetrics[] | undefined {
+  if (!categorized || !global) {
+    return;
+  }
+
+  return categorized.flatMap((dataset) => {
+    // The metrics of one row are the same as the metrics of a filter with
+    // only that row: its unique blobs are its own.
+    const metrics = aggregateTimeFrame([dataset], global, { isFiltered: true });
+
+    return metrics ? [{ id: dataset.id, metrics }] : [];
+  });
 }

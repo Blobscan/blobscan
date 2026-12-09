@@ -23,7 +23,10 @@ import {
 } from "~/schemas/filters";
 import { getTimeFrameGranularity, isTimeFrameGranularity } from "~/utils";
 import { StatsChartPageHeader } from "./StatsChartPageHeader";
-import { aggregateTimeFrame } from "./helpers/metrics";
+import {
+  aggregateTimeFrame,
+  aggregateTimeFrameByDimension,
+} from "./helpers/metrics";
 import { getCategorizedMetrics, getGlobalMetrics } from "./helpers/queries";
 import {
   getSectionChartPages,
@@ -98,15 +101,17 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
     enabled: isReady,
   });
 
-  const metrics = useMemo(
-    () =>
-      aggregateTimeFrame(
-        isCategorized ? toArray(categorizedDatasets) : [],
-        toSingleDataset(globalDatasets),
-        { isFiltered: isCategorized && isFiltered }
-      ),
-    [isCategorized, isFiltered, categorizedDatasets, globalDatasets]
-  );
+  const { metrics, dimensionMetrics } = useMemo(() => {
+    const categorized = isCategorized ? toArray(categorizedDatasets) : [];
+    const global = toSingleDataset(globalDatasets);
+
+    return {
+      metrics: aggregateTimeFrame(categorized, global, {
+        isFiltered: isCategorized && isFiltered,
+      }),
+      dimensionMetrics: aggregateTimeFrameByDimension(categorized, global),
+    };
+  }, [isCategorized, isFiltered, categorizedDatasets, globalDatasets]);
 
   const error = categorizedError || globalError;
 
@@ -147,6 +152,7 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
         <Component
           variant="detail"
           metrics={metrics}
+          dimensionMetrics={dimensionMetrics}
           categorized={{
             datasets: categorizedDatasets,
             isLoading: isCategorized && isCategorizedLoading,

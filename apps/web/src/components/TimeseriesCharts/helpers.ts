@@ -6,6 +6,7 @@ import type {
   Category,
   Rollup,
   Prettify,
+  TimeseriesDimension,
   TimeseriesGranularity,
 } from "~/types";
 import type { Numerish } from "~/utils";
@@ -87,6 +88,36 @@ const ROLLUP_DATASET_ID_PREFIX = "rollup-";
  */
 export const ROLLUP_CATEGORY_DATASET_ID = "category-rollup" satisfies DatasetId;
 
+/** The id of the dataset of the "other" category. */
+export const OTHER_CATEGORY_DATASET_ID = "category-other" satisfies DatasetId;
+
+/** Gives the id of the dataset of a dimension. */
+export function toDatasetId(dimension: TimeseriesDimension): DatasetId {
+  return (
+    dimension.type === "global"
+      ? "global"
+      : `${dimension.type}-${dimension.name}`
+  ) as DatasetId;
+}
+
+/**
+ * Gives the dimension of the id of a dataset, or of a series. Undefined when
+ * the id is not the id of a dimension, for example "combined".
+ */
+export function parseDatasetId(id: string): TimeseriesDimension | undefined {
+  if (id === "global") {
+    return { type: "global" } as TimeseriesDimension;
+  }
+
+  // The name of a dimension can have a hyphen.
+  const separator = id.indexOf("-");
+  const type = id.slice(0, separator);
+
+  return type === "category" || type === "rollup"
+    ? ({ type, name: id.slice(separator + 1) } as TimeseriesDimension)
+    : undefined;
+}
+
 /** True for the id of the dataset, or of the series, of one rollup. */
 export function isRollupDatasetId(id: unknown) {
   return typeof id === "string" && id.startsWith(ROLLUP_DATASET_ID_PREFIX);
@@ -159,9 +190,7 @@ export function transformToDatasets<T extends TimeseriesData>({
     );
 
     return {
-      id: (dimension.type === "global"
-        ? "global"
-        : `${dimension.type}-${dimension.name}`) as DatasetId,
+      id: toDatasetId(dimension),
       granularity,
       currentPeriod,
       source: {
