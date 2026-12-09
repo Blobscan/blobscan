@@ -275,6 +275,7 @@ function DimensionFeeDistribution({
     <MetricDistribution
       ariaLabel="Total fees by rollup"
       unit="Ether"
+      legendLayout="row"
       parts={[
         ...shownRollups.map((fee) => toPart(getDimensionPart(fee.id), fee)),
         ...(groupedRollups.length

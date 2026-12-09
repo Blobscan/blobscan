@@ -1,8 +1,10 @@
+import { useRef } from "react";
 import type { CSSProperties, FC } from "react";
 import { animated } from "@react-spring/web";
 import cn from "classnames";
 import Skeleton from "react-loading-skeleton";
 
+import { Scrollable } from "~/components/Scrollable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/Tooltip";
 import { useAnimatedPercentage } from "~/hooks/useAnimatedPercentage";
 import { formatNumber, formatShare } from "~/utils";
@@ -53,6 +55,13 @@ export type MetricDistributionProps = {
    * in a row of a list. The tooltip of each segment still shows its value.
    */
   hideLegend?: boolean;
+  /**
+   * "wrap": the legend continues on more lines. This is the default. "row":
+   * the legend stays on one line and scrolls when it has too many items.
+   * When the pointer or the focus is on a segment, the legend moves to the
+   * item of that segment. Use it for a bar with many parts.
+   */
+  legendLayout?: "wrap" | "row";
 };
 
 // The color of a part comes from CSS variables. Tailwind finds a class only
@@ -153,8 +162,44 @@ const Segment: FC<SegmentProps> = function ({
 // items on each line: the basis of an item becomes very large, and its
 // maximum width is half the legend less half the gap.
 const LEGEND_CLASS_NAME = "mt-1.5 flex flex-wrap gap-1";
+// A legend of one row is as wide as its items, and its container scrolls.
+const LEGEND_ROW_CLASS_NAME = "mt-1.5 flex w-max gap-3";
 const LEGEND_ITEM_CLASS_NAME =
   "max-w-[calc(50%-0.125rem)] grow basis-[calc((18rem-100%)*999)]";
+
+/**
+ * Moves a legend that is one row, so that all of an item shows. Only the
+ * legend scrolls: scrollIntoView can also scroll the page.
+ */
+function showLegendItem(legend: HTMLElement | null, index: number) {
+  const item = legend?.querySelector<HTMLElement>(
+    `[data-part-index="${index}"]`
+  );
+
+  if (!legend || !item) {
+    return;
+  }
+
+  const legendRect = legend.getBoundingClientRect();
+  const itemRect = item.getBoundingClientRect();
+  const itemStart = itemRect.left - legendRect.left + legend.scrollLeft;
+  const isItemInView =
+    itemRect.left >= legendRect.left && itemRect.right <= legendRect.right;
+
+  if (isItemInView) {
+    return;
+  }
+
+  const isMotionReduced =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // The item goes to the center of the legend.
+  legend.scrollTo({
+    left: Math.max(0, itemStart - (legendRect.width - itemRect.width) / 2),
+    behavior: isMotionReduced ? "auto" : "smooth",
+  });
+}
 
 /**
  * A bar that divides a total into parts, with a legend under it. Each legend
@@ -172,10 +217,60 @@ export const MetricDistribution: FC<MetricDistributionProps> = function ({
   ariaLabel,
   total,
   hideLegend = false,
+  legendLayout = "wrap",
 }) {
   const { activePart, activeProps } = useActivePart<number>();
+  const legendRef = useRef<HTMLDivElement>(null);
+  const isLegendRow = legendLayout === "row";
+  // A segment also moves the legend to its item. A legend item does not: it
+  // is already below the pointer.
+  const segmentProps = (index: number): ActiveProps => {
+    const props = activeProps(index);
+
+    return {
+      ...props,
+      onMouseEnter: () => {
+        props.onMouseEnter();
+        showLegendItem(legendRef.current, index);
+      },
+      onFocus: () => {
+        props.onFocus();
+        showLegendItem(legendRef.current, index);
+      },
+    };
+  };
   const sum =
     total ?? parts.reduce((partsSum, part) => partsSum + part.value, 0);
+
+  const legendItems = parts.map((part, i) => (
+    <Tooltip key={part.label} placement="bottom">
+      <TooltipTrigger
+        data-part-index={i}
+        className={cn(
+          "flex cursor-default flex-col whitespace-nowrap rounded px-1 py-px text-left text-xs transition-colors",
+          isLegendRow ? "shrink-0" : LEGEND_ITEM_CLASS_NAME,
+          { [ACTIVE_ITEM_CLASS_NAME]: activePart === i }
+        )}
+        {...activeProps(i)}
+      >
+        <span className="flex items-center gap-1.5 text-contentSecondary-light dark:text-contentSecondary-dark">
+          <span
+            aria-hidden="true"
+            className={cn(
+              "h-2 w-2 shrink-0 rounded-full",
+              PART_COLOR_CLASS_NAME
+            )}
+            style={partColorStyle(part)}
+          />
+          {part.label}
+        </span>
+        <span className="dark:text-warmGray-50">
+          {part.legendValue ?? formatShare(part.value, sum)}
+        </span>
+      </TooltipTrigger>
+      <PartTooltipContent part={part} sum={sum} unit={unit} />
+    </Tooltip>
+  ));
 
   return (
     <div className="flex flex-col">
@@ -195,42 +290,18 @@ export const MetricDistribution: FC<MetricDistributionProps> = function ({
               isFirst={i === 0}
               isLast={i === parts.length - 1}
               isActive={activePart === i}
-              activeProps={activeProps(i)}
+              activeProps={segmentProps(i)}
             />
           ))}
       </div>
-      {!hideLegend && (
-        <div className={LEGEND_CLASS_NAME}>
-          {parts.map((part, i) => (
-            <Tooltip key={part.label} placement="bottom">
-              <TooltipTrigger
-                className={cn(
-                  "flex cursor-default flex-col whitespace-nowrap rounded px-1 py-px text-left text-xs transition-colors",
-                  LEGEND_ITEM_CLASS_NAME,
-                  { [ACTIVE_ITEM_CLASS_NAME]: activePart === i }
-                )}
-                {...activeProps(i)}
-              >
-                <span className="flex items-center gap-1.5 text-contentSecondary-light dark:text-contentSecondary-dark">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "h-2 w-2 shrink-0 rounded-full",
-                      PART_COLOR_CLASS_NAME
-                    )}
-                    style={partColorStyle(part)}
-                  />
-                  {part.label}
-                </span>
-                <span className="dark:text-warmGray-50">
-                  {part.legendValue ?? formatShare(part.value, sum)}
-                </span>
-              </TooltipTrigger>
-              <PartTooltipContent part={part} sum={sum} unit={unit} />
-            </Tooltip>
-          ))}
-        </div>
-      )}
+      {!hideLegend &&
+        (isLegendRow ? (
+          <Scrollable ref={legendRef}>
+            <div className={LEGEND_ROW_CLASS_NAME}>{legendItems}</div>
+          </Scrollable>
+        ) : (
+          <div className={LEGEND_CLASS_NAME}>{legendItems}</div>
+        ))}
     </div>
   );
 };
