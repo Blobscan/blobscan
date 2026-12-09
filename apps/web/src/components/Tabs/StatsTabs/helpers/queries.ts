@@ -1,4 +1,10 @@
+import { ActiveAddressesChart } from "~/components/TimeseriesCharts/ActiveAddressesChart";
+import { ActiveRollupsChart } from "~/components/TimeseriesCharts/ActiveRollupsChart";
+import { ActiveSendersChart } from "~/components/TimeseriesCharts/ActiveSendersChart";
+import { AddressFlowChart } from "~/components/TimeseriesCharts/AddressFlowChart";
+import { TotalAddressesChart } from "~/components/TimeseriesCharts/TotalAddressesChart";
 import { TotalBlobGasUsedChart } from "~/components/TimeseriesCharts/TotalBlobGasUsedChart";
+import { TotalUniqueAddressesChart } from "~/components/TimeseriesCharts/TotalUniqueAddressesChart";
 import { BLOB_SPACE_CAPACITY_METRICS } from "~/components/TimeseriesCharts/blob-space-capacity";
 import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
 import type { TimeseriesMetric } from "~/types";
@@ -34,6 +40,7 @@ export function getCategorizedMetrics(
       ? (["totalBlobBaseFeeUsd", "totalUsdPricedTransactions"] as const)
       : []),
     "totalTransactions",
+    ...ActiveSendersChart.requiredMetrics,
     ...FEE_SELECTION_METRICS,
     ...(hasEthPrice ? FEE_SELECTION_USD_METRICS : []),
     ...SELECTION_BLOB_SPACE_METRICS,
@@ -54,8 +61,13 @@ export function getGlobalMetrics(
     "avgBlobGasPrice",
     "minBlobGasPrice",
     "totalBlocks",
-    "totalUniqueReceivers",
-    "totalUniqueSenders",
+    // The address metrics. Only the active senders have values by category
+    // and rollup, so the other address charts are for all the network.
+    ...TotalUniqueAddressesChart.requiredMetrics,
+    ...ActiveAddressesChart.requiredMetrics,
+    ...AddressFlowChart.requiredMetrics,
+    ...TotalAddressesChart.requiredMetrics,
+    ...ActiveRollupsChart.requiredMetrics,
     "totalBlobAsCalldataGasUsed",
     "totalBlobGasUsed",
     ...(hasEthPrice

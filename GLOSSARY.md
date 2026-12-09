@@ -105,11 +105,16 @@ forked block is not counted.
 - **Churned address**: an address that was active in the previous period and
   is not active in this period. It is used only for periods of one day or
   longer.
+- **Net growth**: the new addresses of a period minus its churned addresses.
+  The value can be negative. A period with no churned value has no net
+  growth.
+- **Address flow**: the new, the returning and the churned addresses of a
+  period, together with its net growth.
 - **Total addresses**: all the addresses whose first seen is before the end
   of the period.
   _Avoid_: cumulative addresses, unique addresses
 
-Returning, churned and total also apply to one role. For example, a churned
-sender was an active sender in the previous period and is not an active
-sender in this period. An address can be a new sender and a new receiver in
+Returning, churned, net growth, address flow and total also apply to one
+role. For example, a churned sender was an active sender in the previous
+period and is not an active sender in this period. An address can be a new sender and a new receiver in
 different periods, but it is a new address one time only.

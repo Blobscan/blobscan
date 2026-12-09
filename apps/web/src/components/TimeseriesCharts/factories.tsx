@@ -5,9 +5,10 @@
 import type { FC, ReactNode } from "react";
 import React from "react";
 
+import type { EtherUnit } from "@blobscan/eth-format";
+
 import type { TimeseriesMetric } from "~/types";
 import type { Axis } from "../Charts/ChartBase";
-import { getAxisUnitLabel } from "../Charts/ChartBase/helpers";
 import { TimeseriesChartBase } from "../Charts/TimeseriesChartBase";
 import type {
   TimeseriesChartBaseProps,
@@ -23,10 +24,8 @@ import type { ChartMetric, DerivedMetric, FormulaMetric } from "./helpers";
 export type TimeseriesChartComponent = FC<TimeseriesChartProps> & {
   displayName?: string;
   requiredMetrics: [TimeseriesMetric, ...TimeseriesMetric[]];
-  /**
-   * The unit that the chart shows its values in (e.g. "Gwei" or "USD").
-   */
-  yUnit?: string;
+  /** The Ether unit of the values of a chart with amounts in Ether. */
+  yDisplayUnit?: EtherUnit;
 };
 
 export function createTimeseriesChart({
@@ -66,7 +65,10 @@ export function createTimeseriesChart({
 
   return Object.assign(React.memo(Chart), {
     requiredMetrics,
-    yUnit: getAxisUnitLabel(restBaseProps.yAxis),
+    yDisplayUnit:
+      restBaseProps.yAxis.unitType === "ether"
+        ? restBaseProps.yAxis.displayUnit ?? restBaseProps.yAxis.unit
+        : undefined,
   });
 }
 

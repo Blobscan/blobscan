@@ -5,6 +5,7 @@ import { TimeseriesControlBar } from "~/components/ControlBars/TimeseriesControl
 import { DEFAULT_CHART_TIME_FRAME } from "~/components/Selectors";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { getForkMarkers } from "~/components/TimeseriesCharts/fork-markers";
+import { toSingleDataset } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import { useBlobParams } from "~/hooks/useBlobParams";
 import { useChain } from "~/hooks/useChain";
@@ -38,10 +39,6 @@ function toArray(datasets?: TimeseriesDataset | TimeseriesDataset[]) {
   }
 
   return Array.isArray(datasets) ? datasets : [datasets];
-}
-
-function toSingle(datasets?: TimeseriesDataset | TimeseriesDataset[]) {
-  return Array.isArray(datasets) ? datasets[0] : datasets;
 }
 
 export type StatsChartPageProps = {
@@ -105,7 +102,7 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
     () =>
       aggregateTimeFrame(
         isCategorized ? toArray(categorizedDatasets) : [],
-        toSingle(globalDatasets)
+        toSingleDataset(globalDatasets)
       ),
     [isCategorized, categorizedDatasets, globalDatasets]
   );

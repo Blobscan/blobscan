@@ -98,6 +98,44 @@ describe("getAddressActivity", () => {
       expect(data.addresses.avgActiveDays).toBeCloseTo(8 / 5);
     });
 
+    it("should give the lowest and the highest active days of one address", async () => {
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "7d",
+      });
+
+      // 0x6887… and address5 send on two days. address2 sends on one day.
+      expect(data.senders).toMatchObject({
+        minActiveDays: 1,
+        maxActiveDays: 2,
+      });
+      expect(data.receivers).toMatchObject({
+        minActiveDays: 1,
+        maxActiveDays: 2,
+      });
+      expect(data.addresses).toMatchObject({
+        minActiveDays: 1,
+        maxActiveDays: 2,
+      });
+    });
+
+    it("should give no lowest and highest active days when no address is active", async () => {
+      await ctx.prisma.addressDailyMetrics.deleteMany();
+
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "7d",
+      });
+
+      const noActiveAddress = {
+        uniqueActive: 0,
+        minActiveDays: null,
+        maxActiveDays: null,
+      };
+
+      expect(data.senders).toMatchObject(noActiveAddress);
+      expect(data.receivers).toMatchObject(noActiveAddress);
+      expect(data.addresses).toMatchObject(noActiveAddress);
+    });
+
     it("should add up the active values of the daily rows of the network metrics", async () => {
       // The time frame has 3 active senders, 2 active receivers and 5 active
       // addresses.
@@ -239,7 +277,10 @@ describe("getAddressActivity", () => {
         INSERT INTO address_hourly_metrics
           (address, period_start, sent_total_transactions)
         VALUES
-          ('address2', ${getTimeFrameStart("1d", "hour")}::TIMESTAMP + INTERVAL '1 day', 1)
+          ('address2', ${getTimeFrameStart(
+            "1d",
+            "hour"
+          )}::TIMESTAMP + INTERVAL '1 day', 1)
       `;
 
       const { data } = await uncachedCaller.getAddressActivity({
@@ -248,6 +289,21 @@ describe("getAddressActivity", () => {
 
       expect(data.senders.uniqueActive).toBe(3);
       expect(data.senders.avgActiveDays).toBeCloseTo(4 / 3);
+      expect(data.senders).toMatchObject({
+        minActiveDays: 1,
+        maxActiveDays: 2,
+      });
+    });
+
+    it("should count one active day for an address with many hours in one day", async () => {
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "1d",
+      });
+
+      expect(data.senders).toMatchObject({
+        minActiveDays: 1,
+        maxActiveDays: 1,
+      });
     });
 
     it("should count the rollups of the hourly rows of the network metrics", async () => {
@@ -284,6 +340,18 @@ describe("getAddressActivity", () => {
         totalActiveReceivers: 4,
         totalActiveAddresses: 9,
       });
+    });
+
+    it("should give no lowest and highest active days", async () => {
+      const { data } = await uncachedCaller.getAddressActivity({
+        timeFrame: "All",
+      });
+
+      const noActiveDaysRange = { minActiveDays: null, maxActiveDays: null };
+
+      expect(data.senders).toMatchObject(noActiveDaysRange);
+      expect(data.receivers).toMatchObject(noActiveDaysRange);
+      expect(data.addresses).toMatchObject(noActiveDaysRange);
     });
 
     it("should read the all-time row of the network metrics", async () => {

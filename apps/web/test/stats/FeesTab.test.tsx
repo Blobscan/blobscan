@@ -29,8 +29,8 @@ vi.mock("~/components/Cards/MetricCard", () => ({
   },
 }));
 vi.mock("~/components/TimeseriesCharts/FeeUnitChart", () => ({
-  FeeUnitChart: ({ ethChart }: { ethChart: { yUnit?: string } }) => {
-    shown.chartUnits.push(ethChart.yUnit);
+  FeeUnitChart: ({ ethChart }: { ethChart: { yDisplayUnit?: string } }) => {
+    shown.chartUnits.push(ethChart.yDisplayUnit);
 
     return null;
   },
@@ -405,7 +405,7 @@ describe("FeesTab", () => {
       renderCards({ hasEthPrice: true });
 
       expect(shown.chartUnits.length).toBeGreaterThan(0);
-      expect(shown.chartUnits.every((unit) => unit === "Ether")).toBe(true);
+      expect(shown.chartUnits.every((unit) => unit === "ether")).toBe(true);
     });
   });
 

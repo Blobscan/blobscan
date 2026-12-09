@@ -13,7 +13,7 @@ The decision to calculate the network metrics from the address metrics is in `do
 
 ## Terms
 
-The terms are in the Addresses section of `GLOSSARY.md`: sender, receiver, self-send, self-sender, active sender, active receiver, active address, first seen, new address, new sender, new receiver, active days, returning, churned and total. All of them count canonical transactions only.
+The terms are in the Addresses section of `GLOSSARY.md`: sender, receiver, self-send, self-sender, active sender, active receiver, active address, first seen, new address, new sender, new receiver, active days, returning, churned, net growth, address flow and total. All of them count canonical transactions only.
 
 A summary of the rules that the SQL must follow:
 
@@ -178,6 +178,7 @@ Return, for each role (senders, receivers, addresses):
 | `uniqueActive` | `COUNT(DISTINCT address)` of the active rows in the time frame |
 | `new` | The addresses whose first active row of the role is in the time frame: the sum of the new values of the global network rows of the time frame. An address is new in one period only, so the sum is exact. |
 | `avgActiveDays` | The active days ÷ `uniqueActive`. The active days are one for each active address and day of the time frame. |
+| `minActiveDays`, `maxActiveDays` | The lowest and the highest number of active days of one active address in the time frame. NULL when no address is active, and for `All`. |
 
 Plus `activeRollups`: the rollups with at least one active sender in the time frame.
 
@@ -187,6 +188,7 @@ Plus `activeRollups`: the rollups with at least one active sender in the time fr
 - `activeRollups` reads the rollup rows of the network table: the rollups with `total_active_senders > 0` in a row of the time frame. Dagster writes these rows with `address.rollup`, so the address rows need no join to `address`. After a rollup change, the rows have the earlier rollup until `backfill_rollup_change` runs.
 - The active days are the sum of the active values of the global `daily_metrics` rows of the time frame. Each value is the count of the active address daily rows of that day, so the query reads one row for each day. A day with NULL values (before the backfill) adds 0.
 - For `1d`, the hours can be in two days, and the daily rows of these days also count the addresses that are active only before the first hour. Thus the active days of `1d` are one for each address and day of the address hourly rows of the time frame. `avgActiveDays` is then from 1 to 2.
+- `minActiveDays` and `maxActiveDays` come from the same read of the address tables as `uniqueActive`: the read counts the distinct days of each address. For `All`, the all-time row does not have these values, and the API does not scan the address tables for all time, so they are NULL.
 - For `All`, read the global row of `all_time_metrics`. Dagster calculates it from `address_all_time_metrics` and the daily rows after `aggregated_until` every 10 minutes, so the API does not have a second copy of that SQL.
 - The current day is included. Its values are partial.
 - Global values only. There are no dimensions.
@@ -200,15 +202,33 @@ Add an **Addresses** tab to the stats page, with a section page for each chart, 
 
 **Cards**
 
-| Card | Value | Note |
+| Card | Value | Bar |
 |---|---|---|
-| Active Addresses | `uniqueActive` | The average daily active addresses (from the timeseries) under it |
+| Total Addresses | `totalAddresses` of the all-time row. It does not depend on the time frame. A section page reads the last value of the timeseries, which is the same value. | |
+| Unique Active Addresses | `uniqueActive`. The name is the glossary term. | Distribution: senders only, senders and receivers, receivers only. A sender or receiver card shows only its two parts. |
 | New Addresses | `new` | |
-| Total Addresses | `totalAddresses` of the all-time row | It does not depend on the time frame. |
-| Avg. Active Days | `avgActiveDays` | Hidden for `1d`, where it is from 1 to 2 |
+| Avg. Active Addresses | The average of the active addresses in the closed periods of the chart | Range: the lowest and the highest period |
+| Avg. Active Days | `avgActiveDays`. Hidden for `1d`, where it is from 1 to 2. | Range: `minActiveDays` and `maxActiveDays` |
 | Active Rollups | `activeRollups` | |
 
 The cards show the role of the role selector (see "Charts"), except Active Rollups.
+
+- The senders and the receivers overlap, so the parts of the unique active bar are: senders only = addresses − receivers, both = senders + receivers − addresses, receivers only = addresses − senders.
+- The overview shows Total, Unique Active (30D), New (30D), Avg. Active Days (30D) and Active Rollups. Its cards are for all time. For all time, the unique active and the new addresses are equal to the total addresses, and the lowest and the highest active days are NULL, so these three cards show the last 30 days and have "(30D)" in their names. The Unique Active (30D) card shows the average daily active addresses under its value, from a daily timeseries of the last 30 days.
+- A section page shows only the cards of its chart, for the time frame of the URL:
+  - Active Addresses: Unique Active Addresses, Avg. Active Addresses, Avg. Active Senders, Avg. Active Receivers (one card for each line of the chart), and Avg. Active Days. This page has no role selector.
+  - Address Flow, for the selected role:
+    - Unique Active, with a distribution bar of the new addresses and the returning addresses (`uniqueActive − new`).
+    - Avg. New, Avg. Returning and Avg. Churned, each with a range bar.
+    - Avg. Net Growth, with a range bar. The value can be negative.
+    - New vs. Churned, with a distribution bar of the average new and the average churned addresses of one period. Its value is the average net growth.
+  - Total Addresses: Total Addresses, Total Senders and Total Receivers. The role selector sets only the chart of this page.
+  - New Senders and Receivers: New Senders and New Receivers.
+  - Active Senders: Unique Active Senders and Avg. Active Senders.
+  - Active Rollups: Active Rollups.
+- The average cards of a section page use the periods of the chart, so they change with the time frame and the granularity. The dot of the range bar is the average, and the ends are the lowest and the highest period, with the period in the tooltip. The current period is not used. The churned and the net growth cards are hidden for hourly periods, which have no churned value.
+- A category or rollup filter does not change the cards. They get the network-wide mark.
+- A line has two bar cards at most, so that the legend of a distribution bar fits.
 
 **Charts**
 
@@ -216,18 +236,20 @@ The cards show the role of the role selector (see "Charts"), except Active Rollu
 |---|---|
 | Active Addresses | Three lines: active senders, active receivers and active addresses |
 | Address Flow | Stacked bars: new and returning. A bar under the axis: churned. A line: net growth (`new − churned`). |
-| Total Addresses | A line: total |
+| Total Addresses | A line: the total of the selected role |
 | New Senders and Receivers | The current chart, moved from the Transactions tab, with the new labels |
-| Active Senders by Rollup | The categorized chart of `totalActiveSenders` |
+| Active Senders | Stacked bars of `totalActiveSenders`: Rollup (the sum of the rollups) and Other. The chart does not show each rollup, because most rollups have one or a few senders. |
 | Active Rollups | A line: `totalActiveRollups` |
 
-- A role selector (Addresses, Senders, Receivers) controls the cards and the Address Flow and Total Addresses charts. The default is Addresses. The selector is kept in the URL, the same as the other chart filters.
+- A role selector (Addresses, Senders, Receivers) controls the cards and the Address Flow and Total Addresses charts. The selector is in the header of these two charts. The default is Addresses. On a section page, the selector is kept in the URL, the same as the other chart filters. The overview keeps it in the state, and its links give it to the section pages.
 - The Address Flow chart hides the churned bars at the hour level, and for the current period.
-- The charts use `ChartBase`, with the legend at the bottom. The current period is partial, the same as the other charts.
+- The Address Flow chart shows the new addresses in light green, the returning addresses in green and the churned addresses in red.
+- The charts use `ChartBase`. A chart that shows the series of the dimensions (the categories and the rollups) has the legend on the right: Active Senders. The other charts have the legend at the bottom.
+- The current period is partial, the same as the other charts.
 
 ### Transactions tab
 
-- Move the Total Unique Senders and Total Unique Receivers cards and the unique addresses chart to the Addresses tab.
+- Move the Total Unique Senders and Total Unique Receivers cards and the unique addresses chart to the Addresses tab. The cards show on the section page of the chart. On the overview, the New Addresses card and the role selector give these values.
 - Rename them: "New Senders", "New Receivers", and "New Senders and Receivers".
 - Remove the total from the tooltip of that chart. It can count an address two times.
 - Keep the section page URL `total-unique-addresses`.
@@ -253,8 +275,8 @@ The cards show the role of the role selector (see "Charts"), except Active Rollu
   - the new checks fail on wrong data
 - API:
   - `getTimeseries` returns the new columns and fills the gaps of the total columns with the last value
-  - `getAddressActivity`: an address that is active on many days counts one time, `avgActiveDays` for `7d` uses the daily rows, `avgActiveDays` for `1d` counts only the addresses of the hours of the time frame, `avgActiveDays` divides by `uniqueActive`, `new` adds up the network rows, and the `All` case reads the all-time row
-- Web: the Address Flow chart (the stack, the churned bar, the net line), the role selector, and the hidden Avg. Active Days card for `1d`.
+  - `getAddressActivity`: an address that is active on many days counts one time, `avgActiveDays` for `7d` uses the daily rows, `avgActiveDays` for `1d` counts only the addresses of the hours of the time frame, `avgActiveDays` divides by `uniqueActive`, `new` adds up the network rows, the lowest and the highest active days for each role, their NULL values for `All` and for no active address, and the `All` case reads the all-time row
+- Web: the Address Flow chart (the stack, the churned bar, the net line), the role selector, the bars of the cards, the average cards for the periods of the chart, and the hidden Avg. Active Days card for `1d`.
 
 ## Known limitations
 

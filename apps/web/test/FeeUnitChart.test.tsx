@@ -4,18 +4,23 @@ import { act } from "react-dom/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TimeseriesChartProps } from "~/components/Charts/TimeseriesChartBase";
-import {
-  FeeUnitChart,
-  getFeeUnitOptions,
-} from "~/components/TimeseriesCharts/FeeUnitChart";
+import { FeeUnitChart } from "~/components/TimeseriesCharts/FeeUnitChart";
 import type { TimeseriesChartComponent } from "~/components/TimeseriesCharts/factories";
 
 // The charts show their name and their header controls. ECharts does not
 // draw in happy-dom.
-function fakeChart(name: string, yUnit?: string) {
-  const Chart = ({ headerControls, hideTitleUnit }: TimeseriesChartProps) => (
+function fakeChart(name: string, yDisplayUnit?: string) {
+  const Chart = ({
+    headerControls,
+    hideTitleUnit,
+    displayUnit,
+  }: TimeseriesChartProps) => (
     <div>
-      <span data-testid="chart" data-hide-title-unit={hideTitleUnit}>
+      <span
+        data-testid="chart"
+        data-hide-title-unit={hideTitleUnit}
+        data-display-unit={displayUnit}
+      >
         {name}
       </span>
       {headerControls}
@@ -24,16 +29,19 @@ function fakeChart(name: string, yUnit?: string) {
 
   return Object.assign(Chart, {
     requiredMetrics: [],
-    yUnit,
+    yDisplayUnit,
   }) as unknown as TimeseriesChartComponent;
 }
 
 const ETH_CHART = fakeChart("eth", "Gwei");
-const USD_CHART = fakeChart("usd", "USD");
+const USD_CHART = fakeChart("usd");
 
 let unmount: (() => void) | undefined;
 
-function renderChart(usdChart?: TimeseriesChartComponent) {
+function renderChart(
+  usdChart?: TimeseriesChartComponent,
+  defaultUnit: "usd" | "eth" = "usd"
+) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
   const container = document.createElement("div");
@@ -45,7 +53,7 @@ function renderChart(usdChart?: TimeseriesChartComponent) {
       <FeeUnitChart
         ethChart={ETH_CHART}
         usdChart={usdChart}
-        defaultUnit="usd"
+        defaultUnit={defaultUnit}
         headerControls={(unit) => <span data-testid="unit">{unit}</span>}
       />
     );
@@ -62,7 +70,29 @@ function renderChart(usdChart?: TimeseriesChartComponent) {
       container
         .querySelector('[data-testid="chart"]')
         ?.getAttribute("data-hide-title-unit") === "true",
+    displayUnit: () =>
+      container
+        .querySelector('[data-testid="chart"]')
+        ?.getAttribute("data-display-unit"),
     unit: () => container.querySelector('[data-testid="unit"]')?.textContent,
+    /** Opens the unit dropdown and selects the option with the label. */
+    selectUnit: async (label: string) => {
+      await act(async () => {
+        container
+          .querySelector<HTMLButtonElement>(
+            '[aria-label="Select the fee unit"]'
+          )
+          ?.click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      const option = [
+        ...document.querySelectorAll<HTMLElement>('[role="option"]'),
+      ].find((o) => o.textContent?.startsWith(label));
+
+      await act(async () => {
+        option?.click();
+      });
+    },
     select: () =>
       container.querySelector<HTMLButtonElement>(
         '[aria-label="Select the fee unit"]'
@@ -76,18 +106,6 @@ afterEach(() => {
 });
 
 describe("FeeUnitChart", () => {
-  describe("when the chart shows the unit dropdown", () => {
-    it("should not show the unit after the title", () => {
-      expect(renderChart(USD_CHART).hidesTitleUnit()).toBe(true);
-    });
-  });
-
-  describe("when the chart has no unit dropdown", () => {
-    it("should show the unit after the title", () => {
-      expect(renderChart().hidesTitleUnit()).toBe(false);
-    });
-  });
-
   describe("when the chart has a USD version", () => {
     it("should show the default unit and the unit dropdown", () => {
       const { chart, unit, select } = renderChart(USD_CHART);
@@ -97,66 +115,60 @@ describe("FeeUnitChart", () => {
       expect(select()?.textContent).toBe("USD");
     });
 
-    it("should show the Ether chart when the user selects the Ether unit", async () => {
-      const { chart, unit, select } = renderChart(USD_CHART);
+    it("should not show the unit after the title", () => {
+      expect(renderChart(USD_CHART).hidesTitleUnit()).toBe(true);
+    });
 
-      await act(async () => {
-        select()?.click();
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      });
-      const option = [
-        ...document.querySelectorAll<HTMLElement>('[role="option"]'),
-      ].find((o) => o.textContent?.startsWith("Gwei"));
+    it("should show the Ether chart in the Ether unit that the user selects", async () => {
+      const { chart, unit, select, displayUnit, selectUnit } =
+        renderChart(USD_CHART);
 
-      await act(async () => {
-        option?.click();
-      });
+      await selectUnit("Gwei");
 
       expect(chart()).toBe("eth");
       expect(unit()).toBe("eth");
+      expect(displayUnit()).toBe("Gwei");
+      expect(select()?.textContent).toBe("Gwei");
+
+      await selectUnit("wei");
+
+      expect(chart()).toBe("eth");
+      expect(displayUnit()).toBe("wei");
+
+      await selectUnit("ETH");
+
+      expect(displayUnit()).toBe("ether");
+      expect(select()?.textContent).toBe("ETH");
+    });
+
+    it("should not show the unit after the title of the Ether chart", async () => {
+      const { hidesTitleUnit, selectUnit } = renderChart(USD_CHART);
+
+      await selectUnit("Gwei");
+
+      expect(hidesTitleUnit()).toBe(true);
+    });
+  });
+
+  describe("when the default unit is the Ether unit", () => {
+    it("should show the Ether chart in its own unit", () => {
+      const { chart, displayUnit, select } = renderChart(USD_CHART, "eth");
+
+      expect(chart()).toBe("eth");
+      expect(displayUnit()).toBe("Gwei");
       expect(select()?.textContent).toBe("Gwei");
     });
   });
 
   describe("when the chart has no USD version", () => {
-    it("should show the Ether chart with no dropdown", () => {
-      const { chart, unit, select } = renderChart();
+    it("should show the Ether chart, which has its own unit dropdown", () => {
+      const { chart, unit, select, displayUnit } = renderChart();
 
       expect(chart()).toBe("eth");
       expect(unit()).toBe("eth");
       expect(select()).toBeNull();
-    });
-  });
-});
-
-describe("getFeeUnitOptions", () => {
-  describe("when the Ether unit is a sub-unit", () => {
-    it("should use it as the label and name it in the description", () => {
-      expect(getFeeUnitOptions("Gwei")[1]).toEqual({
-        value: "eth",
-        label: "Gwei",
-        description: "Ether, in Gwei",
-      });
-    });
-  });
-
-  describe("when the Ether unit is Ether", () => {
-    it("should use Ether as the label and the description", () => {
-      expect(getFeeUnitOptions("Ether")[1]).toEqual({
-        value: "eth",
-        label: "Ether",
-        description: "Ether",
-      });
-    });
-  });
-
-  describe("when the Ether unit is not known", () => {
-    it("should use ETH as the label", () => {
-      expect(getFeeUnitOptions()[1]).toEqual({
-        value: "eth",
-        label: "ETH",
-        description: "Ether",
-      });
+      // The chart selects its unit.
+      expect(displayUnit()).toBeNull();
     });
   });
 });

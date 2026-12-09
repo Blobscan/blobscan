@@ -17,9 +17,10 @@ import { TotalBlobUsageSizeChart } from "~/components/TimeseriesCharts/TotalBlob
 import { BLOB_USAGE_RANGES } from "~/components/TimeseriesCharts/blob-usage-ranges";
 import { TooltipContent } from "~/components/Tooltip";
 import { findBestBytesUnit, formatBytesInWords, formatShare } from "~/utils";
+import { getPeriodAverageMarkers } from "./helpers/cards";
 import { buildChartProps } from "./helpers/charts";
 import { useDistributionQuery, useUtilizationQuery } from "./helpers/datasets";
-import { formatPeriod, getPeriodName } from "./helpers/periods";
+import { formatPeriod } from "./helpers/periods";
 import { getPeriodUsageExtremes } from "./helpers/usage";
 import type { PeriodUsage, PeriodUsageExtremes } from "./helpers/usage";
 import { StatsViewsLayout } from "./helpers/views";
@@ -181,15 +182,9 @@ function AvgBlobUsageProgress({
   // The size of a blob. It comes from the totals, so it is also correct when
   // a fork changes the blob size in the time frame.
   const blobSize = Number(totalBlobSize) / totalBlobs;
-  const periodName = getPeriodName(extremes?.granularity);
-  const marker = (
-    label: "Min" | "Max",
-    heading: string,
-    usage: PeriodUsage
-  ) => ({
-    label,
-    value: usage.value,
-    tooltip: (
+  const markers = getPeriodAverageMarkers(extremes, {
+    labels: { min: "Min", max: "Max" },
+    renderTooltip: (heading, usage) => (
       <PeriodUsageTooltip
         heading={heading}
         usage={usage}
@@ -198,15 +193,6 @@ function AvgBlobUsageProgress({
       />
     ),
   });
-  // When the lowest and the highest averages are the same, for example with
-  // only one period, the markers are not shown, the same as a range bar.
-  const markers =
-    extremes && extremes.min.value !== extremes.max.value
-      ? [
-          marker("Min", `Lowest ${periodName} average`, extremes.min),
-          marker("Max", `Highest ${periodName} average`, extremes.max),
-        ]
-      : undefined;
 
   return (
     <MetricProgressBar

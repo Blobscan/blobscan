@@ -4,21 +4,24 @@ import {
 } from "./colors";
 import { createTimeseriesChart } from "./factories";
 
+// The component keeps its name, the same as its metrics and its page. The
+// tooltip has no total: an address can be a new sender and a new receiver.
 export const TotalUniqueAddressesChart = createTimeseriesChart({
   baseProps: {
     description:
-      "The number of new blob transaction senders and receivers in each period, based on their first block in each role. An address can appear in both groups.",
-    title: "Total Unique Addresses",
+      "The number of addresses that sent and that received their first blob transaction in each period. A self-send does not make an address a receiver. An address can be in the two groups.",
+    title: "New Senders and Receivers",
     yAxis: { type: "count" },
+    legendPosition: "bottom",
     timeseries: [
       {
-        name: "Total Unique Receivers",
+        name: "New Receivers",
         type: "bar",
         metric: "totalUniqueReceivers",
         color: GLOBAL_SECONDARY_SERIES_COLOR,
       },
       {
-        name: "Total Unique Senders",
+        name: "New Senders",
         type: "bar",
         metric: "totalUniqueSenders",
         color: GLOBAL_MAIN_SERIES_COLOR,
@@ -28,9 +31,6 @@ export const TotalUniqueAddressesChart = createTimeseriesChart({
       chart: {
         variant: "bar",
       },
-    },
-    tooltipOpts: {
-      displayTotal: true,
     },
   },
   requiredMetrics: ["totalUniqueReceivers", "totalUniqueSenders"],

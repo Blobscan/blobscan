@@ -25,8 +25,6 @@ const NUMBER_TOTALS = [
   "totalBlobs",
   "totalTransactions",
   "totalUniqueBlobs",
-  "totalUniqueReceivers",
-  "totalUniqueSenders",
   "totalBlobAsCalldataFeeUsd",
   "totalBlobBaseFeeUsd",
   "totalBlobMaxFeeUsd",

@@ -5,6 +5,7 @@ export const STATS_SECTION_NAMES = [
   "usage",
   "blocks",
   "transactions",
+  "addresses",
   "gas",
   "fees",
   "price",

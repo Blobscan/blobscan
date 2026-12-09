@@ -94,11 +94,12 @@ export function getAxisUnitLabel(axis: Axis): string | undefined {
 
 /**
  * Returns true when each value of the axis shows its own unit, for example
- * "896 KiB". Then the chart title does not show the unit.
+ * "896 KiB" or "$12.50". Then the chart title does not show the unit.
  */
 export function hasValueUnits(axis: Axis) {
   return (
     axis.unitType === "percentage" ||
+    axis.unitType === "fiat" ||
     (axis.unitType === "byte" && axis.unit === "B" && !axis.displayUnit)
   );
 }
@@ -175,6 +176,10 @@ export function formatSeriesName(name?: string) {
 
   if (name === "other") {
     return "Other";
+  }
+
+  if (name === "rollup") {
+    return "Rollup";
   }
 
   if (name === "global") {

@@ -12,7 +12,6 @@ import {
   MetricProgressBar,
   MetricProgressBarSkeleton,
 } from "~/components/Cards/MetricProgressBar";
-import { MetricRangeBar } from "~/components/Cards/MetricRangeBar";
 import {
   BlobCostPerKibChart,
   BlobCostPerKibUsdChart,
@@ -40,7 +39,8 @@ import type { TimeseriesChartComponent } from "~/components/TimeseriesCharts/fac
 import type { StatPageName } from "~/routes";
 import { formatEthFiatPrice } from "~/utils";
 import { FeesByRollupChart } from "./FeesByRollupChart";
-import { buildFeeValues } from "./helpers/cards";
+import { buildFeeValues, PeriodRangeBar } from "./helpers/cards";
+import type { PeriodRangeBarProps } from "./helpers/cards";
 import {
   buildChartControls,
   buildChartDataProps,
@@ -52,7 +52,6 @@ import {
   useFeeSelectionQuery,
 } from "./helpers/fees";
 import type { CardValue, FeeAmount, FeeTotals } from "./helpers/fees";
-import { formatPeriod, getPeriodName } from "./helpers/periods";
 import type { PeriodValueExtremes } from "./helpers/periods";
 import { StatsViewsLayout } from "./helpers/views";
 import type { StatsChartView } from "./helpers/views";
@@ -131,53 +130,15 @@ function FeeDistribution({
 }
 
 /**
- * A bar from the lowest to the highest average of one period, with a dot at
- * the average of the time frame. The database has no maximum and minimum of
- * a single transaction, so the ends are averages. Only a detail page has the
- * periods of its time frame.
+ * The props of the bar of an average fee: from the lowest to the highest
+ * average of one period, with a dot at the average of the time frame. The
+ * database has no maximum and minimum of a single transaction, so the ends
+ * are averages. Only a detail page has the periods of its time frame.
  */
-function PeriodAverageRangeBar({
-  avg,
-  extremes,
-  isLoading,
-  ariaLabel,
-}: {
-  avg?: number | bigint | null;
-  extremes?: PeriodValueExtremes;
-  isLoading: boolean;
-  ariaLabel: string;
-}) {
-  if (isLoading) {
-    return <MetricProgressBarSkeleton />;
-  }
-
-  if (avg === undefined || avg === null || !extremes) {
-    return null;
-  }
-
-  const periodName = getPeriodName(extremes.granularity);
-
-  return (
-    <MetricRangeBar
-      value={Number(avg)}
-      valueLabel="Average"
-      range={{
-        min: {
-          label: `Lowest ${periodName} avg`,
-          value: extremes.min.value,
-          detail: formatPeriod(extremes.min.at, extremes.granularity),
-        },
-        max: {
-          label: `Highest ${periodName} avg`,
-          value: extremes.max.value,
-          detail: formatPeriod(extremes.max.at, extremes.granularity),
-        },
-      }}
-      type="ethereum"
-      ariaLabel={ariaLabel}
-    />
-  );
-}
+const AVERAGE_FEE_BAR_PROPS = {
+  periodValue: "average",
+  type: "ethereum",
+} as const satisfies Partial<PeriodRangeBarProps>;
 
 /**
  * A bar with the blob fees that paid for unused blob space, out of all the
@@ -331,8 +292,9 @@ function getFeesViews(
           ...feeValues(totals.avgPerTx),
           footer:
             variant === "detail" ? (
-              <PeriodAverageRangeBar
-                avg={totals.avgPerTx.eth}
+              <PeriodRangeBar
+                {...AVERAGE_FEE_BAR_PROPS}
+                average={totals.avgPerTx.eth}
                 extremes={averages.feePerTx}
                 isLoading={isAverageLoading}
                 ariaLabel="Average fee per transaction range"
@@ -355,8 +317,9 @@ function getFeesViews(
           ),
           footer:
             variant === "detail" ? (
-              <PeriodAverageRangeBar
-                avg={metrics?.avgMaxBlobGasFee}
+              <PeriodRangeBar
+                {...AVERAGE_FEE_BAR_PROPS}
+                average={metrics?.avgMaxBlobGasFee}
                 extremes={averages.maxBlobGasFee}
                 isLoading={isAverageLoading}
                 ariaLabel="Average maximum blob gas fee range"

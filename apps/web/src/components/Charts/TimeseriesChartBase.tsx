@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type {
   BarSeriesOption,
   LineSeriesOption,
@@ -7,8 +7,11 @@ import type {
 } from "echarts";
 import { useTheme } from "next-themes";
 
+import type { EtherUnit } from "@blobscan/eth-format";
+
 import type { Prettify, ThemeMode } from "~/types";
 import { Card } from "../Cards/Card";
+import { EtherUnitSelect } from "../Selects/EtherUnitSelect";
 import { REFERENCE_LINE_COLOR } from "../TimeseriesCharts/colors";
 import { placeChartMarkers } from "../TimeseriesCharts/fork-markers";
 import type {
@@ -81,6 +84,12 @@ export type TimeseriesChartProps = Prettify<
      * fork activations.
      */
     markers?: readonly ChartMarker[];
+    /**
+     * The Ether unit of the values of a chart with amounts in wei. With it,
+     * the parent has the unit selector, and the chart shows none. Without
+     * it, the chart shows its own unit selector in the header.
+     */
+    displayUnit?: EtherUnit;
   }
 >;
 
@@ -91,8 +100,21 @@ export type TimeseriesChartBaseProps = Prettify<
     yAxis: Axis;
     /** A second y-axis on the right, for the series with `yAxisIndex` 1. */
     y2Axis?: Axis;
-  } & Pick<TimeseriesChartProps, "markers">
+  } & Pick<TimeseriesChartProps, "markers" | "displayUnit">
 >;
+
+/** True for an axis of amounts in wei: the chart can show them in any Ether unit. */
+function isWeiAxis(axis?: Axis) {
+  return axis?.unitType === "ether" && axis.unit === "wei";
+}
+
+/** Gives the axis with the Ether unit that the user selected. */
+function withDisplayUnit<T extends Axis | undefined>(
+  axis: T,
+  displayUnit: EtherUnit
+): T {
+  return isWeiAxis(axis) ? ({ ...axis, displayUnit } as T) : axis;
+}
 
 function getSeriesStyle(
   { color, showArea = true }: Pick<Timeseries, "color" | "showArea">,
@@ -193,8 +215,20 @@ export const TimeseriesChartBase: FC<TimeseriesChartBaseProps> = ({
   y2Axis,
   timeseries,
   markers,
+  displayUnit: displayUnitProp,
+  headerControls,
+  hideTitleUnit,
   ...restProps
 }) => {
+  // The values of an axis in wei can show in any Ether unit. The first unit
+  // is the unit of the chart.
+  const hasEtherUnit = isWeiAxis(yAxis);
+  const [selectedUnit, setSelectedUnit] = useState<EtherUnit>(
+    (hasEtherUnit ? (yAxis.displayUnit as EtherUnit | undefined) : undefined) ??
+      "wei"
+  );
+  const displayUnit = displayUnitProp ?? selectedUnit;
+  const hasUnitSelect = hasEtherUnit && displayUnitProp === undefined;
   const { resolvedTheme } = useTheme();
   const themeMode = resolvedTheme as ThemeMode;
   const hasCombinedDataset =
@@ -282,15 +316,36 @@ export const TimeseriesChartBase: FC<TimeseriesChartBaseProps> = ({
         type: "time",
         granularity,
       },
-      y: yAxis,
-      y2: y2Axis,
+      y: hasEtherUnit ? withDisplayUnit(yAxis, displayUnit) : yAxis,
+      // A right axis in wei shows the same unit as the left axis.
+      y2: hasEtherUnit ? withDisplayUnit(y2Axis, displayUnit) : y2Axis,
     }),
-    [granularity, yAxis, y2Axis]
+    [granularity, yAxis, y2Axis, hasEtherUnit, displayUnit]
   );
 
   return (
     <Card compact>
-      <ChartBase axes={axes} dataset={dataset} series={series} {...restProps} />
+      <ChartBase
+        axes={axes}
+        dataset={dataset}
+        series={series}
+        {...restProps}
+        // A unit selector shows the unit, so the title does not.
+        hideTitleUnit={hideTitleUnit || hasEtherUnit}
+        headerControls={
+          hasUnitSelect ? (
+            <div className="flex items-center gap-3">
+              <EtherUnitSelect
+                value={selectedUnit}
+                onChange={setSelectedUnit}
+              />
+              {headerControls}
+            </div>
+          ) : (
+            headerControls
+          )
+        }
+      />
     </Card>
   );
 };

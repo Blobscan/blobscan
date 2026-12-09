@@ -2,7 +2,12 @@ import { useMemo } from "react";
 
 import { BLOB_SPACE_CAPACITY_METRICS } from "~/components/TimeseriesCharts/blob-space-capacity";
 import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
-import { combineDatasets } from "~/components/TimeseriesCharts/helpers";
+import {
+  combineDatasets,
+  isRollupDatasetId,
+  ROLLUP_CATEGORY_DATASET_ID,
+  toSingleDataset,
+} from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesMetric } from "~/types";
 import type { StatsQuery, StatsSectionProps } from "../types";
@@ -89,8 +94,27 @@ export function addSelectionUtilization(
   } as TimeseriesDataset;
 }
 
-function toSingle(datasets?: TimeseriesDataset | TimeseriesDataset[]) {
-  return Array.isArray(datasets) ? datasets[0] : datasets;
+/**
+ * Adds the datasets of the rollups into one dataset of the rollup category,
+ * for a chart that shows the categories and not each rollup. The other
+ * datasets do not change. The sum is correct only for a metric that counts
+ * each item in one rollup, for example the active senders.
+ */
+export function combineRollups(
+  datasets: TimeseriesDataset | TimeseriesDataset[] | undefined,
+  columns: TimeseriesMetric[]
+): TimeseriesDataset[] | undefined {
+  const all = toArray(datasets);
+  const rollups = all?.filter((d) => isRollupDatasetId(d.id)) ?? [];
+
+  if (!all || !rollups.length) {
+    return all;
+  }
+
+  return [
+    { ...combineDatasets(rollups, columns), id: ROLLUP_CATEGORY_DATASET_ID },
+    ...all.filter((d) => !rollups.includes(d)),
+  ];
 }
 
 /**
@@ -145,7 +169,7 @@ export function useUtilizationQuery({
     }
 
     const selection = combineSelection(categorizedDatasets);
-    const globalDataset = toSingle(globalDatasets);
+    const globalDataset = toSingleDataset(globalDatasets);
 
     return {
       datasets:

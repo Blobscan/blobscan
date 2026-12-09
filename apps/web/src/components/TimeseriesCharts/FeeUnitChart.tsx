@@ -1,43 +1,42 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 
+import type { EtherUnit } from "@blobscan/eth-format";
+
 import type { TimeseriesChartProps } from "../Charts/TimeseriesChartBase";
-import { ChartMetricSelect } from "../Selects";
+import { ChartMetricSelect, ETHER_UNIT_OPTIONS } from "../Selects";
 import type { ChartMetricOption } from "../Selects";
 import type { FeeUnit } from "../Toggles";
 import type { TimeseriesChartComponent } from "./factories";
 
-type FeeUnitChartProps = Omit<TimeseriesChartProps, "headerControls"> & {
+/** A unit of the unit dropdown of a fee chart: USD or an Ether unit. */
+export type FeeChartUnit = "usd" | EtherUnit;
+
+type FeeUnitChartProps = Omit<
+  TimeseriesChartProps,
+  "headerControls" | "displayUnit"
+> & {
   ethChart: TimeseriesChartComponent;
   usdChart?: TimeseriesChartComponent;
+  /**
+   * The first unit. "eth" is the Ether unit of the Ether chart, for example
+   * Gwei.
+   */
   defaultUnit: FeeUnit;
   headerControls?: (unit: FeeUnit) => ReactNode;
 };
 
-/**
- * The options of the unit dropdown. etherUnit is the unit of the Ether
- * chart axis, for example "Ether" or "Gwei".
- */
-export function getFeeUnitOptions(
-  etherUnit?: string
-): ChartMetricOption<FeeUnit>[] {
-  return [
+/** The options of the unit dropdown: USD, then the Ether units. */
+export const FEE_CHART_UNIT_OPTIONS: readonly ChartMetricOption<FeeChartUnit>[] =
+  [
     { value: "usd", label: "USD", description: "US dollars" },
-    {
-      value: "eth",
-      label: etherUnit ?? "ETH",
-      description:
-        etherUnit && etherUnit !== "ETH" && etherUnit !== "Ether"
-          ? `Ether, in ${etherUnit}`
-          : "Ether",
-    },
+    ...ETHER_UNIT_OPTIONS,
   ];
-}
 
 /**
- * Shows a fee chart in ETH or in USD. The chart header has a unit dropdown
- * before the other header controls. Without a USD chart, it shows only the
- * ETH chart and no dropdown.
+ * Shows a fee chart in USD or in an Ether unit. The chart header has a unit
+ * dropdown before the other header controls. Without a USD chart, it shows
+ * only the Ether chart, which has its own dropdown of the Ether units.
  */
 export function FeeUnitChart({
   ethChart: EthChart,
@@ -47,7 +46,9 @@ export function FeeUnitChart({
   isLoading,
   ...chartProps
 }: FeeUnitChartProps) {
-  const [unit, setUnit] = useState<FeeUnit>(defaultUnit);
+  const [unit, setUnit] = useState<FeeChartUnit>(
+    defaultUnit === "usd" ? "usd" : EthChart.yDisplayUnit ?? "ether"
+  );
 
   if (!UsdChart) {
     return (
@@ -59,25 +60,29 @@ export function FeeUnitChart({
     );
   }
 
-  const Chart = unit === "usd" ? UsdChart : EthChart;
+  const controls = (
+    <div className="flex items-center gap-3">
+      <ChartMetricSelect
+        options={FEE_CHART_UNIT_OPTIONS}
+        value={unit}
+        onChange={setUnit}
+        aria-label="Select the fee unit"
+      />
+      {headerControls?.(unit === "usd" ? "usd" : "eth")}
+    </div>
+  );
 
-  return (
-    <Chart
-      {...chartProps}
-      isLoading={isLoading}
-      // The dropdown shows the unit, so the title does not.
-      hideTitleUnit
-      headerControls={
-        <div className="flex items-center gap-3">
-          <ChartMetricSelect
-            options={getFeeUnitOptions(EthChart.yUnit)}
-            value={unit}
-            onChange={setUnit}
-            aria-label="Select the fee unit"
-          />
-          {headerControls?.(unit)}
-        </div>
-      }
-    />
+  // The dropdown shows the unit, so the title does not.
+  const unitChartProps = {
+    ...chartProps,
+    isLoading,
+    hideTitleUnit: true,
+    headerControls: controls,
+  };
+
+  return unit === "usd" ? (
+    <UsdChart {...unitChartProps} />
+  ) : (
+    <EthChart {...unitChartProps} displayUnit={unit} />
   );
 }

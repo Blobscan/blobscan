@@ -78,6 +78,27 @@ export type TimeseriesDataset<T extends TimeseriesData = TimeseriesData> =
     };
   }>;
 
+/** The start of the id of the dataset of one rollup. */
+const ROLLUP_DATASET_ID_PREFIX = "rollup-";
+
+/**
+ * The id of the dataset of the rollup category: all the rollups together. It
+ * is not the dataset of one rollup.
+ */
+export const ROLLUP_CATEGORY_DATASET_ID = "category-rollup" satisfies DatasetId;
+
+/** True for the id of the dataset, or of the series, of one rollup. */
+export function isRollupDatasetId(id: unknown) {
+  return typeof id === "string" && id.startsWith(ROLLUP_DATASET_ID_PREFIX);
+}
+
+/** The dataset of a query for all the network: the first dataset. */
+export function toSingleDataset(
+  datasets?: TimeseriesDataset | TimeseriesDataset[]
+): TimeseriesDataset | undefined {
+  return Array.isArray(datasets) ? datasets[0] : datasets;
+}
+
 function padSeries<S extends (string | number | null)[]>(
   series: S,
   offset: number,
@@ -270,6 +291,21 @@ function feePerKib([fee = 0, usage = 0]: number[]) {
   return usage ? (fee * BYTES_PER_KIB) / usage : null;
 }
 
+// The active addresses that are not new. It is not less than zero.
+function countReturningAddresses([active = 0, newAddresses = 0]: number[]) {
+  return Math.max(active - newAddresses, 0);
+}
+
+// The churned addresses as a negative value. Zero stays zero, not "-0".
+function toNegativeCount([value = 0]: number[]) {
+  return value ? -value : 0;
+}
+
+// The new addresses minus the churned addresses.
+function countNetAddressGrowth([newAddresses = 0, churned = 0]: number[]) {
+  return newAddresses - churned;
+}
+
 /**
  * Metrics that the API does not return, and that are not a sum or a
  * quotient of two metrics. A chart calculates each one from the columns of
@@ -324,6 +360,46 @@ export const FORMULA_METRICS = {
   blobBaseFeeUsdPerKib: {
     columns: ["totalBlobBaseFeeUsd", "totalBlobUsageSize"],
     compute: feePerKib,
+  },
+  // The address flow of each role (see address-roles.ts). A returning
+  // address is an active address that is not new. The churned addresses are
+  // negative, so that their bars are under the axis. The churned values are
+  // null for hours and for the current period, and so are their formulas.
+  returningAddresses: {
+    columns: ["totalActiveAddresses", "totalNewAddresses"],
+    compute: countReturningAddresses,
+  },
+  returningSenders: {
+    columns: ["totalActiveSenders", "totalUniqueSenders"],
+    compute: countReturningAddresses,
+  },
+  returningReceivers: {
+    columns: ["totalActiveReceivers", "totalUniqueReceivers"],
+    compute: countReturningAddresses,
+  },
+  churnedAddressesFlow: {
+    columns: ["totalChurnedAddresses"],
+    compute: toNegativeCount,
+  },
+  churnedSendersFlow: {
+    columns: ["totalChurnedSenders"],
+    compute: toNegativeCount,
+  },
+  churnedReceiversFlow: {
+    columns: ["totalChurnedReceivers"],
+    compute: toNegativeCount,
+  },
+  netAddressGrowth: {
+    columns: ["totalNewAddresses", "totalChurnedAddresses"],
+    compute: countNetAddressGrowth,
+  },
+  netSenderGrowth: {
+    columns: ["totalUniqueSenders", "totalChurnedSenders"],
+    compute: countNetAddressGrowth,
+  },
+  netReceiverGrowth: {
+    columns: ["totalUniqueReceivers", "totalChurnedReceivers"],
+    compute: countNetAddressGrowth,
   },
 } as const satisfies Record<string, Formula>;
 
