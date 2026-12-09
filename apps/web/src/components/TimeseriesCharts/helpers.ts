@@ -382,6 +382,12 @@ export const FORMULA_METRICS = {
     compute: ([chainBlocks = 0, blobBlocks = 0]) =>
       Math.max(chainBlocks - blobBlocks, 0),
   },
+  // The blobs that appeared before: all the blobs of the period minus the
+  // blobs that first appear in it. It is not less than zero.
+  totalDuplicatedBlobs: {
+    columns: ["totalBlobs", "totalUniqueBlobs"],
+    compute: ([blobs = 0, uniqueBlobs = 0]) => Math.max(blobs - uniqueBlobs, 0),
+  },
   // The cost of the blob data as calldata, minus the blob fee.
   totalTxFeesSaved: {
     columns: ["totalBlobAsCalldataFee", "totalBlobBaseFee"],

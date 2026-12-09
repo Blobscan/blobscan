@@ -2,10 +2,15 @@ import type { FC } from "react";
 import { useMemo } from "react";
 
 import {
-  MetricProgressBar,
-  MetricProgressBarSkeleton,
-} from "~/components/Cards/MetricProgressBar";
+  MetricDistribution,
+  MetricDistributionSkeleton,
+} from "~/components/Cards/MetricDistribution";
 import type { MetricsSectionCard } from "~/components/Layouts/MetricsSectionLayout";
+import { TotalDuplicatedBlobsChart } from "~/components/TimeseriesCharts/TotalDuplicatedBlobsChart";
+import {
+  GLOBAL_MAIN_SERIES_COLOR,
+  GLOBAL_SECONDARY_SERIES_COLOR,
+} from "~/components/TimeseriesCharts/colors";
 import { toSingleDataset } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import { BlobsChart, getBlobMetricQuery, useBlobMetric } from "./BlobsChart";
@@ -16,25 +21,26 @@ import type { AggregatedMetrics } from "./helpers/metrics";
 import { StatsViewsLayout } from "./helpers/views";
 import type { StatsSectionProps } from "./types";
 
-const UNIQUE_BLOBS_DESCRIPTION =
-  "The number of distinct blobs that first appear in the selected period, identified by their versioned hashes.";
+const TOTAL_BLOBS_DESCRIPTION =
+  "The number of blobs in the selected scope. Repeated blobs are counted each time they appear.";
 
-const UNIQUE_BLOBS_BAR_DESCRIPTION =
-  "The bar compares it with the total number of blobs.";
+const TOTAL_BLOBS_BAR_DESCRIPTION =
+  "The bar shows the unique blobs, which first appear in the selected period, and the duplicated blobs, which appeared before. Blobs are identified by their versioned hashes.";
 
-const UNIQUE_BLOBS_FILTER_DESCRIPTION =
-  "A blob that first appears in transactions of two selected categories or rollups is counted in each of them.";
+const TOTAL_BLOBS_FILTER_DESCRIPTION =
+  "A blob that first appears in transactions of two selected categories or rollups is a unique blob in each of them.";
 
 // The count that the bar of the Avg. Blobs card shows for each period.
 const PERIOD_METRICS = ["totalBlobs"] as const;
 
 /**
- * A bar with the unique blobs, out of all the blobs. The bar loads while the
- * stats load. It is not there when a value is not known.
+ * A bar with the unique and the duplicated blobs of all the blobs. The
+ * duplicated blobs are the total blobs minus the unique blobs. The bar loads
+ * while the stats load. It is not there when a value is not known.
  */
-function UniqueBlobsProgress({ metrics }: { metrics?: AggregatedMetrics }) {
+function BlobsDistribution({ metrics }: { metrics?: AggregatedMetrics }) {
   if (!metrics) {
-    return <MetricProgressBarSkeleton />;
+    return <MetricDistributionSkeleton partCount={2} />;
   }
 
   const { totalUniqueBlobs, totalBlobs } = metrics;
@@ -44,13 +50,39 @@ function UniqueBlobsProgress({ metrics }: { metrics?: AggregatedMetrics }) {
   }
 
   return (
-    <MetricProgressBar
-      value={totalUniqueBlobs}
-      total={totalBlobs}
+    <MetricDistribution
+      ariaLabel="Unique and duplicated blobs"
       unit="blobs"
-      ariaLabel="Unique blobs out of the total blobs"
+      parts={[
+        {
+          label: "Unique",
+          value: totalUniqueBlobs,
+          color: GLOBAL_MAIN_SERIES_COLOR,
+        },
+        {
+          label: "Duplicated",
+          value: Math.max(totalBlobs - totalUniqueBlobs, 0),
+          color: GLOBAL_SECONDARY_SERIES_COLOR,
+        },
+      ]}
     />
   );
+}
+
+function buildTotalBlobsCard({
+  metrics,
+  isFiltered,
+}: StatsSectionProps): MetricsSectionCard {
+  return {
+    name: "Total Blobs",
+    description: [
+      TOTAL_BLOBS_DESCRIPTION,
+      TOTAL_BLOBS_BAR_DESCRIPTION,
+      ...(isFiltered ? [TOTAL_BLOBS_FILTER_DESCRIPTION] : []),
+    ].join(" "),
+    metric: { primary: { value: metrics?.totalBlobs } },
+    footer: <BlobsDistribution metrics={metrics} />,
+  };
 }
 
 /**
@@ -88,20 +120,16 @@ function useBlobPeriods({
 }
 
 function getBlobsCards(
-  { variant, metrics, categorized, global, isFiltered }: StatsSectionProps,
+  props: StatsSectionProps,
   periods?: TimeseriesDataset
 ): MetricsSectionCard[] {
+  const { variant, metrics, categorized, global } = props;
   const isDetail = variant === "detail";
   const isPeriodsLoading =
     !metrics || categorized.isLoading || global.isLoading;
 
   return [
-    {
-      name: "Total Blobs",
-      description:
-        "The number of blobs in the selected scope. Repeated blobs are counted each time they appear.",
-      metric: { primary: { value: metrics?.totalBlobs } },
-    },
+    buildTotalBlobsCard(props),
     // Only a detail page has the periods of its time frame. The overview
     // cards are all-time values, and its charts show only the last days.
     ...(isDetail
@@ -119,21 +147,21 @@ function getBlobsCards(
         ]
       : []),
     {
-      name: "Total Unique Blobs",
-      description: [
-        UNIQUE_BLOBS_DESCRIPTION,
-        UNIQUE_BLOBS_BAR_DESCRIPTION,
-        ...(isFiltered ? [UNIQUE_BLOBS_FILTER_DESCRIPTION] : []),
-      ].join(" "),
-      metric: { primary: { value: metrics?.totalUniqueBlobs } },
-      footer: <UniqueBlobsProgress metrics={metrics} />,
-    },
-    {
       name: "Total Blob Size",
       description: "The total size of blobs, including padding bytes.",
       metric: { primary: { value: metrics?.totalBlobSize, type: "bytes" } },
     },
   ];
+}
+
+/**
+ * The cards of the Duplicated Blobs page. The overview shows the cards of
+ * all the views, and the Blobs view has the Total Blobs card there.
+ */
+function getDuplicatedBlobsCards(
+  props: StatsSectionProps
+): MetricsSectionCard[] {
+  return props.variant === "detail" ? [buildTotalBlobsCard(props)] : [];
 }
 
 export const BlobsTab: FC<StatsSectionProps> = function (props) {
@@ -155,6 +183,19 @@ export const BlobsTab: FC<StatsSectionProps> = function (props) {
               })}
               metric={metric}
               onMetricChange={setMetric}
+            />
+          ),
+        },
+        {
+          page: "total-duplicated-blobs",
+          cards: getDuplicatedBlobsCards(props),
+          chart: (
+            <TotalDuplicatedBlobsChart
+              {...buildChartProps(
+                variant,
+                categorized,
+                "total-duplicated-blobs"
+              )}
             />
           ),
         },

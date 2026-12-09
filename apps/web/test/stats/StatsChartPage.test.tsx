@@ -358,10 +358,10 @@ describe("StatsChartPage", () => {
 
 describe("StatsChartPage description", () => {
   describe("when the page shows the Blobs chart", () => {
-    it("should name the unique blobs in the meta description", () => {
+    it("should name the number and the size in the meta description", () => {
       renderMetrics("blobs", [BASE]);
 
-      expect(shown.description).toContain("the number of unique blobs");
+      expect(shown.description).toContain("their number and their size");
     });
   });
 });
@@ -411,7 +411,9 @@ describe("StatsChartPage breadcrumb", () => {
 
   describe("when the section has one chart", () => {
     it("should not show the chart menu", () => {
-      expect(renderBreadcrumb("blobs")?.querySelector("button")).toBeNull();
+      expect(
+        renderBreadcrumb("total-transactions")?.querySelector("button")
+      ).toBeNull();
     });
   });
 
