@@ -11,6 +11,7 @@ import { BlobUsageDisplay } from "~/components/Displays/BlobUsageDisplay";
 import { Header } from "~/components/Header";
 import { Link } from "~/components/Link";
 import { PaginatedTable } from "~/components/PaginatedTable";
+import { TransactionRowPreview } from "~/components/RowPreviews/TransactionRowPreview";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { TableAmount } from "~/components/Table/Amount";
 import type { TimestampFormat } from "~/components/Toggles";
@@ -59,7 +60,7 @@ const Txs: NextPage = function () {
         { item: "", className: "w-[2.76%]" },
         {
           item: "Hash",
-          className: "w-[10.34%]",
+          className: "w-[9.61%]",
         },
         {
           item: "Block number",
@@ -71,7 +72,7 @@ const Txs: NextPage = function () {
           ),
           className: "w-[8.96%]",
         },
-        { item: "Blobs", className: "w-[4.27%]" },
+        { item: "Blobs", className: "w-[5%]" },
         {
           item: `Blob Usage (${BYTES_UNIT})`,
           className: "w-[15.17%]",
@@ -115,6 +116,7 @@ const Txs: NextPage = function () {
             blobGasMaxFee,
             block,
             blockTimestamp,
+            executionStatus,
           }) => {
             const checksumFrom = toChecksumAddress(from);
             const checksumTo = toChecksumAddress(to);
@@ -201,6 +203,20 @@ const Txs: NextPage = function () {
                 },
               ],
               expandItem: <TransactionBlobsTable blobs={blobs} txHash={hash} />,
+              previewItem: (
+                <TransactionRowPreview
+                  hash={hash}
+                  from={checksumFrom}
+                  to={checksumTo}
+                  rollup={rollup}
+                  category={category}
+                  executionStatus={executionStatus}
+                  blobs={blobs}
+                  blobGasBaseFee={blobGasBaseFee}
+                  blobGasMaxFee={blobGasMaxFee}
+                  blobGasPrice={block.blobGasPrice}
+                />
+              ),
             };
           }
         )

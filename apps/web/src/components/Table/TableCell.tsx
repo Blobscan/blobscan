@@ -27,6 +27,7 @@ export const TableCell: FC<TableCellProps> = function ({
         border-b
         border-border-light/50
         text-sm
+        tabular-nums
         text-contentSecondary-light
         dark:border-border-dark/50
         dark:text-contentSecondary-dark

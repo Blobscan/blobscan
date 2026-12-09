@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import type { FC, ReactNode } from "react";
+import { FloatingDelayGroup } from "@floating-ui/react";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
 import cn from "classnames";
@@ -11,7 +12,7 @@ import { TableCell } from "./TableCell";
 import type { TableCellProps } from "./TableCell";
 import { TableHeader } from "./TableHeader";
 import type { TableHeaderProps } from "./TableHeader";
-import { ExpandableTableRow, TableRow } from "./TableRow";
+import { ExpandableTableRow, ROW_PREVIEW_DELAY, TableRow } from "./TableRow";
 import type { Alignment } from "./utils";
 
 const tableVariants = cva("px-4 sm:px-6 lg:px-8", {
@@ -26,6 +27,10 @@ const tableVariants = cva("px-4 sm:px-6 lg:px-8", {
     },
   },
 });
+
+/** The rows of the body get a light overlay when the mouse is on them. */
+const ROW_CLASS_NAME =
+  "transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03]";
 
 type HeaderCell = {
   item: ReactNode;
@@ -45,6 +50,8 @@ export type TableHeader = {
 export type TableRow = {
   cells: RowCell[];
   expandItem?: ReactNode;
+  /** A summary that shows on hover. Only rows with an `expandItem` use it. */
+  previewItem?: ReactNode;
   sticky?: boolean;
   spanFullRow?: boolean;
   className?: string;
@@ -130,63 +137,78 @@ export const Table: FC<TableProps> = function ({
                   )}
                 </thead>
               )}
-              <tbody key={revealRows ? "revealed" : "static"}>
-                {rows?.map(
-                  (
-                    { cells, expandItem, className: generalRowClassName },
-                    i
-                  ) => {
-                    const tableCells = cells.map(
-                      (
-                        {
-                          item,
-                          spanFullRow,
-                          sticky,
-                          className: specificClassName,
-                          ...props
-                        },
-                        i
-                      ) => (
-                        <TableCell
+              <FloatingDelayGroup delay={ROW_PREVIEW_DELAY}>
+                <tbody key={revealRows ? "revealed" : "static"}>
+                  {rows?.map(
+                    (
+                      {
+                        cells,
+                        expandItem,
+                        previewItem,
+                        className: generalRowClassName,
+                      },
+                      i
+                    ) => {
+                      const tableCells = cells.map(
+                        (
+                          {
+                            item,
+                            spanFullRow,
+                            sticky,
+                            className: specificClassName,
+                            ...props
+                          },
+                          i
+                        ) => (
+                          <TableCell
+                            key={i}
+                            alignment={alignment}
+                            size={size}
+                            spanFullRow={spanFullRow}
+                            sticky={sticky}
+                            className={`${generalRowClassName} ${specificClassName} ${
+                              expandableRowsMode
+                                ? expandItem
+                                  ? "border-none"
+                                  : "border-b dark:border-border-dark/40"
+                                : ""
+                            } truncate`}
+                            {...props}
+                          >
+                            {item}
+                          </TableCell>
+                        )
+                      );
+
+                      const { className: revealClassName, ...revealProps } =
+                        revealRows
+                          ? getContentRevealProps(i)
+                          : { className: "" };
+                      const rowClassName = cn(ROW_CLASS_NAME, revealClassName);
+
+                      return expandableRowsMode ? (
+                        <ExpandableTableRow
                           key={i}
-                          alignment={alignment}
-                          size={size}
-                          spanFullRow={spanFullRow}
-                          sticky={sticky}
-                          className={`${generalRowClassName} ${specificClassName} ${
-                            expandableRowsMode
-                              ? expandItem
-                                ? "border-none"
-                                : "border-b dark:border-border-dark/40"
-                              : ""
-                          } truncate`}
-                          {...props}
+                          expandItem={expandItem}
+                          previewItem={previewItem}
+                          className={rowClassName}
+                          {...revealProps}
                         >
-                          {item}
-                        </TableCell>
-                      )
-                    );
-
-                    const revealProps = revealRows
-                      ? getContentRevealProps(i)
-                      : {};
-
-                    return expandableRowsMode ? (
-                      <ExpandableTableRow
-                        key={i}
-                        expandItem={expandItem}
-                        {...revealProps}
-                      >
-                        {tableCells}
-                      </ExpandableTableRow>
-                    ) : (
-                      <TableRow key={i} {...revealProps}>
-                        {tableCells}
-                      </TableRow>
-                    );
-                  }
-                )}
-              </tbody>
+                          {tableCells}
+                        </ExpandableTableRow>
+                      ) : (
+                        <TableRow
+                          key={i}
+                          className={rowClassName}
+                          {...revealProps}
+                        >
+                          {tableCells}
+                        </TableRow>
+                      );
+                    }
+                  )}
+                </tbody>
+              </FloatingDelayGroup>
             </table>
           </div>
         </div>

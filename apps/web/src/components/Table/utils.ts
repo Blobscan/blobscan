@@ -46,4 +46,4 @@ export const stickyStyles = (isSticky: boolean) =>
   });
 
 export const colSpan = (isFullColSpan: boolean, colSpan?: number) =>
-  colSpan ?? isFullColSpan === true ? 100 : undefined;
+  colSpan ?? (isFullColSpan ? 100 : undefined);

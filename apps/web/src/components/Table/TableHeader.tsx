@@ -30,14 +30,15 @@ export const TableHeader: FC<TableHeaderProps> = function ({
         break-words
         border-b
         border-border-light
-        text-sm
+        bg-surfaceHeader-light
+        text-[11px]
         font-semibold
-        text-content-light
-        first-of-type:rounded-tl-sm        
-        last-of-type:rounded-tr-sm
+        uppercase
+        tracking-[0.06em]
+        text-contentTertiary-light
         dark:border-border-dark
-        dark:bg-primary-800
-        dark:text-content-dark
+        dark:bg-coolGray-100
+        dark:text-coolGray-600
         `,
         className
       )}
