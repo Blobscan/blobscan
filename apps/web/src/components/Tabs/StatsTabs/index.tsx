@@ -42,7 +42,10 @@ export type StatsChartPageConfig = {
    * browser tab title before "Stats".
    */
   label: string;
-  /** The text under the title of the page. */
+  /**
+   * The text of the SEO meta tags of the page. The page does not show it: the
+   * help icons of the cards and of the charts give the visible text.
+   */
   description: string;
 };
 

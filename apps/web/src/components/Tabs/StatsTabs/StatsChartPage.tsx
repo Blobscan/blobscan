@@ -142,7 +142,6 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
           }}
           charts={charts}
         />
-        <div>{description}</div>
         <TimeseriesControlBar isCategorizedTimeseries={isCategorized} />
         <Component
           variant="detail"
