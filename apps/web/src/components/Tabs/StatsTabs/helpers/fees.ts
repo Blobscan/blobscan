@@ -4,6 +4,7 @@ import {
   addComputedColumns,
   BYTES_PER_KIB,
   combineDatasets,
+  OTHER_CATEGORY_DATASET_ID,
 } from "~/components/TimeseriesCharts/helpers";
 import type {
   DatasetId,
@@ -263,8 +264,6 @@ export type DimensionFee = {
   /** The total fee in USD. Null when it is not known. */
   usd: number | null;
 };
-
-const OTHER_CATEGORY_DATASET_ID = "category-other" satisfies DatasetId;
 
 /**
  * The total fee of each category and rollup that has blob fees: the blob fee

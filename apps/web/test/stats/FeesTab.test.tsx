@@ -692,6 +692,50 @@ describe("FeesTab", () => {
       });
     });
 
+    describe("when a rollup has exactly 1% of the total fees", () => {
+      // The amounts are in ether. A number does not hold these amounts in
+      // wei exactly, so the test makes them from integers.
+      function etherFees(ether: number) {
+        return {
+          ...fees(0),
+          totalBlobBaseFee: BigInt(ether) * BigInt(1e18),
+        };
+      }
+
+      it("should show that rollup with its own segment", async () => {
+        await renderRollupBar({
+          dimensionMetrics: [
+            { id: "category-other", metrics: etherFees(100) },
+            { id: "rollup-base", metrics: etherFees(12000) },
+            { id: "rollup-zora", metrics: etherFees(123) },
+            { id: "rollup-blast", metrics: etherFees(39) },
+            { id: "rollup-mode", metrics: etherFees(38) },
+          ],
+        });
+
+        expect(legendItems()).toEqual([
+          "Base12K Ether",
+          "Zora123 Ether",
+          "2 more rollups77 Ether",
+          "Other100 Ether",
+        ]);
+      });
+    });
+
+    describe("when all the rollups have less than 1% of the total fees", () => {
+      it("should show the rollups together in one segment with their number", async () => {
+        await renderRollupBar({
+          dimensionMetrics: [
+            { id: "category-other", metrics: fees(99e18) },
+            { id: "rollup-base", metrics: fees(6e17) },
+            { id: "rollup-arbitrum", metrics: fees(4e17) },
+          ],
+        });
+
+        expect(legendItems()).toEqual(["2 rollups1 Ether", "Other99 Ether"]);
+      });
+    });
+
     describe("when only one rollup is more than the bar shows", () => {
       it("should show that rollup with its own segment", async () => {
         const dimensionMetrics: StatsSectionProps["dimensionMetrics"] = [

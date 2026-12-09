@@ -3,11 +3,11 @@ import {
   getColumns,
   isIncompleteValue,
   isPresent,
+  isRollupDatasetId,
+  OTHER_CATEGORY_DATASET_ID,
+  toDatasetId,
 } from "~/components/TimeseriesCharts/helpers";
-import type {
-  DatasetId,
-  TimeseriesDataset,
-} from "~/components/TimeseriesCharts/helpers";
+import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import type { OverallStats } from "~/types";
 import { performDiv } from "~/utils";
 import type { DimensionMetrics } from "../types";
@@ -127,17 +127,13 @@ export function getOverallMetrics(
 export function getOverallDimensionMetrics(
   overallStats?: OverallStats[]
 ): DimensionMetrics[] | undefined {
-  return overallStats?.flatMap(({ dimension, metrics }) =>
-    dimension.type === "rollup" ||
-    (dimension.type === "category" && dimension.name === "other")
-      ? [
-          {
-            id: `${dimension.type}-${dimension.name}` as DatasetId,
-            metrics: toAggregatedMetrics(metrics),
-          },
-        ]
-      : []
-  );
+  return overallStats?.flatMap(({ dimension, metrics }) => {
+    const id = toDatasetId(dimension);
+
+    return isRollupDatasetId(id) || id === OTHER_CATEGORY_DATASET_ID
+      ? [{ id, metrics: toAggregatedMetrics(metrics) }]
+      : [];
+  });
 }
 
 function columnValues(datasets: TimeseriesDataset[], metric: string) {

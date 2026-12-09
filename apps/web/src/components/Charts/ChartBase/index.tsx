@@ -9,8 +9,9 @@ import { useTheme } from "next-themes";
 
 import { EmptyState } from "~/components/EmptyState";
 import { HelpIcon } from "~/components/HelpIcon";
+import { parseDatasetId } from "~/components/TimeseriesCharts/helpers";
 import echarts from "~/echarts";
-import type { Size, ThemeMode, TimeseriesDimension } from "~/types";
+import type { Size, ThemeMode } from "~/types";
 import { ContentReveal } from "../../ContentReveal";
 import { Legend } from "./Legend";
 import type { LegendItemData, LegendPosition, LegendProps } from "./Legend";
@@ -173,14 +174,15 @@ export const ChartBase: FC<ChartBaseProps> = function ({
           const { name: seriesNameProp, id, ...restSeries } = series;
 
           const baseSeriesOptions = createBaseSeriesOptions(i);
-          const [type, name] = id ? String(id).split("-") : [];
+          const dimension = id ? parseDatasetId(String(id)) : undefined;
+          const name =
+            dimension && "name" in dimension ? dimension.name : undefined;
 
           const seriesLabel = seriesNameProp ?? name ?? "Unknown";
 
-          const color = getDimensionColor(
-            { type, name } as TimeseriesDimension,
-            themeMode
-          );
+          const color = dimension
+            ? getDimensionColor(dimension, themeMode)
+            : undefined;
 
           return {
             ...baseSeriesOptions,

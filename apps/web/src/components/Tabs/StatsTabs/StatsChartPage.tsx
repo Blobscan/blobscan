@@ -101,23 +101,15 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
     enabled: isReady,
   });
 
-  const metrics = useMemo(
-    () =>
-      aggregateTimeFrame(
-        isCategorized ? toArray(categorizedDatasets) : [],
-        toSingleDataset(globalDatasets)
-      ),
-    [isCategorized, categorizedDatasets, globalDatasets]
-  );
+  const { metrics, dimensionMetrics } = useMemo(() => {
+    const categorized = isCategorized ? toArray(categorizedDatasets) : [];
+    const global = toSingleDataset(globalDatasets);
 
-  const dimensionMetrics = useMemo(
-    () =>
-      aggregateTimeFrameByDimension(
-        isCategorized ? toArray(categorizedDatasets) : [],
-        toSingleDataset(globalDatasets)
-      ),
-    [isCategorized, categorizedDatasets, globalDatasets]
-  );
+    return {
+      metrics: aggregateTimeFrame(categorized, global),
+      dimensionMetrics: aggregateTimeFrameByDimension(categorized, global),
+    };
+  }, [isCategorized, categorizedDatasets, globalDatasets]);
 
   const error = categorizedError || globalError;
 
