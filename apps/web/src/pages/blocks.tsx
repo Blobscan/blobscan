@@ -15,8 +15,10 @@ import { BlobUsageDisplay } from "~/components/Displays/BlobUsageDisplay";
 import { Header } from "~/components/Header";
 import { Link } from "~/components/Link";
 import { PaginatedTable } from "~/components/PaginatedTable";
+import { BlockRowPreview } from "~/components/RowPreviews/BlockRowPreview";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { Table } from "~/components/Table";
+import type { TableRow as TableRowType } from "~/components/Table";
 import { TableAmount } from "~/components/Table/Amount";
 import type { TimestampFormat } from "~/components/Toggles";
 import { TimestampToggle } from "~/components/Toggles";
@@ -31,10 +33,136 @@ import type {
   Rollup,
 } from "~/types";
 import type { ByteUnit } from "~/utils";
-import { normalizeTimestamp, shortenHash } from "~/utils";
+import { normalizeTimestamp, pluralize, shortenHash } from "~/utils";
 
 const BYTES_UNIT: ByteUnit = "KiB";
 const ETHER_UNIT: EtherUnit = "Gwei";
+
+/** The open row of a block shows at most this number of blobs. */
+const MAX_EXPANDED_BLOBS = 6;
+
+/**
+ * The open row has 4 columns. A full line sets this number, because a fixed
+ * table layout makes a column for each spanned cell.
+ */
+const EXPANDED_COLUMN_COUNT = 4;
+
+/**
+ * The rows of the open block: one line for each transaction, with its blobs
+ * under it. After `MAX_EXPANDED_BLOBS` blobs, a link goes to the block page.
+ */
+function getGroupedBlobRows(
+  transactions: BlockWithExpandedBlobsAndTransactions["transactions"],
+  blockNumber: number
+): TableRowType[] {
+  const rows: TableRowType[] = [];
+  const blobCount = transactions.reduce((acc, tx) => acc + tx.blobs.length, 0);
+  let shownBlobs = 0;
+
+  for (const { hash, rollup, category, blobs } of transactions) {
+    if (shownBlobs >= MAX_EXPANDED_BLOBS) {
+      break;
+    }
+
+    rows.push({
+      cells: [
+        {
+          colSpan: EXPANDED_COLUMN_COUNT,
+          className: "bg-primary-100/60 dark:bg-coolGray-100/60",
+          item: (
+            <div className="flex items-center gap-2.5">
+              <span className="text-[11px] uppercase tracking-[0.06em] text-contentTertiary-light dark:text-coolGray-600">
+                Tx
+              </span>
+              <Copyable value={hash} tooltipText="Copy transaction hash">
+                <Link href={routes.tx(hash)}>{shortenHash(hash, 8)}</Link>
+              </Copyable>
+              {category === "rollup" && rollup && (
+                <RollupBadge rollup={rollup} size="xs" />
+              )}
+              <span className="text-xs">
+                {blobs.length} {pluralize("blob", blobs.length)}
+              </span>
+            </div>
+          ),
+        },
+      ],
+    });
+
+    blobs.forEach(
+      ({ dataStorageReferences, versionedHash, size, usageSize }, index) => {
+        if (shownBlobs >= MAX_EXPANDED_BLOBS) {
+          return;
+        }
+
+        shownBlobs++;
+        rows.push({
+          cells: [
+            { item: index, className: "pl-4" },
+            {
+              item: (
+                <Copyable
+                  value={versionedHash}
+                  tooltipText="Copy blob versioned hash"
+                >
+                  <BlobLink
+                    versionedHash={versionedHash}
+                    position={{ txHash: hash, index }}
+                  >
+                    {shortenHash(versionedHash, 27)}
+                  </BlobLink>
+                </Copyable>
+              ),
+            },
+            {
+              item: (
+                <BlobUsageDisplay
+                  variant="inline"
+                  blobSize={size}
+                  blobUsage={usageSize}
+                  byteUnit={BYTES_UNIT}
+                  hideUnit
+                />
+              ),
+            },
+            {
+              item: dataStorageReferences && (
+                <div className="flex items-center gap-2">
+                  {dataStorageReferences.map(({ storage, url }) => (
+                    <StorageBadge
+                      key={storage}
+                      storage={storage}
+                      url={url}
+                      compact
+                    />
+                  ))}
+                </div>
+              ),
+            },
+          ],
+        });
+      }
+    );
+  }
+
+  if (blobCount > shownBlobs) {
+    rows.push({
+      cells: [
+        {
+          colSpan: EXPANDED_COLUMN_COUNT,
+          className: "border-none",
+          item: (
+            <Link href={routes.block(blockNumber)}>
+              Show all {blobCount} blobs on the block page
+            </Link>
+          ),
+        },
+      ],
+    });
+  }
+
+  return rows;
+}
 
 const Blocks: NextPage = function () {
   const chain = useChain();
@@ -141,20 +269,6 @@ const Blocks: NextPage = function () {
         const totalBlobUsage = transactions
           ?.flatMap((tx) => tx.blobs)
           .reduce((acc, { usageSize }) => acc + usageSize, 0);
-        const txsBlobs = transactions.flatMap((tx) =>
-          tx.blobs.map(
-            ({ dataStorageReferences, versionedHash, size, usageSize }, i) => ({
-              transactionHash: tx.hash,
-              blobVersionedHash: versionedHash,
-              blobIndex: i,
-              category: tx.category,
-              rollup: tx.rollup,
-              dataStorageReferences,
-              size,
-              usageSize,
-            })
-          )
-        );
         const rollupToAmount = transactions.reduce<
           Partial<Record<Rollup, number>>
         >((amounts, { rollup }) => {
@@ -241,116 +355,34 @@ const Blocks: NextPage = function () {
           expandItem: (
             <Table
               fixedColumnsWidth
-              className="mb-4 mt-2 max-h-[420px] rounded-lg bg-primary-50 px-8 dark:bg-primary-800"
+              className="mb-4 mt-2 rounded-lg bg-primary-50 px-8 dark:bg-primary-800"
               size="xs"
               alignment="left"
               headers={[
                 {
                   cells: [
-                    { item: "", className: "w-[6%]" },
-                    {
-                      item: "Tx Hash",
-                      className: "w-[23%]",
-                    },
-                    {
-                      item: "Position",
-                      className: "w-[10%]",
-                    },
-                    {
-                      item: "Blob Versioned Hash",
-                      className: "w-[25%]",
-                    },
+                    { item: "Position", className: "w-[10%]" },
+                    { item: "Blob Versioned Hash", className: "w-[44%]" },
                     { item: `Usage (${BYTES_UNIT})` },
-                    {
-                      item: "Storages",
-                      className: "w-[16%]",
-                    },
+                    { item: "Storages", className: "w-[16%]" },
                   ],
                   className: "dark:border-border-dark/20",
                   sticky: true,
                 },
               ]}
-              rows={txsBlobs.map(
-                ({
-                  transactionHash,
-                  blobIndex,
-                  blobVersionedHash,
-                  rollup,
-                  category,
-                  dataStorageReferences,
-                  size,
-                  usageSize,
-                }) => ({
-                  cells: [
-                    {
-                      item:
-                        category === "rollup" && rollup ? (
-                          <RollupBadge rollup={rollup} compact />
-                        ) : (
-                          <></>
-                        ),
-                    },
-                    {
-                      item: (
-                        <Copyable
-                          value={transactionHash}
-                          tooltipText="Copy transaction hash"
-                        >
-                          <Link href={routes.tx(transactionHash)}>
-                            {shortenHash(transactionHash, 27)}
-                          </Link>
-                        </Copyable>
-                      ),
-                    },
-                    {
-                      item: blobIndex,
-                    },
-                    {
-                      item: (
-                        <Copyable
-                          value={blobVersionedHash}
-                          tooltipText="Copy blob versioned hash"
-                        >
-                          <BlobLink
-                            versionedHash={blobVersionedHash}
-                            position={{
-                              txHash: transactionHash,
-                              index: blobIndex,
-                            }}
-                          >
-                            {shortenHash(blobVersionedHash, 27)}
-                          </BlobLink>
-                        </Copyable>
-                      ),
-                    },
-                    {
-                      item: (
-                        <BlobUsageDisplay
-                          variant="inline"
-                          blobSize={size}
-                          blobUsage={usageSize}
-                          byteUnit={BYTES_UNIT}
-                          hideUnit
-                        />
-                      ),
-                    },
-                    {
-                      item: dataStorageReferences && (
-                        <div className="flex items-center gap-2">
-                          {dataStorageReferences.map(({ storage, url }) => (
-                            <StorageBadge
-                              key={storage}
-                              storage={storage}
-                              url={url}
-                              compact
-                            />
-                          ))}
-                        </div>
-                      ),
-                    },
-                  ],
-                })
-              )}
+              rows={getGroupedBlobRows(transactions, number)}
+            />
+          ),
+          previewItem: (
+            <BlockRowPreview
+              number={number}
+              slot={slot}
+              time={formattedTimestamp.fromNow()}
+              transactions={transactions}
+              blobParams={blobParams}
+              blobGasBaseFee={blobGasBaseFee}
+              blobGasPrice={blobGasPrice}
+              etherUnit={ETHER_UNIT}
             />
           ),
         };

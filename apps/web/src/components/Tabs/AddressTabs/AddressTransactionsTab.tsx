@@ -10,6 +10,7 @@ import { Copyable } from "~/components/Copyable";
 import { BlobUsageDisplay } from "~/components/Displays/BlobUsageDisplay";
 import { Link } from "~/components/Link";
 import { PaginatedTable } from "~/components/PaginatedTable";
+import { TransactionRowPreview } from "~/components/RowPreviews/TransactionRowPreview";
 import type { TableRow } from "~/components/Table";
 import { TableAmount } from "~/components/Table/Amount";
 import type { TimestampFormat } from "~/components/Toggles";
@@ -119,6 +120,20 @@ function getTransactionRow(
       ),
     ],
     expandItem: <TransactionBlobsTable blobs={blobs} txHash={hash} />,
+    previewItem: (
+      <TransactionRowPreview
+        hash={tx.hash}
+        from={toChecksumAddress(tx.from)}
+        to={toChecksumAddress(tx.to)}
+        rollup={tx.rollup}
+        category={tx.category}
+        executionStatus={tx.executionStatus}
+        blobs={tx.blobs}
+        blobGasBaseFee={tx.blobGasBaseFee}
+        blobGasMaxFee={tx.blobGasMaxFee}
+        blobGasPrice={tx.block.blobGasPrice}
+      />
+    ),
   };
 }
 
@@ -192,7 +207,7 @@ export const AddressTransactionsTab: FC<AddressTransactionsTabProps> =
                 ),
                 className: "w-[7.44%]",
               },
-              { item: "Blobs", className: "w-[3.79%]" },
+              { item: "Blobs", className: "w-[5%]" },
               {
                 item: (
                   <>
@@ -201,7 +216,7 @@ export const AddressTransactionsTab: FC<AddressTransactionsTabProps> =
                     (KiB)
                   </>
                 ),
-                className: "w-[14.88%]",
+                className: "w-[13.67%]",
               },
               { item: "From", className: "w-[9.20%]" },
               {
