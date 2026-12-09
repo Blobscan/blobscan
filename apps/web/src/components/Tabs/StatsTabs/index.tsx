@@ -56,7 +56,7 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
     section: "blobs",
     label: "Blobs",
     description:
-      "The blobs of each period by rollup and category: their number and their size.",
+      "The blobs of each period by rollup and category: their number, the number of unique blobs and their size.",
   },
   "total-blob-usage-size": {
     section: "usage",
