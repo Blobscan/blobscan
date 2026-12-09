@@ -2,7 +2,7 @@ import type { LineSeriesOption, SeriesOption } from "echarts";
 
 import type { Axis, ChartBaseProps } from "~/components/Charts/ChartBase";
 import type { ChartDataset } from "~/components/Charts/ChartBase/helpers";
-import type { FeeUnit } from "~/components/Toggles";
+import type { FeeChartUnit } from "~/components/TimeseriesCharts/FeeUnitChart";
 import type { ThemeMode } from "~/types";
 import type { AddressRole, AddressTimeseries } from "../types";
 import { BLOB_SIZE } from "./metrics";
@@ -159,6 +159,12 @@ export type ChartSpec = {
     theme: ThemeMode,
     granularity: AddressTimeseries["granularity"]
   ) => SeriesOption[];
+  /**
+   * For a fee chart: the y-axis and the series in the selected unit. The
+   * chart header then has a unit dropdown, the same as the fee charts of the
+   * stats, and these values replace `yAxis` and `series`.
+   */
+  byFeeUnit?: (unit: FeeChartUnit) => Pick<ChartSpec, "yAxis" | "series">;
   tooltipOpts?: ChartBaseProps["tooltipOpts"];
   sortSeries?: boolean;
   /**
@@ -215,8 +221,11 @@ export function roleLines(column: string) {
 }
 
 const PERIOD_LABELS: Record<AddressTimeseries["granularity"], string> = {
-  day: "Daily",
   hour: "Hourly",
+  day: "Daily",
+  week: "Weekly",
+  month: "Monthly",
+  year: "Yearly",
 };
 
 /**
@@ -267,7 +276,10 @@ export function stackedRoleBars(
 }
 
 /** Returns the y-axes of the fee charts in the selected unit. */
-export function getFeeAxes(unit: FeeUnit): { total: Axis; average: Axis } {
+export function getFeeAxes(unit: FeeChartUnit): {
+  total: Axis;
+  average: Axis;
+} {
   return unit === "usd"
     ? {
         total: { type: "count", unitType: "fiat", unit: "USD" },
@@ -278,13 +290,13 @@ export function getFeeAxes(unit: FeeUnit): { total: Axis; average: Axis } {
           type: "count",
           unitType: "ether",
           unit: "wei",
-          displayUnit: "Gwei",
+          displayUnit: unit,
         },
         average: {
           type: "average",
           unitType: "ether",
           unit: "wei",
-          displayUnit: "Gwei",
+          displayUnit: unit,
         },
       };
 }

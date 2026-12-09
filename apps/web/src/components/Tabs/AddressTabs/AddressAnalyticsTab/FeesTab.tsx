@@ -1,9 +1,7 @@
 import type { FC } from "react";
-import { useMemo } from "react";
 
 import type { MetricCardProps } from "~/components/Cards/MetricCard";
-import { FeeUnitToggle } from "~/components/Toggles";
-import type { FeeUnit } from "~/components/Toggles";
+import type { FeeChartUnit } from "~/components/TimeseriesCharts/FeeUnitChart";
 import { SectionLayout } from "./SectionLayout";
 import type { CardInfo } from "./helpers/cards";
 import { feeMetric, skeletonCards } from "./helpers/cards";
@@ -78,53 +76,54 @@ function buildCards({
   ];
 }
 
-function getCharts(unit: FeeUnit): ChartSpec[] {
-  const isUsd = unit === "usd";
-  const axes = getFeeAxes(unit);
+/**
+ * Returns a fee chart. Its header has a unit dropdown, and `byFeeUnit` gives
+ * the y-axis and the series in the selected unit.
+ */
+function feeChart(
+  info: Pick<ChartSpec, "title" | "description" | "tooltipOpts">,
+  byFeeUnit: NonNullable<ChartSpec["byFeeUnit"]>
+): ChartSpec {
+  return { ...info, ...byFeeUnit("Gwei"), byFeeUnit };
+}
 
-  return [
+function isUsd(unit: FeeChartUnit) {
+  return unit === "usd";
+}
+
+const CHARTS: ChartSpec[] = [
+  feeChart(
     {
       title: "Blob Fees",
       description:
         "Blob base fees of the transactions in each period, by role. The blob base fee is the blob gas used multiplied by the blob gas price of the block.",
-      yAxis: axes.total,
-      series: roleBars(isUsd ? "FeeUsd" : "Fee"),
       tooltipOpts: { displayTotal: true, totalLabel: "Total Blob Fees" },
     },
+    (unit) => ({
+      yAxis: getFeeAxes(unit).total,
+      series: roleBars(isUsd(unit) ? "FeeUsd" : "Fee"),
+    })
+  ),
+  feeChart(
     {
       title: "Cost per KiB of Blob Data",
       description:
         "Blob fees divided by the size of the blob data in each period, by role. Unused blob space makes this cost higher.",
-      yAxis: axes.average,
-      series: roleLines(isUsd ? "CostPerKbUsd" : "CostPerKb"),
     },
-  ];
-}
+    (unit) => ({
+      yAxis: getFeeAxes(unit).average,
+      series: roleLines(isUsd(unit) ? "CostPerKbUsd" : "CostPerKb"),
+    })
+  ),
+];
 
 export const FeesTab: FC<AnalyticsSectionProps> = function (props) {
-  const { showUsd, unit, onUnitChange, timeFrameControl } = props;
-  const charts = useMemo(() => getCharts(unit), [unit]);
-
   return (
     <SectionLayout
       {...props}
       cards={buildCards(props)}
-      charts={charts}
-      controls={
-        <>
-          {timeFrameControl}
-          {/* The unit toggle shows only when the network has an ETH price. */}
-          {showUsd && (
-            <div className="w-36">
-              <FeeUnitToggle
-                variant="control"
-                unit={unit}
-                onChange={onUnitChange}
-              />
-            </div>
-          )}
-        </>
-      }
+      charts={CHARTS}
+      controls={props.timeFrameControl}
     />
   );
 };

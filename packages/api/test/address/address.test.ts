@@ -365,6 +365,71 @@ describe("address router", () => {
       expect(data.granularity).toBe("hour");
     });
 
+    describe("when the granularity is week", () => {
+      it("should return weeks that start on Monday, with no gaps", async () => {
+        const txs = await canonicalTxs(ctx, BOTH_ROLES);
+
+        const { data } = await caller.getTimeseries({
+          address: BOTH_ROLES,
+          granularity: "week",
+          includeCurrentPeriod: "true",
+        });
+
+        expect(data.granularity).toBe("week");
+        expect(data.timestamps.length).toBeGreaterThan(0);
+
+        for (const [i, timestamp] of data.timestamps.entries()) {
+          expect(timestamp.getUTCDay()).toBe(1);
+          expect(timestamp.getUTCHours()).toBe(0);
+
+          const prev = data.timestamps[i - 1];
+
+          if (prev) {
+            expect(timestamp.getTime() - prev.getTime()).toBe(7 * DAY_MS);
+          }
+        }
+
+        const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+        expect(sum(data.sent.totalTransactions)).toBe(
+          txs.filter((tx) => tx.fromId === BOTH_ROLES).length
+        );
+        expect(sum(data.received.totalTransactions)).toBe(
+          txs.filter((tx) => tx.toId === BOTH_ROLES).length
+        );
+        expect(data.network.totalBlobs).toHaveLength(data.timestamps.length);
+      });
+
+      it("should start at the first week that starts in the time frame", async () => {
+        const { data } = await caller.getTimeseries({
+          address: BOTH_ROLES,
+          timeFrame: "30d",
+          granularity: "week",
+          includeCurrentPeriod: "true",
+        });
+        const first = data.timestamps[0]?.getTime() ?? 0;
+        const current = data.currentPeriod?.timestamp.getTime() ?? 0;
+
+        expect(data.timestamps[0]?.getUTCDay()).toBe(1);
+        expect(data.timestamps.at(-1)?.getTime()).toBe(current);
+        // The 30 days end at the start of the current week. The first week
+        // is the first one that starts in these days.
+        expect(first).toBeGreaterThanOrEqual(current - 30 * DAY_MS);
+        expect(first).toBeLessThan(current - 23 * DAY_MS);
+      });
+    });
+
+    describe("when the time frame does not allow the granularity", () => {
+      it("should throw a bad request error", async () => {
+        await expect(
+          caller.getTimeseries({
+            address: BOTH_ROLES,
+            timeFrame: "1d",
+            granularity: "week",
+          })
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      });
+    });
+
     describe("when includeCurrentPeriod is not set", () => {
       it("should stop at the last closed period", async () => {
         const { data } = await caller.getTimeseries({

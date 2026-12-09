@@ -8,21 +8,27 @@ import {
   GlobeAltIcon,
 } from "@heroicons/react/24/outline";
 
+import type { MetricsGranularity, TimeFrame } from "@blobscan/zod";
+
 import { BlobIcon } from "~/components/BlobIcon";
 import {
+  getGranularityOption,
   getTimeFrameOption,
+  GranularitySelector,
   TimeFrameSelector,
 } from "~/components/Selectors";
 import { SectionTabs } from "~/components/Tabs/SectionTabs";
 import type { SectionConfig } from "~/components/Tabs/SectionTabs";
-import type { FeeUnit } from "~/components/Toggles";
 import { api } from "~/api-client";
 import { useIsMainnet } from "~/hooks/useIsMainnet";
 import { useSectionParam } from "~/hooks/useSectionParam";
 import { useUrlState } from "~/hooks/useUrlState";
-import { feeUnitParamsSchema } from "~/schemas/feeUnit";
-import { timeFrameParamSchema } from "~/schemas/filters";
+import {
+  granularityParamSchema,
+  timeFrameParamSchema,
+} from "~/schemas/filters";
 import type { ChartTimeFrame } from "~/schemas/filters";
+import { getTimeFrameGranularities } from "~/utils";
 import { ActivityTab } from "./ActivityTab";
 import { BlobUsageTab } from "./BlobUsageTab";
 import { BlobsTab } from "./BlobsTab";
@@ -43,10 +49,11 @@ export const ADDRESS_SECTIONS = [
 
 export type AddressSection = (typeof ADDRESS_SECTIONS)[number];
 
-const controlParamsSchema = timeFrameParamSchema.merge(feeUnitParamsSchema);
+const controlParamsSchema = timeFrameParamSchema.merge(granularityParamSchema);
 
-// The address analytics show all the time by default.
-const DEFAULT_TIME_FRAME: ChartTimeFrame = "All";
+// The address analytics show one year by default. Its default granularity is
+// a week.
+const DEFAULT_TIME_FRAME: ChartTimeFrame = "365d";
 
 /** The label, the icon and the component of each section. ADDRESS_SECTIONS gives the order. */
 const SECTIONS: Record<AddressSection, SectionConfig<AnalyticsSectionProps>> = {
@@ -70,6 +77,24 @@ const SECTIONS: Record<AddressSection, SectionConfig<AnalyticsSectionProps>> = {
   network: { label: "Network", icon: GlobeAltIcon, Component: NetworkTab },
 };
 
+/**
+ * Returns the granularities that the time frame allows and its default
+ * granularity. The charts show stacked bars, thus they use the rules of the
+ * stats charts by category and rollup: for example, `All` allows weeks,
+ * months and years.
+ */
+function getGranularities(timeFrame: TimeFrame) {
+  return getTimeFrameGranularities(timeFrame, { isCategorized: true });
+}
+
+/**
+ * Returns the granularity of the cards: hours for `1d` and `7d`, and days
+ * for the other time frames. The daily cards need hours or days.
+ */
+function getCardGranularity(timeFrame: TimeFrame): MetricsGranularity {
+  return timeFrame === "1d" || timeFrame === "7d" ? "hour" : "day";
+}
+
 export type AddressAnalyticsTabProps = {
   address: string;
 };
@@ -85,7 +110,14 @@ export const AddressAnalyticsTab: FC<AddressAnalyticsTabProps> = function ({
   const isMainnet = useIsMainnet();
   const showUsd = isMainnet === true;
   const timeFrame = state?.timeFrame ?? DEFAULT_TIME_FRAME;
-  const unit: FeeUnit = showUsd ? state?.unit ?? "eth" : "eth";
+  const { options: granularities, default: defaultGranularity } =
+    getGranularities(timeFrame);
+  // The URL can have a granularity that the time frame does not allow. Then
+  // the charts use the default granularity of the time frame.
+  const granularity =
+    state?.granularity && granularities.includes(state.granularity)
+      ? state.granularity
+      : defaultGranularity;
   const {
     section,
     setSection,
@@ -99,7 +131,18 @@ export const AddressAnalyticsTab: FC<AddressAnalyticsTabProps> = function ({
     queryOpts
   );
   const timeseries = api.address.getTimeseries.useQuery(
-    { address, timeFrame, includeCurrentPeriod: "true" },
+    {
+      address,
+      timeFrame,
+      granularity: getCardGranularity(timeFrame),
+      includeCurrentPeriod: "true",
+    },
+    queryOpts
+  );
+  // When the two granularities are the same, this is the same query as the
+  // one above.
+  const chartTimeseries = api.address.getTimeseries.useQuery(
+    { address, timeFrame, granularity, includeCurrentPeriod: "true" },
     queryOpts
   );
   // Some cards use all the time. With the "All" time frame, this is the same
@@ -127,19 +170,44 @@ export const AddressAnalyticsTab: FC<AddressAnalyticsTabProps> = function ({
     overall: data,
     allTimeOverall: allTimeOverall.data?.data,
     timeseries: timeseries.data?.data,
-    isTimeseriesLoading: timeseries.isLoading,
+    chartTimeseries: chartTimeseries.data?.data,
+    isChartTimeseriesLoading: chartTimeseries.isLoading,
     roles,
     mainRole: data ? getMainRole(roles, data).main : undefined,
     showUsd,
-    unit,
-    onUnitChange: (value) =>
-      updateState({ unit: value !== "eth" ? value : undefined }),
     timeFrameControl: (
-      <div className="w-24">
-        <TimeFrameSelector
-          selected={getTimeFrameOption(timeFrame)}
-          onChange={({ value }) => updateState({ timeFrame: value })}
-        />
+      <div className="flex flex-row gap-2">
+        <div className="w-20 shrink-0 sm:w-24">
+          <TimeFrameSelector
+            selected={getTimeFrameOption(timeFrame)}
+            onChange={({ value }) => {
+              const next = getGranularities(value);
+
+              // Keep the selected granularity when the new time frame allows
+              // it. The URL does not keep a default granularity.
+              updateState({
+                timeFrame: value,
+                granularity:
+                  next.options.includes(granularity) &&
+                  granularity !== next.default
+                    ? granularity
+                    : undefined,
+              });
+            }}
+          />
+        </div>
+        <div className="w-28">
+          <GranularitySelector
+            granularities={granularities}
+            selected={getGranularityOption(granularity)}
+            onChange={({ value }) =>
+              updateState({
+                granularity: value !== defaultGranularity ? value : undefined,
+              })
+            }
+            disabled={granularities.length < 2}
+          />
+        </div>
       </div>
     ),
     enabled,

@@ -2,8 +2,6 @@ import type { ReactNode } from "react";
 
 import type { AppRouterOutputs } from "@blobscan/api";
 
-import type { FeeUnit } from "~/components/Toggles";
-
 export type AddressOverall = AppRouterOutputs["address"]["getOverall"]["data"];
 export type AddressTimeseries =
   AppRouterOutputs["address"]["getTimeseries"]["data"];
@@ -18,17 +16,24 @@ export type AnalyticsSectionProps = {
   overall?: AddressOverall;
   /** The totals of all the time. Some cards do not use the time frame. */
   allTimeOverall?: AddressOverall;
+  /**
+   * The timeseries of the cards: hours for `1d` and `7d`, and days for the
+   * other time frames. The daily cards need it.
+   */
   timeseries?: AddressTimeseries;
-  isTimeseriesLoading: boolean;
+  /** The timeseries of the charts, with the selected granularity. */
+  chartTimeseries?: AddressTimeseries;
+  isChartTimeseriesLoading: boolean;
   /** The roles that the page shows. */
   roles: AddressRole[];
   /** The role with more transactions. */
   mainRole?: AddressRole;
   /** True when the network has an ETH price. */
   showUsd: boolean;
-  unit: FeeUnit;
-  onUnitChange: (unit: FeeUnit) => void;
-  /** The time frame control. A section can add its own controls after it. */
+  /**
+   * The time frame and the granularity controls. A section can add its own
+   * controls after them.
+   */
   timeFrameControl: ReactNode;
   /** True when the queries can run. */
   enabled: boolean;
