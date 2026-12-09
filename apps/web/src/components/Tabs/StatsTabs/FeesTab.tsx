@@ -43,6 +43,7 @@ import {
 } from "~/components/TimeseriesCharts/colors";
 import type { TimeseriesChartComponent } from "~/components/TimeseriesCharts/factories";
 import { isRollupDatasetId } from "~/components/TimeseriesCharts/helpers";
+import { CATEGORY_COLORS } from "~/defintions/categories";
 import type { StatPageName } from "~/routes";
 import type { TimeseriesDimension } from "~/types";
 import { formatEthFiatPrice } from "~/utils";
@@ -146,14 +147,15 @@ function FeeDistribution({
 }
 
 /**
- * The maximum number of rollups in the legend of the rollup bar. The bar has
- * a segment for each rollup, but a network can have tens of rollups. The
- * legend shows the rollups with the largest fees and the "other" category.
- * On the overview, the card has a third of the line, so its legend shows
- * fewer rollups. With these numbers, the legend has about three lines.
+ * The maximum number of rollups with their own segment in the rollup bar. A
+ * network can have tens of rollups, and a bar with a segment for each one is
+ * not easy to read. The rollups with the largest fees have their own
+ * segment, and one segment adds the fees of the other rollups. On the
+ * overview, the card has a third of the line, so its bar shows fewer
+ * rollups. With these numbers, the legend has about three lines.
  */
-const MAX_LEGEND_ROLLUPS: Record<StatsVariant, number> = {
-  overview: 10,
+const MAX_BAR_ROLLUPS: Record<StatsVariant, number> = {
+  overview: 9,
   detail: 20,
 };
 
@@ -184,10 +186,25 @@ function getDimensionPart(
 }
 
 /**
- * A bar with the total fee of each rollup and of the other blob
- * transactions. It has the same form as the bar of the fee types: the legend
- * shows the amounts in ether of the largest parts, and the tooltip shows the full amount, the USD
- * value when the network has an ETH price, and the share of the total.
+ * Adds the fees of the rollups that have no segment of their own. The USD
+ * sum is not known when no rollup has a USD fee.
+ */
+function sumDimensionFees(fees: DimensionFee[]) {
+  const usdFees = fees.flatMap(({ usd }) => (usd === null ? [] : [usd]));
+
+  return {
+    eth: fees.reduce((sum, { eth }) => sum + (eth ?? BigInt(0)), BigInt(0)),
+    usd: usdFees.length ? usdFees.reduce((sum, usd) => sum + usd, 0) : null,
+  };
+}
+
+/**
+ * A bar with the total fee of the rollups and of the other blob
+ * transactions. The rollups with the largest fees have their own segment.
+ * One segment adds the fees of the other rollups. The bar has the same form
+ * as the bar of the fee types: the legend shows the amounts in ether, and the
+ * tooltip shows the full amount, the USD value when the network has an ETH
+ * price, and the share of the total.
  */
 function DimensionFeeDistribution({
   fees,
@@ -214,25 +231,51 @@ function DimensionFeeDistribution({
     return null;
   }
 
+  // The fees are in order: the rollups from the largest fee, then the
+  // categories.
+  const rollups = fees.filter(({ id }) => isRollupDatasetId(id));
+  const categories = fees.filter(({ id }) => !isRollupDatasetId(id));
+  const maxRollups = MAX_BAR_ROLLUPS[variant];
+  // One more rollup has its own segment: a group of one is not a group.
+  const shownRollups =
+    rollups.length > maxRollups + 1 ? rollups.slice(0, maxRollups) : rollups;
+  const groupedRollups = rollups.slice(shownRollups.length);
+  const toPart = (
+    part: Pick<MetricDistributionPart, "label" | "color">,
+    { eth, usd }: Pick<DimensionFee, "eth" | "usd">
+  ): MetricDistributionPart => {
+    const wei = eth ?? BigInt(0);
+
+    return {
+      ...part,
+      value: Number(formatEther(wei)),
+      legendValue: prettyFormatWei(wei, { toUnit: "ether" }),
+      tooltipValue: formatWei(wei, { toUnit: "ether" }),
+      secondaryValue:
+        hasEthPrice && usd !== null ? formatEthFiatPrice(usd) : undefined,
+    };
+  };
+
   return (
     <MetricDistribution
       ariaLabel="Total fees by rollup"
       unit="Ether"
-      parts={fees.map(({ id, eth, usd }, i) => {
-        const wei = eth ?? BigInt(0);
-
-        return {
-          ...getDimensionPart(id),
-          // The fees are in order, with the largest fee first.
-          isLegendHidden:
-            isRollupDatasetId(id) && i >= MAX_LEGEND_ROLLUPS[variant],
-          value: Number(formatEther(wei)),
-          legendValue: prettyFormatWei(wei, { toUnit: "ether" }),
-          tooltipValue: formatWei(wei, { toUnit: "ether" }),
-          secondaryValue:
-            hasEthPrice && usd !== null ? formatEthFiatPrice(usd) : undefined,
-        };
-      })}
+      parts={[
+        ...shownRollups.map((fee) => toPart(getDimensionPart(fee.id), fee)),
+        ...(groupedRollups.length
+          ? [
+              toPart(
+                {
+                  label: `${groupedRollups.length} more rollups`,
+                  // The color of the rollup category in the charts.
+                  color: CATEGORY_COLORS.rollup,
+                },
+                sumDimensionFees(groupedRollups)
+              ),
+            ]
+          : []),
+        ...categories.map((fee) => toPart(getDimensionPart(fee.id), fee)),
+      ]}
     />
   );
 }
@@ -360,7 +403,7 @@ function getFeesViews(
         {
           name: "Total Fees by Rollup",
           description:
-            "The blob fees and the execution fees of the blob transactions. The bar shows the fees of each rollup and of the other blob transactions.",
+            "The blob fees and the execution fees of the blob transactions. The bar shows the fees of the rollups with the largest fees, of the other rollups together, and of the other blob transactions.",
           ...feeValues(totals.total),
           footer: (
             <DimensionFeeDistribution

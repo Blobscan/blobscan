@@ -576,7 +576,7 @@ describe("FeesTab", () => {
       });
     });
 
-    describe("when there are more rollups than the legend shows", () => {
+    describe("when there are more rollups than the bar shows", () => {
       const ROLLUPS = [
         "arbitrum",
         "base",
@@ -591,16 +591,21 @@ describe("FeesTab", () => {
         "taiko",
         "mantle",
       ] as const;
-      const MANY_ROLLUPS: StatsSectionProps["dimensionMetrics"] = [
-        { id: "category-other", metrics: fees(1e17) },
-        ...ROLLUPS.map((rollup, i) => ({
-          id: `rollup-${rollup}` as const,
-          metrics: fees((12 - i) * 1e18),
-        })),
-      ];
 
-      it("should show the 10 largest rollups and the other category on the overview", async () => {
-        await renderRollupBar({ dimensionMetrics: MANY_ROLLUPS });
+      function manyRollups(
+        count: number
+      ): StatsSectionProps["dimensionMetrics"] {
+        return [
+          { id: "category-other", metrics: fees(1e17, 400) },
+          ...ROLLUPS.slice(0, count).map((rollup, i) => ({
+            id: `rollup-${rollup}` as const,
+            metrics: fees((12 - i) * 1e18, (12 - i) * 4000),
+          })),
+        ];
+      }
+
+      it("should show the 9 largest rollups, the other rollups together, then the other category", async () => {
+        await renderRollupBar({ dimensionMetrics: manyRollups(12) });
 
         expect(legendItems()).toEqual([
           "Arbitrum12 Ether",
@@ -612,34 +617,69 @@ describe("FeesTab", () => {
           "Scroll6 Ether",
           "Starknet5 Ether",
           "zkSync4 Ether",
-          "Zora3 Ether",
+          "3 more rollups6 Ether",
           "Other0.1 Ether",
         ]);
       });
 
-      it("should show the number of the rollups that are not in the legend", async () => {
-        await renderRollupBar({ dimensionMetrics: MANY_ROLLUPS });
-
-        expect(footerContainer.textContent).toContain("+2 more");
-      });
-
-      it("should keep a segment for each rollup", async () => {
-        await renderRollupBar({ dimensionMetrics: MANY_ROLLUPS });
+      it("should show one segment for the other rollups together", async () => {
+        await renderRollupBar({ dimensionMetrics: manyRollups(12) });
 
         expect(
           footerContainer.querySelectorAll('[role="group"] button')
-        ).toHaveLength(13);
+        ).toHaveLength(11);
+      });
+
+      it("should show the sum of the other rollups in the tooltip of their segment", async () => {
+        await renderRollupBar({ dimensionMetrics: manyRollups(12) });
+
+        await act(async () =>
+          footerContainer
+            .querySelector<HTMLElement>(
+              '[role="group"] button[aria-label="3 more rollups"]'
+            )
+            ?.focus()
+        );
+
+        expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+          "3 more rollups6 Ether$24,000.007.7% of the total"
+        );
       });
 
       it("should show up to 20 rollups on the detail page", async () => {
         await renderRollupBar({
           variant: "detail",
           page: "total-fees",
-          dimensionMetrics: MANY_ROLLUPS,
+          dimensionMetrics: manyRollups(12),
         });
 
         expect(legendItems()).toHaveLength(13);
-        expect(footerContainer.textContent).not.toContain("more");
+        expect(footerContainer.textContent).not.toContain("more rollups");
+      });
+    });
+
+    describe("when only one rollup is more than the bar shows", () => {
+      it("should show that rollup with its own segment", async () => {
+        const dimensionMetrics: StatsSectionProps["dimensionMetrics"] = [
+          "arbitrum",
+          "base",
+          "blast",
+          "linea",
+          "mode",
+          "optimism",
+          "scroll",
+          "starknet",
+          "zksync",
+          "zora",
+        ].map((rollup, i) => ({
+          id: `rollup-${rollup}` as "rollup-base",
+          metrics: fees((12 - i) * 1e18),
+        }));
+
+        await renderRollupBar({ dimensionMetrics });
+
+        expect(legendItems()).toHaveLength(10);
+        expect(footerContainer.textContent).not.toContain("more rollups");
       });
     });
   });

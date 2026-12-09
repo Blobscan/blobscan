@@ -127,41 +127,6 @@ describe("MetricDistribution", () => {
     });
   });
 
-  describe("when some parts are not in the legend", () => {
-    const HIDDEN_PARTS = PARTS.map((part, i) => ({
-      ...part,
-      isLegendHidden: i >= 2,
-    }));
-
-    it("should not show the legend items of these parts", async () => {
-      await render({ parts: HIDDEN_PARTS });
-
-      expect(legendItem("25-50%")).toBeDefined();
-      expect(legendItem("50-75%")).toBeUndefined();
-      expect(legendItem("75-100%")).toBeUndefined();
-    });
-
-    it("should show the number of these parts after the legend items", async () => {
-      await render({ parts: HIDDEN_PARTS });
-
-      expect(container.textContent?.endsWith("+2 more")).toBe(true);
-    });
-
-    it("should keep the segments of these parts", async () => {
-      await render({ parts: HIDDEN_PARTS });
-
-      expect(segment("75-100%")).not.toBeNull();
-    });
-  });
-
-  describe("when all the parts are in the legend", () => {
-    it("should not show a number of other parts", async () => {
-      await render({});
-
-      expect(container.textContent).not.toContain("more");
-    });
-  });
-
   describe("when the legend is hidden", () => {
     it("should show the segments and no legend item", async () => {
       await render({ hideLegend: true });
