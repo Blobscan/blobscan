@@ -1,7 +1,5 @@
-import type { NextPage } from "next";
-
 import { Header } from "~/components/Header";
-import { SeoMetaTags } from "~/components/SeoMetaTags";
+import type { NextPageWithSeo } from "~/components/SeoMetaTags";
 import { StatsTabs } from "~/components/Tabs/StatsTabs";
 import { getOverallMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
 import {
@@ -16,7 +14,7 @@ import ErrorPage from "~/pages/_error";
 
 const OVERVIEW_TIME_FRAME = "15d";
 
-const Stats: NextPage = function () {
+const Stats: NextPageWithSeo = function () {
   // Only mainnet has an ETH price.
   const hasEthPrice = useIsMainnet();
   const { gasPerBlob } = useBlobParams();
@@ -57,10 +55,6 @@ const Stats: NextPage = function () {
 
   return (
     <>
-      <SeoMetaTags
-        title="Stats"
-        description="Explore comprehensive metrics and stats about blobs, blocks, transactions, gas usage, fees, etc."
-      />
       <div className="flex flex-col gap-8">
         <Header>Stats</Header>
         <StatsTabs
@@ -78,6 +72,12 @@ const Stats: NextPage = function () {
       </div>
     </>
   );
+};
+
+Stats.seo = {
+  title: "Stats",
+  description:
+    "Explore comprehensive metrics and stats about blobs, blocks, transactions, gas usage, fees, etc.",
 };
 
 export default Stats;

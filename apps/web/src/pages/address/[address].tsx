@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import type { NextPage } from "next";
 import { useRouter } from "next/compat/router";
 
 import { CategoryBadge } from "~/components/Badges/CategoryBadge";
@@ -11,6 +10,7 @@ import { DetailsLayout } from "~/components/Layouts/DetailsLayout";
 import type { DetailsLayoutProps } from "~/components/Layouts/DetailsLayout";
 import { Link } from "~/components/Link";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
+import type { NextPageWithSeo } from "~/components/SeoMetaTags";
 import { Skeleton } from "~/components/Skeleton";
 import { AddressTabs } from "~/components/Tabs/AddressTabs";
 import { api } from "~/api-client";
@@ -87,7 +87,7 @@ function TransactionRefLine({
   );
 }
 
-const Address: NextPage = () => {
+const Address: NextPageWithSeo = () => {
   const router = useRouter();
   const address = (
     (router?.query.address as string | undefined) ?? ""
@@ -211,6 +211,13 @@ const Address: NextPage = () => {
       />
     </>
   );
+};
+
+// The server does not know the URL of this page, so these tags are general.
+// The `SeoMetaTags` element of the page replaces them in the browser.
+Address.seo = {
+  title: "Address Details",
+  description: "Explore address details on Blobscan.",
 };
 
 export default Address;

@@ -1,5 +1,3 @@
-import type { NextPage } from "next";
-
 import { Card } from "~/components/Cards/Card";
 import { Header } from "~/components/Header";
 import { HelpIcon } from "~/components/HelpIcon";
@@ -18,7 +16,7 @@ import {
   RankingCategorySelector,
   RankingTimeFrameSelector,
 } from "~/components/Selectors";
-import { SeoMetaTags } from "~/components/SeoMetaTags";
+import type { NextPageWithSeo } from "~/components/SeoMetaTags";
 import { api } from "~/api-client";
 import { useIsMainnet } from "~/hooks/useIsMainnet";
 import { useUrlState } from "~/hooks/useUrlState";
@@ -193,7 +191,7 @@ function CategoryRankings({
   );
 }
 
-const Rankings: NextPage = function () {
+const Rankings: NextPageWithSeo = function () {
   // Only mainnet has an ETH price.
   const hasEthPrice = useIsMainnet();
   const { state, updateState, isReady } = useUrlState(rankingsParamsSchema);
@@ -208,10 +206,6 @@ const Rankings: NextPage = function () {
 
   return (
     <>
-      <SeoMetaTags
-        title="Rankings"
-        description="See the rollups and the other senders that use the most blob space, in the order of their blobs, blob transactions, fees and blob usage size."
-      />
       <div className="flex flex-col gap-8">
         <div className="flex min-w-0 flex-col gap-1">
           <Header>Rankings</Header>
@@ -258,6 +252,12 @@ const Rankings: NextPage = function () {
       </div>
     </>
   );
+};
+
+Rankings.seo = {
+  title: "Rankings",
+  description:
+    "See the rollups and the other senders that use the most blob space, in the order of their blobs, blob transactions, fees and blob usage size.",
 };
 
 export default Rankings;

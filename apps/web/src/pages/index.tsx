@@ -3,7 +3,6 @@ import type { NextPage } from "next";
 import { useRouter } from "next/compat/router";
 
 import { BlobscanLogo } from "~/components/BlobscanLogo";
-import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { Button } from "~/components/Button";
 import type { CardProps } from "~/components/Cards/Card";
 import { Card } from "~/components/Cards/Card";
@@ -15,14 +14,17 @@ import { EmptyState } from "~/components/EmptyState";
 import { Link } from "~/components/Link";
 import { SearchInput } from "~/components/SearchInput";
 import { SlidableList } from "~/components/SlidableList";
+import { toAggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
 import { BlobGasPriceChart } from "~/components/TimeseriesCharts/BlobGasPriceChart";
 import { TotalBlobsChart } from "~/components/TimeseriesCharts/TotalBlobsChart";
 import { api } from "~/api-client";
-import { toAggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
 import { useTimeseriesQuery } from "~/hooks/useTimeseriesQuery";
 import ErrorPage from "~/pages/_error";
 import { routes } from "~/routes";
-import type { BlockWithExpandedBlobsAndTransactions, Pagination } from "~/types";
+import type {
+  BlockWithExpandedBlobsAndTransactions,
+  Pagination,
+} from "~/types";
 
 const LATEST_ITEMS_LENGTH = 5;
 
@@ -123,9 +125,7 @@ const Home: NextPage = () => {
   }
 
   return (
-    <>
-      <SeoMetaTags />
-      <div className="flex flex-col items-center justify-center gap-12 sm:gap-20">
+    <div className="flex flex-col items-center justify-center gap-12 sm:gap-20">
       <div className=" flex flex-col items-center justify-center gap-8 md:w-[650px]">
         <BlobscanLogo className="w-64 md:w-80" />
         <div className="flex w-full  flex-col items-stretch justify-center space-y-2">
@@ -361,7 +361,6 @@ const Home: NextPage = () => {
         </div>
       </div>
     </div>
-    </>
   );
 };
 

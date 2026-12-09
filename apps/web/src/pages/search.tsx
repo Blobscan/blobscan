@@ -14,7 +14,7 @@ import {
 import { Button } from "~/components/Button";
 import { SearchingBlob } from "~/components/ErrorViews/SearchingBlob";
 import { Icon } from "~/components/Icon";
-import { SeoMetaTags } from "~/components/SeoMetaTags";
+import type { PageSeo } from "~/components/SeoMetaTags";
 import { routes } from "~/routes";
 
 type SearchProps = {
@@ -75,10 +75,6 @@ export default function Search({ term }: SearchProps) {
 
   return (
     <>
-      <SeoMetaTags
-        title="Search"
-        description="Search for blobs, transactions, blocks, and addresses on Blobscan."
-      />
       <main className="flex w-full flex-col items-center gap-4">
         <div className="mt-16 w-[150px] shrink-0 md:w-[220px] lg:w-[260px]">
           <SearchingBlob />
@@ -125,3 +121,9 @@ export default function Search({ term }: SearchProps) {
     </>
   );
 }
+
+Search.seo = {
+  title: "Search",
+  description:
+    "Search for blobs, transactions, blocks, and addresses on Blobscan.",
+} satisfies PageSeo;

@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import type { NextPage } from "next";
 
 import dayjs from "@blobscan/dayjs";
 
@@ -11,7 +10,7 @@ import { BlobUsageDisplay } from "~/components/Displays/BlobUsageDisplay";
 import { Header } from "~/components/Header";
 import { Link } from "~/components/Link";
 import { PaginatedTable } from "~/components/PaginatedTable";
-import { SeoMetaTags } from "~/components/SeoMetaTags";
+import type { NextPageWithSeo } from "~/components/SeoMetaTags";
 import { TableAmount } from "~/components/Table/Amount";
 import type { TimestampFormat } from "~/components/Toggles";
 import { TimestampToggle } from "~/components/Toggles";
@@ -26,7 +25,7 @@ import { formatTimestamp, shortenHash, toChecksumAddress } from "~/utils";
 
 const BYTES_UNIT: ByteUnit = "KiB";
 
-const Txs: NextPage = function () {
+const Txs: NextPageWithSeo = function () {
   const { pagination, filterParams, sort, isReady } = useListPageParams();
   const {
     data: txsData,
@@ -213,10 +212,6 @@ const Txs: NextPage = function () {
 
   return (
     <>
-      <SeoMetaTags
-        title="Blob Transactions"
-        description="Browse and explore all blob transactions."
-      />
       <Header>
         <div className="flex items-center gap-2">
           <span>Blob Transactions</span>
@@ -236,6 +231,11 @@ const Txs: NextPage = function () {
       />
     </>
   );
+};
+
+Txs.seo = {
+  title: "Blob Transactions",
+  description: "Browse and explore all blob transactions.",
 };
 
 export default Txs;

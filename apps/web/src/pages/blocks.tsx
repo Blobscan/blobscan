@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import type { NextPage } from "next";
 
 import type { EtherUnit } from "@blobscan/eth-format";
 
@@ -15,7 +14,7 @@ import { BlobUsageDisplay } from "~/components/Displays/BlobUsageDisplay";
 import { Header } from "~/components/Header";
 import { Link } from "~/components/Link";
 import { PaginatedTable } from "~/components/PaginatedTable";
-import { SeoMetaTags } from "~/components/SeoMetaTags";
+import type { NextPageWithSeo } from "~/components/SeoMetaTags";
 import { Table } from "~/components/Table";
 import { TableAmount } from "~/components/Table/Amount";
 import type { TimestampFormat } from "~/components/Toggles";
@@ -36,7 +35,7 @@ import { normalizeTimestamp, shortenHash } from "~/utils";
 const BYTES_UNIT: ByteUnit = "KiB";
 const ETHER_UNIT: EtherUnit = "Gwei";
 
-const Blocks: NextPage = function () {
+const Blocks: NextPageWithSeo = function () {
   const chain = useChain();
   const { pagination, filterParams, sort, isReady } = useListPageParams();
   const {
@@ -364,10 +363,6 @@ const Blocks: NextPage = function () {
 
   return (
     <>
-      <SeoMetaTags
-        title="Blocks"
-        description="Browse and explore all blocks containing EIP-4844 blob transactions."
-      />
       <Header>
         <div className="flex items-center gap-2">
           <span>Blocks</span>
@@ -387,6 +382,12 @@ const Blocks: NextPage = function () {
       />
     </>
   );
+};
+
+Blocks.seo = {
+  title: "Blocks",
+  description:
+    "Browse and explore all blocks containing EIP-4844 blob transactions.",
 };
 
 export default Blocks;

@@ -3,7 +3,6 @@ import { useMemo } from "react";
 
 import { TimeseriesControlBar } from "~/components/ControlBars/TimeseriesControlBar";
 import { DEFAULT_CHART_TIME_FRAME } from "~/components/Selectors";
-import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { getForkMarkers } from "~/components/TimeseriesCharts/fork-markers";
 import { toSingleDataset } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
@@ -52,7 +51,7 @@ export type StatsChartPageProps = {
  * the full chart.
  */
 export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
-  const { section, label, description } = STATS_CHART_PAGES[page];
+  const { section, label } = STATS_CHART_PAGES[page];
   const { Component, isNetworkWide } = STATS_SECTION_CONFIG[section];
   const isCategorized = !isNetworkWide;
 
@@ -117,7 +116,6 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
     return null;
   }
 
-  const title = `${label} Stats`;
   // A network without an ETH price has no ETH price tab, so "Stats" opens
   // the stats page on its first tab.
   const isSectionAvailable =
@@ -130,7 +128,6 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
 
   return (
     <>
-      <SeoMetaTags title={title} description={description} />
       <div className="flex flex-col gap-8">
         <StatsChartPageHeader
           chartLabel={label}
