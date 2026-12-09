@@ -1,5 +1,19 @@
 # @blobscan/web
 
+## 0.70.0
+
+### Minor Changes
+
+- [#1227](https://github.com/Blobscan/blobscan/pull/1227) [`a93b8b5`](https://github.com/Blobscan/blobscan/commit/a93b8b57810c3333d3ae5a5152f14e5487191d53) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the Avg. Blobs per Block and the Avg. Blob Txs per Block metric cards and charts to the Blocks tab of the stats page. The blobs average counts all the blocks, with or without blobs. Its range bar goes from 0 to the maximum number of blobs that a block allows. The blob transactions average counts only the blocks that contain blobs. Its range bar goes from 1 to the same maximum. On the detail pages, the two bars have markers for the lowest and the highest averages of one period of the time frame.
+
+  The Blocks chart now shows stacked bars: the blocks that contain blobs and the blocks with no blobs. The Total Blocks card of the tab now shows all the blocks, with a distribution bar of the blocks with blobs and without blobs. When the stats do not have the number of all the blocks, the card shows only the blocks with blobs. The Avg. Blobs per Block chart has a target line: the number of blobs in a block that the protocol targets, which each fork changes. The chart also marks the fork activations of its periods.
+
+### Patch Changes
+
+- [#1232](https://github.com/Blobscan/blobscan/pull/1232) [`822e465`](https://github.com/Blobscan/blobscan/commit/822e4651fe01dd0dd138dc72d2e129f06498660c) Thanks [@PJColombo](https://github.com/PJColombo)! - Fixed the skeletons of the rankings page. The skeletons of the table rows had no width, so the rows were empty while the rankings loaded. The skeleton of the window dates was higher than its calendar icon.
+
+- [#1228](https://github.com/Blobscan/blobscan/pull/1228) [`4b84081`](https://github.com/Blobscan/blobscan/commit/4b8408160917488396febd4d474d81e8b8fc9dba) Thanks [@PJColombo](https://github.com/PJColombo)! - Removed the description text from the stats detail pages. The help icons of the cards and of the charts give the same information. The text stays in the SEO meta tags.
+
 ## 0.69.0
 
 ### Minor Changes
