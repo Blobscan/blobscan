@@ -1,9 +1,12 @@
-import type { TimeseriesChartProps } from "../Charts/TimeseriesChartBase";
 import {
+  forEachNetworkAddressRole,
   NETWORK_ADDRESS_ROLE_CONFIG,
   NETWORK_ADDRESS_ROLES,
 } from "./address-roles";
-import type { NetworkAddressRole } from "./address-roles";
+import type {
+  NetworkAddressRole,
+  NetworkAddressRoleChartProps,
+} from "./address-roles";
 import {
   CHURNED_SERIES_COLOR,
   LINE_ACCENT_COLOR,
@@ -99,22 +102,12 @@ function createAddressFlowChart(
   });
 }
 
-const CHARTS = Object.fromEntries(
-  NETWORK_ADDRESS_ROLES.map((role) => [
-    role,
-    {
-      withChurned: createAddressFlowChart(role, { hasChurned: true }),
-      withoutChurned: createAddressFlowChart(role, { hasChurned: false }),
-    },
-  ])
-) as Record<
-  NetworkAddressRole,
-  Record<"withChurned" | "withoutChurned", TimeseriesChartComponent>
->;
+const CHARTS = forEachNetworkAddressRole((role) => ({
+  withChurned: createAddressFlowChart(role, { hasChurned: true }),
+  withoutChurned: createAddressFlowChart(role, { hasChurned: false }),
+}));
 
-export type AddressFlowChartProps = TimeseriesChartProps & {
-  role: NetworkAddressRole;
-};
+export type AddressFlowChartProps = NetworkAddressRoleChartProps;
 
 /**
  * The address flow of a role in each period: the new and the returning

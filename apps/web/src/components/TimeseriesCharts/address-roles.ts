@@ -1,4 +1,5 @@
 import type { TimeseriesMetric } from "~/types";
+import type { TimeseriesChartProps } from "../Charts/TimeseriesChartBase";
 import type { FormulaMetric } from "./helpers";
 
 export const NETWORK_ADDRESS_ROLES = [
@@ -15,6 +16,20 @@ export const NETWORK_ADDRESS_ROLES = [
 export type NetworkAddressRole = (typeof NETWORK_ADDRESS_ROLES)[number];
 
 export const DEFAULT_NETWORK_ADDRESS_ROLE: NetworkAddressRole = "addresses";
+
+/** The props of a chart that shows the addresses of one role. */
+export type NetworkAddressRoleChartProps = TimeseriesChartProps & {
+  role: NetworkAddressRole;
+};
+
+/** Makes one item for each role, for example the chart of the role. */
+export function forEachNetworkAddressRole<T>(
+  build: (role: NetworkAddressRole) => T
+): Record<NetworkAddressRole, T> {
+  return Object.fromEntries(
+    NETWORK_ADDRESS_ROLES.map((role) => [role, build(role)])
+  ) as Record<NetworkAddressRole, T>;
+}
 
 /** The running total metrics. The all-time metrics have the same names. */
 export type TotalAddressesMetric = Extract<

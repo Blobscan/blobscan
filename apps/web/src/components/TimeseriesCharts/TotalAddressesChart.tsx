@@ -1,9 +1,12 @@
-import type { TimeseriesChartProps } from "../Charts/TimeseriesChartBase";
 import {
+  forEachNetworkAddressRole,
   NETWORK_ADDRESS_ROLE_CONFIG,
   NETWORK_ADDRESS_ROLES,
 } from "./address-roles";
-import type { NetworkAddressRole } from "./address-roles";
+import type {
+  NetworkAddressRole,
+  NetworkAddressRoleChartProps,
+} from "./address-roles";
 import { GLOBAL_MAIN_SERIES_COLOR } from "./colors";
 import { createTimeseriesChart } from "./factories";
 import type { TimeseriesChartComponent } from "./factories";
@@ -45,13 +48,9 @@ function createTotalAddressesChart(
   });
 }
 
-const CHARTS = Object.fromEntries(
-  NETWORK_ADDRESS_ROLES.map((role) => [role, createTotalAddressesChart(role)])
-) as Record<NetworkAddressRole, TimeseriesChartComponent>;
+const CHARTS = forEachNetworkAddressRole(createTotalAddressesChart);
 
-export type TotalAddressesChartProps = TimeseriesChartProps & {
-  role: NetworkAddressRole;
-};
+export type TotalAddressesChartProps = NetworkAddressRoleChartProps;
 
 /** The running total of the addresses of a role: one line. */
 function TotalAddressesChartBase({

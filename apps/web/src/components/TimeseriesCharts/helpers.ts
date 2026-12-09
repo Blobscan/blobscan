@@ -78,6 +78,20 @@ export type TimeseriesDataset<T extends TimeseriesData = TimeseriesData> =
     };
   }>;
 
+/** The start of the id of the dataset of one rollup. */
+const ROLLUP_DATASET_ID_PREFIX = "rollup-";
+
+/**
+ * The id of the dataset of the rollup category: all the rollups together. It
+ * is not the dataset of one rollup.
+ */
+export const ROLLUP_CATEGORY_DATASET_ID = "category-rollup" satisfies DatasetId;
+
+/** True for the id of the dataset, or of the series, of one rollup. */
+export function isRollupDatasetId(id: unknown) {
+  return typeof id === "string" && id.startsWith(ROLLUP_DATASET_ID_PREFIX);
+}
+
 /** The dataset of a query for all the network: the first dataset. */
 export function toSingleDataset(
   datasets?: TimeseriesDataset | TimeseriesDataset[]

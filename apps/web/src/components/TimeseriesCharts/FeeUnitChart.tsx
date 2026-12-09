@@ -73,20 +73,16 @@ export function FeeUnitChart({
   );
 
   // The dropdown shows the unit, so the title does not.
+  const unitChartProps = {
+    ...chartProps,
+    isLoading,
+    hideTitleUnit: true,
+    headerControls: controls,
+  };
+
   return unit === "usd" ? (
-    <UsdChart
-      {...chartProps}
-      isLoading={isLoading}
-      hideTitleUnit
-      headerControls={controls}
-    />
+    <UsdChart {...unitChartProps} />
   ) : (
-    <EthChart
-      {...chartProps}
-      isLoading={isLoading}
-      hideTitleUnit
-      displayUnit={unit}
-      headerControls={controls}
-    />
+    <EthChart {...unitChartProps} displayUnit={unit} />
   );
 }

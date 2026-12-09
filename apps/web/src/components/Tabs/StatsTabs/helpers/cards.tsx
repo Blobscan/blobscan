@@ -22,6 +22,7 @@ import type {
   TimeseriesDataset,
 } from "~/components/TimeseriesCharts/helpers";
 import { TooltipContent } from "~/components/Tooltip";
+import { capitalize } from "~/utils";
 import type { StatsSectionProps } from "../types";
 import {
   formatPeriod,
@@ -187,10 +188,6 @@ export type PeriodRangeBarProps = {
   unit?: string;
   ariaLabel: string;
 };
-
-function capitalize(text: string) {
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-}
 
 /**
  * A bar from the period with the lowest value to the period with the highest

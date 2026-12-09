@@ -130,19 +130,15 @@ function FeeDistribution({
 }
 
 /**
- * A bar from the lowest to the highest average of one period, with a dot at
- * the average of the time frame. The database has no maximum and minimum of
- * a single transaction, so the ends are averages. Only a detail page has the
- * periods of its time frame.
+ * The props of the bar of an average fee: from the lowest to the highest
+ * average of one period, with a dot at the average of the time frame. The
+ * database has no maximum and minimum of a single transaction, so the ends
+ * are averages. Only a detail page has the periods of its time frame.
  */
-function PeriodAverageRangeBar(
-  props: Pick<
-    PeriodRangeBarProps,
-    "average" | "extremes" | "isLoading" | "ariaLabel"
-  >
-) {
-  return <PeriodRangeBar {...props} periodValue="average" type="ethereum" />;
-}
+const AVERAGE_FEE_BAR_PROPS = {
+  periodValue: "average",
+  type: "ethereum",
+} as const satisfies Partial<PeriodRangeBarProps>;
 
 /**
  * A bar with the blob fees that paid for unused blob space, out of all the
@@ -296,7 +292,8 @@ function getFeesViews(
           ...feeValues(totals.avgPerTx),
           footer:
             variant === "detail" ? (
-              <PeriodAverageRangeBar
+              <PeriodRangeBar
+                {...AVERAGE_FEE_BAR_PROPS}
                 average={totals.avgPerTx.eth}
                 extremes={averages.feePerTx}
                 isLoading={isAverageLoading}
@@ -320,7 +317,8 @@ function getFeesViews(
           ),
           footer:
             variant === "detail" ? (
-              <PeriodAverageRangeBar
+              <PeriodRangeBar
+                {...AVERAGE_FEE_BAR_PROPS}
                 average={metrics?.avgMaxBlobGasFee}
                 extremes={averages.maxBlobGasFee}
                 isLoading={isAverageLoading}

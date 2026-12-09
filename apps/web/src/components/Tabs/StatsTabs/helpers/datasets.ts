@@ -2,7 +2,12 @@ import { useMemo } from "react";
 
 import { BLOB_SPACE_CAPACITY_METRICS } from "~/components/TimeseriesCharts/blob-space-capacity";
 import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
-import { combineDatasets } from "~/components/TimeseriesCharts/helpers";
+import {
+  combineDatasets,
+  isRollupDatasetId,
+  ROLLUP_CATEGORY_DATASET_ID,
+  toSingleDataset,
+} from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesMetric } from "~/types";
 import type { StatsQuery, StatsSectionProps } from "../types";
@@ -100,20 +105,16 @@ export function combineRollups(
   columns: TimeseriesMetric[]
 ): TimeseriesDataset[] | undefined {
   const all = toArray(datasets);
-  const rollups = all?.filter((d) => d.id.startsWith("rollup-")) ?? [];
+  const rollups = all?.filter((d) => isRollupDatasetId(d.id)) ?? [];
 
   if (!all || !rollups.length) {
     return all;
   }
 
   return [
-    { ...combineDatasets(rollups, columns), id: "category-rollup" },
+    { ...combineDatasets(rollups, columns), id: ROLLUP_CATEGORY_DATASET_ID },
     ...all.filter((d) => !rollups.includes(d)),
   ];
-}
-
-function toSingle(datasets?: TimeseriesDataset | TimeseriesDataset[]) {
-  return Array.isArray(datasets) ? datasets[0] : datasets;
 }
 
 /**
@@ -168,7 +169,7 @@ export function useUtilizationQuery({
     }
 
     const selection = combineSelection(categorizedDatasets);
-    const globalDataset = toSingle(globalDatasets);
+    const globalDataset = toSingleDataset(globalDatasets);
 
     return {
       datasets:

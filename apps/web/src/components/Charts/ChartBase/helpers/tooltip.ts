@@ -8,7 +8,10 @@ import dayjs from "@blobscan/dayjs";
 
 import { calculatePercentage, getNeighbouringElements } from "~/utils";
 import type { Numerish } from "~/utils";
-import { aggregateValues } from "../../../TimeseriesCharts/helpers";
+import {
+  aggregateValues,
+  isRollupDatasetId,
+} from "../../../TimeseriesCharts/helpers";
 import type { Axes, Axis, StandardEncoding } from "../types";
 import { isCurrentPeriodSeries } from "./current-period";
 import type { CurrentPeriod } from "./current-period";
@@ -437,9 +440,7 @@ function createTooltipFormater({
 
       // The series of the rollup category is not the series of one rollup.
       const rollupSeries = paramOrParams.filter((d) =>
-        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-        // @ts-ignore
-        (d.seriesId as string).startsWith("rollup-")
+        isRollupDatasetId((d as { seriesId?: string }).seriesId)
       );
       const totalItems = 15;
       let filteredParams: DefaultLabelFormatterCallbackParams[];
