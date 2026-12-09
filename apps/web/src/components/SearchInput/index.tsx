@@ -14,6 +14,7 @@ import { Button } from "../Button";
 import { Input } from "../Inputs/Input";
 import { ResultsModal } from "./ResultsModal";
 import type { ResultsModalProps } from "./ResultsModal";
+import { RotatingPlaceholder, SEARCH_LABEL } from "./RotatingPlaceholder";
 
 type SearchInputProps = {
   className?: HTMLAttributes<HTMLInputElement>["className"];
@@ -164,8 +165,9 @@ export const SearchInput: React.FC<SearchInputProps> = function ({
             onFocus={() => setOutsideClicked(false)}
             onClick={() => setOutsideClicked(false)}
             className={"rounded-none rounded-l-md"}
-            placeholder={`Search by Hash / KZG / Proof / Block Number / Slot / Address`}
+            aria-label={SEARCH_LABEL}
           />
+          {!searchQuery && <RotatingPlaceholder />}
         </div>
 
         <Transition
