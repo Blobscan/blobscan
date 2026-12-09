@@ -47,9 +47,34 @@
   transition: opacity 300ms ease;
 }
 
+.placeholderTerm {
+  display: inline-block;
+  animation: placeholderCycle 2s ease-in-out both;
+}
+
+@keyframes placeholderCycle {
+  0% {
+    opacity: 0;
+    filter: blur(6px);
+  }
+  18%,
+  82% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  100% {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .blobEyes,
   .emptyFace {
     transition: none;
+  }
+
+  .placeholderTerm {
+    animation: none;
   }
 }
