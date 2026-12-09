@@ -1,5 +1,25 @@
 # @blobscan/web
 
+## 0.71.0
+
+### Minor Changes
+
+- [#1235](https://github.com/Blobscan/blobscan/pull/1235) [`3eb55b0`](https://github.com/Blobscan/blobscan/commit/3eb55b03970283281f4adf287cf1e9cd6c405ed9) Thanks [@PJColombo](https://github.com/PJColombo)! - Made the address analytics sections consistent with the stats sections. A metric card with a bar now has two card spaces. Each chart now has the full width, and the other charts are below it. A granularity selector is next to the time frame selector, and each time frame allows the same granularities as the stats charts by category and rollup. The default time frame is now one year, with weeks. The Fees section has no unit toggle now, and each fee chart has a unit dropdown in its header.
+
+- [#1236](https://github.com/Blobscan/blobscan/pull/1236) [`87ecb36`](https://github.com/Blobscan/blobscan/commit/87ecb36debfccd7776bdb51c74669145544dd299) Thanks [@PJColombo](https://github.com/PJColombo)! - Changed the cards of the Blobs stats: added an `Avg. Blobs` card to the Blobs chart page, with the average number of blobs in one period and a range bar from the lowest to the highest period. The Total Unique Blobs card now has a progress bar that compares the unique blobs with the total blobs.
+
+- [#1225](https://github.com/Blobscan/blobscan/pull/1225) [`972bb41`](https://github.com/Blobscan/blobscan/commit/972bb4181a9540365825223512d37b77e208ce6d) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the unique blobs to the Blobs stats: a `Unique blobs` option in the chart metric selector.
+
+- [#1226](https://github.com/Blobscan/blobscan/pull/1226) [`f9a4a92`](https://github.com/Blobscan/blobscan/commit/f9a4a928207795ac047f13c484c0813459028154) Thanks [@PJColombo](https://github.com/PJColombo)! - Added "Min avg" and "Max avg" markers to the bars of the "Avg. Fee per Tx" and "Avg. Max Blob Gas Fee" cards of the Avg. Fees stats page.
+
+- [#1226](https://github.com/Blobscan/blobscan/pull/1226) [`f9a4a92`](https://github.com/Blobscan/blobscan/commit/f9a4a928207795ac047f13c484c0813459028154) Thanks [@PJColombo](https://github.com/PJColombo)! - Added the "Total Fees by Rollup" card to the Fees stats: a bar with the total fees of the rollups that have 1% or more of the total, of the other rollups together, and of the other blob transactions. The legend is one row that moves to the item of the segment below the pointer.
+
+### Patch Changes
+
+- [#1238](https://github.com/Blobscan/blobscan/pull/1238) [`936275d`](https://github.com/Blobscan/blobscan/commit/936275d7f6720448f5871d8654a2463cdf2143fb) Thanks [@PJColombo](https://github.com/PJColombo)! - Removed the category and rollup filter from the stats chart pages where it does not change the chart: the Blocks pages, the Blob Gas Price page, the Gas Saved page and the Addresses pages, but not the Active Senders page. Also removed it from the Blob Gas Used page, where the breakdown is the same as on the Blobs page. These pages now ignore a filter of the URL.
+- Updated dependencies [[`3eb55b0`](https://github.com/Blobscan/blobscan/commit/3eb55b03970283281f4adf287cf1e9cd6c405ed9)]:
+  - @blobscan/api@0.50.0
+
 ## 0.70.0
 
 ### Minor Changes
