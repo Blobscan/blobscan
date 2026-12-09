@@ -21,6 +21,7 @@ const { shown, queries, network, selection } = vi.hoisted(() => ({
   selection: { isFiltered: false },
   shown: {
     section: undefined as StatsSectionProps | undefined,
+    showCategoryFilters: undefined as boolean | undefined,
     description: undefined as string | undefined,
   },
   queries: {
@@ -40,6 +41,13 @@ vi.mock("~/components/Tabs/StatsTabs/BlobsTab", () => ({
 }));
 vi.mock("~/components/Tabs/StatsTabs/BlobUsageTab", () => ({
   BlobUsageTab: () => null,
+}));
+vi.mock("~/components/Tabs/StatsTabs/BlocksTab", () => ({
+  BlocksTab: (props: StatsSectionProps) => {
+    shown.section = props;
+
+    return null;
+  },
 }));
 vi.mock("~/components/Tabs/StatsTabs/EthPriceTab", () => ({
   EthPriceTab: (props: StatsSectionProps) => {
@@ -76,8 +84,17 @@ vi.mock("~/hooks/useIsMainnet", () => ({
 vi.mock("~/hooks/useBlobParams", () => ({
   useBlobParams: () => ({ gasPerBlob: BigInt(131072) }),
 }));
+// The test reads if the page tells the control bar to show the filters.
 vi.mock("~/components/ControlBars/TimeseriesControlBar", () => ({
-  TimeseriesControlBar: () => null,
+  TimeseriesControlBar: ({
+    showCategoryFilters,
+  }: {
+    showCategoryFilters?: boolean;
+  }) => {
+    shown.showCategoryFilters = showCategoryFilters;
+
+    return null;
+  },
 }));
 // The test reads the description that the page gives to the meta tags.
 vi.mock("~/components/SeoMetaTags", () => ({
@@ -170,6 +187,7 @@ function renderBreadcrumb(page: StatPageName) {
 
 beforeEach(() => {
   shown.section = undefined;
+  shown.showCategoryFilters = undefined;
   shown.description = undefined;
   queries.calls = [];
   network.hasEthPrice = true;
@@ -340,6 +358,33 @@ describe("StatsChartPage", () => {
 
       expect(categorized?.granularity).toBeDefined();
       expect(global?.granularity).toBe(categorized?.granularity);
+    });
+  });
+
+  describe("when the filters change the chart of the page", () => {
+    it("should show the category and rollup filters", () => {
+      renderMetrics("blobs", [BASE]);
+
+      expect(shown.showCategoryFilters).toBe(true);
+    });
+  });
+
+  describe("when the page hides the filters", () => {
+    it("should not show the category and rollup filters", () => {
+      renderMetrics("total-blocks", [BASE]);
+
+      expect(shown.showCategoryFilters).toBe(false);
+    });
+
+    it("should ignore a filter of the URL", () => {
+      selection.isFiltered = true;
+
+      renderMetrics("total-blocks", [BASE]);
+
+      expect(shown.section?.isFiltered).toBe(false);
+      expect(queries.calls.find((q) => q.categories)?.categories).toEqual([
+        "other",
+      ]);
     });
   });
 

@@ -47,6 +47,12 @@ export type StatsChartPageConfig = {
    * help icons of the cards and of the charts give the visible text.
    */
   description: string;
+  /**
+   * Hide the category and rollup filters on the page. The page then ignores
+   * a filter of the URL. Set it when the filters do not change the chart of
+   * the page.
+   */
+  hideFilters?: boolean;
 };
 
 /**
@@ -84,18 +90,21 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
     label: "Blocks",
     description:
       "The blocks of each period: the blocks that contain blob transactions and the blocks with no blobs.",
+    hideFilters: true,
   },
   "avg-blobs-per-block": {
     section: "blocks",
     label: "Avg. Blobs per Block",
     description:
       "The average number of blobs in a block, in each period, compared with the target of the protocol. All the blocks of the period count, with or without blobs.",
+    hideFilters: true,
   },
   "avg-blob-txs-per-block": {
     section: "blocks",
     label: "Avg. Blob Txs per Block",
     description:
       "The average number of blob transactions in a block that contains blobs, in each period.",
+    hideFilters: true,
   },
   "total-transactions": {
     section: "transactions",
@@ -107,18 +116,21 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
     label: "Active Addresses",
     description:
       "The addresses that send or receive blob transactions in each period: the active senders, the active receivers and the active addresses.",
+    hideFilters: true,
   },
   "address-flow": {
     section: "addresses",
     label: "Address Flow",
     description:
       "The new, the returning and the churned addresses of each period, and the net growth.",
+    hideFilters: true,
   },
   "total-addresses": {
     section: "addresses",
     label: "Total Addresses",
     description:
       "All the addresses that sent or received a blob transaction until the end of each period.",
+    hideFilters: true,
   },
   // The page keeps its old name, so that the old links work.
   "total-unique-addresses": {
@@ -126,6 +138,7 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
     label: "New Senders and Receivers",
     description:
       "The addresses that send and that receive their first blob transaction in each period.",
+    hideFilters: true,
   },
   "active-senders": {
     section: "addresses",
@@ -137,23 +150,27 @@ export const STATS_CHART_PAGES: Record<StatPageName, StatsChartPageConfig> = {
     section: "addresses",
     label: "Active Rollups",
     description: "The rollups with at least one active sender in each period.",
+    hideFilters: true,
   },
   "total-blob-gas-used": {
     section: "gas",
     label: "Blob Gas Used",
     description:
       "The blob gas that blobs used in each period by rollup and category.",
+    hideFilters: true,
   },
   "total-blob-gas-used-comparison": {
     section: "gas",
     label: "Gas Saved",
     description:
       "The blob gas used, compared with the estimated gas needed to send the same data as calldata, in each period.",
+    hideFilters: true,
   },
   "blob-gas-price": {
     section: "gas",
     label: "Blob Gas Price",
     description: "The price of blob gas in each period.",
+    hideFilters: true,
   },
   fees: {
     section: "fees",

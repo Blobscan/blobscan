@@ -55,14 +55,18 @@ export type StatsChartPageProps = {
  * the full chart.
  */
 export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
-  const { section, label, description } = STATS_CHART_PAGES[page];
+  const { section, label, description, hideFilters } = STATS_CHART_PAGES[page];
   const { Component, isNetworkWide } = STATS_SECTION_CONFIG[section];
   const isCategorized = !isNetworkWide;
+  const showFilters = isCategorized && !hideFilters;
 
   const chain = useChain();
   const hasEthPrice = useIsMainnet();
   const { gasPerBlob } = useBlobParams();
-  const { filters, isFiltered } = useStatsFilters();
+  const { filters, isFiltered: hasUrlFilters } = useStatsFilters();
+  // Without the filters, the user cannot see or change a filter of the URL.
+  // Thus the page ignores it.
+  const isFiltered = showFilters && hasUrlFilters;
   const { state, isReady } = useUrlState(timeParamsSchema);
   const markers = useMemo(
     () => (chain ? getForkMarkers(chain.forks) : undefined),
@@ -148,7 +152,10 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
           }}
           charts={charts}
         />
-        <TimeseriesControlBar isCategorizedTimeseries={isCategorized} />
+        <TimeseriesControlBar
+          isCategorizedTimeseries={isCategorized}
+          showCategoryFilters={showFilters}
+        />
         <Component
           variant="detail"
           metrics={metrics}
