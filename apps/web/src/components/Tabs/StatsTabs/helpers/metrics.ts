@@ -61,6 +61,7 @@ const EXECUTION_FEE_BIGINT_TOTALS = [
 // the categories and rollups.
 const GLOBAL_NUMBER_TOTALS = [
   "totalBlocks",
+  "totalChainBlocks",
   "totalEthPrice",
   "totalEthPriceCount",
 ] as const satisfies readonly MetricNameOfType<number>[];

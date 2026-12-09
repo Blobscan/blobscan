@@ -255,6 +255,18 @@ export const DERIVED_METRICS = {
     numerator: "totalBlobMaxFee",
     denominator: "totalBlobBaseFee",
   },
+  // The average number of blobs in a block. The divisor counts all the
+  // blocks of the period, with or without blobs.
+  blobsPerBlock: {
+    numerator: "totalBlobs",
+    denominator: "totalChainBlocks",
+  },
+  // The average number of blob transactions in a block that contains blobs.
+  // It is 1 or more.
+  blobTxsPerBlock: {
+    numerator: "totalTransactions",
+    denominator: "totalBlocks",
+  },
   // The share of the blobs in each usage size range.
   ...BLOB_USAGE_SHARE_METRICS,
 } as const satisfies Record<
@@ -274,6 +286,15 @@ type Formula = {
 };
 
 export const BYTES_PER_KIB = 1024;
+
+// The blob gas of one blob. It is the same in all the forks.
+const BLOB_GAS_PER_BLOB = 131_072;
+
+// The blob gas target of a block, in blobs: the blob gas target of all the
+// blocks of the period divided by the number of blocks.
+function targetBlobsPerBlock([target = 0, blocks = 0]: number[]) {
+  return blocks ? target / blocks / BLOB_GAS_PER_BLOB : null;
+}
 
 function wastedBlobFee([fee = 0, size = 0, usage = 0]: number[]) {
   return size ? (fee * (size - usage)) / size : null;
@@ -312,6 +333,19 @@ function countNetAddressGrowth([newAddresses = 0, churned = 0]: number[]) {
  * its dataset. A value is null when one of the columns is null.
  */
 export const FORMULA_METRICS = {
+  // The number of blobs in a block that the protocol targets. A fork changes
+  // it. The period of a fork has a value between the old and the new target.
+  targetBlobsPerBlock: {
+    columns: ["totalBlobGasTarget", "totalChainBlocks"],
+    compute: targetBlobsPerBlock,
+  },
+  // The blocks with no blobs: all the blocks of the period minus the blocks
+  // that contain blobs. It is not less than zero.
+  blocksWithoutBlobs: {
+    columns: ["totalChainBlocks", "totalBlocks"],
+    compute: ([chainBlocks = 0, blobBlocks = 0]) =>
+      Math.max(chainBlocks - blobBlocks, 0),
+  },
   // The cost of the blob data as calldata, minus the blob fee.
   totalTxFeesSaved: {
     columns: ["totalBlobAsCalldataFee", "totalBlobBaseFee"],
