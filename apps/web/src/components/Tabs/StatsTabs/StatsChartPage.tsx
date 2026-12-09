@@ -155,6 +155,7 @@ export const StatsChartPage: FC<StatsChartPageProps> = function ({ page }) {
           gasPerBlob={gasPerBlob}
           isFiltered={isCategorized && isFiltered}
           page={page}
+          forks={chain?.forks}
           markers={markers}
         />
       </div>

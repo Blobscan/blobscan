@@ -2,6 +2,7 @@ import { useMemo } from "react";
 
 import dayjs from "@blobscan/dayjs";
 
+import { getColumns, isPresent } from "~/components/TimeseriesCharts/helpers";
 import type {
   ChartMetric,
   TimeseriesDataset,
@@ -23,8 +24,6 @@ export type PeriodValueExtremes = {
   granularity?: TimeseriesGranularity;
 };
 
-type Source = Record<string, unknown[] | undefined>;
-
 /**
  * Returns the periods with the lowest and the highest values of a metric in
  * one dataset, for example the lowest and the highest daily average ETH
@@ -40,7 +39,7 @@ export function getPeriodValueExtremes(
     return undefined;
   }
 
-  const source = dataset.source as unknown as Source;
+  const source = getColumns(dataset);
   const values = source[metric] ?? [];
   const currentPeriodTime = dataset.currentPeriod?.timestamp
     ? new Date(dataset.currentPeriod.timestamp).getTime()
@@ -76,10 +75,6 @@ export function getPeriodValueExtremes(
     : undefined;
 }
 
-function isPresent(value: unknown) {
-  return value !== null && value !== undefined;
-}
-
 /**
  * The mean of a metric in the closed periods of a dataset. The current
  * period is not complete, so it is not used.
@@ -92,7 +87,7 @@ export function getPeriodAverage(
     return undefined;
   }
 
-  const source = dataset.source as unknown as Source;
+  const source = getColumns(dataset);
   const currentPeriodTime = dataset.currentPeriod?.timestamp
     ? new Date(dataset.currentPeriod.timestamp).getTime()
     : undefined;
@@ -114,7 +109,7 @@ export function getLatestPeriodValue(
   dataset: TimeseriesDataset | undefined,
   metric: ChartMetric
 ): number | undefined {
-  const values = (dataset?.source as unknown as Source | undefined)?.[metric];
+  const values = getColumns(dataset)[metric];
   const latest = [...(values ?? [])].reverse().find(isPresent);
 
   return isPresent(latest) ? Number(latest) : undefined;

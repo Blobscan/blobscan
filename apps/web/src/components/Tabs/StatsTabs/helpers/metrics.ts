@@ -1,5 +1,9 @@
 import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
-import { isIncompleteValue } from "~/components/TimeseriesCharts/helpers";
+import {
+  getColumns,
+  isIncompleteValue,
+  isPresent,
+} from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
 import type { OverallStats } from "~/types";
 import { performDiv } from "~/utils";
@@ -16,8 +20,6 @@ type MetricName = keyof AggregatedMetrics;
 type MetricNameOfType<T> = {
   [K in MetricName]: AggregatedMetrics[K] extends T | undefined ? K : never;
 }[MetricName];
-
-type Source = Record<string, unknown[] | undefined>;
 
 // The metrics of each category and rollup. The time frame total is the sum
 // of all the periods of all the selected datasets.
@@ -61,6 +63,7 @@ const EXECUTION_FEE_BIGINT_TOTALS = [
 // the categories and rollups.
 const GLOBAL_NUMBER_TOTALS = [
   "totalBlocks",
+  "totalChainBlocks",
   "totalEthPrice",
   "totalEthPriceCount",
 ] as const satisfies readonly MetricNameOfType<number>[];
@@ -112,12 +115,8 @@ export function getOverallMetrics(
   return globalMetrics ? toAggregatedMetrics(globalMetrics) : undefined;
 }
 
-function isPresent(value: unknown) {
-  return value !== null && value !== undefined;
-}
-
 function columnValues(datasets: TimeseriesDataset[], metric: string) {
-  return datasets.flatMap((d) => (d.source as unknown as Source)[metric] ?? []);
+  return datasets.flatMap((d) => getColumns(d)[metric] ?? []);
 }
 
 // Returns undefined when no period has a value.
@@ -148,7 +147,7 @@ function findExtreme(
   timeMetric: string | undefined,
   isLarger: (a: number, b: number) => boolean
 ) {
-  const source = dataset.source as unknown as Source;
+  const source = getColumns(dataset);
   const values = source[metric] ?? [];
   const times = timeMetric ? source[timeMetric] ?? [] : [];
   let index: number | undefined;
@@ -183,7 +182,7 @@ function findExtreme(
  */
 function hasIncompleteValues(datasets: TimeseriesDataset[], metric: string) {
   return datasets.some((d) => {
-    const source = d.source as unknown as Source;
+    const source = getColumns(d);
 
     return (source.timestamp ?? []).some((_, i) =>
       isIncompleteValue(source, metric, i)
@@ -299,7 +298,7 @@ export function aggregateTimeFrame(
   // A period with blobs but no range counts is a period that Dagster did not
   // count yet. A sum without it is too small, so the ranges are unknown.
   const hasIncompleteRanges = categorized.some((d) => {
-    const source = d.source as unknown as Source;
+    const source = getColumns(d);
 
     return (source.totalBlobs ?? []).some(
       (blobs, i) =>
@@ -316,6 +315,19 @@ export function aggregateTimeFrame(
 
   for (const name of GLOBAL_NUMBER_TOTALS) {
     setMetric(metrics, name, sumNumbers(columnValues([global], name)));
+  }
+
+  // A period with blocks with blobs but no number of all the blocks is a
+  // period that has no count of the chain blocks. A sum without it is too
+  // small, so the number of all the blocks is unknown.
+  const globalColumns = getColumns(global);
+  const hasIncompleteChainBlocks = (globalColumns.totalBlocks ?? []).some(
+    (blocks, i) =>
+      isPresent(blocks) && !isPresent(globalColumns.totalChainBlocks?.[i])
+  );
+
+  if (hasIncompleteChainBlocks) {
+    metrics.totalChainBlocks = undefined;
   }
 
   for (const name of GLOBAL_BIGINT_TOTALS) {
