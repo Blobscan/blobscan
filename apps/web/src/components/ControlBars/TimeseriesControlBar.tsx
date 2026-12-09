@@ -21,11 +21,16 @@ import { useControlState } from "./useControlState";
 
 type TimeseriesControlBarProps = {
   /**
-   * The chart splits its values by category and rollup, so the bar shows the
-   * category and rollup filters. A chart with only global values does not
-   * use them.
+   * The chart splits its values by category and rollup. Such a chart allows
+   * fewer granularities than a chart with only global values.
    */
   isCategorizedTimeseries?: boolean;
+  /**
+   * Show the category and rollup filters. The default is to show them for a
+   * categorized timeseries. A chart with only global values does not use
+   * them.
+   */
+  showCategoryFilters?: boolean;
   /**
    * Show the USD/Ether toggle.
    */
@@ -38,6 +43,7 @@ type TimeseriesControlBarProps = {
 
 export const TimeseriesControlBar: FC<TimeseriesControlBarProps> = ({
   isCategorizedTimeseries = false,
+  showCategoryFilters = isCategorizedTimeseries,
   showFeeUnitToggle = false,
   etherUnit,
 }) => {
@@ -101,7 +107,7 @@ export const TimeseriesControlBar: FC<TimeseriesControlBarProps> = ({
             stays next to the period selectors. */}
         <div
           className={cn("flex min-w-0 flex-col gap-2 sm:flex-row", {
-            "flex-1": isCategorizedTimeseries,
+            "flex-1": showCategoryFilters,
           })}
         >
           <div className="flex shrink-0 flex-row gap-2">
@@ -126,7 +132,7 @@ export const TimeseriesControlBar: FC<TimeseriesControlBarProps> = ({
             </div>
           </div>
 
-          {isCategorizedTimeseries && (
+          {showCategoryFilters && (
             <div className="flex min-w-0 flex-1 flex-row gap-2">
               <div className="w-28 shrink-0">
                 <CategorySelector

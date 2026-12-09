@@ -12,6 +12,7 @@ const TotalBlobSize: NextPage = function () {
       }
       title="Total Blob Size Stats"
       isCategorizedTimeseries
+      hideCategoryFilters
     />
   );
 };

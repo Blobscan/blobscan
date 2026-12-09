@@ -12,6 +12,7 @@ const TotalBlobGasUsed: NextPage = function () {
       }
       title="Total Blob Gas Used Stats"
       isCategorizedTimeseries
+      hideCategoryFilters
     />
   );
 };

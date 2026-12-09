@@ -37,6 +37,12 @@ export type TimeseriesChartPageProps = {
   enableControls?: boolean;
   title: ReactNode;
   isCategorizedTimeseries?: boolean;
+  /**
+   * Hide the category and rollup filters of a categorized timeseries. The
+   * chart then always shows all the categories and rollups. The legend can
+   * still hide a series.
+   */
+  hideCategoryFilters?: boolean;
 };
 
 const SKELETON_ITEM_COUNTS = [
@@ -83,11 +89,14 @@ export const TimeseriesChartPage = function ({
   title,
   description,
   isCategorizedTimeseries,
+  hideCategoryFilters,
 }: TimeseriesChartPageProps) {
   const { state, isReady } = useUrlState(controlQueryParamsSchema);
-  const queryParamsExists = Boolean(
-    state?.categories?.length || state?.rollups?.length
-  );
+  // Without the filters, the user cannot see or change a filter of the URL.
+  // Thus the page ignores it.
+  const queryParamsExists =
+    !hideCategoryFilters &&
+    Boolean(state?.categories?.length || state?.rollups?.length);
   const categories = queryParamsExists ? state?.categories : ["other" as const];
   const rollups = queryParamsExists ? state?.rollups : ["all" as const];
   const allRollupsSelected = rollups && rollups[0] === "all";
@@ -140,6 +149,9 @@ export const TimeseriesChartPage = function ({
         <div>{descriptionText}</div>
         <TimeseriesControlBar
           isCategorizedTimeseries={isCategorizedTimeseries}
+          showCategoryFilters={
+            Boolean(isCategorizedTimeseries) && !hideCategoryFilters
+          }
           showFeeUnitToggle={Boolean(usdChart)}
           etherUnit={ethChart.yUnit}
         />
