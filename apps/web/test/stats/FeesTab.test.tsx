@@ -658,6 +658,40 @@ describe("FeesTab", () => {
       });
     });
 
+    describe("when some rollups have less than 1% of the total fees", () => {
+      const SMALL_ROLLUPS: StatsSectionProps["dimensionMetrics"] = [
+        { id: "category-other", metrics: fees(10e18) },
+        { id: "rollup-base", metrics: fees(60e18) },
+        { id: "rollup-arbitrum", metrics: fees(29e18) },
+        { id: "rollup-zora", metrics: fees(6e17) },
+        { id: "rollup-mode", metrics: fees(4e17) },
+      ];
+
+      it("should show these rollups together in one segment", async () => {
+        await renderRollupBar({ dimensionMetrics: SMALL_ROLLUPS });
+
+        expect(legendItems()).toEqual([
+          "Base60 Ether",
+          "Arbitrum29 Ether",
+          "2 more rollups1 Ether",
+          "Other10 Ether",
+        ]);
+      });
+
+      it("should keep the segment of a rollup that is the only small one", async () => {
+        await renderRollupBar({
+          dimensionMetrics: SMALL_ROLLUPS?.slice(0, 4),
+        });
+
+        expect(legendItems()).toEqual([
+          "Base60 Ether",
+          "Arbitrum29 Ether",
+          "Zora0.6 Ether",
+          "Other10 Ether",
+        ]);
+      });
+    });
+
     describe("when only one rollup is more than the bar shows", () => {
       it("should show that rollup with its own segment", async () => {
         const dimensionMetrics: StatsSectionProps["dimensionMetrics"] = [

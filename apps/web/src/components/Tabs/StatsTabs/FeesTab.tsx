@@ -150,7 +150,8 @@ function FeeDistribution({
  * The maximum number of rollups with their own segment in the rollup bar. A
  * network can have tens of rollups, and a bar with a segment for each one is
  * not easy to read. The rollups with the largest fees have their own
- * segment, and one segment adds the fees of the other rollups. On the
+ * segment (see also MIN_ROLLUP_SEGMENT_SHARE), and one segment adds the fees
+ * of the other rollups. On the
  * overview, the card has a third of the line, so its bar shows fewer
  * rollups. With these numbers, the legend has about three lines.
  */
@@ -158,6 +159,14 @@ const MAX_BAR_ROLLUPS: Record<StatsVariant, number> = {
   overview: 9,
   detail: 20,
 };
+
+/**
+ * The minimum share of the total fees that gives a rollup its own segment in
+ * the rollup bar. A segment with a smaller share is too thin to see and to
+ * point at. On mainnet, about 13 of 70 rollups have 1% or more of the
+ * all-time fees.
+ */
+const MIN_ROLLUP_SEGMENT_SHARE = 0.01;
 
 /** The number of legend items of the placeholder of the rollup bar. */
 const DIMENSION_SKELETON_PART_COUNT = 4;
@@ -200,8 +209,9 @@ function sumDimensionFees(fees: DimensionFee[]) {
 
 /**
  * A bar with the total fee of the rollups and of the other blob
- * transactions. The rollups with the largest fees have their own segment.
- * One segment adds the fees of the other rollups. The bar has the same form
+ * transactions. The rollups with a share of 1% or more have their own
+ * segment, up to a maximum number. One segment adds the fees of the other
+ * rollups. The bar has the same form
  * as the bar of the fee types: the legend shows the amounts in ether, and the
  * tooltip shows the full amount, the USD value when the network has an ETH
  * price, and the share of the total.
@@ -235,10 +245,15 @@ function DimensionFeeDistribution({
   // categories.
   const rollups = fees.filter(({ id }) => isRollupDatasetId(id));
   const categories = fees.filter(({ id }) => !isRollupDatasetId(id));
-  const maxRollups = MAX_BAR_ROLLUPS[variant];
-  // One more rollup has its own segment: a group of one is not a group.
+  const total = Number(sumDimensionFees(fees).eth);
+  // A rollup has its own segment when its share is large enough to see, up
+  // to the maximum number of rollups.
+  const largeRollups = rollups
+    .filter(({ eth }) => Number(eth) >= total * MIN_ROLLUP_SEGMENT_SHARE)
+    .slice(0, MAX_BAR_ROLLUPS[variant]);
+  // A group of one is not a group: that rollup has its own segment.
   const shownRollups =
-    rollups.length > maxRollups + 1 ? rollups.slice(0, maxRollups) : rollups;
+    rollups.length - largeRollups.length === 1 ? rollups : largeRollups;
   const groupedRollups = rollups.slice(shownRollups.length);
   const toPart = (
     part: Pick<MetricDistributionPart, "label" | "color">,
@@ -266,7 +281,9 @@ function DimensionFeeDistribution({
           ? [
               toPart(
                 {
-                  label: `${groupedRollups.length} more rollups`,
+                  label: shownRollups.length
+                    ? `${groupedRollups.length} more rollups`
+                    : `${groupedRollups.length} rollups`,
                   // The color of the rollup category in the charts.
                   color: CATEGORY_COLORS.rollup,
                 },
