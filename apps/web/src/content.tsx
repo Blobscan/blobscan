@@ -2,13 +2,16 @@ import { ArrowsRightLeftIcon, CubeIcon } from "@heroicons/react/24/outline";
 import {
   BookOpenIcon,
   ChartBarIcon,
+  ChartPieIcon,
   CommandLineIcon,
   Squares2X2Icon,
+  TrophyIcon,
 } from "@heroicons/react/24/solid";
 
 import { BlobIcon } from "~/components/BlobIcon";
 import EthereumIcon from "~/icons/ethereum.svg";
 import { routes } from "~/routes";
+import { DEFAULT_RANKING_CATEGORY } from "~/schemas/rankings";
 import { BLOBSCAN_EXPLORERS } from "./explorers";
 import type { Network } from "./types";
 import type { RenderableIcon } from "./types/icons";
@@ -71,9 +74,22 @@ export const getNavigationItems = (
       })),
     },
     {
-      label: "Stats",
+      label: "Analytics",
       icon: ChartBarIcon,
-      href: routes.stats,
+      items: [
+        {
+          icon: ChartPieIcon,
+          label: "Stats",
+          href: routes.stats,
+        },
+        {
+          icon: TrophyIcon,
+          label: "Rankings",
+          // The link has the default category, so the URL always shows
+          // the category of the page.
+          href: routes.rankingsCategory(DEFAULT_RANKING_CATEGORY),
+        },
+      ],
     },
     {
       label: "API",

@@ -28,7 +28,9 @@ from tests.test_assets import (
     _FIXTURES,
     _assert_usd_equal,
     _set_tx_forked,
+    _sum_if_complete,
     _sum_usd,
+    _sum_usd_if_complete,
     get_enriched_txs,
 )
 
@@ -65,6 +67,13 @@ ADDRESS_TABLES = (
 )
 
 ROLES = ("sent", "received")
+
+EXECUTION_FEE_COLUMNS = (
+    "total_execution_base_fee",
+    "total_priority_fee",
+    "total_execution_base_fee_usd",
+    "total_priority_fee_usd",
+)
 
 
 # ---------------------------------------------------------------------------
@@ -124,6 +133,17 @@ def _assert_row(actual: dict, expected: dict) -> None:
             actual[prefix + "total_blob_as_calldata_fee_usd"],
             _sum_usd([t["blob_as_calldata_fee_usd"] for t in txs]),
         )
+        # The execution fees are None when one transaction of the role has no
+        # execution fee data. A role with no transactions has 0.
+        for fee in ("execution_base_fee", "priority_fee"):
+            fees = [t[fee] for t in txs]
+            assert actual[f"{prefix}total_{fee}"] == _sum_if_complete(fees), (
+                role, fee,
+            )
+            _assert_usd_equal(
+                actual[f"{prefix}total_{fee}_usd"],
+                _sum_usd_if_complete(fees, [t[f"{fee}_usd"] for t in txs]),
+            )
         assert actual[prefix + "total_usd_priced_transactions"] == sum(
             1 for t in txs if t["blob_base_fee_usd"] is not None
         )
@@ -257,6 +277,11 @@ class _AddressMetricsMixin(_PeriodRowsMixin):
         assert row["sent_total_transactions"] == 0
         assert row["sent_total_blob_base_fee"] == 0
         assert row["sent_total_blob_base_fee_usd"] is None
+        # A role with no transactions has no missing execution fee data.
+        assert row["sent_total_execution_base_fee"] == 0
+        assert row["sent_total_priority_fee"] == 0
+        assert row["sent_total_execution_base_fee_usd"] is None
+        assert row["sent_total_priority_fee_usd"] is None
         assert row["sent_first_block_timestamp"] is None
         assert row["received_total_transactions"] > 0
 
@@ -464,6 +489,141 @@ class TestAddressAllTimeSources:
         address_all_time_metrics(postgres=postgres)
 
         assert _query(postgres, "address_all_time_metrics") == {}
+
+
+# ---------------------------------------------------------------------------
+# Execution fee NULL rule
+# ---------------------------------------------------------------------------
+
+# 0x02 sends one transaction on 2025-02-05 and receives some transactions.
+# All of them have execution fee data.
+_FEE_DAY_TXS = get_enriched_txs(
+    DAILY_PERIOD_START, DAILY_PERIOD_START + timedelta(days=1),
+)
+_FEE_SENT_TXS = [tx for tx in _FEE_DAY_TXS if tx["fromId"] == BOTH_ROLES]
+_FEE_RECEIVED_TXS = [tx for tx in _FEE_DAY_TXS if tx["toId"] == BOTH_ROLES]
+# The fixtures have no execution fee data for the transaction that 0x04 sends
+# to 0x02 on 2025-01-10. It is the only transaction of that day.
+_INCOMPLETE_SENDER = "0x0400000000000000000000000000000000000000"
+_INCOMPLETE_MONTH = datetime(2025, 1, 1, tzinfo=UTC).date()
+
+
+def _set_tx_gas_used(postgres: PostgresResource, tx: dict, gas_used: int | None):
+    with postgres.get_connection() as conn:
+        conn.execute(
+            text("UPDATE transaction SET gas_used = :gas_used WHERE hash = :hash"),
+            {"gas_used": gas_used, "hash": tx["hash"]},
+        )
+        conn.commit()
+
+
+def _assert_execution_fees_are_null(row: dict, role: str) -> None:
+    for column in EXECUTION_FEE_COLUMNS:
+        assert row[f"{role}_{column}"] is None, column
+
+
+@pytest.mark.integration
+class TestAddressExecutionFeesOfIncompleteRows:
+    """The execution fees of a role are NULL when one transaction has no data."""
+
+    @pytest.fixture(scope="class", autouse=True)
+    def setup_metrics(self, postgres, clean_address_metrics):  # noqa: ARG002
+        _run(postgres, address_daily_metrics, DAILY_PARTITION_KEY)
+        self.__class__.complete = _query(postgres, "address_daily_metrics")
+        # Remove the execution fee data of one transaction that 0x02 receives.
+        tx = _FEE_RECEIVED_TXS[0]
+        _set_tx_gas_used(postgres, tx, None)
+        try:
+            _run(postgres, address_daily_metrics, DAILY_PARTITION_KEY)
+            self.__class__.incomplete = _query(postgres, "address_daily_metrics")
+        finally:
+            _set_tx_gas_used(postgres, tx, tx["gasUsed"])
+
+    def test_fixture_txs_have_execution_fee_data(self):
+        assert _FEE_SENT_TXS
+        assert len(_FEE_RECEIVED_TXS) > 1
+        for tx in _FEE_SENT_TXS + _FEE_RECEIVED_TXS:
+            assert tx["execution_base_fee"] is not None
+
+    @pytest.mark.parametrize(
+        ("role", "txs"), [("sent", _FEE_SENT_TXS), ("received", _FEE_RECEIVED_TXS)],
+    )
+    def test_complete_data_gives_the_sums(self, role, txs):
+        row = self.complete[BOTH_ROLES]
+        assert row[f"{role}_total_execution_base_fee"] == sum(
+            tx["execution_base_fee"] for tx in txs
+        )
+        assert row[f"{role}_total_priority_fee"] == sum(
+            tx["priority_fee"] for tx in txs
+        )
+
+    def test_role_with_incomplete_tx_is_null(self):
+        _assert_execution_fees_are_null(self.incomplete[BOTH_ROLES], "received")
+
+    def test_other_role_is_not_changed(self):
+        before = self.complete[BOTH_ROLES]
+        after = self.incomplete[BOTH_ROLES]
+        assert after["sent_total_execution_base_fee"] is not None
+        for column in EXECUTION_FEE_COLUMNS:
+            assert after[f"sent_{column}"] == before[f"sent_{column}"], column
+
+    def test_other_columns_of_the_role_are_not_null(self):
+        before = self.complete[BOTH_ROLES]
+        after = self.incomplete[BOTH_ROLES]
+        for column in ("total_transactions", "total_blob_base_fee"):
+            assert after[f"received_{column}"] == before[f"received_{column}"]
+
+
+@pytest.mark.integration
+class TestAddressExecutionFeesOfIncompleteRollups:
+    """A level is NULL when one or more of its source rows are NULL."""
+
+    @pytest.fixture(scope="class", autouse=True)
+    def setup_metrics(self, postgres, clean_address_metrics):  # noqa: ARG002
+        _run_daily_and_rollups(postgres)
+        address_all_time_metrics(postgres=postgres)
+
+    def test_month_with_null_day_is_null(self, postgres):
+        rows = _query(
+            postgres, "address_monthly_metrics", period_start=_INCOMPLETE_MONTH,
+        )
+        _assert_execution_fees_are_null(rows[_INCOMPLETE_SENDER], "sent")
+        _assert_execution_fees_are_null(rows[BOTH_ROLES], "received")
+
+    def test_role_with_no_transactions_is_zero(self, postgres):
+        rows = _query(
+            postgres, "address_monthly_metrics", period_start=_INCOMPLETE_MONTH,
+        )
+        row = rows[_INCOMPLETE_SENDER]
+        assert row["received_total_transactions"] == 0
+        assert row["received_total_execution_base_fee"] == 0
+        assert row["received_total_priority_fee"] == 0
+
+    def test_year_with_null_month_is_null_for_that_role_only(self, postgres):
+        rows = _query(
+            postgres, "address_yearly_metrics", period_start=YEARLY_PERIOD_START.date(),
+        )
+        row = rows[BOTH_ROLES]
+        _assert_execution_fees_are_null(row, "received")
+        # 0x02 sends only the transaction of 2025-02-05.
+        assert row["sent_total_execution_base_fee"] == sum(
+            tx["execution_base_fee"] for tx in _FEE_SENT_TXS
+        )
+        assert row["sent_total_priority_fee"] == sum(
+            tx["priority_fee"] for tx in _FEE_SENT_TXS
+        )
+
+    def test_all_time_with_null_year_is_null_for_that_role_only(self, postgres):
+        row = _query(postgres, "address_all_time_metrics")[BOTH_ROLES]
+        _assert_execution_fees_are_null(row, "received")
+        assert row["sent_total_execution_base_fee"] == sum(
+            tx["execution_base_fee"] for tx in _FEE_SENT_TXS
+        )
+
+    def test_all_time_with_complete_years_is_not_null(self, postgres):
+        row = _query(postgres, "address_all_time_metrics")[RECEIVER_ONLY]
+        assert row["received_total_execution_base_fee"] > 0
+        assert row["received_total_priority_fee"] > 0
 
 
 # ---------------------------------------------------------------------------

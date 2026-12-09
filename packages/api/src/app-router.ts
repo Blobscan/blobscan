@@ -9,6 +9,7 @@ import { ethPriceRouter } from "./routers/eth-price";
 import { healthcheck } from "./routers/healthcheck";
 import { indexerRouter } from "./routers/indexer";
 import { loggingRouter } from "./routers/logging";
+import { rankingsRouter } from "./routers/rankings";
 import { search } from "./routers/search";
 import { stateRouter } from "./routers/state";
 import { statsRouter } from "./routers/stats";
@@ -30,6 +31,7 @@ export function createAppRouter(config?: AppRouterConfig) {
     syncState: blockchainSyncStateRouter,
     ethPrice: ethPriceRouter,
     indexer: indexerRouter,
+    rankings: rankingsRouter,
     stats: statsRouter,
     state: stateRouter,
     tx: transactionRouter,

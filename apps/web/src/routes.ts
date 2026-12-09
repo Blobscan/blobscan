@@ -1,4 +1,5 @@
 import type { StatsSection } from "./hooks/useStatsSection";
+import type { RankingCategory } from "./schemas/rankings";
 import type { BlobPosition } from "./types";
 
 /**
@@ -40,6 +41,7 @@ export const routes = {
   blocks: "/blocks",
   txs: "/txs",
   stats: "/stats",
+  rankings: "/rankings",
 
   address: (address: string) => `/address/${address}`,
   // The position (`?tx=&index=`) tells the previous and next arrows where
@@ -53,4 +55,6 @@ export const routes = {
   tx: (hash: string) => `/tx/${hash}`,
   statPage: (name: StatPageName) => `/stats/${name}`,
   statsSection: (section: StatsSection) => `${routes.stats}?tab=${section}`,
+  rankingsCategory: (category: RankingCategory) =>
+    `${routes.rankings}?category=${category}`,
 };

@@ -48,6 +48,17 @@ export type MetricDistributionProps = {
   unit: string;
   /** The text that a screen reader reads for the bar. */
   ariaLabel: string;
+  /**
+   * The amount of a full bar. The default is the sum of the parts, so the
+   * parts fill the bar. With a larger total, the track shows after the
+   * parts, for example for one part of a total.
+   */
+  total?: number;
+  /**
+   * True to show only the bar. Use it where the space is small, for example
+   * in a row of a list. The tooltip of each segment still shows its value.
+   */
+  hideLegend?: boolean;
 };
 
 // The color of a part comes from CSS variables. Tailwind finds a class only
@@ -167,9 +178,12 @@ export const MetricDistribution: FC<MetricDistributionProps> = function ({
   parts,
   unit,
   ariaLabel,
+  total,
+  hideLegend = false,
 }) {
   const { activePart, activeProps } = useActivePart<number>();
-  const sum = parts.reduce((total, part) => total + part.value, 0);
+  const sum =
+    total ?? parts.reduce((partsSum, part) => partsSum + part.value, 0);
   const hiddenPartCount = parts.filter((part) => part.isLegendHidden).length;
 
   return (
@@ -194,48 +208,50 @@ export const MetricDistribution: FC<MetricDistributionProps> = function ({
             />
           ))}
       </div>
-      <div className={LEGEND_CLASS_NAME}>
-        {parts.map((part, i) =>
-          part.isLegendHidden ? null : (
-            <Tooltip key={part.label} placement="bottom">
-              <TooltipTrigger
-                className={cn(
-                  "flex cursor-default flex-col whitespace-nowrap rounded px-1 py-px text-left text-xs transition-colors",
-                  LEGEND_ITEM_CLASS_NAME,
-                  { [ACTIVE_ITEM_CLASS_NAME]: activePart === i }
-                )}
-                {...activeProps(i)}
-              >
-                <span className="flex items-center gap-1.5 text-contentSecondary-light dark:text-contentSecondary-dark">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "h-2 w-2 shrink-0 rounded-full",
-                      PART_COLOR_CLASS_NAME
-                    )}
-                    style={partColorStyle(part)}
-                  />
-                  {part.label}
-                </span>
-                <span className="dark:text-warmGray-50">
-                  {part.legendValue ?? formatShare(part.value, sum)}
-                </span>
-              </TooltipTrigger>
-              <PartTooltipContent part={part} sum={sum} unit={unit} />
-            </Tooltip>
-          )
-        )}
-        {hiddenPartCount > 0 && (
-          <span
-            className={cn(
-              "flex items-end whitespace-nowrap px-1 py-px text-xs text-contentTertiary-light dark:text-contentTertiary-dark",
-              LEGEND_ITEM_CLASS_NAME
-            )}
-          >
-            +{hiddenPartCount} more
-          </span>
-        )}
-      </div>
+      {!hideLegend && (
+        <div className={LEGEND_CLASS_NAME}>
+          {parts.map((part, i) =>
+            part.isLegendHidden ? null : (
+              <Tooltip key={part.label} placement="bottom">
+                <TooltipTrigger
+                  className={cn(
+                    "flex cursor-default flex-col whitespace-nowrap rounded px-1 py-px text-left text-xs transition-colors",
+                    LEGEND_ITEM_CLASS_NAME,
+                    { [ACTIVE_ITEM_CLASS_NAME]: activePart === i }
+                  )}
+                  {...activeProps(i)}
+                >
+                  <span className="flex items-center gap-1.5 text-contentSecondary-light dark:text-contentSecondary-dark">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "h-2 w-2 shrink-0 rounded-full",
+                        PART_COLOR_CLASS_NAME
+                      )}
+                      style={partColorStyle(part)}
+                    />
+                    {part.label}
+                  </span>
+                  <span className="dark:text-warmGray-50">
+                    {part.legendValue ?? formatShare(part.value, sum)}
+                  </span>
+                </TooltipTrigger>
+                <PartTooltipContent part={part} sum={sum} unit={unit} />
+              </Tooltip>
+            )
+          )}
+          {hiddenPartCount > 0 && (
+            <span
+              className={cn(
+                "flex items-end whitespace-nowrap px-1 py-px text-xs text-contentTertiary-light dark:text-contentTertiary-dark",
+                LEGEND_ITEM_CLASS_NAME
+              )}
+            >
+              +{hiddenPartCount} more
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 };

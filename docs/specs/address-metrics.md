@@ -46,8 +46,12 @@ Each metric column is in the table two times: with the prefix `sent_` and with t
 | `total_blob_usage_size` | Blob bytes that contain data |
 | `total_blob_base_fee` | Blob base fee paid, in wei |
 | `total_blob_as_calldata_fee` | The fee that the same data costs as calldata, in wei |
+| `total_execution_base_fee` | Execution base fee, in wei. It can be NULL (see the rules). |
+| `total_priority_fee` | Priority fee, in wei. It can be NULL (see the rules). |
 | `total_blob_base_fee_usd` | Blob base fee in USD |
 | `total_blob_as_calldata_fee_usd` | Calldata fee in USD |
+| `total_execution_base_fee_usd` | Execution base fee in USD |
+| `total_priority_fee_usd` | Priority fee in USD |
 | `total_usd_priced_transactions` | Transactions that have a USD price. Divide USD averages by this value. |
 | `first_block_timestamp` | Timestamp of the first transaction in the period |
 | `last_block_timestamp` | Timestamp of the last transaction in the period |
@@ -59,7 +63,7 @@ One more column has no prefix:
 | `self_total_transactions` | Transactions where `from = to`. They are also in `sent_total_transactions` and in `received_total_transactions`. |
 | `self_total_blobs` | Blobs of the transactions where `from = to`. They are also in `sent_total_blobs` and in `received_total_blobs`. |
 
-- That is 21 metric columns, plus `id`, `address`, `period_start` and `updated_at` (25 columns). The daily, weekly, monthly and yearly tables have the same columns, and their `period_start` is a `DATE`. A week starts on Monday, as `DATE_TRUNC('week')`. The all-time table has no `period_start`, but has `aggregated_until` (24 columns).
+- That is 30 metric columns, plus `id`, `address`, `period_start` and `updated_at` (34 columns). The daily, weekly, monthly and yearly tables have the same columns, and their `period_start` is a `DATE`. A week starts on Monday, as `DATE_TRUNC('week')`. The all-time table has no `period_start`, but has `aggregated_until` (34 columns).
 - Do not store blob gas used or blob size. Each blob uses 131072 blob gas and has 131072 bytes, so the code calculates both values as `total_blobs × 131072`.
 - Prisma field names follow the convention of the current metrics models.
 
@@ -68,6 +72,7 @@ One more column has no prefix:
 - Count only canonical transactions. Use `NOT EXISTS transaction_fork`, the same as `aggregate_tx_hourly.sql`.
 - Calculate USD for each transaction with the ETH price of the block minute. Do not use an older price. If the minute has no price, the USD value is NULL and the transaction is not in `total_usd_priced_transactions`.
 - Use the same fee formulas as `aggregate_tx_hourly.sql`.
+- The four execution fee columns of a role are NULL when one or more transactions of that role in the row have no execution fee data. Dagster does not write a partial sum. A role with no transactions has 0 in the two wei columns. A weekly, monthly, yearly or all-time row is NULL when one or more of its source rows are NULL. See `docs/adr/0002-null-execution-fees-for-incomplete-periods.md`.
 
 ## Dagster
 
@@ -88,7 +93,7 @@ One more column has no prefix:
   - Combine the two with `UNION ALL`, then `GROUP BY address` with conditional `SUM`, `MIN` and `MAX`.
   - Calculate `self_total_transactions` in the `from_id` part with `COUNT(*) FILTER (WHERE from_id = to_id)`.
 - The daily asset does not read the hourly table. Thus a daily partition can run again at any time, also for days older than 30 days.
-- The weekly, monthly and yearly assets use one SQL (`aggregate_address_rollup.sql`) with a different source table and `DATE_TRUNC`. They are the same levels as the network metrics: daily → weekly, daily → monthly → yearly. All the metrics are sums, except `first_block_timestamp` (`MIN`) and `last_block_timestamp` (`MAX`), so each level has the same values as the transactions of its period.
+- The weekly, monthly and yearly assets use one SQL (`aggregate_address_rollup.sql`) with a different source table and `DATE_TRUNC`. They are the same levels as the network metrics: daily → weekly, daily → monthly → yearly. All the metrics are sums, except `first_block_timestamp` (`MIN`) and `last_block_timestamp` (`MAX`), and the execution fees follow the NULL rule, so each level has the same values as the transactions of its period.
 - A week can have days in two months, so the all-time SQL does not read the weekly table.
 - Use the same partition definitions as the current metrics assets (`end_offset=1`, start date from `DAGSTER_METRICS_START_DATE` or Dencun).
 - Use the current write method: `delete_window`, then `INSERT … ON CONFLICT`, in one transaction.
@@ -277,6 +282,7 @@ The Analytics tab has six sections. The section is in the URL as `?section=`. Th
   - a week with days in two months
   - reorg: a forked transaction is not counted
   - self-send: the transaction counts in both roles and in `self_total_transactions`
+  - execution fees: complete data gives the sums, one transaction with no execution fee data gives NULL for its role only, a role with no transactions gives 0, and a level with a NULL source row gives NULL
   - the hourly guard: a partition older than 30 days does nothing
   - the 30-day cleanup
   - all-time: closed days only, and `aggregated_until`
