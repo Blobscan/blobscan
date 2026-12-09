@@ -151,9 +151,10 @@ function FeeDistribution({
  * network can have tens of rollups, and a bar with a segment for each one is
  * not easy to read. The rollups with the largest fees have their own
  * segment (see also MIN_ROLLUP_SEGMENT_SHARE), and one segment adds the fees
- * of the other rollups. On the
- * overview, the card has a third of the line, so its bar shows fewer
- * rollups. With these numbers, the legend has about three lines.
+ * of the other rollups. On the overview, the card has a third of the line,
+ * so its bar shows fewer rollups. The bar can show one rollup more than this
+ * number: when only one rollup stays without a segment, it gets its own
+ * segment.
  */
 const MAX_BAR_ROLLUPS: Record<StatsVariant, number> = {
   overview: 9,
@@ -210,11 +211,11 @@ function sumDimensionFees(fees: DimensionFee[]) {
 /**
  * A bar with the total fee of the rollups and of the other blob
  * transactions. The rollups with a share of 1% or more have their own
- * segment, up to a maximum number. One segment adds the fees of the other
- * rollups. The bar has the same form
- * as the bar of the fee types: the legend shows the amounts in ether, and the
- * tooltip shows the full amount, the USD value when the network has an ETH
- * price, and the share of the total.
+ * segment, up to a maximum number (see MAX_BAR_ROLLUPS). One segment adds
+ * the fees of the other rollups. The bar has the same form as the bar of the
+ * fee types: the legend shows the amounts in ether, and the tooltip shows
+ * the full amount, the USD value when the network has an ETH price, and the
+ * share of the total. The legend has one row and scrolls.
  */
 function DimensionFeeDistribution({
   fees,
@@ -251,7 +252,8 @@ function DimensionFeeDistribution({
   const largeRollups = rollups
     .filter(({ eth }) => Number(eth) >= total * MIN_ROLLUP_SEGMENT_SHARE)
     .slice(0, MAX_BAR_ROLLUPS[variant]);
-  // A group of one is not a group: that rollup has its own segment.
+  // A group of one is not a group: that rollup has its own segment. Thus
+  // the bar can show one rollup more than the maximum number.
   const shownRollups =
     rollups.length - largeRollups.length === 1 ? rollups : largeRollups;
   const groupedRollups = rollups.slice(shownRollups.length);
