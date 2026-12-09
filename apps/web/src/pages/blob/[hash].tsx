@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import type { NextPage } from "next";
 import { useRouter } from "next/compat/router";
 
 import { DetailsValueSkeleton } from "~/components/DetailsValueSkeleton";
@@ -34,6 +33,7 @@ import { NavArrow } from "~/components/NavArrow";
 import type { SelectOption } from "~/components/Selects";
 import { Listbox } from "~/components/Selects";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
+import type { NextPageWithSeo } from "~/components/SeoMetaTags";
 import { api } from "~/api-client";
 import { getBlobCanonicalUrl } from "~/canonical";
 import { useAdjacentBlobNavigation } from "~/hooks/useAdjacentBlobNavigation";
@@ -63,7 +63,7 @@ const FIELD_HELP = {
   Storages: "The storage services that provide a copy of this blob data.",
 };
 
-const Blob: NextPage = function () {
+const Blob: NextPageWithSeo = function () {
   const router = useRouter();
   const [origin, setOrigin] = useState<string>();
 
@@ -511,6 +511,13 @@ const Blob: NextPage = function () {
       </Card>
     </>
   );
+};
+
+// The server does not know the URL of this page, so these tags are general.
+// The `SeoMetaTags` element of the page replaces them in the browser.
+Blob.seo = {
+  title: "Blob Details",
+  description: "Explore blob details on Blobscan.",
 };
 
 export default Blob;

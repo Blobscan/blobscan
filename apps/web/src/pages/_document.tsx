@@ -2,8 +2,6 @@ import type { DocumentContext } from "next/document";
 import NextDocument, { Head, Html, Main, NextScript } from "next/document";
 
 const DEFAULT_TITLE = "Blobscan";
-const DEFAULT_DESCRIPTION =
-  "Blobscan is the first EIP4844 Blob Transaction explorer, a web-based application that offers a seamless experience for navigating and indexing blob data.";
 
 export default class Document extends NextDocument<{ baseUrl: string }> {
   static async getInitialProps(ctx: DocumentContext) {
@@ -22,19 +20,13 @@ export default class Document extends NextDocument<{ baseUrl: string }> {
     return (
       <Html lang="en" className="dark h-full">
         <Head>
+          {/*
+            The title and the description tags are not here: `SeoMetaTags`
+            renders them for each page. A tag here cannot be replaced by a
+            page, and the page would then have two.
+          */}
           <link rel="stylesheet" href="https://rsms.me/inter/inter.css" />
           <link rel="icon" href="/favicon.ico" key="favicon" />
-          <meta
-            name="description"
-            content={DEFAULT_DESCRIPTION}
-            key="description"
-          />
-          <meta property="og:title" content={DEFAULT_TITLE} key="og:title" />
-          <meta
-            property="og:description"
-            content={DEFAULT_DESCRIPTION}
-            key="og:description"
-          />
           <meta property="og:type" content="website" key="og:type" />
           <meta property="og:image" content={ogImage} key="og:image" />
           <meta
@@ -46,16 +38,6 @@ export default class Document extends NextDocument<{ baseUrl: string }> {
             name="twitter:card"
             content="summary_large_image"
             key="twitter:card"
-          />
-          <meta
-            name="twitter:title"
-            content={DEFAULT_TITLE}
-            key="twitter:title"
-          />
-          <meta
-            name="twitter:description"
-            content={DEFAULT_DESCRIPTION}
-            key="twitter:description"
           />
           <meta name="twitter:image" content={ogImage} key="twitter:image" />
         </Head>

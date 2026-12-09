@@ -1,5 +1,4 @@
 import { useCallback, useState } from "react";
-import type { NextPage } from "next";
 import { useRouter } from "next/compat/router";
 
 import { getBlockBlobTransactionFees } from "~/utils/block-fees";
@@ -23,6 +22,7 @@ import { Link } from "~/components/Link";
 import { NavArrow } from "~/components/NavArrow";
 import type { NavArrowProps } from "~/components/NavArrow";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
+import type { NextPageWithSeo } from "~/components/SeoMetaTags";
 import { TransactionFeeDistribution } from "~/components/TransactionFeeDistribution";
 import { api } from "~/api-client";
 import { useBreakpoint } from "~/hooks/useBreakpoint";
@@ -60,7 +60,7 @@ const FIELD_HELP = {
 
 const EXPAND_QUERY_PARAM = "transaction,blob";
 
-const Block: NextPage = function () {
+const Block: NextPageWithSeo = function () {
   const router = useRouter();
   const isMainnet = useIsMainnet();
   const utils = api.useUtils();
@@ -482,6 +482,13 @@ const Block: NextPage = function () {
       </Card>
     </>
   );
+};
+
+// The server does not know the URL of this page, so these tags are general.
+// The `SeoMetaTags` element of the page replaces them in the browser.
+Block.seo = {
+  title: "Block Details",
+  description: "Explore block details on Blobscan.",
 };
 
 export default Block;

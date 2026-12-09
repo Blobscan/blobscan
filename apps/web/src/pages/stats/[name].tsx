@@ -2,9 +2,10 @@ import type {
   GetStaticPaths,
   GetStaticProps,
   InferGetStaticPropsType,
-  NextPage,
 } from "next";
 
+import type { NextPageWithSeo } from "~/components/SeoMetaTags";
+import { STATS_CHART_PAGES } from "~/components/Tabs/StatsTabs";
 import { StatsChartPage } from "~/components/Tabs/StatsTabs/StatsChartPage";
 import { STAT_PAGE_NAMES } from "~/routes";
 import type { StatPageName } from "~/routes";
@@ -23,9 +24,15 @@ export const getStaticProps = (async ({ params }) => ({
   props: { page: params?.name as StatPageName },
 })) satisfies GetStaticProps<StatsChartPageProps>;
 
-const StatsChart: NextPage<InferGetStaticPropsType<typeof getStaticProps>> =
-  function ({ page }) {
-    return <StatsChartPage page={page} />;
-  };
+const StatsChart: NextPageWithSeo<
+  InferGetStaticPropsType<typeof getStaticProps>
+> = function ({ page }) {
+  return <StatsChartPage page={page} />;
+};
+
+StatsChart.seo = ({ page }) => ({
+  title: `${STATS_CHART_PAGES[page].label} Stats`,
+  description: STATS_CHART_PAGES[page].description,
+});
 
 export default StatsChart;

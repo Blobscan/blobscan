@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import type { NextPage } from "next";
 
 import dayjs from "@blobscan/dayjs";
 
@@ -13,7 +12,7 @@ import { BlobUsageDisplay } from "~/components/Displays/BlobUsageDisplay";
 import { Header } from "~/components/Header";
 import { Link } from "~/components/Link";
 import { PaginatedTable } from "~/components/PaginatedTable";
-import { SeoMetaTags } from "~/components/SeoMetaTags";
+import type { NextPageWithSeo } from "~/components/SeoMetaTags";
 import { TimestampToggle } from "~/components/Toggles";
 import type { TimestampFormat } from "~/components/Toggles";
 import { api } from "~/api-client";
@@ -26,7 +25,7 @@ import { formatTimestamp, shortenHash } from "~/utils";
 
 const BYTES_UNIT: ByteUnit = "KiB";
 
-const Blobs: NextPage = function () {
+const Blobs: NextPageWithSeo = function () {
   const { pagination, filterParams, sort, isReady } = useListPageParams();
   const {
     data: blobsData,
@@ -195,7 +194,6 @@ const Blobs: NextPage = function () {
 
   return (
     <>
-      <SeoMetaTags title="Blobs" description="Browse and explore all blobs." />
       <Header>
         <div className="flex items-center gap-2">
           <span>Blobs</span>
@@ -214,6 +212,11 @@ const Blobs: NextPage = function () {
       />
     </>
   );
+};
+
+Blobs.seo = {
+  title: "Blobs",
+  description: "Browse and explore all blobs.",
 };
 
 export default Blobs;

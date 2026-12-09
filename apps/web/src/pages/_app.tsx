@@ -13,6 +13,7 @@ import { SkeletonTheme } from "react-loading-skeleton";
 import AppLayout from "~/components/AppLayout/AppLayout";
 import { ErrorBoundary } from "~/components/ErrorBoundary";
 import { FeedbackWidget } from "~/components/FeedbackWidget/FeedbackWidget";
+import { PageSeoMetaTags } from "~/components/SeoMetaTags";
 import { api } from "~/api-client";
 import { useIsMainnet } from "~/hooks/useIsMainnet";
 import { useIsMounted } from "~/hooks/useIsMounted";
@@ -74,6 +75,11 @@ function App({ Component, pageProps }: NextAppProps) {
 function AppWrapper(props: NextAppProps) {
   return (
     <ErrorBoundary>
+      {/*
+        `App` renders nothing on the server. These tags are outside it, so
+        that crawlers that do not run JavaScript get them.
+      */}
+      <PageSeoMetaTags page={props.Component} pageProps={props.pageProps} />
       <ThemeProvider attribute="class">
         <BlobDecoderWorkerProvider>
           <EnvProvider>

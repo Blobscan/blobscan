@@ -1,5 +1,4 @@
 import { useCallback, useState } from "react";
-import type { NextPage } from "next";
 import { useRouter } from "next/compat/router";
 import { skipToken, useQueryClient } from "@tanstack/react-query";
 import { getQueryKey } from "@trpc/react-query";
@@ -28,6 +27,7 @@ import { NavArrow } from "~/components/NavArrow";
 import type { NavArrowProps } from "~/components/NavArrow";
 import { OptimismCard } from "~/components/OptimismCard";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
+import type { NextPageWithSeo } from "~/components/SeoMetaTags";
 import { Separator } from "~/components/Separator";
 import { TransactionFeeDistribution } from "~/components/TransactionFeeDistribution";
 import { api } from "~/api-client";
@@ -89,7 +89,7 @@ function toSenderAdjacentTxInput(
   return { hash, direction, expand: TX_EXPAND };
 }
 
-const Tx: NextPage = () => {
+const Tx: NextPageWithSeo = () => {
   const router = useRouter();
   const isMainnet = useIsMainnet();
   const utils = api.useUtils();
@@ -666,6 +666,13 @@ const Tx: NextPage = () => {
       </Card>
     </>
   );
+};
+
+// The server does not know the URL of this page, so these tags are general.
+// The `SeoMetaTags` element of the page replaces them in the browser.
+Tx.seo = {
+  title: "Transaction Details",
+  description: "Explore transaction details on Blobscan.",
 };
 
 export default Tx;
