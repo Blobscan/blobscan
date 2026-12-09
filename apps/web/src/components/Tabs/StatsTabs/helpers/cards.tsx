@@ -178,8 +178,9 @@ export type PeriodRangeBarProps = {
    * What the value of one period is. "total": a count of the period, for
    * example its active addresses. The ends are "Lowest week" and "Highest
    * week", and the dot is "Weekly average". "average": an average of the
-   * period, for example its average fee. The ends are "Lowest weekly avg"
-   * and "Highest weekly avg", and the dot is "Average".
+   * period, for example its average fee. The ends are the lowest and the
+   * highest weekly averages, the dot is "Average", and the markers "Min avg"
+   * and "Max avg" show the amounts of the ends above the bar.
    */
   periodValue?: "total" | "average";
   /** See MetricProgressBar. */
@@ -192,7 +193,8 @@ export type PeriodRangeBarProps = {
 /**
  * A bar from the period with the lowest value to the period with the highest
  * value, with a dot at the average. The tooltips of the ends show their
- * periods. The periods are those of the chart: the time frame and the
+ * periods. For the average of a period, markers show the ends, the same as
+ * the markers of the price cards. The periods are those of the chart: the time frame and the
  * granularity set them. The bar loads while its data loads. It is not there
  * when a value is not known.
  */
@@ -222,6 +224,20 @@ export function PeriodRangeBar({
     detail: formatPeriod(at, granularity),
   });
 
+  const markers = isTotal
+    ? undefined
+    : getPeriodAverageMarkers(extremes, {
+        labels: { min: "Min avg", max: "Max avg" },
+        renderTooltip: (heading, { value, at }) => (
+          <TooltipContent heading={heading}>
+            <span className="text-content-light dark:text-content-dark">
+              {formatAmount(value, type ?? "count", "full", { unit })}
+            </span>{" "}
+            {formatPeriod(at, granularity)}
+          </TooltipContent>
+        ),
+      });
+
   return (
     <MetricRangeBar
       value={Number(average)}
@@ -230,6 +246,9 @@ export function PeriodRangeBar({
         min: end("Lowest", extremes.min),
         max: end("Highest", extremes.max),
       }}
+      markers={markers}
+      // The markers show the amounts of the ends.
+      hideScale={markers !== undefined}
       type={type}
       unit={unit}
       ariaLabel={ariaLabel}

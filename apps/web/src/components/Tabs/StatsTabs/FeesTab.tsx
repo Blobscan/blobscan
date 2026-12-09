@@ -8,10 +8,16 @@ import {
   MetricDistribution,
   MetricDistributionSkeleton,
 } from "~/components/Cards/MetricDistribution";
+import type { MetricDistributionPart } from "~/components/Cards/MetricDistribution";
 import {
   MetricProgressBar,
   MetricProgressBarSkeleton,
 } from "~/components/Cards/MetricProgressBar";
+import { formatSeriesName } from "~/components/Charts/ChartBase/helpers/formatters";
+import {
+  DEFAULT_SERIES_COLOR,
+  getDimensionColor,
+} from "~/components/Charts/ChartBase/helpers/series";
 import {
   BlobCostPerKibChart,
   BlobCostPerKibUsdChart,
@@ -36,7 +42,9 @@ import {
   PRIORITY_FEE_COLOR,
 } from "~/components/TimeseriesCharts/colors";
 import type { TimeseriesChartComponent } from "~/components/TimeseriesCharts/factories";
+import { isRollupDatasetId } from "~/components/TimeseriesCharts/helpers";
 import type { StatPageName } from "~/routes";
+import type { TimeseriesDimension } from "~/types";
 import { formatEthFiatPrice } from "~/utils";
 import { FeesByRollupChart } from "./FeesByRollupChart";
 import { buildFeeValues, PeriodRangeBar } from "./helpers/cards";
@@ -47,15 +55,21 @@ import {
   buildChartProps,
 } from "./helpers/charts";
 import {
+  getDimensionFees,
   getFeeTotals,
   getAverageExtremes,
   useFeeSelectionQuery,
 } from "./helpers/fees";
-import type { CardValue, FeeAmount, FeeTotals } from "./helpers/fees";
+import type {
+  CardValue,
+  DimensionFee,
+  FeeAmount,
+  FeeTotals,
+} from "./helpers/fees";
 import type { PeriodValueExtremes } from "./helpers/periods";
 import { StatsViewsLayout } from "./helpers/views";
 import type { StatsChartView } from "./helpers/views";
-import type { StatsQuery, StatsSectionProps } from "./types";
+import type { StatsQuery, StatsSectionProps, StatsVariant } from "./types";
 
 const FEE_PARTS = [
   {
@@ -70,6 +84,12 @@ const FEE_PARTS = [
   label: string;
   color: { light: string; dark: string };
 }[];
+
+const NO_EXECUTION_FEE_DATA = (
+  <div className="text-sm text-contentTertiary-light dark:text-contentTertiary-dark">
+    No execution fee data
+  </div>
+);
 
 /** Gives the USD value of an amount in wei, at an ETH price in USD. */
 function toUsd(wei?: number | null, ethPrice?: number) {
@@ -98,11 +118,7 @@ function FeeDistribution({
   // The execution fees are not known until the backfill of the execution
   // fee data is done.
   if (values.some((value) => value === null)) {
-    return (
-      <div className="text-sm text-contentTertiary-light dark:text-contentTertiary-dark">
-        No execution fee data
-      </div>
-    );
+    return NO_EXECUTION_FEE_DATA;
   }
 
   return (
@@ -130,8 +146,101 @@ function FeeDistribution({
 }
 
 /**
+ * The maximum number of rollups in the legend of the rollup bar. The bar has
+ * a segment for each rollup, but a network can have tens of rollups. The
+ * legend shows the rollups with the largest fees and the "other" category.
+ * On the overview, the card has a third of the line, so its legend shows
+ * fewer rollups. With these numbers, the legend has about three lines.
+ */
+const MAX_LEGEND_ROLLUPS: Record<StatsVariant, number> = {
+  overview: 10,
+  detail: 20,
+};
+
+/** The number of legend items of the placeholder of the rollup bar. */
+const DIMENSION_SKELETON_PART_COUNT = 4;
+
+/**
+ * The name and the color of a category or rollup, the same as in the charts.
+ * The id of its dataset has the type and the name of the dimension.
+ */
+function getDimensionPart(
+  id: DimensionFee["id"]
+): Pick<MetricDistributionPart, "label" | "color"> {
+  const separator = id.indexOf("-");
+  const name = id.slice(separator + 1);
+  const dimension = {
+    type: id.slice(0, separator),
+    name,
+  } as TimeseriesDimension;
+
+  return {
+    label: formatSeriesName(name),
+    color: {
+      light: getDimensionColor(dimension, "light") ?? DEFAULT_SERIES_COLOR,
+      dark: getDimensionColor(dimension, "dark") ?? DEFAULT_SERIES_COLOR,
+    },
+  };
+}
+
+/**
+ * A bar with the total fee of each rollup and of the other blob
+ * transactions. It has the same form as the bar of the fee types: the legend
+ * shows the amounts in ether of the largest parts, and the tooltip shows the full amount, the USD
+ * value when the network has an ETH price, and the share of the total.
+ */
+function DimensionFeeDistribution({
+  fees,
+  variant,
+  hasEthPrice,
+}: {
+  fees?: DimensionFee[];
+  variant: StatsVariant;
+  hasEthPrice?: boolean;
+}) {
+  if (!fees) {
+    return (
+      <MetricDistributionSkeleton partCount={DIMENSION_SKELETON_PART_COUNT} />
+    );
+  }
+
+  // The execution fees are not known until the backfill of the execution
+  // fee data is done.
+  if (fees.some(({ eth }) => eth === null)) {
+    return NO_EXECUTION_FEE_DATA;
+  }
+
+  if (!fees.length) {
+    return null;
+  }
+
+  return (
+    <MetricDistribution
+      ariaLabel="Total fees by rollup"
+      unit="Ether"
+      parts={fees.map(({ id, eth, usd }, i) => {
+        const wei = eth ?? BigInt(0);
+
+        return {
+          ...getDimensionPart(id),
+          // The fees are in order, with the largest fee first.
+          isLegendHidden:
+            isRollupDatasetId(id) && i >= MAX_LEGEND_ROLLUPS[variant],
+          value: Number(formatEther(wei)),
+          legendValue: prettyFormatWei(wei, { toUnit: "ether" }),
+          tooltipValue: formatWei(wei, { toUnit: "ether" }),
+          secondaryValue:
+            hasEthPrice && usd !== null ? formatEthFiatPrice(usd) : undefined,
+        };
+      })}
+    />
+  );
+}
+
+/**
  * The props of the bar of an average fee: from the lowest to the highest
- * average of one period, with a dot at the average of the time frame. The
+ * average of one period, with a dot at the average of the time frame and a
+ * marker at each end. The
  * database has no maximum and minimum of a single transaction, so the ends
  * are averages. Only a detail page has the periods of its time frame.
  */
@@ -180,7 +289,13 @@ type PeriodAverages = {
  * of them.
  */
 function getFeesViews(
-  { variant, metrics, categorized, hasEthPrice }: StatsSectionProps,
+  {
+    variant,
+    metrics,
+    dimensionMetrics,
+    categorized,
+    hasEthPrice,
+  }: StatsSectionProps,
   selection: StatsQuery,
   averages: PeriodAverages
 ): StatsChartView[] {
@@ -243,6 +358,19 @@ function getFeesViews(
       page: "total-fees",
       cards: [
         {
+          name: "Total Fees by Rollup",
+          description:
+            "The blob fees and the execution fees of the blob transactions. The bar shows the fees of each rollup and of the other blob transactions.",
+          ...feeValues(totals.total),
+          footer: (
+            <DimensionFeeDistribution
+              fees={getDimensionFees(dimensionMetrics)}
+              variant={variant}
+              hasEthPrice={hasEthPrice}
+            />
+          ),
+        },
+        {
           name: "Wasted Blob Fees",
           description:
             "The part of the blob fees that paid for unused blob space. Each blob costs the same, whether it is full or not. The bar compares it with all the blob fees.",
@@ -287,7 +415,7 @@ function getFeesViews(
           name: "Avg. Fee per Tx",
           description:
             variant === "detail"
-              ? "The average total fee of a blob transaction: the blob fee and the execution fee. The bar shows the lowest and the highest averages of one period of the time frame."
+              ? "The average total fee of a blob transaction: the blob fee and the execution fee. The bar goes from the lowest to the highest average of one period of the time frame, and the markers show these averages."
               : "The average total fee of a blob transaction: the blob fee and the execution fee.",
           ...feeValues(totals.avgPerTx),
           footer:
@@ -305,7 +433,7 @@ function getFeesViews(
           name: "Avg. Max Blob Gas Fee",
           description:
             variant === "detail"
-              ? "The average maximum fee per unit of blob gas set by transaction senders. The bar shows the lowest and the highest averages of one period of the time frame."
+              ? "The average maximum fee per unit of blob gas set by transaction senders. The bar goes from the lowest to the highest average of one period of the time frame, and the markers show these averages."
               : "The average maximum fee per unit of blob gas set by transaction senders.",
           ...feeValues(
             {

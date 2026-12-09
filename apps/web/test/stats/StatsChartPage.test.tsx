@@ -194,6 +194,30 @@ describe("StatsChartPage", () => {
     });
   });
 
+  describe("when the categorized datasets have many rollups", () => {
+    it("should give the time frame totals of each rollup", () => {
+      renderMetrics("blobs", [BASE, ARBITRUM]);
+
+      expect(
+        shown.section?.dimensionMetrics?.map(({ id, metrics }) => [
+          id,
+          metrics.totalBlobBaseFee,
+        ])
+      ).toEqual([
+        ["rollup-base", BigInt(80)],
+        ["rollup-arbitrum", BigInt(20)],
+      ]);
+    });
+  });
+
+  describe("when the datasets load", () => {
+    it("should give no metrics of each rollup", () => {
+      renderMetrics("blobs", undefined);
+
+      expect(shown.section?.dimensionMetrics).toBeUndefined();
+    });
+  });
+
   describe("when the global dataset has the network metrics", () => {
     it("should add the network totals", () => {
       expect(renderMetrics("blobs", [BASE])?.totalBlocks).toBe(40);

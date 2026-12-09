@@ -325,6 +325,7 @@ describe("FeesTab", () => {
     it("should show the cards of the total fees and of the fee per transaction", () => {
       expect(names(renderCards())).toEqual([
         "Total Fees",
+        "Total Fees by Rollup",
         "Wasted Blob Fees",
         "ETH Burned",
         "Total Tx Fees Saved",
@@ -340,7 +341,10 @@ describe("FeesTab", () => {
   describe("when the tab is on the detail page of a chart", () => {
     it.each([
       { page: "fees", cards: ["Total Fees", "ETH Burned"] },
-      { page: "total-fees", cards: ["Wasted Blob Fees"] },
+      {
+        page: "total-fees",
+        cards: ["Total Fees by Rollup", "Wasted Blob Fees"],
+      },
       { page: "tx-fees-saved", cards: ["Total Tx Fees Saved"] },
       { page: "avg-fees", cards: ["Avg. Fee per Tx", "Avg. Max Blob Gas Fee"] },
       {
@@ -383,7 +387,7 @@ describe("FeesTab", () => {
   });
 
   describe("when the tab is on the overview", () => {
-    it("should show the two cards with a bar on the first line", () => {
+    it("should show the three cards with a bar on the first line", () => {
       renderCards();
 
       const rowBreak = container.querySelector("[data-row-break]");
@@ -395,8 +399,8 @@ describe("FeesTab", () => {
       }
 
       expect(container.querySelectorAll("[data-row-break]")).toHaveLength(1);
-      // Total Fees and Wasted Blob Fees.
-      expect(cardsBefore).toHaveLength(2);
+      // Total Fees, Total Fees by Rollup and Wasted Blob Fees.
+      expect(cardsBefore).toHaveLength(3);
     });
   });
 
@@ -470,6 +474,235 @@ describe("FeesTab", () => {
           "Blob2 Ether66.7% of the total"
         );
       });
+    });
+  });
+
+  describe("when the tab shows the total fees by rollup", () => {
+    function fees(
+      blob: number,
+      usd?: number
+    ): NonNullable<StatsSectionProps["metrics"]> {
+      return {
+        totalBlobBaseFee: BigInt(blob),
+        totalExecutionBaseFee: BigInt(0),
+        totalPriorityFee: BigInt(0),
+        totalBlobBaseFeeUsd: usd,
+      };
+    }
+
+    const DIMENSION_METRICS: StatsSectionProps["dimensionMetrics"] = [
+      { id: "category-other", metrics: fees(3e18, 12000) },
+      { id: "rollup-base", metrics: fees(1e18, 4000) },
+      { id: "rollup-arbitrum", metrics: fees(4e18, 16000) },
+      // A rollup with no blob transactions in the period.
+      { id: "rollup-optimism", metrics: {} },
+    ];
+
+    async function renderRollupBar(
+      props: Partial<StatsSectionProps> = {},
+      hasEthPrice = true
+    ) {
+      const footer = card(
+        renderCards({
+          hasEthPrice,
+          dimensionMetrics: DIMENSION_METRICS,
+          ...props,
+        }),
+        "Total Fees by Rollup"
+      )?.footer;
+
+      await renderFooter(footer);
+    }
+
+    it("should show the total fees of the selection as the value", () => {
+      const cards = renderCards({
+        hasEthPrice: false,
+        metrics: {
+          ...PROPS.metrics,
+          totalExecutionBaseFee: BigInt(60),
+          totalPriorityFee: BigInt(20),
+        },
+      });
+
+      expect(card(cards, "Total Fees by Rollup")?.metric?.primary.value).toBe(
+        BigInt(180)
+      );
+    });
+
+    it("should show the rollups with fees from the largest fee, then the other category", async () => {
+      await renderRollupBar();
+
+      expect(legendItems()).toEqual([
+        "Arbitrum4 Ether",
+        "Base1 Ether",
+        "Other3 Ether",
+      ]);
+    });
+
+    it("should show the USD value and the share in the tooltip", async () => {
+      await renderRollupBar();
+
+      await act(async () =>
+        footerContainer
+          .querySelector<HTMLElement>(
+            '[role="group"] button[aria-label="Arbitrum"]'
+          )
+          ?.focus()
+      );
+
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+        "Arbitrum4 Ether$16,000.0050% of the total"
+      );
+    });
+
+    describe("when the rollup metrics load", () => {
+      it("should show a placeholder and no legend", async () => {
+        await renderRollupBar({ dimensionMetrics: undefined });
+
+        expect(legendItems()).toEqual([]);
+        expect(footerContainer.querySelector('[role="group"]')).toBeNull();
+      });
+    });
+
+    describe("when a rollup has no execution fee data", () => {
+      it("should show that the execution fee data is not available", async () => {
+        await renderRollupBar({
+          dimensionMetrics: [
+            { id: "rollup-base", metrics: { totalBlobBaseFee: BigInt(1e18) } },
+          ],
+        });
+
+        expect(footerContainer.textContent).toBe("No execution fee data");
+      });
+    });
+
+    describe("when there are more rollups than the legend shows", () => {
+      const ROLLUPS = [
+        "arbitrum",
+        "base",
+        "blast",
+        "linea",
+        "mode",
+        "optimism",
+        "scroll",
+        "starknet",
+        "zksync",
+        "zora",
+        "taiko",
+        "mantle",
+      ] as const;
+      const MANY_ROLLUPS: StatsSectionProps["dimensionMetrics"] = [
+        { id: "category-other", metrics: fees(1e17) },
+        ...ROLLUPS.map((rollup, i) => ({
+          id: `rollup-${rollup}` as const,
+          metrics: fees((12 - i) * 1e18),
+        })),
+      ];
+
+      it("should show the 10 largest rollups and the other category on the overview", async () => {
+        await renderRollupBar({ dimensionMetrics: MANY_ROLLUPS });
+
+        expect(legendItems()).toEqual([
+          "Arbitrum12 Ether",
+          "Base11 Ether",
+          "Blast10 Ether",
+          "Linea9 Ether",
+          "Mode8 Ether",
+          "Optimism7 Ether",
+          "Scroll6 Ether",
+          "Starknet5 Ether",
+          "zkSync4 Ether",
+          "Zora3 Ether",
+          "Other0.1 Ether",
+        ]);
+      });
+
+      it("should show the number of the rollups that are not in the legend", async () => {
+        await renderRollupBar({ dimensionMetrics: MANY_ROLLUPS });
+
+        expect(footerContainer.textContent).toContain("+2 more");
+      });
+
+      it("should keep a segment for each rollup", async () => {
+        await renderRollupBar({ dimensionMetrics: MANY_ROLLUPS });
+
+        expect(
+          footerContainer.querySelectorAll('[role="group"] button')
+        ).toHaveLength(13);
+      });
+
+      it("should show up to 20 rollups on the detail page", async () => {
+        await renderRollupBar({
+          variant: "detail",
+          page: "total-fees",
+          dimensionMetrics: MANY_ROLLUPS,
+        });
+
+        expect(legendItems()).toHaveLength(13);
+        expect(footerContainer.textContent).not.toContain("more");
+      });
+    });
+  });
+
+  describe("when the bar of an average fee has periods with different averages", () => {
+    const DATASETS = [
+      {
+        id: "rollup-base",
+        granularity: "day",
+        source: {
+          timestamp: [
+            new Date("2026-12-01T00:00:00Z"),
+            new Date("2026-12-02T00:00:00Z"),
+          ],
+          totalTransactions: [2, 3],
+          totalMaxBlobGasFee: ["40", "90"],
+        },
+      },
+    ] as unknown as TimeseriesDataset[];
+
+    async function renderAvgMaxBar() {
+      const footer = card(
+        renderCards({
+          variant: "detail",
+          page: "avg-fees",
+          metrics: { avgMaxBlobGasFee: 26 },
+          categorized: { datasets: DATASETS, isLoading: false },
+        }),
+        "Avg. Max Blob Gas Fee"
+      )?.footer;
+
+      await renderFooter(footer);
+    }
+
+    function markerLabel(name: string) {
+      return [...footerContainer.querySelectorAll<HTMLElement>("button")].find(
+        (b) => b.textContent?.startsWith(name)
+      );
+    }
+
+    it("should show markers with the lowest and the highest averages", async () => {
+      await renderAvgMaxBar();
+
+      expect(markerLabel("Min avg")?.textContent).toBe("Min avg 20 wei");
+      expect(markerLabel("Max avg")?.textContent).toBe("Max avg 30 wei");
+    });
+
+    it("should show the period of an average in the tooltip of its marker", async () => {
+      await renderAvgMaxBar();
+
+      await act(async () => markerLabel("Max avg")?.focus());
+
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+        "Highest daily average30 wei on Dec 2, 2026"
+      );
+    });
+
+    it("should not show the amounts of the ends under the bar", async () => {
+      await renderAvgMaxBar();
+
+      expect(
+        footerContainer.querySelector('button[aria-label^="Lowest"]')
+      ).toBeNull();
     });
   });
 

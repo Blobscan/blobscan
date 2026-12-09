@@ -1,12 +1,22 @@
 import type { AggregatedMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
 import type { ChartMarker } from "~/components/TimeseriesCharts/fork-markers";
-import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
+import type {
+  DatasetId,
+  TimeseriesDataset,
+} from "~/components/TimeseriesCharts/helpers";
 import type { StatPageName } from "~/routes";
 
 /** The datasets of one timeseries query, and its loading state. */
 export type StatsQuery = {
   datasets?: TimeseriesDataset | TimeseriesDataset[];
   isLoading: boolean;
+};
+
+/** The card metrics of one category or rollup. */
+export type DimensionMetrics = {
+  /** The id of the dataset of the category or rollup. */
+  id: DatasetId;
+  metrics: AggregatedMetrics;
 };
 
 /**
@@ -24,6 +34,12 @@ export type StatsSectionProps = {
    * the filters on the detail page.
    */
   metrics?: AggregatedMetrics;
+  /**
+   * The card metrics of each category and rollup: of each rollup and of the
+   * "other" category on the overview, and of each selected row on the detail
+   * page. Undefined while they load.
+   */
+  dimensionMetrics?: DimensionMetrics[];
   /** The datasets of the metrics that the filters change. */
   categorized: StatsQuery;
   /** The datasets of the metrics for all the network. */

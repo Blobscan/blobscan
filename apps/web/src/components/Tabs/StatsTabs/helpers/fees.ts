@@ -6,12 +6,13 @@ import {
   combineDatasets,
 } from "~/components/TimeseriesCharts/helpers";
 import type {
+  DatasetId,
   DerivedMetric,
   TimeseriesDataset,
 } from "~/components/TimeseriesCharts/helpers";
 import type { TimeseriesMetric } from "~/types";
 import { performDiv } from "~/utils";
-import type { StatsQuery } from "../types";
+import type { DimensionMetrics, StatsQuery } from "../types";
 import type { AggregatedMetrics } from "./metrics";
 import { getPeriodValueExtremes } from "./periods";
 import type { PeriodValueExtremes } from "./periods";
@@ -251,6 +252,56 @@ export function getFeeTotals(metrics?: AggregatedMetrics): FeeTotals {
       ),
     },
   };
+}
+
+/** The total fee of one category or rollup. */
+export type DimensionFee = {
+  /** The id of the dataset of the category or rollup. */
+  id: DatasetId;
+  /** The total fee in wei. Null when the execution fees are not known. */
+  eth: bigint | null;
+  /** The total fee in USD. Null when it is not known. */
+  usd: number | null;
+};
+
+const OTHER_CATEGORY_DATASET_ID = "category-other" satisfies DatasetId;
+
+/**
+ * The total fee of each category and rollup that has blob fees: the blob fee
+ * and the execution fee. The largest fee is first, and the "other" category
+ * is last. A row with no blob fees has no blob transactions, so it is not in
+ * the list. Undefined while the metrics load.
+ */
+export function getDimensionFees(
+  dimensions?: DimensionMetrics[]
+): DimensionFee[] | undefined {
+  return dimensions
+    ?.flatMap(({ id, metrics }) => {
+      const { parts, total } = getFeeTotals(metrics);
+
+      return parts.blob
+        ? [
+            {
+              id,
+              eth: typeof total.eth === "bigint" ? total.eth : null,
+              usd: total.usd ?? null,
+            },
+          ]
+        : [];
+    })
+    .sort((a, b) => {
+      const isOtherA = a.id === OTHER_CATEGORY_DATASET_ID;
+      const isOtherB = b.id === OTHER_CATEGORY_DATASET_ID;
+
+      if (isOtherA !== isOtherB) {
+        return isOtherA ? 1 : -1;
+      }
+
+      const feeA = a.eth ?? BigInt(0);
+      const feeB = b.eth ?? BigInt(0);
+
+      return feeA === feeB ? 0 : feeA > feeB ? -1 : 1;
+    });
 }
 
 /** The columns of the fee charts that use the sum of the selection. */

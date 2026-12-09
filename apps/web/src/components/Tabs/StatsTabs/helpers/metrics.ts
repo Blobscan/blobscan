@@ -1,8 +1,12 @@
 import { BLOB_USAGE_TOTAL_METRICS } from "~/components/TimeseriesCharts/blob-usage-ranges";
 import { isIncompleteValue } from "~/components/TimeseriesCharts/helpers";
-import type { TimeseriesDataset } from "~/components/TimeseriesCharts/helpers";
+import type {
+  DatasetId,
+  TimeseriesDataset,
+} from "~/components/TimeseriesCharts/helpers";
 import type { OverallStats } from "~/types";
 import { performDiv } from "~/utils";
+import type { DimensionMetrics } from "../types";
 
 type Metrics = OverallStats["metrics"];
 
@@ -110,6 +114,27 @@ export function getOverallMetrics(
   )?.metrics;
 
   return globalMetrics ? toAggregatedMetrics(globalMetrics) : undefined;
+}
+
+/**
+ * The card metrics of each rollup and of the "other" category on the
+ * overview: their all-time values. The rollup category is not in the list,
+ * because it is the sum of the rollups.
+ */
+export function getOverallDimensionMetrics(
+  overallStats?: OverallStats[]
+): DimensionMetrics[] | undefined {
+  return overallStats?.flatMap(({ dimension, metrics }) =>
+    dimension.type === "rollup" ||
+    (dimension.type === "category" && dimension.name === "other")
+      ? [
+          {
+            id: `${dimension.type}-${dimension.name}` as DatasetId,
+            metrics: toAggregatedMetrics(metrics),
+          },
+        ]
+      : []
+  );
 }
 
 function isPresent(value: unknown) {
@@ -369,4 +394,23 @@ export function aggregateTimeFrame(
   addDerivedMetrics(metrics);
 
   return metrics;
+}
+
+/**
+ * The card metrics of each selected category and rollup on a detail page:
+ * the totals of the time frame for each categorized dataset.
+ */
+export function aggregateTimeFrameByDimension(
+  categorized: TimeseriesDataset[] | undefined,
+  global: TimeseriesDataset | undefined
+): DimensionMetrics[] | undefined {
+  if (!categorized || !global) {
+    return;
+  }
+
+  return categorized.flatMap((dataset) => {
+    const metrics = aggregateTimeFrame([dataset], global);
+
+    return metrics ? [{ id: dataset.id, metrics }] : [];
+  });
 }

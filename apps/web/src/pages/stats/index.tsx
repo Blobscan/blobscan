@@ -3,7 +3,10 @@ import type { NextPage } from "next";
 import { Header } from "~/components/Header";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { StatsTabs } from "~/components/Tabs/StatsTabs";
-import { getOverallMetrics } from "~/components/Tabs/StatsTabs/helpers/metrics";
+import {
+  getOverallDimensionMetrics,
+  getOverallMetrics,
+} from "~/components/Tabs/StatsTabs/helpers/metrics";
 import {
   getCategorizedMetrics,
   getGlobalMetrics,
@@ -66,6 +69,7 @@ const Stats: NextPage = function () {
         <StatsTabs
           variant="overview"
           metrics={getOverallMetrics(overallStats)}
+          dimensionMetrics={getOverallDimensionMetrics(overallStats)}
           categorized={{
             datasets: categorizedDatasets,
             isLoading: isCategorizedLoading,
