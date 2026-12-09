@@ -5,20 +5,19 @@ import { Header } from "~/components/Header";
 import { HelpIcon } from "~/components/HelpIcon";
 import { BlobSpaceShareTreemap } from "~/components/Rankings/BlobSpaceShareTreemap";
 import {
-  RANKING_CARD_ERROR_TEXT,
   RankingCard,
+  RankingErrorMessage,
 } from "~/components/Rankings/RankingCard";
 import { RankingWindowDates } from "~/components/Rankings/RankingWindowDates";
 import {
-  RANKING_METRIC_DESCRIPTIONS,
-  RANKING_METRIC_LABELS,
+  RANKING_METRICS,
   RANKING_QUERY_OPTIONS,
 } from "~/components/Rankings/helpers";
-import { RankingCategorySelector } from "~/components/Selectors/RankingCategorySelector";
 import {
   RANKING_TIME_FRAME_NAMES,
+  RankingCategorySelector,
   RankingTimeFrameSelector,
-} from "~/components/Selectors/RankingTimeFrameSelector";
+} from "~/components/Selectors";
 import { SeoMetaTags } from "~/components/SeoMetaTags";
 import { api } from "~/api-client";
 import { useIsMainnet } from "~/hooks/useIsMainnet";
@@ -48,10 +47,11 @@ const TREEMAP_DESCRIPTIONS: Record<RankingCategory, string> = {
     "The blob gas of the window that each sender with no rollup label used. The chart does not show the rollups. Each percentage is a part of the network total.",
 };
 
+// The start of the sentence that describes the page.
 const CATEGORY_DESCRIPTIONS: Record<RankingCategory, string> = {
-  rollup: "The rollups that use the most blob space.",
+  rollup: "The rollups that use the most blob space",
   other:
-    "The sender addresses with no rollup label that use the most blob space.",
+    "The sender addresses with no rollup label that use the most blob space",
 };
 
 /** The rankings that a category shows. */
@@ -61,17 +61,25 @@ const CATEGORY_RANKINGS = {
   other: { entity: "address", category: "other" },
 } as const satisfies Record<RankingCategory, object>;
 
-/** The input of the request that gives the tiles of the treemap. */
-function getTreemapInput(
+/**
+ * Gets the ranking by blobs that gives the tiles of the treemap. The page
+ * also reads the dates of the window from it. The two callers have the same
+ * input, so the page makes one request.
+ */
+function useTreemapRanking(
   category: RankingCategory,
-  timeFrame: RankingTimeFrame
+  timeFrame: RankingTimeFrame,
+  enabled: boolean
 ) {
-  return {
-    ...CATEGORY_RANKINGS[category],
-    metric: "blobs",
-    timeFrame,
-    ps: TREEMAP_ROW_COUNT,
-  } as const;
+  return api.rankings.get.useQuery(
+    {
+      ...CATEGORY_RANKINGS[category],
+      metric: "blobs",
+      timeFrame,
+      ps: TREEMAP_ROW_COUNT,
+    },
+    { enabled, ...RANKING_QUERY_OPTIONS }
+  );
 }
 
 type RankingsContentProps = {
@@ -102,8 +110,8 @@ function RankingCardQuery({
 
   return (
     <RankingCard
-      title={RANKING_METRIC_LABELS[metric]}
-      description={RANKING_METRIC_DESCRIPTIONS[metric]}
+      title={RANKING_METRICS[metric].label}
+      description={RANKING_METRICS[metric].description}
       metric={metric}
       entity={CATEGORY_RANKINGS[category].entity}
       items={data?.items}
@@ -141,9 +149,10 @@ function BlobSpaceShareCard({
 }: Pick<RankingsContentProps, "timeFrame" | "enabled"> & {
   category: RankingCategory;
 }) {
-  const { data, isLoading, isError } = api.rankings.get.useQuery(
-    getTreemapInput(category, timeFrame),
-    { enabled, ...RANKING_QUERY_OPTIONS }
+  const { data, isLoading, isError } = useTreemapRanking(
+    category,
+    timeFrame,
+    enabled
   );
 
   return (
@@ -157,9 +166,7 @@ function BlobSpaceShareCard({
       }
     >
       {isError ? (
-        <p className="flex h-64 items-center justify-center text-center text-sm text-contentTertiary-light dark:text-contentTertiary-dark sm:h-80">
-          {RANKING_CARD_ERROR_TEXT}
-        </p>
+        <RankingErrorMessage className="h-64 sm:h-80" />
       ) : (
         <BlobSpaceShareTreemap
           ranking={data}
@@ -193,10 +200,10 @@ const Rankings: NextPage = function () {
   const timeFrame = state?.timeFrame ?? DEFAULT_RANKING_TIME_FRAME;
   const category = state?.category ?? DEFAULT_RANKING_CATEGORY;
   const windowName = RANKING_TIME_FRAME_NAMES[timeFrame];
-  // This is the request of the treemap, so the page makes it one time.
-  const { data: windowRanking } = api.rankings.get.useQuery(
-    getTreemapInput(category, timeFrame),
-    { enabled: isReady, ...RANKING_QUERY_OPTIONS }
+  const { data: windowRanking } = useTreemapRanking(
+    category,
+    timeFrame,
+    isReady
   );
 
   return (
@@ -209,8 +216,8 @@ const Rankings: NextPage = function () {
         <div className="flex min-w-0 flex-col gap-1">
           <Header>Rankings</Header>
           <p className="text-sm text-contentSecondary-light dark:text-contentSecondary-dark">
-            {CATEGORY_DESCRIPTIONS[category]} The last {windowName}. The rank
-            movement compares this window with the {windowName} before it.
+            {CATEGORY_DESCRIPTIONS[category]} in the last {windowName}, with
+            their rank movement from the {windowName} before.
           </p>
         </div>
 

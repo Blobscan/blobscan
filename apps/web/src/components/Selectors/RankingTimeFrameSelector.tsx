@@ -1,7 +1,7 @@
 import { rankingTimeFrameSchema } from "~/schemas/rankings";
 import type { RankingTimeFrame } from "~/schemas/rankings";
 import { Listbox } from "../Selects";
-import type { ListboxProps, SelectOption } from "../Selects";
+import type { SelectOption } from "../Selects";
 import { getTimeFrameOption } from "./TimeFrameSelector";
 
 export type RankingTimeFrameOption = SelectOption<RankingTimeFrame>;
@@ -26,7 +26,7 @@ export const RANKING_TIME_FRAME_NAMES: Record<RankingTimeFrame, string> = {
 export type RankingTimeFrameSelectorProps = {
   selected: RankingTimeFrame;
   onChange: (timeFrame: RankingTimeFrame) => void;
-} & Pick<ListboxProps<RankingTimeFrame, false, false>, "disabled">;
+};
 
 /**
  * The selector of the rolling window of the rankings. It has the look of the
@@ -36,14 +36,12 @@ export type RankingTimeFrameSelectorProps = {
 export function RankingTimeFrameSelector({
   selected,
   onChange,
-  disabled,
 }: RankingTimeFrameSelectorProps) {
   return (
     <Listbox
       options={RANKING_TIME_FRAME_OPTIONS}
       selected={getRankingTimeFrameOption(selected)}
       onChange={(option) => onChange(option.value)}
-      disabled={disabled}
     />
   );
 }

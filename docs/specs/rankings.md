@@ -30,7 +30,7 @@
 - The fee rankings sort by the total fee, in wei. USD is a secondary value.
 - An entity with no total fee has no rank in a fee ranking, and is at the end of it. See "Total fee".
 - The denominator of each share is the network total of the window, with **Other** included.
-- A fee share has an exception. When the network total fee is not available, the denominator is the sum of the total fees of the rollups and of **Other** that have a total fee. The response then has `isSharePartial: true`. An entity with no total fee has no share.
+- A fee share has an exception. When the network total fee is not available, the denominator is the sum of the total fees of the entities that have a total fee. In a rollup ranking, these entities are the rollups and **Other**. In a sender address ranking, they are all the sender addresses, also when the `category` input is set. The denominator thus always includes each ranked entity that has a total fee, and a share is not more than 1. The response then has `isSharePartial: true`. An entity with no total fee has no share. When no entity has a total fee, no entity has a share. See ADR 0005.
 - A sender address ranking includes all senders by default. The `category` input gives only the senders with a rollup label (`rollup`) or only the senders with no rollup label (`other`). The ranks are positions among the returned senders. A sender with a rollup label shows a rollup badge.
 - The Rankings page shows the rollups, and the senders with no rollup label (the category "Other"). It does not show the senders with a rollup label one by one: their activity is in the rollup rankings.
 - **Other** is not a row in a rollup ranking.
@@ -81,12 +81,12 @@
 - An entity with no value for the metric has no rank.
 - Join the two results on the entity.
 - Rank movement = previous rank − current rank.
-- An entity with no row in the previous window is new.
+- An entity that sent no blob transactions in the previous window is new. An address that only received transactions in the previous window is thus new.
 - Calculate the previous rank on all entities, not only on the returned page.
 
 ## API
 
-### `rankings.get({ entity, category, metric, timeFrame, sort, p, ps })`
+### `rankings.get({ entity, category, metric, timeFrame, p, ps })`
 
 | Input       | Values                                       | Default  |
 | ----------- | -------------------------------------------- | -------- |
@@ -94,7 +94,6 @@
 | `category`  | `rollup`, `other` (only for `address`)       | Not set  |
 | `metric`    | `blobs`, `transactions`, `fees`, `usageSize` | Required |
 | `timeFrame` | `1d`, `7d`, `30d`                            | `1d`     |
-| `sort`      | `desc`, `asc`                                | `desc`   |
 | `p`         | Page number, from 1                          | 1        |
 | `ps`        | Page size, 1 to 50                           | 10       |
 
@@ -109,19 +108,19 @@ The response has:
 Each item has:
 
 - `rank` and `previousRank`. Each one is null when the entity has no value for the metric.
-- `isNew`: true when the entity has no row in the previous window.
-- The entity: `rollup`, or `address` with its rollup label in `rollup`.
+- `isNew`: true when the entity sent no blob transactions in the previous window.
+- `entity`: the ranked entity. Its `type` is `rollup` or `address`. A rollup has `rollup`. A sender address has `address`, and its rollup label in `rollup` (null when it has none).
 - `metrics`: blobs, transactions, the blob fee, the execution base fee, the priority fee, the total fee, the blob fee and the total fee in USD, the usage size and the blob size.
 - `share`: the share for the selected metric, from 0 to 1.
 
-The response also has `isSharePartial`: true when the network total of the metric is not available.
+The response also has `isSharePartial`: true when the network total of the metric is not available. Only the fee metric can have no network total.
 
 - `series`: the values of the selected metric for each period of the window. A period with no row is zero. A period with no execution fee data is null in a fee series.
 
 Rules:
 
 - Reject a request that has `category` with `entity: rollup`.
-- `sort` applies only to the entities that have a rank. An entity with no rank is always at the end.
+- The order is from the largest value. An entity with no rank is always at the end.
 - Use offset pagination (ADR 0004).
 - Expose the procedure in the REST API as `GET /rankings/{entity}`.
 - Cache each response for 10 minutes, keyed by the input. The live aggregates refresh at the same interval.
@@ -160,7 +159,7 @@ Rules:
 
 ### Full ranking pages (not built)
 
-The web app has no page with the full ranking for now. The API has the pagination and the sort that such a page needs.
+The web app has no page with the full ranking for now. The API has the pagination that such a page needs. It has no `sort` input: add it when a client needs it.
 
 ### New components
 

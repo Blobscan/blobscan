@@ -28,6 +28,15 @@ const OPTIMISM_SENDER = "0x6887246668a3b87f54deb3b94ba47a6f63f32985";
 const UNLABELLED_SENDER = "0xunlabelled-sender";
 const RECEIVER_ONLY = "0xreceiver-only";
 
+type RankingItem = Awaited<
+  ReturnType<ReturnType<typeof createRankingsCaller>["get"]>
+>["items"][number];
+
+/** Returns the address of the row, or null when the row is a rollup. */
+function getAddress({ entity }: RankingItem) {
+  return entity.type === "address" ? entity.address : null;
+}
+
 type NetworkRow = {
   rollup: Rollup | null;
   category?: Category | null;
@@ -162,7 +171,7 @@ describe("rankings router", () => {
         });
 
         expect(
-          items.map((i) => [i.rank, i.rollup, i.metrics.totalBlobs])
+          items.map((i) => [i.rank, i.entity.rollup, i.metrics.totalBlobs])
         ).toEqual([
           [1, "base", 15],
           [2, "arbitrum", 8],
@@ -170,7 +179,7 @@ describe("rankings router", () => {
         ]);
       });
 
-      it("should return the share of the network total, with the unlabelled senders in the total", async () => {
+      it("should return the share of the network total, with the senders with no rollup label in the total", async () => {
         const { items, totals, other } = await caller.get({
           entity: "rollup",
           metric: "blobs",
@@ -182,7 +191,7 @@ describe("rankings router", () => {
         expect(items.map((i) => i.share)).toEqual([15 / 30, 8 / 30, 3 / 30]);
       });
 
-      it("should not return the unlabelled senders as a ranked entity", async () => {
+      it("should not return the senders with no rollup label as a ranked entity", async () => {
         const { items, totalItems } = await caller.get({
           entity: "rollup",
           metric: "blobs",
@@ -190,8 +199,7 @@ describe("rankings router", () => {
         });
 
         expect(totalItems).toBe(3);
-        expect(items.every((i) => i.rollup !== null)).toBe(true);
-        expect(items.every((i) => i.address === null)).toBe(true);
+        expect(items.every((i) => i.entity.type === "rollup")).toBe(true);
       });
 
       it("should return the rank of the previous window", async () => {
@@ -201,7 +209,9 @@ describe("rankings router", () => {
           timeFrame: "7d",
         });
 
-        expect(items.map((i) => [i.rollup, i.previousRank, i.isNew])).toEqual([
+        expect(
+          items.map((i) => [i.entity.rollup, i.previousRank, i.isNew])
+        ).toEqual([
           ["base", null, true],
           ["arbitrum", 1, false],
           ["optimism", 2, false],
@@ -229,7 +239,7 @@ describe("rankings router", () => {
           timeFrame: "7d",
         });
 
-        expect(items[0]?.rollup).toBe("base");
+        expect(items[0]?.entity.rollup).toBe("base");
         expect(items[0]?.metrics.totalBlobUsageSize).toBe(
           BigInt(9 * BLOB_SIZE)
         );
@@ -251,7 +261,7 @@ describe("rankings router", () => {
           });
 
           expect(items[0]).toMatchObject({
-            rollup: "base",
+            entity: { type: "rollup", rollup: "base" },
             rank: 1,
             previousRank: 3,
             isNew: false,
@@ -274,7 +284,7 @@ describe("rankings router", () => {
           });
 
           expect(items[0]).toMatchObject({
-            rollup: "base",
+            entity: { type: "rollup", rollup: "base" },
             previousRank: 1,
             isNew: false,
           });
@@ -294,7 +304,7 @@ describe("rankings router", () => {
           });
 
           expect(items[0]).toMatchObject({
-            rollup: "base",
+            entity: { type: "rollup", rollup: "base" },
             previousRank: null,
             isNew: true,
           });
@@ -318,7 +328,7 @@ describe("rankings router", () => {
           });
 
           expect(
-            items.map((i) => [i.rank, i.rollup, i.metrics.totalFee])
+            items.map((i) => [i.rank, i.entity.rollup, i.metrics.totalFee])
           ).toEqual([
             [1, "base", BigInt(1665)],
             [2, "optimism", BigInt(111)],
@@ -334,7 +344,7 @@ describe("rankings router", () => {
           });
           const last = items.at(-1);
 
-          expect(last?.rollup).toBe("arbitrum");
+          expect(last?.entity.rollup).toBe("arbitrum");
           expect(last?.metrics.totalBlobBaseFee).toBe(BigInt(4000));
           expect(last?.metrics.totalExecutionBaseFee).toBeNull();
           expect(last?.share).toBeNull();
@@ -371,7 +381,7 @@ describe("rankings router", () => {
           // Base has 1665, Optimism has 111 and the senders with no rollup
           // label have 400. Arbitrum has no total fee.
           expect(isSharePartial).toBe(true);
-          expect(items.map((i) => [i.rollup, i.share])).toEqual([
+          expect(items.map((i) => [i.entity.rollup, i.share])).toEqual([
             ["base", 1665 / 2176],
             ["optimism", 111 / 2176],
             ["arbitrum", null],
@@ -388,37 +398,24 @@ describe("rankings router", () => {
           expect(isSharePartial).toBe(false);
           expect(items[0]?.share).toBe(0.5);
         });
-      });
 
-      describe("when the sort is ascending", () => {
-        it("should return the smallest value first and keep the ranks", async () => {
-          const { items } = await caller.get({
-            entity: "rollup",
-            metric: "blobs",
-            timeFrame: "7d",
-            sort: "asc",
+        describe("when no entity has a total fee", () => {
+          beforeEach(async () => {
+            await ctx.prisma.dailyMetrics.updateMany({
+              data: { totalExecutionBaseFee: null, totalPriorityFee: null },
+            });
           });
 
-          expect(items.map((i) => [i.rank, i.rollup])).toEqual([
-            [3, "optimism"],
-            [2, "arbitrum"],
-            [1, "base"],
-          ]);
-        });
+          it("should return a partial share flag and no shares", async () => {
+            const { items, isSharePartial } = await caller.get({
+              entity: "rollup",
+              metric: "fees",
+              timeFrame: "7d",
+            });
 
-        it("should keep a rollup with no total fee at the end of the fee ranking", async () => {
-          const { items } = await caller.get({
-            entity: "rollup",
-            metric: "fees",
-            timeFrame: "7d",
-            sort: "asc",
+            expect(isSharePartial).toBe(true);
+            expect(items.map((i) => i.share)).toEqual([null, null, null]);
           });
-
-          expect(items.map((i) => [i.rank, i.rollup])).toEqual([
-            [2, "optimism"],
-            [1, "base"],
-            [null, "arbitrum"],
-          ]);
         });
       });
 
@@ -433,7 +430,7 @@ describe("rankings router", () => {
           });
 
           expect(totalItems).toBe(3);
-          expect(items.map((i) => [i.rank, i.rollup])).toEqual([
+          expect(items.map((i) => [i.rank, i.entity.rollup])).toEqual([
             [3, "optimism"],
           ]);
         });
@@ -472,7 +469,7 @@ describe("rankings router", () => {
             timeFrame: "7d",
           });
 
-          expect(items.map((i) => [i.rank, i.rollup])).toEqual([
+          expect(items.map((i) => [i.rank, i.entity.rollup])).toEqual([
             [1, "base"],
             [2, "arbitrum"],
             [3, "zora"],
@@ -616,7 +613,7 @@ describe("rankings router", () => {
 
         expect(totalItems).toBe(2);
         expect(
-          items.map((i) => [i.rank, i.address, i.metrics.totalBlobs])
+          items.map((i) => [i.rank, getAddress(i), i.metrics.totalBlobs])
         ).toEqual([
           [1, OPTIMISM_SENDER, 10],
           [2, UNLABELLED_SENDER, 5],
@@ -630,7 +627,7 @@ describe("rankings router", () => {
           timeFrame: "7d",
         });
 
-        expect(items.map((i) => i.address)).not.toContain(RECEIVER_ONLY);
+        expect(items.map((i) => getAddress(i))).not.toContain(RECEIVER_ONLY);
       });
 
       it("should return the rollup label of a labelled sender", async () => {
@@ -640,7 +637,7 @@ describe("rankings router", () => {
           timeFrame: "7d",
         });
 
-        expect(items.map((i) => i.rollup)).toEqual(["optimism", null]);
+        expect(items.map((i) => i.entity.rollup)).toEqual(["optimism", null]);
       });
 
       describe("when the category is other", () => {
@@ -653,9 +650,9 @@ describe("rankings router", () => {
           });
 
           expect(totalItems).toBe(1);
-          expect(items.map((i) => [i.rank, i.address, i.rollup])).toEqual([
-            [1, UNLABELLED_SENDER, null],
-          ]);
+          expect(
+            items.map((i) => [i.rank, getAddress(i), i.entity.rollup])
+          ).toEqual([[1, UNLABELLED_SENDER, null]]);
         });
 
         it("should keep the share of the network blobs", async () => {
@@ -679,9 +676,9 @@ describe("rankings router", () => {
             timeFrame: "7d",
           });
 
-          expect(items.map((i) => [i.rank, i.address, i.rollup])).toEqual([
-            [1, OPTIMISM_SENDER, "optimism"],
-          ]);
+          expect(
+            items.map((i) => [i.rank, getAddress(i), i.entity.rollup])
+          ).toEqual([[1, OPTIMISM_SENDER, "optimism"]]);
         });
       });
 
@@ -715,7 +712,9 @@ describe("rankings router", () => {
           timeFrame: "7d",
         });
 
-        expect(items.map((i) => [i.address, i.previousRank, i.isNew])).toEqual([
+        expect(
+          items.map((i) => [getAddress(i), i.previousRank, i.isNew])
+        ).toEqual([
           [OPTIMISM_SENDER, null, true],
           [UNLABELLED_SENDER, 1, false],
         ]);
@@ -730,11 +729,68 @@ describe("rankings router", () => {
           });
 
           expect(
-            items.map((i) => [i.rank, i.address, i.metrics.totalFee])
+            items.map((i) => [i.rank, getAddress(i), i.metrics.totalFee])
           ).toEqual([
             [1, OPTIMISM_SENDER, BigInt(1110)],
             [null, UNLABELLED_SENDER, null],
           ]);
+        });
+
+        describe("when the network total fee is not available", () => {
+          const COMPLETE_SENDER = "0xcomplete-sender";
+
+          beforeEach(async () => {
+            // The sender with no execution fee data makes the total fee of
+            // the network and of the senders with no rollup label NULL.
+            await ctx.prisma.dailyMetrics.updateMany({
+              where: { rollup: null },
+              data: { totalExecutionBaseFee: null, totalPriorityFee: null },
+            });
+            await ctx.prisma.addressDailyMetrics.createMany({
+              data: [
+                {
+                  address: COMPLETE_SENDER,
+                  periodStart: daysAgo(1),
+                  sentTotalTransactions: 1,
+                  sentTotalBlobs: 1,
+                  sentTotalBlobBaseFee: 100,
+                  sentTotalExecutionBaseFee: 10,
+                  sentTotalPriorityFee: 1,
+                },
+              ],
+            });
+          });
+
+          it("should return the share of the total of the senders that have a total fee", async () => {
+            const { items, isSharePartial } = await caller.get({
+              entity: "address",
+              metric: "fees",
+              timeFrame: "7d",
+            });
+
+            expect(isSharePartial).toBe(true);
+            expect(items.map((i) => [getAddress(i), i.share])).toEqual([
+              [OPTIMISM_SENDER, 1110 / 1221],
+              [COMPLETE_SENDER, 111 / 1221],
+              [UNLABELLED_SENDER, null],
+            ]);
+          });
+
+          describe("when the category is other", () => {
+            it("should keep the senders with a rollup label in the total", async () => {
+              const { items } = await caller.get({
+                entity: "address",
+                category: "other",
+                metric: "fees",
+                timeFrame: "7d",
+              });
+
+              expect(items.map((i) => [getAddress(i), i.share])).toEqual([
+                [COMPLETE_SENDER, 111 / 1221],
+                [UNLABELLED_SENDER, null],
+              ]);
+            });
+          });
         });
       });
     });

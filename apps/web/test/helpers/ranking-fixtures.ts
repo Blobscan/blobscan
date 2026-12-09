@@ -27,19 +27,27 @@ export function rankingMetrics(
   };
 }
 
-/** A row of a ranking. It is a rollup row if no address is given. */
+/**
+ * A row of a ranking. It is a rollup row if no address is given. With an
+ * address, `rollup` is the rollup label of the address.
+ */
 export function rankingItem({
   metrics,
+  rollup,
+  address,
   ...overrides
-}: Partial<Omit<RankingItem, "metrics">> & {
+}: Partial<Omit<RankingItem, "metrics" | "entity">> & {
   metrics?: Partial<RankingMetrics>;
+  rollup?: string | null;
+  address?: string;
 } = {}): RankingItem {
   return {
     rank: 1,
     previousRank: 1,
     isNew: false,
-    rollup: "base",
-    address: null,
+    entity: address
+      ? { type: "address", address, rollup: rollup ?? null }
+      : { type: "rollup", rollup: rollup ?? "base" },
     share: 0.5,
     series: [1, 2, 3],
     metrics: rankingMetrics(metrics),

@@ -24,7 +24,11 @@ import {
   shortenHash,
   toChecksumAddress,
 } from "~/utils";
-import { formatSharePercentage, getRollupDefinition } from "./helpers";
+import {
+  formatSharePercentage,
+  getRollupDefinition,
+  RANKING_EMPTY_TEXT,
+} from "./helpers";
 import type { Ranking } from "./helpers";
 
 export const OTHER_TILE_NAME = "Other";
@@ -60,7 +64,7 @@ export type BlobSpaceShareTreemapProps = {
    * rollups, or the ranking of the sender addresses with no rollup label.
    * The chart uses its rows, its totals and its "other" totals.
    */
-  ranking?: Pick<Ranking, "items" | "totals" | "other">;
+  ranking?: TreemapRanking;
   /**
    * The type of the rows of the ranking. With `rollup`, each rollup has a
    * tile and one tile shows the senders with no rollup label. With
@@ -88,105 +92,104 @@ function getLabelColor(backgroundColor: string) {
   return brightness > 0.6 ? "#171717" : "#FFFFFF";
 }
 
-function buildAddressTiles(
-  { items, totals, other }: Pick<Ranking, "items" | "totals" | "other">,
+type TreemapRanking = Pick<Ranking, "items" | "totals" | "other">;
+
+/** The properties of a tile that identify its entity. */
+type TileEntity = Pick<BlobSpaceShareTile, "name" | "color">;
+
+/**
+ * Returns the name and the color of the tile of a ranked entity. `index` is
+ * the position of the tile in the chart.
+ */
+function getTileEntity(
+  entity: Ranking["items"][number]["entity"],
+  index: number,
   theme: ThemeMode
-): BlobSpaceShareTile[] {
-  const totalBlobs = totals.totalBlobs;
-  const getShare = (blobs: number) =>
-    totalBlobs > 0 ? blobs / totalBlobs : null;
-  const tiles: BlobSpaceShareTile[] = [];
-  let senderBlobs = 0;
-
-  for (const { address, metrics } of items) {
-    if (!address || metrics.totalBlobs <= 0) {
-      continue;
-    }
-
-    senderBlobs += metrics.totalBlobs;
-    tiles.push({
-      name: shortenHash(toChecksumAddress(address), 6),
-      value: metrics.totalBlobs,
-      share: getShare(metrics.totalBlobs),
+): TileEntity {
+  if (entity.type === "address") {
+    return {
+      name: shortenHash(toChecksumAddress(entity.address), 6),
       // An address has no brand color. The tiles use the colors of the
       // chart series.
-      color: getDefaultSeriesColor(tiles.length) ?? DEFAULT_SERIES_COLOR,
-    });
+      color: getDefaultSeriesColor(index) ?? DEFAULT_SERIES_COLOR,
+    };
   }
 
-  // The senders with no rollup label that are not in the rows of the
-  // ranking, when the ranking has more senders than one page.
-  const moreSenderBlobs = other.totalBlobs - senderBlobs;
+  const rollupInfo = getRollupDefinition(entity.rollup);
 
-  if (tiles.length > 0 && moreSenderBlobs > 0) {
-    tiles.push({
-      name: MORE_SENDERS_TILE_NAME,
-      value: moreSenderBlobs,
-      share: getShare(moreSenderBlobs),
-      color: CATEGORY_COLORS.other[theme],
-      description: MORE_SENDERS_TILE_DESCRIPTION,
-    });
-  }
-
-  return tiles;
+  return {
+    name: rollupInfo?.definition.name ?? capitalize(entity.rollup),
+    color:
+      (rollupInfo &&
+        getDimensionColor({ type: "rollup", name: rollupInfo.id }, theme)) ??
+      DEFAULT_SERIES_COLOR,
+  };
 }
 
 function buildTiles(
-  ranking: Pick<Ranking, "items" | "totals" | "other">,
+  { items, totals, other }: TreemapRanking,
   theme: ThemeMode,
   entity: RankedEntityType
 ): BlobSpaceShareTile[] {
-  if (entity === "address") {
-    return buildAddressTiles(ranking, theme);
-  }
-
-  const { items, totals, other } = ranking;
   const totalBlobs = totals.totalBlobs;
-  const getShare = (blobs: number) =>
-    totalBlobs > 0 ? blobs / totalBlobs : null;
+  const getTile = (
+    tileEntity: TileEntity & Pick<BlobSpaceShareTile, "description">,
+    blobs: number
+  ): BlobSpaceShareTile => ({
+    ...tileEntity,
+    value: blobs,
+    share: totalBlobs > 0 ? blobs / totalBlobs : null,
+  });
   const tiles: BlobSpaceShareTile[] = [];
-  let rollupBlobs = 0;
+  let rowBlobs = 0;
 
-  for (const { rollup, metrics } of items) {
-    if (!rollup || metrics.totalBlobs <= 0) {
+  for (const item of items) {
+    const blobs = item.metrics.totalBlobs;
+
+    if (blobs <= 0) {
       continue;
     }
 
-    const rollupInfo = getRollupDefinition(rollup);
-
-    rollupBlobs += metrics.totalBlobs;
-    tiles.push({
-      name: rollupInfo?.definition.name ?? capitalize(rollup),
-      value: metrics.totalBlobs,
-      share: getShare(metrics.totalBlobs),
-      color:
-        (rollupInfo &&
-          getDimensionColor({ type: "rollup", name: rollupInfo.id }, theme)) ??
-        DEFAULT_SERIES_COLOR,
-    });
+    rowBlobs += blobs;
+    tiles.push(getTile(getTileEntity(item.entity, tiles.length, theme), blobs));
   }
 
-  // The rollups that are not in the rows of the ranking, when the ranking
-  // has more rollups than one page.
-  const moreRollupBlobs = totalBlobs - other.totalBlobs - rollupBlobs;
+  // The entities of the same type that are not in the rows of the ranking,
+  // when the ranking has more entities than one page.
+  const entityBlobs =
+    entity === "address" ? other.totalBlobs : totalBlobs - other.totalBlobs;
+  const moreBlobs = entityBlobs - rowBlobs;
 
-  if (tiles.length > 0 && moreRollupBlobs > 0) {
-    tiles.push({
-      name: MORE_ROLLUPS_TILE_NAME,
-      value: moreRollupBlobs,
-      share: getShare(moreRollupBlobs),
-      color: CATEGORY_COLORS.rollup[theme],
-    });
+  if (tiles.length > 0 && moreBlobs > 0) {
+    tiles.push(
+      getTile(
+        entity === "address"
+          ? {
+              name: MORE_SENDERS_TILE_NAME,
+              color: CATEGORY_COLORS.other[theme],
+              description: MORE_SENDERS_TILE_DESCRIPTION,
+            }
+          : {
+              name: MORE_ROLLUPS_TILE_NAME,
+              color: CATEGORY_COLORS.rollup[theme],
+            },
+        moreBlobs
+      )
+    );
   }
 
-  if (other.totalBlobs > 0) {
-    tiles.push({
-      name: OTHER_TILE_NAME,
-      value: other.totalBlobs,
-      share: getShare(other.totalBlobs),
-      color: CATEGORY_COLORS.other[theme],
-      description: OTHER_TILE_DESCRIPTION,
-    });
+  // With the rollups, one tile shows the senders with no rollup label.
+  if (entity === "rollup" && other.totalBlobs > 0) {
+    tiles.push(
+      getTile(
+        {
+          name: OTHER_TILE_NAME,
+          color: CATEGORY_COLORS.other[theme],
+          description: OTHER_TILE_DESCRIPTION,
+        },
+        other.totalBlobs
+      )
+    );
   }
 
   return tiles;
@@ -321,7 +324,7 @@ export const BlobSpaceShareTreemap: FC<BlobSpaceShareTreemapProps> = function ({
   if (!tiles.length) {
     return (
       <div className="h-64 sm:h-80">
-        <EmptyState size="sm" description="No activity in this window" />
+        <EmptyState size="sm" description={RANKING_EMPTY_TEXT} />
       </div>
     );
   }

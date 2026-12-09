@@ -5,7 +5,7 @@ import type { RollupDefinition } from "@blobscan/rollups";
 
 import type { RankedEntityType, RankingMetric } from "~/schemas/rankings";
 import type { Rollup } from "~/types";
-import { formatBytes, formatNumber } from "~/utils";
+import { formatBytes, formatEthFiatPrice, formatNumber } from "~/utils";
 
 export type Ranking = AppRouterOutputs["rankings"]["get"];
 
@@ -16,34 +16,12 @@ export type RankingMetrics = Ranking["totals"];
 /** The text that shows when a value is not known. */
 export const NO_VALUE = "–";
 
-export const RANKING_METRIC_LABELS: Record<RankingMetric, string> = {
-  blobs: "Blobs",
-  transactions: "Blob transactions",
-  fees: "Fees",
-  usageSize: "Blob usage size",
-};
-
-// The headers of the columns of a ranking.
-export const RANKING_VALUE_COLUMN_LABELS: Record<RankingMetric, string> = {
-  blobs: "Blobs",
-  transactions: "Transactions",
-  fees: "Total fee",
-  usageSize: "Usage size",
-};
+/** The text that shows when a ranking has no rows. */
+export const RANKING_EMPTY_TEXT = "No activity in this window";
 
 export const RANKED_ENTITY_COLUMN_LABELS: Record<RankedEntityType, string> = {
   rollup: "Rollup",
   address: "Address",
-};
-
-export const RANKING_METRIC_DESCRIPTIONS: Record<RankingMetric, string> = {
-  blobs:
-    "The ranking by the number of blobs. The percentage is the blob space share.",
-  transactions:
-    "The ranking by the number of blob transactions. The percentage is the share of the network total.",
-  fees: "The ranking by the total fee: the blob fee, the execution base fee and the priority fee. The bar shows these three parts.",
-  usageSize:
-    "The ranking by the size of the blob data. Efficiency is the blob usage size divided by the blob size.",
 };
 
 // The options of a ranking query. The API keeps a result for 10 minutes, so
@@ -64,27 +42,6 @@ export function getRollupDefinition(
   const definition: RollupDefinition | undefined = ROLLUP_DEFINITIONS[id];
 
   return definition ? { id, definition } : undefined;
-}
-
-/**
- * Returns the value that the ranking orders by, as a number. The result is
- * null when the total fee is not known. Use it only for proportions: a
- * number does not keep all the digits of a wei amount.
- */
-export function getMetricValue(
-  metrics: RankingMetrics,
-  metric: RankingMetric
-): number | null {
-  switch (metric) {
-    case "blobs":
-      return metrics.totalBlobs;
-    case "transactions":
-      return metrics.totalTransactions;
-    case "fees":
-      return metrics.totalFee === null ? null : Number(metrics.totalFee);
-    case "usageSize":
-      return Number(metrics.totalBlobUsageSize);
-  }
 }
 
 /** Formats a share from 0 to 1 as a percentage, for example "12.3%". */
@@ -109,7 +66,7 @@ export function formatSharePercentage(share: number | null | undefined) {
  * Returns the efficiency as a percentage: the blob usage size divided by the
  * blob size. The result is null when there is no blob size.
  */
-export function getEfficiency(metrics: RankingMetrics): number | null {
+function getEfficiency(metrics: RankingMetrics): number | null {
   if (metrics.totalBlobSize <= 0n) {
     return null;
   }
@@ -121,7 +78,7 @@ export function getEfficiency(metrics: RankingMetrics): number | null {
   );
 }
 
-export function formatEfficiency(metrics: RankingMetrics) {
+function formatEfficiency(metrics: RankingMetrics) {
   const efficiency = getEfficiency(metrics);
 
   return efficiency === null
@@ -140,37 +97,98 @@ export function formatFee(wei: bigint) {
   });
 }
 
+/** The text of the value of a ranking row. */
+export type RankingValueText = {
+  primary: string;
+  /** A second line below the value. */
+  secondary?: string;
+};
+
 /**
- * Returns the fee that a row shows. The total fee is not known when one or
- * more transactions have no execution fee data. Then the row shows the blob
- * fee.
+ * Formats the fee of a row. The total fee is not known when one or more
+ * transactions have no execution fee data. Then the row shows the blob fee.
  */
-export function getDisplayedFee(metrics: RankingMetrics) {
+function formatFeeValue(
+  metrics: RankingMetrics,
+  hasEthPrice: boolean
+): RankingValueText {
   const isTotalFeeAvailable = metrics.totalFee !== null;
+  const usd = isTotalFeeAvailable
+    ? metrics.totalFeeUsd
+    : metrics.totalBlobBaseFeeUsd;
+  const usdText =
+    hasEthPrice && usd !== null ? formatEthFiatPrice(usd) : undefined;
 
   return {
-    isTotalFeeAvailable,
-    wei: metrics.totalFee ?? metrics.totalBlobBaseFee,
-    usd: isTotalFeeAvailable
-      ? metrics.totalFeeUsd
-      : metrics.totalBlobBaseFeeUsd,
+    primary: formatFee(metrics.totalFee ?? metrics.totalBlobBaseFee),
+    secondary: isTotalFeeAvailable
+      ? usdText
+      : `${usdText ? `${usdText} · ` : ""}Total fee not available`,
   };
 }
 
-/** Formats the value of a count or size metric. */
-export function formatMetricValue(
-  metrics: RankingMetrics,
-  metric: Exclude<RankingMetric, "fees">
-) {
-  switch (metric) {
-    case "blobs":
-      return formatNumber(metrics.totalBlobs);
-    case "transactions":
-      return formatNumber(metrics.totalTransactions);
-    case "usageSize":
-      return formatBytes(metrics.totalBlobUsageSize);
-  }
-}
+type RankingMetricDefinition = {
+  /** The title of the ranking. */
+  label: string;
+  /** The header of the value column. */
+  valueColumnLabel: string;
+  /** The name of the share of the metric. */
+  shareLabel: string;
+  /** A text that tells what the ranking shows. */
+  description: string;
+  /** True when the value has the bar of the fee parts below it. */
+  hasFeePartsBar: boolean;
+  /** `hasEthPrice` is true when the network has an ETH price. */
+  formatValue: (
+    metrics: RankingMetrics,
+    hasEthPrice: boolean
+  ) => RankingValueText;
+};
+
+// All that depends on the metric is here.
+export const RANKING_METRICS: Record<RankingMetric, RankingMetricDefinition> = {
+  blobs: {
+    label: "Blobs",
+    valueColumnLabel: "Blobs",
+    shareLabel: "Blob space share",
+    description:
+      "The ranking by the number of blobs. The percentage is the blob space share.",
+    hasFeePartsBar: false,
+    formatValue: (metrics) => ({ primary: formatNumber(metrics.totalBlobs) }),
+  },
+  transactions: {
+    label: "Blob transactions",
+    valueColumnLabel: "Transactions",
+    shareLabel: "Share",
+    description:
+      "The ranking by the number of blob transactions. The percentage is the share of the network total.",
+    hasFeePartsBar: false,
+    formatValue: (metrics) => ({
+      primary: formatNumber(metrics.totalTransactions),
+    }),
+  },
+  fees: {
+    label: "Fees",
+    valueColumnLabel: "Total fee",
+    shareLabel: "Share",
+    description:
+      "The ranking by the total fee: the blob fee, the execution base fee and the priority fee. The bar shows these three parts.",
+    hasFeePartsBar: true,
+    formatValue: formatFeeValue,
+  },
+  usageSize: {
+    label: "Blob usage size",
+    valueColumnLabel: "Usage size",
+    shareLabel: "Share",
+    description:
+      "The ranking by the size of the blob data. Efficiency is the blob usage size divided by the blob size.",
+    hasFeePartsBar: false,
+    formatValue: (metrics) => ({
+      primary: formatBytes(metrics.totalBlobUsageSize),
+      secondary: `Efficiency ${formatEfficiency(metrics)}`,
+    }),
+  },
+};
 
 export type RankMovementDirection = "up" | "down" | "same" | "new";
 

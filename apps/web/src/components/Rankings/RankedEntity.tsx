@@ -173,35 +173,30 @@ const RankedRollup: FC<{ rollup: Rollup; name: string }> = function ({
   );
 };
 
-export type RankedEntityProps = Pick<RankingItem, "rollup" | "address">;
+export type RankedEntityProps = Pick<RankingItem, "entity">;
 
 /**
  * The name of a ranked entity. A rollup shows the rollup badge of the app. A
  * sender address shows a link to its page with a copy button, as in the
  * tables, and the compact badge of its rollup when it has a rollup label.
  */
-export const RankedEntity: FC<RankedEntityProps> = function ({
-  rollup,
-  address,
-}) {
-  const rollupInfo = rollup ? getRollupDefinition(rollup) : undefined;
+export const RankedEntity: FC<RankedEntityProps> = function ({ entity }) {
+  const rollupInfo = entity.rollup
+    ? getRollupDefinition(entity.rollup)
+    : undefined;
 
-  if (address) {
+  if (entity.type === "address") {
     return (
       <span className="flex min-w-0 items-center gap-1.5">
-        <RankedAddress address={address} />
+        <RankedAddress address={entity.address} />
         {rollupInfo && <RollupBadge rollup={rollupInfo.id} compact />}
       </span>
     );
   }
 
-  if (!rollup) {
-    return null;
-  }
-
   // An unknown rollup shows its identifier.
   if (!rollupInfo) {
-    return <span className="truncate">{capitalize(rollup)}</span>;
+    return <span className="truncate">{capitalize(entity.rollup)}</span>;
   }
 
   return (

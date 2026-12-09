@@ -45,8 +45,7 @@ describe("RankedEntity", () => {
   describe("when the entity is a rollup", () => {
     it("should show the icon and the name of the rollup, with no link", () => {
       const { container, icon, link } = renderEntity({
-        rollup: "arbitrum",
-        address: null,
+        entity: { type: "rollup", rollup: "arbitrum" },
       });
 
       expect(icon?.textContent).toBe("Arbitrum");
@@ -55,7 +54,9 @@ describe("RankedEntity", () => {
     });
 
     it("should accept the identifier in upper case", () => {
-      const { icon } = renderEntity({ rollup: "BASE", address: null });
+      const { icon } = renderEntity({
+        entity: { type: "rollup", rollup: "BASE" },
+      });
 
       expect(icon?.textContent).toBe("Base");
     });
@@ -64,8 +65,7 @@ describe("RankedEntity", () => {
   describe("when the app does not know the rollup", () => {
     it("should show the identifier with no icon", () => {
       const { container, icon } = renderEntity({
-        rollup: "newrollup",
-        address: null,
+        entity: { type: "rollup", rollup: "newrollup" },
       });
 
       expect(container.textContent).toBe("Newrollup");
@@ -75,13 +75,17 @@ describe("RankedEntity", () => {
 
   describe("when the entity is a sender address", () => {
     it("should link to the address page", () => {
-      const { link } = renderEntity({ rollup: null, address: ADDRESS });
+      const { link } = renderEntity({
+        entity: { type: "address", address: ADDRESS, rollup: null },
+      });
 
       expect(link?.getAttribute("href")).toBe(`/address/${ADDRESS}`);
     });
 
     it("should have a button that copies the checksum address", () => {
-      const { container } = renderEntity({ rollup: null, address: ADDRESS });
+      const { container } = renderEntity({
+        entity: { type: "address", address: ADDRESS, rollup: null },
+      });
 
       expect(
         container.querySelector(`[title="${toChecksumAddress(ADDRESS)}"]`)
@@ -90,18 +94,26 @@ describe("RankedEntity", () => {
     });
 
     it("should show at least 4 characters on each side of the ellipsis", () => {
-      const { link } = renderEntity({ rollup: null, address: ADDRESS });
+      const { link } = renderEntity({
+        entity: { type: "address", address: ADDRESS, rollup: null },
+      });
 
       expect(link?.textContent).toBe("0x5050…76C9");
     });
 
     it("should show the rollup icon only if the address has a rollup label", () => {
-      expect(renderEntity({ rollup: null, address: ADDRESS }).icon).toBeNull();
+      expect(
+        renderEntity({
+          entity: { type: "address", address: ADDRESS, rollup: null },
+        }).icon
+      ).toBeNull();
 
       unmount?.();
 
       expect(
-        renderEntity({ rollup: "base", address: ADDRESS }).icon?.textContent
+        renderEntity({
+          entity: { type: "address", address: ADDRESS, rollup: "base" },
+        }).icon?.textContent
       ).toBe("Base");
     });
   });

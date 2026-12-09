@@ -10,16 +10,14 @@ import {
 } from "@blobscan/zod";
 
 import type { TRPCContext } from "../../context";
-import { sortSchema } from "../../middlewares/withFilters";
 import { publicProcedure } from "../../procedures";
 import { cacheTRPCQuery, normalize } from "../../utils";
-import type { EntitySums, RankingWindows, SeriesRow } from "./helpers";
+import type { RankingWindows, SeriesRow } from "./helpers";
 import {
-  EMPTY_SUMS,
   findRankedRows,
   findKnownTotalFee,
   findSeriesRows,
-  findTotalsRows,
+  findTotals,
   getMetricValue,
   getRankingWindows,
   getShare,
@@ -51,13 +49,26 @@ const inputSchema = z.object({
     .describe(
       "The rolling window. `1d` uses hourly periods. `7d` and `30d` use daily periods. The current period is included, and its values are partial."
     ),
-  sort: sortSchema.default("desc"),
   // Offset pagination. See docs/adr/0004-offset-pagination-for-rankings.md.
   p: z.number().int().positive().default(1),
   ps: z.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
 });
 
 type Input = z.output<typeof inputSchema>;
+
+const rankedEntitySchema = z
+  .discriminatedUnion("type", [
+    z.object({ type: z.literal("rollup"), rollup: z.string() }),
+    z.object({
+      type: z.literal("address"),
+      address: z.string(),
+      rollup: z
+        .string()
+        .nullable()
+        .describe("The rollup label of the address. Null when it has none."),
+    }),
+  ])
+  .describe("The ranked entity: a rollup or a sender address.");
 
 const itemSchema = z.object({
   rank: z
@@ -76,12 +87,10 @@ const itemSchema = z.object({
     .describe("The rank in the previous window of the same length."),
   isNew: z
     .boolean()
-    .describe("True when the entity has no activity in the previous window."),
-  rollup: z
-    .string()
-    .nullable()
-    .describe("The rollup, or the rollup label of the address."),
-  address: z.string().nullable(),
+    .describe(
+      "True when the entity sent no blob transactions in the previous window."
+    ),
+  entity: rankedEntitySchema,
   metrics: rankingMetricsSchema,
   share: z
     .number()
@@ -115,7 +124,7 @@ const outputSchema = z
     isSharePartial: z
       .boolean()
       .describe(
-        "True when the network total of the metric is not available. Each share is then a part of the total of the entities that have a value, and not of the network total."
+        "True when the network total of the metric is not available. Each share is then a part of the total of the entities that have a value, and not of the network total. For a rollup ranking, these entities are the rollups and the senders with no rollup label as one group. For a sender address ranking, they are all the sender addresses."
       ),
     items: z.array(itemSchema),
   })
@@ -153,72 +162,49 @@ function buildSeries(rows: SeriesRow[], windows: RankingWindows) {
 
 const getRanking = cacheTRPCQuery(
   async ({
-    ctx: { prisma },
+    ctx: { prisma, chain },
     input,
   }: {
     ctx: TRPCContext;
     input: Input;
   }): Promise<Output> => {
-    const { entity, category, metric, timeFrame, sort, p, ps } = input;
+    const { entity, category, metric, timeFrame, p, ps } = input;
     const windows = getRankingWindows(timeFrame);
 
-    const [rows, totalsRows] = await Promise.all([
+    const [{ rows, totalItems }, totals] = await Promise.all([
       findRankedRows(prisma, {
         entity,
         category,
+        chain,
         metric,
-        sort,
         windows,
         take: ps,
         skip: (p - 1) * ps,
       }),
-      findTotalsRows(prisma, windows),
+      findTotals(prisma, windows),
     ]);
 
     const seriesRows = rows.length
       ? await findSeriesRows(prisma, {
           entity,
+          chain,
           metric,
           windows,
-          entities: rows.map((row) => row.entity),
+          ids: rows.map((row) => row.entity),
         })
       : [];
     const getSeries = buildSeries(seriesRows, windows);
 
-    const totals: EntitySums =
-      totalsRows.find((row) => row.entity === null) ?? EMPTY_SUMS;
-    const other: EntitySums =
-      totalsRows.find((row) => row.entity === "other") ?? EMPTY_SUMS;
-    let total = getMetricValue(totals, metric);
+    let total = getMetricValue(totals.network, metric);
     let isSharePartial = false;
 
     // The network total fee is not available when one entity has no
     // execution fee data. The shares then use the total of the entities
-    // that have a total fee.
+    // that have a total fee. When no entity has a total fee, there are no
+    // shares. See docs/adr/0005-partial-fee-share-for-rankings.md.
     if (metric === "fees" && total === null) {
-      total = await findKnownTotalFee(prisma, windows);
-      isSharePartial = total !== null;
-    }
-
-    // The first row has the count. A page after the last one has no rows, so
-    // the count comes from one more query.
-    let totalItems = rows[0]?.total_items;
-
-    if (totalItems === undefined) {
-      const [firstRow] =
-        p === 1
-          ? []
-          : await findRankedRows(prisma, {
-              entity,
-              category,
-              metric,
-              sort,
-              windows,
-              take: 1,
-              skip: 0,
-            });
-
-      totalItems = firstRow?.total_items ?? 0;
+      total = await findKnownTotalFee(prisma, { entity, chain, windows });
+      isSharePartial = true;
     }
 
     return {
@@ -228,16 +214,22 @@ const getRanking = cacheTRPCQuery(
         previousStart: windows.previousStart,
         periodStarts: windows.periodStarts,
       },
-      totals: serializeSums(totals),
-      other: serializeSums(other),
+      totals: serializeSums(totals.network),
+      other: serializeSums(totals.other),
       totalItems,
       isSharePartial,
       items: rows.map((row) => ({
         rank: row.rank,
         previousRank: row.previous_rank,
         isNew: row.is_new,
-        rollup: entity === "rollup" ? row.entity : row.entity_rollup,
-        address: entity === "address" ? row.entity : null,
+        entity:
+          entity === "rollup"
+            ? { type: "rollup" as const, rollup: row.entity }
+            : {
+                type: "address" as const,
+                address: row.entity,
+                rollup: row.entity_rollup,
+              },
         metrics: serializeSums(row),
         share: getShare(getMetricValue(row, metric), total),
         series: getSeries(row.entity),

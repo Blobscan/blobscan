@@ -1,3 +1,4 @@
+import type { Chain } from "@blobscan/chains";
 import dayjs from "@blobscan/dayjs";
 import type { BlobscanPrismaClient } from "@blobscan/db";
 import { Prisma } from "@blobscan/db";
@@ -14,9 +15,17 @@ import { getTimeFrameDays } from "../../time-frames";
 
 export type RankingGranularity = "hour" | "day";
 
-// Each blob has 131072 bytes and uses 131072 blob gas. The address metrics
-// tables do not store the blob size, so the query calculates it.
-const BLOB_SIZE = 131072;
+/**
+ * Returns the size of one blob in bytes, from the blob parameters of the
+ * latest fork of the chain. The address metrics tables do not store the blob
+ * size, so the query calculates it from the number of blobs.
+ */
+function getBlobSize(chain: Chain) {
+  const { bytesPerFieldElement, fieldElementsPerBlob } =
+    chain.latestFork.blobParams;
+
+  return bytesPerFieldElement * fieldElementsPerBlob;
+}
 
 /**
  * Returns the granularity of the rows that the time frame reads. `1d` reads
@@ -86,18 +95,22 @@ function sumIfComplete(column: string, completeColumn = column) {
   return `CASE WHEN COUNT(${completeColumn}) = COUNT(*) THEN SUM(${column}) END`;
 }
 
-type EntitySource = {
+/** The rows that a sums query reads, and the groups that it makes. */
+type SumsSource = {
   table: string;
-  /** The column that identifies the ranked entity. */
-  entityColumn: string;
+  /**
+   * The SQL of the key of a group: the identifier of a ranked entity, or a
+   * category for the totals.
+   */
+  groupKey: string;
   /** The prefix of the metric columns. */
   prefix: string;
   /** The SQL of the blob size of one row. */
   blobSize: string;
-  /** The filter of the rows of ranked entities. */
+  /** The filter of the rows. */
   where: string;
-  /** The filter of the groups of ranked entities. */
-  having: string;
+  /** The filter of the groups. Not set keeps all the groups. */
+  having?: string;
 };
 
 // The addresses that have a rollup label. The address metrics tables do not
@@ -110,15 +123,22 @@ const ADDRESS_CATEGORY_WHERE = {
   other: `address NOT IN (${LABELLED_ADDRESSES_SQL})`,
 } satisfies Record<RankingCategory, string>;
 
+/** The ranked entities of a ranking, and the chain that has their rows. */
+type RankedEntities = {
+  entity: RankedEntityType;
+  /** Only for the sender addresses. Not set gives all the senders. */
+  category?: RankingCategory;
+  chain: Chain;
+};
+
 function getEntitySource(
-  entity: RankedEntityType,
-  granularity: RankingGranularity,
-  category?: RankingCategory
-): EntitySource {
+  { entity, category, chain }: RankedEntities,
+  granularity: RankingGranularity
+): SumsSource {
   if (entity === "rollup") {
     return {
       table: NETWORK_TABLES[granularity],
-      entityColumn: "rollup::TEXT",
+      groupKey: "rollup::TEXT",
       prefix: "total",
       blobSize: "total_blob_size",
       where: "rollup IS NOT NULL",
@@ -130,28 +150,25 @@ function getEntitySource(
   // that only received transactions in the window is not a ranked entity.
   return {
     table: ADDRESS_TABLES[granularity],
-    entityColumn: "address",
+    groupKey: "address",
     prefix: "sent_total",
-    blobSize: `sent_total_blobs::NUMERIC * ${BLOB_SIZE}`,
+    blobSize: `sent_total_blobs::NUMERIC * ${getBlobSize(chain)}`,
     where: category ? ADDRESS_CATEGORY_WHERE[category] : "TRUE",
     having: "SUM(sent_total_transactions) > 0",
   };
 }
 
 /**
- * Returns the SQL that sums the metrics of each ranked entity for the periods
- * in [`from`, `to`). `from` and `to` are SQL parameter references.
+ * Returns the SQL that sums the metrics of each group of the source for the
+ * periods in [`from`, `to`). `from` and `to` are SQL parameter references.
+ * The column `entity` has the key of the group.
  */
-function buildEntitySumsSql(
-  source: EntitySource,
-  from: string,
-  to: string | null
-) {
+function buildSumsSql(source: SumsSource, from: string, to: string | null) {
   const { prefix } = source;
 
   return `
     SELECT
-      ${source.entityColumn} AS entity,
+      ${source.groupKey} AS entity,
       COALESCE(SUM(${prefix}_blobs), 0)::NUMERIC AS blobs,
       COALESCE(SUM(${prefix}_transactions), 0)::NUMERIC AS transactions,
       COALESCE(SUM(${prefix}_blob_base_fee), 0)::NUMERIC AS blob_fee,
@@ -175,12 +192,13 @@ function buildEntitySumsSql(
       AND period_start >= ${from}
       ${to ? `AND period_start < ${to}` : ""}
     GROUP BY 1
-    HAVING ${source.having}
+    ${source.having ? `HAVING ${source.having}` : ""}
   `;
 }
 
-// An entity with no value is not in the order, so it has no rank. The entity
-// identifier makes the order of equal values stable between pages.
+// An entity with no value has no rank, and it is at the end of the ranking.
+// The entity identifier makes the order of equal values stable between
+// pages.
 const RANK_SQL = `
   CASE WHEN value IS NOT NULL
     THEN ROW_NUMBER() OVER (ORDER BY value DESC NULLS LAST, entity ASC)
@@ -212,7 +230,7 @@ export function getTotalFee(sums: EntitySums) {
 type MetricDefinition = {
   /**
    * The SQL of the value that a ranking orders by, from the columns of
-   * buildEntitySumsSql.
+   * buildSumsSql.
    */
   sumsValueSql: string;
   /** Returns the SQL of the value of one metrics row, for the series. */
@@ -257,45 +275,41 @@ export type RankedRow = EntitySums & {
   rank: number | null;
   previous_rank: number | null;
   is_new: boolean;
+  /** The rollup label of a sender address. */
   entity_rollup: string | null;
-  total_items: number;
 };
 
 /**
- * Returns one page of the ranking. The query ranks all the entities of the
+ * Returns one page of the ranking, from the largest value, and the number of
+ * all the entities of the ranking. The query ranks all the entities of the
  * current window and of the previous window, and then joins the two results.
  */
-export function findRankedRows(
+export async function findRankedRows(
   prisma: BlobscanPrismaClient,
   {
-    entity,
-    category,
     metric,
-    sort,
     windows,
     take,
     skip,
-  }: {
-    entity: RankedEntityType;
-    /** Only for the sender addresses. Not set gives all the senders. */
-    category?: RankingCategory;
+    ...entities
+  }: RankedEntities & {
     metric: RankingMetric;
-    sort: "asc" | "desc";
     windows: RankingWindows;
     take: number;
     skip: number;
   }
-) {
-  const source = getEntitySource(entity, windows.granularity, category);
+): Promise<{ rows: RankedRow[]; totalItems: number }> {
+  const source = getEntitySource(entities, windows.granularity);
   const value = METRIC_DEFINITIONS[metric].sumsValueSql;
-  // The sort applies only to the entities that have a rank. An entity with
-  // no rank is always at the end, in the order of the entity identifier.
-  const order = sort === "asc" ? "DESC" : "ASC";
-  const isAddress = entity === "address";
+  const isAddress = entities.entity === "address";
 
-  return prisma.$queryRawUnsafe<RankedRow[]>(
-    `WITH current_sums AS (${buildEntitySumsSql(source, "$1", null)}),
-    previous_sums AS (${buildEntitySumsSql(source, "$2", "$1")}),
+  // The count is the left side of the join, so the result always has a row
+  // with the count. A page after the last one gives one row with no entity.
+  const rows = await prisma.$queryRawUnsafe<
+    ((RankedRow | { [K in keyof RankedRow]: null }) & { total_items: number })[]
+  >(
+    `WITH current_sums AS (${buildSumsSql(source, "$1", null)}),
+    previous_sums AS (${buildSumsSql(source, "$2", "$1")}),
     current_values AS (SELECT *, (${value}) AS value FROM current_sums),
     previous_values AS (
       SELECT entity, (${value}) AS value FROM previous_sums
@@ -308,26 +322,35 @@ export function findRankedRows(
     ),
     previous_ranks AS (
       SELECT entity, ${RANK_SQL} AS rank FROM previous_values
+    ),
+    page AS (
+      SELECT
+        c.*,
+        p.rank AS previous_rank,
+        (p.entity IS NULL) AS is_new,
+        ${isAddress ? "a.rollup::TEXT" : "NULL"} AS entity_rollup
+      FROM current_ranks c
+        LEFT JOIN previous_ranks p ON p.entity = c.entity
+        ${isAddress ? "LEFT JOIN address a ON a.address = c.entity" : ""}
+      ORDER BY c.position ASC
+      LIMIT $3 OFFSET $4
     )
-    SELECT
-      c.*,
-      p.rank AS previous_rank,
-      (p.entity IS NULL) AS is_new,
-      ${isAddress ? "a.rollup::TEXT" : "NULL"} AS entity_rollup,
-      (COUNT(*) OVER ())::INT AS total_items
-    FROM current_ranks c
-      LEFT JOIN previous_ranks p ON p.entity = c.entity
-      ${isAddress ? "LEFT JOIN address a ON a.address = c.entity" : ""}
-    ORDER BY
-      (c.rank IS NULL) ASC,
-      CASE WHEN c.rank IS NOT NULL THEN c.position END ${order},
-      c.entity ASC
-    LIMIT $3 OFFSET $4`,
+    SELECT page.*, counts.total_items
+    FROM (SELECT COUNT(*)::INT AS total_items FROM current_ranks) counts
+      LEFT JOIN page ON TRUE
+    ORDER BY page.position ASC`,
     windows.start,
     windows.previousStart,
     take,
     skip
   );
+
+  return {
+    rows: rows.filter(
+      (row): row is RankedRow & { total_items: number } => row.entity !== null
+    ),
+    totalItems: rows[0]?.total_items ?? 0,
+  };
 }
 
 export type SeriesRow = {
@@ -343,92 +366,106 @@ export type SeriesRow = {
 export function findSeriesRows(
   prisma: BlobscanPrismaClient,
   {
-    entity,
     metric,
     windows,
-    entities,
-  }: {
-    entity: RankedEntityType;
+    ids,
+    ...entities
+  }: Omit<RankedEntities, "category"> & {
     metric: RankingMetric;
     windows: RankingWindows;
-    entities: string[];
+    /** The identifiers of the entities. */
+    ids: string[];
   }
 ) {
-  const source = getEntitySource(entity, windows.granularity);
+  const source = getEntitySource(entities, windows.granularity);
   const value = METRIC_DEFINITIONS[metric].getRowValueSql(source.prefix);
 
   return prisma.$queryRawUnsafe<SeriesRow[]>(
     `SELECT
-      ${source.entityColumn} AS entity,
+      ${source.groupKey} AS entity,
       period_start,
       (${value})::NUMERIC AS value
     FROM ${source.table}
     WHERE ${source.where}
       AND period_start >= $1
-      AND ${source.entityColumn} = ANY($2::TEXT[])`,
+      AND ${source.groupKey} = ANY($2::TEXT[])`,
     windows.start,
-    entities
+    ids
   );
 }
 
-export type TotalsRow = EntitySums & {
-  /**
-   * The category. It is null for the network totals. The name is `entity`
-   * because buildEntitySumsSql gives this name to the column of the group.
-   */
-  entity: string | null;
+export type RankingTotals = {
+  /** The totals of all the blob transactions. */
+  network: EntitySums;
+  /** The totals of the senders that have no rollup label. */
+  other: EntitySums;
 };
 
 /**
- * Returns the totals of the current window for the network (category NULL)
- * and for the senders that have no rollup label (category `other`).
+ * Returns the totals of the current window for the network and for the
+ * senders that have no rollup label. A total with no rows has only zeros.
  */
-export function findTotalsRows(
+export async function findTotals(
   prisma: BlobscanPrismaClient,
   windows: RankingWindows
-) {
-  const source: EntitySource = {
+): Promise<RankingTotals> {
+  // The key of a group is the category. It is NULL for the network totals.
+  const source: SumsSource = {
     table: NETWORK_TABLES[windows.granularity],
-    entityColumn: "category::TEXT",
+    groupKey: "category::TEXT",
     prefix: "total",
     blobSize: "total_blob_size",
     where: "rollup IS NULL AND (category IS NULL OR category = 'other')",
-    having: "TRUE",
   };
 
-  return prisma.$queryRawUnsafe<TotalsRow[]>(
-    buildEntitySumsSql(source, "$1", null),
-    windows.start
-  );
+  const rows = await prisma.$queryRawUnsafe<
+    (EntitySums & { entity: string | null })[]
+  >(buildSumsSql(source, "$1", null), windows.start);
+
+  return {
+    network: rows.find((row) => row.entity === null) ?? EMPTY_SUMS,
+    other: rows.find((row) => row.entity === "other") ?? EMPTY_SUMS,
+  };
 }
 
 /**
- * Returns the sum of the total fees of the rollups and of the senders with
- * no rollup label, only for the ones that have a total fee. Returns null
- * when none of them has a total fee.
+ * Returns the sum of the total fees of the entities that have a total fee.
+ * Returns null when none of them has a total fee.
  *
  * It is the total of a fee share when the network total fee is not
  * available: one entity with no execution fee data makes the network total
- * fee NULL (ADR 0002), but the other entities still have a total fee.
+ * fee NULL (ADR 0002), but the other entities still have a total fee. See
+ * docs/adr/0005-partial-fee-share-for-rankings.md.
+ *
+ * For the rollups, the entities are the rollups and the senders with no
+ * rollup label as one group. For the sender addresses, the entities are all
+ * the senders, also when the ranking has only one category. Thus the total
+ * always includes each ranked entity that has a total fee, and a share is
+ * not more than 1.
  */
 export async function findKnownTotalFee(
   prisma: BlobscanPrismaClient,
-  windows: RankingWindows
+  {
+    windows,
+    ...entities
+  }: Omit<RankedEntities, "category"> & { windows: RankingWindows }
 ) {
-  const source: EntitySource = {
-    table: NETWORK_TABLES[windows.granularity],
-    entityColumn: "COALESCE(rollup::TEXT, 'other')",
-    prefix: "total",
-    blobSize: "total_blob_size",
-    where: "(rollup IS NOT NULL OR category = 'other')",
-    having: "TRUE",
-  };
+  const source: SumsSource =
+    entities.entity === "address"
+      ? getEntitySource(entities, windows.granularity)
+      : {
+          table: NETWORK_TABLES[windows.granularity],
+          groupKey: "COALESCE(rollup::TEXT, 'other')",
+          prefix: "total",
+          blobSize: "total_blob_size",
+          where: "(rollup IS NOT NULL OR category = 'other')",
+        };
 
   const [row] = await prisma.$queryRawUnsafe<
     { value: Prisma.Decimal | null }[]
   >(
     `SELECT SUM(${METRIC_DEFINITIONS.fees.sumsValueSql})::NUMERIC AS value
-    FROM (${buildEntitySumsSql(source, "$1", null)}) sums`,
+    FROM (${buildSumsSql(source, "$1", null)}) sums`,
     windows.start
   );
 
@@ -496,7 +533,7 @@ export function serializeSums(sums: EntitySums): RankingMetrics {
   };
 }
 
-export const EMPTY_SUMS: EntitySums = {
+const EMPTY_SUMS: EntitySums = {
   blobs: new Prisma.Decimal(0),
   transactions: new Prisma.Decimal(0),
   blob_fee: new Prisma.Decimal(0),

@@ -1,6 +1,5 @@
 import type { RankingCategory } from "~/schemas/rankings";
 import { Listbox } from "../Selects";
-import type { ListboxProps } from "../Selects";
 import { CATEGORY_OPTIONS } from "./CategoryRollupSelector";
 import type { CategorySelectorOption } from "./CategoryRollupSelector";
 
@@ -16,7 +15,7 @@ export function getRankingCategoryOption(
 export type RankingCategorySelectorProps = {
   selected: RankingCategory;
   onChange: (category: RankingCategory) => void;
-} & Pick<ListboxProps<RankingCategory, false, false>, "disabled">;
+};
 
 /**
  * The selector of the category of the rankings. It has the category options
@@ -26,14 +25,12 @@ export type RankingCategorySelectorProps = {
 export function RankingCategorySelector({
   selected,
   onChange,
-  disabled,
 }: RankingCategorySelectorProps) {
   return (
     <Listbox
       options={CATEGORY_OPTIONS}
       selected={getRankingCategoryOption(selected)}
       onChange={(option) => onChange(option.value)}
-      disabled={disabled}
     />
   );
 }
