@@ -704,6 +704,9 @@ importers:
       prisma:
         specifier: ^6.19.3
         version: 6.19.3(typescript@5.9.3)
+      prom-client:
+        specifier: ^14.2.0
+        version: 14.2.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
