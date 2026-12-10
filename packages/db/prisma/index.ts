@@ -9,6 +9,7 @@ import {
   helpersExtension,
 } from "./extensions";
 import { ethUsdPriceExtension } from "./extensions/eth-usd-price";
+import { queryMetricsExtension } from "./extensions/query-metrics";
 
 export type GetPrismaParams = {
   customFieldExtension: CustomFieldsExtensionConfig;
@@ -60,6 +61,7 @@ export function getPrisma(params?: GetPrismaParams) {
   );
 
   return prisma_
+    .$extends(queryMetricsExtension)
     .$extends(helpersExtension)
     .$extends(customFieldsExtension)
     .$extends(ethUsdPriceExtension)
