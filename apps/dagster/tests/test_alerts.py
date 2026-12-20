@@ -4,7 +4,6 @@ import json
 import time
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from typing import Self
 from unittest.mock import patch
 
 import dagster as dg
@@ -35,35 +34,29 @@ from analytics.defs.assets import hourly_metrics
 
 
 class TestSendAlert:
-    def test_posts_slack_compatible_payload(self, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.setenv("DAGSTER_ALERT_WEBHOOK_URL", "https://hooks.example/x")
-        with patch("analytics.defs.alerts.urllib.request.urlopen") as urlopen:
-            send_alert("boom")
-
-        request = urlopen.call_args.args[0]
-        assert request.full_url == "https://hooks.example/x"
-        assert json.loads(request.data) == {"text": "boom"}
-
-    def test_does_not_post_without_webhook(self, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.delenv("DAGSTER_ALERT_WEBHOOK_URL", raising=False)
+    def test_does_not_post_without_ntfy(self, monkeypatch: pytest.MonkeyPatch):
+        for name in ("NTFY_URL", "NTFY_TOKEN", "DAGSTER_ALERT_WEBHOOK_URL"):
+            monkeypatch.delenv(name, raising=False)
         with patch("analytics.defs.alerts.urllib.request.urlopen") as urlopen:
             send_alert("boom")
 
         urlopen.assert_not_called()
 
     def test_delivery_errors_are_not_raised(self, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.setenv("DAGSTER_ALERT_WEBHOOK_URL", "https://hooks.example/x")
+        monkeypatch.setenv("NTFY_URL", "https://ntfy.example")
+        monkeypatch.setenv("NTFY_TOKEN", "tk_test")
         with patch(
             "analytics.defs.alerts.urllib.request.urlopen",
             side_effect=OSError("down"),
         ):
             send_alert("boom")
 
-    def test_malformed_webhook_url_is_not_raised(
+    def test_malformed_ntfy_url_is_not_raised(
         self, monkeypatch: pytest.MonkeyPatch,
     ):
         # No scheme: urllib.request.Request raises ValueError
-        monkeypatch.setenv("DAGSTER_ALERT_WEBHOOK_URL", "hooks.example/x")
+        monkeypatch.setenv("NTFY_URL", "ntfy.example")
+        monkeypatch.setenv("NTFY_TOKEN", "tk_test")
         send_alert("boom")
 
 
@@ -108,17 +101,13 @@ class TestNtfy:
 
         urlopen.assert_not_called()
 
-    def test_both_destinations_and_one_failing(self, monkeypatch: pytest.MonkeyPatch):
-        # The Slack webhook failing must not stop the ntfy delivery
+    def test_legacy_webhook_env_is_ignored(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setenv("DAGSTER_ALERT_WEBHOOK_URL", "https://hooks.example/x")
-        with patch(
-            "analytics.defs.alerts.urllib.request.urlopen",
-            side_effect=[OSError("down"), _Response()],
-        ) as urlopen:
+        with patch("analytics.defs.alerts.urllib.request.urlopen") as urlopen:
             send_alert("boom")
 
         urls = [c.args[0].full_url for c in urlopen.call_args_list]
-        assert urls == ["https://hooks.example/x", "https://ntfy.example"]
+        assert urls == ["https://ntfy.example"]
 
     def test_click_opens_the_ui_path(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setenv("DAGSTER_UI_URL", "http://dagster.example/")
@@ -153,16 +142,6 @@ class TestUiLinks:
     def test_asset_path(self):
         assert asset_path(hourly_metrics.key) == "/assets/hourly_metrics"
         assert asset_path(dg.AssetKey(["a", "b c"])) == "/assets/a/b%20c"
-
-
-class _Response:
-    """What urlopen returns: a context manager."""
-
-    def __enter__(self) -> Self:
-        return self
-
-    def __exit__(self, *_: object) -> bool:
-        return False
 
 
 class TestNtfyPayload:
