@@ -38,7 +38,7 @@ if TYPE_CHECKING:
 # being updated for this long means the pipeline is stuck.
 HOURLY_METRICS_STALE_AFTER_SECONDS = 30 * 60
 
-_WEBHOOK_TIMEOUT_SECONDS = 10
+_NTFY_TIMEOUT_SECONDS = 10
 
 # Terminal backfill states worth a page. CANCELED is left out: a person did it.
 # FAILED is the backfill itself erroring out (e.g. its code location failing to
@@ -61,7 +61,7 @@ _AUTOMATION_TAG = "dagster/from_automation_condition"
 _BACKFILL_TAG = "dagster/backfill"
 
 
-# ntfy priority for the Slack shortcode an alert starts with. ntfy renders the
+# ntfy priority for the shortcode an alert starts with. ntfy renders the
 # shortcode itself as an emoji when it is sent as a tag.
 _NTFY_PRIORITIES = {
     "rotating_light": 4,  # failed run or backfill
@@ -88,10 +88,10 @@ def _post_json(
             headers={"Content-Type": "application/json", **(headers or {})},
             method="POST",
         )
-        with urllib.request.urlopen(request, timeout=_WEBHOOK_TIMEOUT_SECONDS):  # noqa: S310
+        with urllib.request.urlopen(request, timeout=_NTFY_TIMEOUT_SECONDS):  # noqa: S310
             pass
     except (OSError, ValueError):
-        # The host only: a webhook URL can carry its token in the path
+        # The host only: never log the token or the full URL.
         host = urllib.parse.urlsplit(url).netloc
         logger.exception("Failed to deliver alert to %s", host)
 
@@ -116,7 +116,7 @@ def ntfy_payload(
     title: str,
     click: str | None = None,
 ) -> dict:
-    """Build an ntfy JSON publish body from a Slack-style alert ``text``.
+    """Build an ntfy JSON publish body from an alert ``text``.
 
     A leading ``:shortcode:`` becomes the ntfy tag (shown as an emoji) and
     sets the priority; it is removed from the message. ``click`` is the URL
@@ -141,23 +141,18 @@ def send_alert(
     log: logging.Logger | dg.DagsterLogManager | None = None,
     ui_path: str = "",
 ) -> None:
-    """Send ``text`` to every configured alert destination.
+    """Send ``text`` to ntfy.
 
-    - DAGSTER_ALERT_WEBHOOK_URL: a Slack-compatible ``{"text": ...}`` payload.
-    - NTFY_URL and NTFY_TOKEN: an ntfy publish to NTFY_TOPIC (default
-      ``blobscan-dagster``) titled NTFY_TITLE (default ``Dagster``). With
-      DAGSTER_UI_URL, tapping the notification opens ``ui_path`` there (the
-      UI's home without a path).
+    NTFY_URL and NTFY_TOKEN publish to NTFY_TOPIC (default
+    ``blobscan-dagster``) titled NTFY_TITLE (default ``Dagster``). With
+    DAGSTER_UI_URL, tapping the notification opens ``ui_path`` there (the
+    UI's home without a path).
 
     Always logs the alert. Delivery errors are logged and never raised, so a
-    broken destination doesn't break the sensor that reports the problem, nor
-    the other destination.
+    broken destination doesn't break the sensor that reports the problem.
     """
     logger = log or dg.get_dagster_logger()
     logger.warning(text)
-
-    if url := os.getenv("DAGSTER_ALERT_WEBHOOK_URL"):
-        _post_json(url, {"text": text}, logger)
 
     ntfy_url = os.getenv("NTFY_URL")
     ntfy_token = os.getenv("NTFY_TOKEN")

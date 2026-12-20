@@ -131,9 +131,7 @@ services:
       DAGSTER_CURRENT_IMAGE: blobscan-dagster
       CHAIN_ID: "${CHAIN_ID}"
       DAGSTER_METRICS_START_DATE: "${DAGSTER_METRICS_START_DATE:-}"
-      # Slack-compatible incoming webhook for run failure / staleness alerts
-      DAGSTER_ALERT_WEBHOOK_URL: "${DAGSTER_ALERT_WEBHOOK_URL:-}"
-      # ntfy destination for the same alerts (both are used when set)
+      # ntfy destination for run failure / staleness alerts
       NTFY_URL: "${NTFY_URL:-}"
       NTFY_TOKEN: "${NTFY_TOKEN:-}"
       NTFY_TOPIC: "${NTFY_TOPIC:-}"
