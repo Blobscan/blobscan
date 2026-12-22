@@ -91,7 +91,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Comment
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           header: next-bundle-analysis
           message: ${{ steps.get-comment-body.outputs.body }}
