@@ -33,6 +33,7 @@ model BlobDataStorageReference {
 
   @@id([blobHash, blobStorage])
   @@index([blobStorage])
+  @@index([dataReference])
   @@map("blob_data_storage_reference")
 }
 
