@@ -517,3 +517,10 @@ describe("getEtherUnitLabel", () => {
     expect(getEtherUnitLabel("ether")).toBe("Ether");
   });
 });
+
+test("preserves fractional digits before shifting or counting digits", () => {
+  expect(shiftDecimal("123.456789", 2)).toBe("1.23456789");
+  expect(shiftDecimal("-1e-8", 1)).toBe("-0.000000001");
+  expect(countIntegerDigits("9.9999")).toBe(1);
+  expect(formatWei("0.0001", { toUnit: "wei" })).toBe("0.0001 wei");
+});
