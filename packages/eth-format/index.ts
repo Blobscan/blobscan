@@ -20,7 +20,8 @@ export type FormatOptions = Partial<{
   numberFormatOpts?: Intl.NumberFormatOptions;
 }>;
 
-const fullwideFormatter = Intl.NumberFormat("fullwide", {
+const fullwideFormatter = Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 100,
   useGrouping: false,
 });
 
